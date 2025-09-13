@@ -2,15 +2,17 @@
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export function UserDashboard() {
   const { user } = useAuth();
+  const welcomeImage = PlaceHolderImages.find(p => p.id === 'user-dashboard-welcome');
 
   return (
     <div className="grid gap-6">
         <Card>
             <CardHeader>
-                <CardTitle className="text-3xl">Welcome, {user?.displayName || user?.email}!</CardTitle>
+                <CardTitle className="text-3xl font-headline">Welcome, {user?.displayName || user?.email}!</CardTitle>
                 <CardDescription>This is your personal dashboard for HioAcademy.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -19,16 +21,16 @@ export function UserDashboard() {
                         <p>You have successfully logged in with the 'user' role. This is where your personalized content and learning journey will begin.</p>
                         <p>Explore your courses, track your progress, and connect with the community. We're excited to have you on board!</p>
                     </div>
-                     <div className="flex-shrink-0">
+                     {welcomeImage && <div className="flex-shrink-0">
                         <Image
-                            src="https://picsum.photos/seed/hio-user/400/300"
-                            alt="E-learning illustration"
+                            src={welcomeImage.imageUrl}
+                            alt={welcomeImage.description}
                             width={400}
                             height={300}
                             className="rounded-lg shadow-md"
-                            data-ai-hint="learning online"
+                            data-ai-hint={welcomeImage.imageHint}
                         />
-                    </div>
+                    </div>}
                 </div>
             </CardContent>
         </Card>

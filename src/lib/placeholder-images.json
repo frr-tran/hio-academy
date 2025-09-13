@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "user-dashboard-welcome",
+      "description": "An illustration representing online learning, showing a person at a desk with a laptop.",
+      "imageUrl": "https://picsum.photos/seed/hio-user/400/300",
+      "imageHint": "learning online"
+    }
+  ]
 }
