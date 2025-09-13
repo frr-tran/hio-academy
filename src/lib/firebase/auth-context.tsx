@@ -1,0 +1,40 @@
+'use client';
+import { createContext, useState, useEffect, ReactNode } from 'react';
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { getUserRole } from './auth';
+import { auth } from './config';
+
+interface AuthContextType {
+  user: FirebaseUser | null;
+  role: 'user' | 'admin' | null;
+  loading: boolean;
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [role, setRole] = useState<'user' | 'admin' | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
+      if (user) {
+        setUser(user);
+        const userRole = await getUserRole(user.uid);
+        setRole(userRole);
+      } else {
+        setUser(null);
+        setRole(null);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const value = { user, role, loading };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
