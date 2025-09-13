@@ -1,4 +1,4 @@
-# **App Name**: HioFlow
+# **App Name**: HioAcademy
 
 ## Core Features:
 

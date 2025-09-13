@@ -4,7 +4,7 @@ import { AuthProvider } from '@/lib/firebase/auth-context';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'HioFlow',
+  title: 'HioAcademy',
   description: 'Authentication app with Firebase by HioAcademy',
 };
 
