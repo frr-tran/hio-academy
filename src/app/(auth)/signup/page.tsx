@@ -14,7 +14,7 @@ export default function SignupPage() {
   return (
     <Card>
       <CardHeader className="text-center">
-        <CardTitle className="text-2xl">Create an Account</CardTitle>
+        <CardTitle>Create an Account</CardTitle>
         <CardDescription>
           Join HioAcademy today!
         </CardDescription>

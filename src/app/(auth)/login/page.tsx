@@ -14,9 +14,9 @@ export default function LoginPage() {
   return (
     <Card>
       <CardHeader className="text-center">
-        <CardTitle className="text-2xl">Welcome Back!</CardTitle>
+        <CardTitle>Welcome Back!</CardTitle>
         <CardDescription>
-          Sign in to your HioAcademy account
+          Sign in to your HioAcademy account.
         </CardDescription>
       </CardHeader>
       <CardContent>

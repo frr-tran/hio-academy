@@ -162,7 +162,7 @@ export function UserManagement() {
                     <TableCell>
                       <div className="flex items-center gap-4">
                         <Avatar className="h-10 w-10">
-                          <AvatarImage src={`https://picsum.photos/seed/${user.uid}/100/100`} />
+                          <AvatarImage src={`https://picsum.photos/seed/${user.uid}/100/100`} data-ai-hint="person portrait" />
                           <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                         </Avatar>
                         <div>
