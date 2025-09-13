@@ -172,7 +172,7 @@ export function UserManagement() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <Badge variant={user.role === 'admin' ? 'destructive' : 'secondary'}>
+                      <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
                         {user.role}
                       </Badge>
                     </TableCell>
