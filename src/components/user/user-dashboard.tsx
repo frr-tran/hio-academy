@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { UserActivityChart, CourseProgressChart } from '@/components/user/charts';
 
 export function UserDashboard() {
   const { user } = useAuth();
@@ -34,6 +35,10 @@ export function UserDashboard() {
                 </div>
             </CardContent>
         </Card>
+        <div className="grid md:grid-cols-2 gap-6">
+            <UserActivityChart />
+            <CourseProgressChart />
+        </div>
     </div>
   );
 }
