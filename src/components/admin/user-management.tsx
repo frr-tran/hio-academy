@@ -14,10 +14,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Search, User } from 'lucide-react';
+import { Loader2, Search, User, PlusCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '../ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { CreateUserForm } from './create-user-form';
 
 export function UserManagement() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
@@ -25,27 +28,30 @@ export function UserManagement() {
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
+  const [isCreateUserOpen, setCreateUserOpen] = useState(false);
   const { toast } = useToast();
 
-  useEffect(() => {
-    async function fetchUsers() {
-      try {
-        const users = await getAllUsers();
-        setAllUsers(users);
-        setFilteredUsers(users);
-      } catch (error) {
-        console.error('Failed to fetch users:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to load user data.',
-        });
-      } finally {
-        setLoading(false);
-      }
+  const fetchUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const users = await getAllUsers();
+      setAllUsers(users);
+      setFilteredUsers(users);
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to load user data.',
+      });
+    } finally {
+      setLoading(false);
     }
-    fetchUsers();
   }, [toast]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
   
   const handleSearch = useCallback(async (query: string) => {
     if (!query) {
@@ -112,11 +118,32 @@ export function UserManagement() {
       .toUpperCase();
   };
 
+  const onUserCreated = () => {
+    fetchUsers();
+    setCreateUserOpen(false);
+  }
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>User Management</CardTitle>
-        <CardDescription>Search, view, and manage users. Try queries like &quot;show me all admins&quot;.</CardDescription>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>User Management</CardTitle>
+          <CardDescription>Search, view, and manage users. Try queries like &quot;show me all admins&quot;.</CardDescription>
+        </div>
+        <Dialog open={isCreateUserOpen} onOpenChange={setCreateUserOpen}>
+            <DialogTrigger asChild>
+                <Button>
+                    <PlusCircle />
+                    Create User
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Create New User</DialogTitle>
+                </DialogHeader>
+                <CreateUserForm onUserCreated={onUserCreated} />
+            </DialogContent>
+        </Dialog>
       </CardHeader>
       <CardContent>
         <div className="relative mb-6">
