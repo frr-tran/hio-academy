@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { signOut } from '@/lib/firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { LogOut, User as UserIcon, LayoutGrid } from 'lucide-react';
+import { LogOut, User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
 
 export function UserButton() {
@@ -70,7 +70,7 @@ export function UserButton() {
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
             <Link href="/profile">
-                <LayoutGrid className="mr-2 h-4 w-4" />
+                <UserIcon className="mr-2 h-4 w-4" />
                 <span>Profile</span>
             </Link>
         </DropdownMenuItem>
