@@ -2,7 +2,6 @@
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -18,16 +17,8 @@ import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { createUser } from '@/ai/flows/create-user-flow';
+import { CreateUserInput, CreateUserInputSchema } from '@/ai/flows/create-user';
 import { Loader2 } from 'lucide-react';
-
-const formSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email.' }),
-  password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['user', 'admin'], {
-    required_error: 'You need to select a role.',
-  }),
-});
 
 interface CreateUserFormProps {
     onUserCreated: () => void;
@@ -37,8 +28,8 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+  const form = useForm<CreateUserInput>({
+    resolver: zodResolver(CreateUserInputSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -47,7 +38,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
     },
   });
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: CreateUserInput) {
     setIsLoading(true);
     try {
       await createUser(values);
