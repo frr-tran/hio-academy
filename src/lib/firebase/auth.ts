@@ -26,7 +26,7 @@ export async function signUpWithEmail(name: string, email: string, password: str
 
   await updateProfile(user, { displayName: name });
 
-  const userProfile: Omit<UserProfile, 'uid'> = {
+  const userProfile: Omit<UserProfile, 'uid'|'createdAt'> & { createdAt: Timestamp } = {
     name,
     email: user.email!,
     role,
