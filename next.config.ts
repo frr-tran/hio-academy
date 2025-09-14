@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: [
     'https://9000-firebase-studio-1757759157204.cluster-wurh6gchdjcjmwrw2tqtufvhss.cloudworkstations.dev',
+    'https://6000-firebase-studio-1757759157204.cluster-wurh6gchdjcjmwrw2tqtufvhss.cloudworkstations.dev',
   ],
 };
 
