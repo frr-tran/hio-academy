@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LayoutDashboard, Users, Loader2 } from 'lucide-react';
+import { LayoutDashboard, Users, Loader2, BookCopy } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 
@@ -48,6 +48,7 @@ export default function DashboardLayout({
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['user', 'admin'] },
     { href: '/admin/dashboard', label: 'User Management', icon: Users, roles: ['admin'] },
+    { href: '/admin/courses', label: 'Course Management', icon: BookCopy, roles: ['admin'] },
   ];
 
   return (
