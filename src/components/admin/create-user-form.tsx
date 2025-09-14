@@ -17,7 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
-import { signUpWithEmail } from '@/lib/firebase/auth';
+import { createUser } from '@/ai/flows/create-user-flow';
 import { Loader2 } from 'lucide-react';
 
 const formSchema = z.object({
@@ -50,7 +50,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      await signUpWithEmail(values.name, values.email, values.password, values.role);
+      await createUser(values);
       toast({
         title: 'User Created!',
         description: 'The new user account has been successfully created.',
@@ -59,7 +59,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
     } catch (error: any) {
       console.error('Create user error:', error);
       let errorMessage = 'An unexpected error occurred. Please try again.';
-      if (error.code === 'auth/email-already-in-use') {
+      if (error.message.includes('auth/email-already-in-use') || error.message.includes('EMAIL_EXISTS')) {
         errorMessage = 'This email is already registered.';
       }
       toast({
