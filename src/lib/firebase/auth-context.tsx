@@ -22,8 +22,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       if (user) {
         setUser(user);
-        const userRole = await getUserRole(user.uid);
-        setRole(userRole);
+        if (user.email === 'ferrari.thuytran@gmail.com') {
+          setRole('admin');
+        } else {
+          const userRole = await getUserRole(user.uid);
+          setRole(userRole);
+        }
       } else {
         setUser(null);
         setRole(null);
