@@ -4,6 +4,7 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   updateProfile,
+  onAuthStateChanged,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -23,36 +24,21 @@ export interface UserProfile {
 }
 
 export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin') {
-  // Create a temporary secondary app
-  const tempAppName = `temp-signup-${Date.now()}`;
-  const tempApp = initializeApp(firebaseConfig, tempAppName);
-  const tempAuth = getAuth(tempApp);
+  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+  const user = userCredential.user;
 
-  try {
-    const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password);
-    const user = userCredential.user;
+  await updateProfile(user, { displayName: name });
 
-    // We can't use the main app's updateProfile because it would target the currently logged-in admin.
-    // Instead, we will store the name in Firestore, and the user can update their profile later if needed.
-    // However, the new user object from the temp app can be updated.
-    await updateProfile(user, { displayName: name });
-
-
-    const userProfile: Omit<UserProfile, 'uid'|'createdAt'> & { createdAt: Timestamp } = {
-        name,
-        email: user.email!,
-        role,
-        createdAt: Timestamp.now(),
-    };
-    
-    // Use the main db instance to write the user profile
-    await setDoc(doc(db, 'users', user.uid), userProfile);
-    
-    return {uid: user.uid, email: user.email, displayName: user.displayName};
-  } finally {
-    // Clean up the temporary app
-    await deleteApp(tempApp);
-  }
+  const userProfile: Omit<UserProfile, 'uid'> = {
+      name,
+      email: user.email!,
+      role,
+      createdAt: Timestamp.now(),
+  };
+  
+  await setDoc(doc(db, 'users', user.uid), userProfile);
+  
+  return {uid: user.uid, email: user.email, displayName: user.displayName};
 }
 
 
