@@ -157,16 +157,18 @@ export default function CourseManagementPage() {
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {course.videoUrl ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
+                        <div
+                          className="w-24 h-16 rounded-md overflow-hidden cursor-pointer"
                           onClick={() => handleViewVideo(course)}
-                          className="w-16 h-10 rounded-md flex items-center justify-center bg-black"
                         >
-                          <Video className="h-6 w-6 text-white" />
-                        </Button>
+                          <video
+                            src={`${course.videoUrl}#t=0.1`}
+                            preload="metadata"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
                       ) : (
-                        <div className="w-16 h-10 rounded-md bg-muted flex items-center justify-center">
+                        <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
                           <Video className="h-6 w-6 text-muted-foreground" />
                         </div>
                       )}
