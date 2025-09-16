@@ -64,8 +64,9 @@ import {
     console.log(`Uploading video: ${file.name}`);
     // Simulate upload delay
     await new Promise(resolve => setTimeout(resolve, 2000));
-    const videoUrl = `https://storage.example.com/videos/${Date.now()}_${file.name}`;
-    console.log(`Video uploaded to: ${videoUrl}`);
+    // Use a real, playable sample video URL
+    const videoUrl = `http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4`;
+    console.log(`Video available at: ${videoUrl}`);
     return videoUrl;
   }
   
