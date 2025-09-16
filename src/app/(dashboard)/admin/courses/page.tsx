@@ -11,12 +11,12 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
+import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { CourseForm } from '@/components/admin/course-form';
 import {
     DropdownMenu,
@@ -39,7 +39,8 @@ import {
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isDialogOpen, setDialogOpen] = useState(false);
+  const [isFormDialogOpen, setFormDialogOpen] = useState(false);
+  const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
   const { toast } = useToast();
 
@@ -66,17 +67,22 @@ export default function CourseManagementPage() {
 
   const handleFormSubmit = () => {
     fetchCourses();
-    setDialogOpen(false);
+    setFormDialogOpen(false);
   };
   
   const handleEdit = (course: Course) => {
     setSelectedCourse(course);
-    setDialogOpen(true);
+    setFormDialogOpen(true);
   };
 
   const handleCreateNew = () => {
     setSelectedCourse(undefined);
-    setDialogOpen(true);
+    setFormDialogOpen(true);
+  }
+
+  const handleViewVideo = (course: Course) => {
+    setSelectedCourse(course);
+    setVideoDialogOpen(true);
   }
 
   const handleDelete = async (id: string) => {
@@ -98,13 +104,14 @@ export default function CourseManagementPage() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle>Course Management</CardTitle>
           <CardDescription>Create, edit, and manage all courses for HioAcademy.</CardDescription>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
+        <Dialog open={isFormDialogOpen} onOpenChange={setFormDialogOpen}>
             <DialogTrigger asChild>
                 <Button onClick={handleCreateNew}>
                     <PlusCircle />
@@ -113,7 +120,7 @@ export default function CourseManagementPage() {
             </DialogTrigger>
             <DialogContent className="sm:max-w-[625px]">
                 <DialogHeader>
-                    <DialogTitle>{selectedCourse ? 'Edit Course' : 'Create New Course'}</DialogTitle>
+                    <DialogTitle>{selectedCourse && !isFormDialogOpen ? selectedCourse.title : (selectedCourse ? 'Edit Course' : 'Create New Course')}</DialogTitle>
                 </DialogHeader>
                 <CourseForm course={selectedCourse} onFormSubmit={handleFormSubmit} />
             </DialogContent>
@@ -166,6 +173,12 @@ export default function CourseManagementPage() {
                                 <DropdownMenuItem onSelect={() => handleEdit(course)}>
                                     <Edit className="mr-2 h-4 w-4" /> Edit
                                 </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onSelect={() => handleViewVideo(course)}
+                                    disabled={!course.videoUrl}
+                                >
+                                    <Video className="mr-2 h-4 w-4" /> View Video
+                                </DropdownMenuItem>
                                 <AlertDialogTrigger asChild>
                                     <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                                         <Trash2 className="mr-2 h-4 w-4" /> Delete
@@ -206,5 +219,21 @@ export default function CourseManagementPage() {
         </div>
       </CardContent>
     </Card>
+    <Dialog open={isVideoDialogOpen} onOpenChange={setVideoDialogOpen}>
+        <DialogContent className="sm:max-w-3xl">
+            <DialogHeader>
+                <DialogTitle>{selectedCourse?.title}</DialogTitle>
+                <DialogDescription>Course Video</DialogDescription>
+            </DialogHeader>
+            {selectedCourse?.videoUrl && (
+                <div className="aspect-video w-full">
+                    <video controls src={selectedCourse.videoUrl} className="w-full h-full rounded-lg bg-black">
+                        Your browser does not support the video tag.
+                    </video>
+                </div>
+            )}
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
