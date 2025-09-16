@@ -10,7 +10,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -132,6 +131,7 @@ export default function CourseManagementPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
+                <TableHead className="hidden md:table-cell">Video</TableHead>
                 <TableHead className="hidden md:table-cell">Date Created</TableHead>
                 <TableHead className="hidden sm:table-cell">Last Updated</TableHead>
                 <TableHead><span className="sr-only">Actions</span></TableHead>
@@ -142,6 +142,7 @@ export default function CourseManagementPage() {
                 Array.from({ length: 3 }).map((_, i) => (
                     <TableRow key={i}>
                         <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                        <TableCell className="hidden md:table-cell"><Skeleton className="h-10 w-16" /></TableCell>
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                         <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                         <TableCell><Skeleton className="h-6 w-6 rounded-full" /></TableCell>
@@ -153,6 +154,22 @@ export default function CourseManagementPage() {
                     <TableCell>
                       <div className="font-medium">{course.title}</div>
                       <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {course.videoUrl ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleViewVideo(course)}
+                          className="w-16 h-10 rounded-md flex items-center justify-center bg-black"
+                        >
+                          <Video className="h-6 w-6 text-white" />
+                        </Button>
+                      ) : (
+                        <div className="w-16 h-10 rounded-md bg-muted flex items-center justify-center">
+                          <Video className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {formatDistanceToNow(course.createdAt.toDate(), { addSuffix: true })}
@@ -172,12 +189,6 @@ export default function CourseManagementPage() {
                                 <DropdownMenuContent align="end">
                                 <DropdownMenuItem onSelect={() => handleEdit(course)}>
                                     <Edit className="mr-2 h-4 w-4" /> Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onSelect={() => handleViewVideo(course)}
-                                    disabled={!course.videoUrl}
-                                >
-                                    <Video className="mr-2 h-4 w-4" /> View Video
                                 </DropdownMenuItem>
                                 <AlertDialogTrigger asChild>
                                     <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
@@ -209,7 +220,7 @@ export default function CourseManagementPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center">
+                  <TableCell colSpan={5} className="h-24 text-center">
                     No courses found. Get started by creating one.
                   </TableCell>
                 </TableRow>
