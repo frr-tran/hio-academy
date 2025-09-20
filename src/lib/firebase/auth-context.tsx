@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       if (user) {
         setUser(user);
-        if (user.email === 'ferrari.thuytran@gmail.com') {
+        if (user.email === 'ferrari@gmail.com') {
           setRole('admin');
         } else {
           const userRole = await getUserRole(user.uid);
