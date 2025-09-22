@@ -5,43 +5,39 @@ service cloud.firestore {
 
     // Helper function to check if a user is an admin
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Allow any authenticated user to create a user document, which is necessary for signup.
+      // Allow any authenticated user to create their own user document
       allow create: if request.auth != null;
-      
-      // Allow users to read their own data.
-      // Allow admins to read any user's data.
-      allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
-      
-      // Allow admins to update user data (e.g., change roles)
-      allow update: if isAdmin();
-      
-      // Only admins can delete users
-      allow delete: if isAdmin();
+
+      // Allow users to read/update their own data
+      allow read, update: if request.auth != null && request.auth.uid == userId;
+
+      // Allow admins to read, update, or delete any user
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Admins can list all users
+    match /users/{document=**} {
+      allow list: if isAdmin();
     }
 
     // Rules for the 'courses' collection
     match /courses/{courseId} {
       // Any authenticated user can read course data
       allow read: if request.auth != null;
-      
+
       // Only admins can create, update, or delete courses
       allow create, update, delete: if isAdmin();
     }
-    
-    // Corrected rule to allow admins to list all users.
-    // This is required for the user management page.
-    match /users/{document=**} {
-      allow list: if isAdmin();
-    }
-    
-    // Allow any authenticated user to list courses.
+
+    // Admins can list all courses
     match /courses/{document=**} {
-      allow list: if request.auth != null;
+      allow list: if isAdmin();
     }
   }
 }
