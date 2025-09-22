@@ -41,10 +41,14 @@ import {
     const coursesCol = collection(db, 'courses');
     const q = query(coursesCol, orderBy('createdAt', 'desc'));
     const courseSnapshot = await getDocs(q);
-    const courseList = courseSnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-    } as Course));
+    const courseList = courseSnapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        level: data.level || 'beginner', // Default to beginner if level is not set
+      } as Course;
+    });
     return courseList;
   }
   
