@@ -17,6 +17,13 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, Course } from '@/lib/firebase/courses';
 import { Loader2, Upload } from 'lucide-react';
@@ -25,6 +32,9 @@ import { Progress } from '../ui/progress';
 const courseFormSchema = z.object({
   title: z.string().min(3, { message: 'Title must be at least 3 characters.' }),
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
+  level: z.enum(['beginner', 'intermediate', 'advanced'], {
+    required_error: "You need to select a course level.",
+  }),
 });
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
@@ -46,6 +56,7 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
     defaultValues: {
       title: course?.title || '',
       description: course?.description || '',
+      level: course?.level || 'beginner',
     },
   });
 
@@ -53,6 +64,7 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
     form.reset({
       title: course?.title || '',
       description: course?.description || '',
+      level: course?.level || 'beginner',
     });
     setVideoFile(null);
     setUploadProgress(0);
@@ -139,6 +151,28 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
                   {...field}
                 />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+         <FormField
+          control={form.control}
+          name="level"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Level</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a course level" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="beginner">Beginner</SelectItem>
+                  <SelectItem value="intermediate">Intermediate</SelectItem>
+                  <SelectItem value="advanced">Advanced</SelectItem>
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}

@@ -15,6 +15,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { CourseForm } from '@/components/admin/course-form';
 import {
@@ -101,6 +102,15 @@ export default function CourseManagementPage() {
         });
     }
   }
+  
+  const getLevelVariant = (level: Course['level']) => {
+    switch(level) {
+        case 'beginner': return 'secondary';
+        case 'intermediate': return 'default';
+        case 'advanced': return 'destructive';
+        default: return 'outline';
+    }
+  }
 
   return (
     <>
@@ -152,7 +162,10 @@ export default function CourseManagementPage() {
                 courses.map((course) => (
                   <TableRow key={course.id}>
                     <TableCell>
-                      <div className="font-medium">{course.title}</div>
+                      <div className="font-medium flex items-center gap-2">
+                        {course.title}
+                        {course.level && <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>}
+                      </div>
                       <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">

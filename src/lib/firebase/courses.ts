@@ -10,14 +10,17 @@ import {
     query,
     orderBy,
   } from 'firebase/firestore';
+  import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
   import { app } from './config';
   
   const db = getFirestore(app);
+  const storage = getStorage(app);
   
   export interface Course {
     id: string;
     title: string;
     description: string;
+    level: 'beginner' | 'intermediate' | 'advanced';
     videoUrl?: string;
     thumbnailUrl?: string;
     createdAt: Timestamp;
@@ -58,15 +61,11 @@ import {
     await deleteDoc(courseDoc);
   }
   
-  // NOTE: This is a placeholder for a real video upload function.
-  // In a real app, this would upload to Firebase Storage or a similar service.
   export async function uploadVideo(file: File): Promise<string> {
     console.log(`Uploading video: ${file.name}`);
-    // Simulate upload delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    // Use a real, playable sample video URL
-    const videoUrl = `http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4`;
-    console.log(`Video available at: ${videoUrl}`);
-    return videoUrl;
+    const storageRef = ref(storage, `course-videos/${Date.now()}-${file.name}`);
+    const snapshot = await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(snapshot.ref);
+    console.log(`Video available at: ${downloadURL}`);
+    return downloadURL;
   }
-  
