@@ -23,6 +23,8 @@ export interface UserProfile {
 }
 
 export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin') {
+  // Create a temporary, secondary Firebase app instance for user creation.
+  // This prevents the currently logged-in user from being signed out.
   const tempAppName = `temp-signup-${Date.now()}`;
   const tempApp = initializeApp(firebaseConfig, tempAppName);
   const tempAuth = getAuth(tempApp);
@@ -31,6 +33,8 @@ export async function signUpWithEmail(name: string, email: string, password:stri
     const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password);
     const user = userCredential.user;
 
+    // We still use the main app's Firestore instance (db) to write the user profile.
+    // The temporary app is only for creating the authentication record.
     await updateProfile(user, { displayName: name });
 
     const userProfile: Omit<UserProfile, 'uid'> = {
@@ -42,8 +46,10 @@ export async function signUpWithEmail(name: string, email: string, password:stri
     
     await setDoc(doc(db, 'users', user.uid), userProfile);
     
+    // Return a plain object, not the Firebase user object from the temporary app
     return {uid: user.uid, email: user.email, displayName: user.displayName};
   } finally {
+    // Clean up the temporary app instance to prevent memory leaks
     await deleteApp(tempApp);
   }
 }

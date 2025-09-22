@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -6,13 +5,15 @@ service cloud.firestore {
 
     // Helper function to check if a user is an admin
     function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Check if the user document exists and has the role 'admin'
+      return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Allow any user to create their own user document (e.g., on signup)
-      allow create: if request.auth != null && request.auth.uid == userId;
+      // Allow any authenticated user to create a user document (solves signup issue)
+      allow create: if request.auth != null;
       
       // Allow users to read their own data.
       // Allow admins to read any user's data.
