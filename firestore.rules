@@ -3,46 +3,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is an admin by reading their 'role' from the 'users' collection.
+    // Helper function to check if the requesting user is an admin.
+    // It checks if the user's document exists and if their role is 'admin'.
     function isAdmin() {
-      // Check if the user is authenticated and their user document exists before trying to access its data.
-      return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Allow any authenticated user to create their own user document upon signup.
+      // Any authenticated user can create their own user document on signup.
       allow create: if request.auth != null;
-      
-      // Allow users to read their own data.
-      // Allow admins to read any user's data.
+
+      // Users can read their own data. Admins can read any user's data.
       allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
       
-      // Allow admins to update user data (e.g., change roles).
-      // A user can also update their own document, but the role field is immutable for non-admins.
-      allow update: if isAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role);
+      // Admins can update any user's data (e.g., changing roles).
+      allow update: if isAdmin();
       
       // Only admins can delete users.
       allow delete: if isAdmin();
     }
     
-    // Allow admins to list all users. This is necessary for the user management dashboard.
+    // Admins can list all users. This is necessary for the user management page.
     match /users/{document=**} {
       allow list: if isAdmin();
     }
 
     // Rules for the 'courses' collection
     match /courses/{courseId} {
-      // Any authenticated user can read course data.
+      // Any authenticated user can read individual course data.
       allow read: if request.auth != null;
       
       // Only admins can create, update, or delete courses.
       allow create, update, delete: if isAdmin();
     }
     
-    // Allow admins to list all courses.
-     match /courses/{document=**} {
+    // Admins can list all courses. This is needed for course management.
+    match /courses/{document=**} {
       allow list: if isAdmin();
     }
   }
