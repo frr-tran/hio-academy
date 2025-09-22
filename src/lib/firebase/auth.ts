@@ -6,10 +6,9 @@ import {
   updateProfile,
   onAuthStateChanged,
 } from 'firebase/auth';
-import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { app, firebaseConfig } from './config';
-import { initializeApp, deleteApp } from 'firebase/app';
+import { app } from './config';
 
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -23,18 +22,9 @@ export interface UserProfile {
 }
 
 export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin') {
-  // Create a temporary, secondary Firebase app instance for user creation.
-  // This prevents the currently logged-in user from being signed out.
-  const tempAppName = `temp-signup-${Date.now()}`;
-  const tempApp = initializeApp(firebaseConfig, tempAppName);
-  const tempAuth = getAuth(tempApp);
-
-  try {
-    const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password);
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
 
-    // We still use the main app's Firestore instance (db) to write the user profile.
-    // The temporary app is only for creating the authentication record.
     await updateProfile(user, { displayName: name });
 
     const userProfile: Omit<UserProfile, 'uid'> = {
@@ -46,12 +36,7 @@ export async function signUpWithEmail(name: string, email: string, password:stri
     
     await setDoc(doc(db, 'users', user.uid), userProfile);
     
-    // Return a plain object, not the Firebase user object from the temporary app
     return {uid: user.uid, email: user.email, displayName: user.displayName};
-  } finally {
-    // Clean up the temporary app instance to prevent memory leaks
-    await deleteApp(tempApp);
-  }
 }
 
 
@@ -84,6 +69,11 @@ export async function getAllUsers(): Promise<UserProfile[]> {
     ...doc.data(),
   } as UserProfile));
   return userList;
+}
+
+export async function updateUserRole(uid: string, role: 'user' | 'admin') {
+  const userDocRef = doc(db, 'users', uid);
+  await updateDoc(userDocRef, { role });
 }
 
 export { auth, type FirebaseUser };

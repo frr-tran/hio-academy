@@ -4,15 +4,25 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { signOut } from '@/lib/firebase/auth';
+import { signOut, updateUserRole } from '@/lib/firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Loader2, Mail, User, Shield, LogOut } from 'lucide-react';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+  } from "@/components/ui/select"
+import { useState } from 'react';
+
 
 export default function ProfilePage() {
     const { user, role, loading } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
+    const [selectedRole, setSelectedRole] = useState(role);
 
     const getInitials = (name?: string | null) => {
         if (!name) return <User className="h-10 w-10" />;
@@ -40,6 +50,26 @@ export default function ProfilePage() {
           });
         }
       };
+
+    const handleRoleChange = async (newRole: 'user' | 'admin') => {
+        if (!user) return;
+        try {
+            await updateUserRole(user.uid, newRole);
+            setSelectedRole(newRole);
+            toast({
+                title: "Role Updated",
+                description: `${user.displayName}'s role has been updated to ${newRole}.`,
+            });
+            // Note: A page refresh might be needed for all context to update everywhere.
+        } catch(error) {
+            console.error("Failed to update role:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Failed to update the user's role.",
+            });
+        }
+    }
 
     if (loading || !user) {
         return (
@@ -82,7 +112,19 @@ export default function ProfilePage() {
                                 <Shield className="mr-3 h-5 w-5" />
                                 <span className="text-sm font-medium">Role</span>
                             </div>
-                            <span className="text-sm capitalize">{role}</span>
+                            {role === 'admin' ? (
+                                <Select value={selectedRole ?? ''} onValueChange={handleRoleChange}>
+                                    <SelectTrigger className="w-[180px]">
+                                        <SelectValue placeholder="Select a role" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="user">User</SelectItem>
+                                        <SelectItem value="admin">Admin</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            ) : (
+                                <span className="text-sm capitalize">{role}</span>
+                            )}
                         </div>
                     </div>
                     <Separator className="my-6" />
