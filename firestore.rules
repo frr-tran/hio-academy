@@ -3,7 +3,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is an admin
+    // Helper function to check if the requesting user is an admin.
+    // It checks if the user document exists and if their role is 'admin'.
     function isAdmin() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
@@ -11,33 +12,39 @@ service cloud.firestore {
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Allow any authenticated user to create their own user document
+      // Any authenticated user can create their own user document during signup.
       allow create: if request.auth != null;
-
-      // Allow users to read/update their own data
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-
-      // Allow admins to read, update, or delete any user
-      allow read, update, delete: if isAdmin();
+      
+      // Admins can read any user's data.
+      // Authenticated users can only read their own data.
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      
+      // Only admins can update user data (e.g., change roles).
+      allow update: if isAdmin();
+      
+      // Only admins can delete users.
+      allow delete: if isAdmin();
     }
 
-    // Admins can list all users
+    // This rule allows an admin to perform a query to get a list of all documents
+    // in the 'users' collection, which is required for the user management page.
     match /users/{document=**} {
       allow list: if isAdmin();
     }
 
     // Rules for the 'courses' collection
     match /courses/{courseId} {
-      // Any authenticated user can read course data
+      // Any authenticated user can read individual course data.
       allow read: if request.auth != null;
-
-      // Only admins can create, update, or delete courses
+      
+      // Only admins can create, update, or delete courses.
       allow create, update, delete: if isAdmin();
     }
-
-    // Admins can list all courses
+    
+    // This rule allows an admin to get a list of all documents
+    // in the 'courses' collection for the course management page.
     match /courses/{document=**} {
-      allow list: if isAdmin();
+        allow list: if isAdmin();
     }
   }
 }
