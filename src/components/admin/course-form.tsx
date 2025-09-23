@@ -110,15 +110,9 @@ export function CourseForm({ course }: CourseFormProps) {
 
     try {
       if (videoFile) {
-        let progress = 10;
-        setUploadProgress(progress);
-        const interval = setInterval(() => {
-            progress = Math.min(progress + 10, 90);
-            setUploadProgress(progress);
-        }, 500);
-        videoUrl = await uploadVideo(videoFile);
-        clearInterval(interval);
-        setUploadProgress(100);
+        videoUrl = await uploadVideo(videoFile, (progress) => {
+          setUploadProgress(progress);
+        });
       }
 
       const courseData = { ...values, videoUrl };
@@ -221,6 +215,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                 variant="outline" 
                                 className="w-full" 
                                 onClick={() => videoInputRef.current?.click()}
+                                disabled={isLoading}
                             >
                                 <Upload className="mr-2 h-4 w-4" />
                                 {videoFile ? 'Change Video' : 'Upload Video'}
@@ -232,6 +227,7 @@ export function CourseForm({ course }: CourseFormProps) {
                             className="hidden"
                             accept="video/*"
                             onChange={handleVideoSelect}
+                            disabled={isLoading}
                         />
                         {videoFile && <FormDescription>Selected file: {videoFile.name}</FormDescription>}
                         {course?.videoUrl && !videoFile && <FormDescription>Current video uploaded. Upload a new one to replace it.</FormDescription>}
@@ -254,7 +250,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                     size="icon"
                                     className="absolute -top-3 -right-3 h-7 w-7"
                                     onClick={() => remove(index)}
-                                    disabled={fields.length <= 1}
+                                    disabled={fields.length <= 1 || isLoading}
                                 >
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -265,7 +261,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         <FormItem>
                                         <FormLabel>Module {index + 1} Title</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="e.g., Getting Started" {...field} />
+                                            <Input placeholder="e.g., Getting Started" {...field} disabled={isLoading} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -278,7 +274,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         <FormItem>
                                         <FormLabel>Module {index + 1} Description</FormLabel>
                                         <FormControl>
-                                            <Textarea placeholder="Describe this module." {...field} />
+                                            <Textarea placeholder="Describe this module." {...field} disabled={isLoading} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -293,6 +289,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         variant="outline"
                         size="sm"
                         onClick={() => append({ title: '', description: '' })}
+                        disabled={isLoading}
                         >
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Add Module
@@ -307,7 +304,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Status</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select status" />
@@ -337,6 +334,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                     <Switch
                                         checked={field.value}
                                         onCheckedChange={field.onChange}
+                                        disabled={isLoading}
                                     />
                                 </FormControl>
                             </FormItem>

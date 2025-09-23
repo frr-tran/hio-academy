@@ -11,7 +11,7 @@ import {
     query,
     orderBy,
   } from 'firebase/firestore';
-  import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+  import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app } from './config';
   
   const db = getFirestore(app);
@@ -96,11 +96,29 @@ import {
     await deleteDoc(courseDoc);
   }
   
-  export async function uploadVideo(file: File): Promise<string> {
-    console.log(`Uploading video: ${file.name}`);
-    const storageRef = ref(storage, `course-videos/${Date.now()}-${file.name}`);
-    const snapshot = await uploadBytes(storageRef, file);
-    const downloadURL = await getDownloadURL(snapshot.ref);
-    console.log(`Video available at: ${downloadURL}`);
-    return downloadURL;
+  export function uploadVideo(file: File, onProgress: (progress: number) => void): Promise<string> {
+    return new Promise((resolve, reject) => {
+      console.log(`Uploading video: ${file.name}`);
+      const storageRef = ref(storage, `course-videos/${Date.now()}-${file.name}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
+  
+      uploadTask.on('state_changed',
+        (snapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          console.log('Upload is ' + progress + '% done');
+          onProgress(progress);
+        },
+        (error) => {
+          console.error("Upload failed:", error);
+          reject(error);
+        },
+        () => {
+          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+            console.log(`Video available at: ${downloadURL}`);
+            resolve(downloadURL);
+          });
+        }
+      );
+    });
   }
+
