@@ -18,12 +18,15 @@ import {
   
   export interface Module {
     title: string;
-    description: string;
+    type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
+    content: string; // For 'text' and 'videoUrl'
+    fileUrl?: string; // For 'videoUpload' and 'file'
+    fileName?: string; // To display the name of the uploaded file
   }
   
   export interface Course {
     id: string;
-    title: string;
+    title:string;
     description: string;
     level: 'beginner' | 'intermediate' | 'advanced';
     videoUrl?: string;
@@ -114,6 +117,31 @@ import {
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
             console.log(`Video available at: ${downloadURL}`);
+            resolve(downloadURL);
+          });
+        }
+      );
+    });
+  }
+
+  export function uploadModuleFile(file: File, onProgress: (progress: number) => void): Promise<string> {
+    return new Promise((resolve, reject) => {
+      console.log(`Uploading module file: ${file.name}`);
+      const storageRef = ref(storage, `module-files/${Date.now()}-${file.name}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
+  
+      uploadTask.on('state_changed',
+        (snapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          onProgress(progress);
+        },
+        (error) => {
+          console.error("Upload failed:", error);
+          reject(error);
+        },
+        () => {
+          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+            console.log(`File available at: ${downloadURL}`);
             resolve(downloadURL);
           });
         }

@@ -28,14 +28,18 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { createCourse, updateCourse, uploadVideo, Course } from '@/lib/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2 } from 'lucide-react';
+import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module } from '@/lib/firebase/courses';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Module title must be at least 3 characters.' }),
-    description: z.string().min(10, { message: 'Module description must be at least 10 characters.' }),
+    type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
+    content: z.string().optional(),
+    file: z.any().optional(),
+    fileUrl: z.string().optional(),
+    fileName: z.string().optional(),
 });
 
 const courseFormSchema = z.object({
@@ -61,7 +65,14 @@ export function CourseForm({ course }: CourseFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [moduleUploadProgress, setModuleUploadProgress] = useState<Record<number, number>>({});
   const videoInputRef = useRef<HTMLInputElement>(null);
+
+  const defaultModule: z.infer<typeof moduleSchema> = { 
+    title: '', 
+    type: 'text', 
+    content: ''
+  };
 
   const form = useForm<CourseFormValues>({
     resolver: zodResolver(courseFormSchema),
@@ -71,11 +82,11 @@ export function CourseForm({ course }: CourseFormProps) {
       level: course?.level || 'beginner',
       status: course?.status || 'draft',
       isPublic: course?.isPublic === undefined ? true : course.isPublic,
-      modules: course?.modules || [{ title: '', description: '' }],
+      modules: course?.modules.map(m => ({...m, file: undefined})) || [defaultModule],
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, update } = useFieldArray({
     control: form.control,
     name: "modules"
   });
@@ -88,11 +99,21 @@ export function CourseForm({ course }: CourseFormProps) {
             level: course.level || 'beginner',
             status: course.status || 'draft',
             isPublic: course.isPublic === undefined ? true : course.isPublic,
-            modules: course.modules && course.modules.length > 0 ? course.modules : [{ title: '', description: '' }],
+            modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined})) : [defaultModule],
+        });
+    } else {
+        form.reset({
+            title: '',
+            description: '',
+            level: 'beginner',
+            status: 'draft',
+            isPublic: true,
+            modules: [defaultModule],
         });
     }
     setVideoFile(null);
     setUploadProgress(0);
+    setModuleUploadProgress({});
   }, [course, form]);
   
   const handleVideoSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -102,20 +123,47 @@ export function CourseForm({ course }: CourseFormProps) {
     }
   };
 
+  const handleModuleFileSelect = (index: number, event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const currentModule = form.getValues(`modules.${index}`);
+      update(index, { ...currentModule, file: file, fileName: file.name });
+    }
+  };
+
+
   async function onSubmit(values: CourseFormValues) {
     setIsLoading(true);
     setUploadProgress(0);
-
-    let videoUrl = course?.videoUrl;
+    setModuleUploadProgress({});
 
     try {
+      let videoUrl = course?.videoUrl;
       if (videoFile) {
-        videoUrl = await uploadVideo(videoFile, (progress) => {
-          setUploadProgress(progress);
+        videoUrl = await uploadVideo(videoFile, setUploadProgress);
+      }
+      
+      const processedModules: Module[] = [];
+      for(let i=0; i < values.modules.length; i++) {
+        const module = values.modules[i];
+        let fileUrl = module.fileUrl;
+        
+        if ( (module.type === 'videoUpload' || module.type === 'file') && module.file) {
+          fileUrl = await uploadModuleFile(module.file, (progress) => {
+            setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
+          });
+        }
+        
+        processedModules.push({
+          title: module.title,
+          type: module.type,
+          content: module.content || '',
+          fileUrl: fileUrl,
+          fileName: module.fileName,
         });
       }
 
-      const courseData = { ...values, videoUrl };
+      const courseData = { ...values, videoUrl, modules: processedModules };
 
       if (course) {
         await updateCourse(course.id, courseData);
@@ -141,8 +189,83 @@ export function CourseForm({ course }: CourseFormProps) {
     } finally {
       setIsLoading(false);
       setUploadProgress(0);
+      setModuleUploadProgress({});
     }
   }
+  
+  const renderModuleContentInput = (index: number) => {
+    const moduleType = form.watch(`modules.${index}.type`);
+    const currentModule = form.getValues(`modules.${index}`);
+
+    switch (moduleType) {
+        case 'text':
+            return (
+                <FormField
+                    control={form.control}
+                    name={`modules.${index}.content`}
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Content</FormLabel>
+                            <FormControl>
+                                <Textarea placeholder="Module content..." {...field} disabled={isLoading} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            );
+        case 'videoUrl':
+            return (
+                 <FormField
+                    control={form.control}
+                    name={`modules.${index}.content`}
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Video URL</FormLabel>
+                            <FormControl>
+                                <Input placeholder="https://example.com/video.mp4" {...field} disabled={isLoading} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            );
+        case 'videoUpload':
+        case 'file':
+             return (
+                <FormItem>
+                    <FormLabel>{moduleType === 'videoUpload' ? 'Video File' : 'File'}</FormLabel>
+                    <FormControl>
+                         <Input 
+                            type="file" 
+                            className="hidden"
+                            accept={moduleType === 'videoUpload' ? 'video/*' : '*/*'}
+                            onChange={(e) => handleModuleFileSelect(index, e)}
+                            id={`module-file-input-${index}`}
+                            disabled={isLoading}
+                        />
+                    </FormControl>
+                   <Button 
+                        type="button" 
+                        variant="outline" 
+                        className="w-full" 
+                        onClick={() => document.getElementById(`module-file-input-${index}`)?.click()}
+                        disabled={isLoading}
+                    >
+                        <Upload className="mr-2 h-4 w-4" />
+                        {currentModule.fileName ? 'Change File' : 'Upload File'}
+                    </Button>
+                    {(currentModule.fileName) && <FormDescription>Selected file: {currentModule.fileName}</FormDescription>}
+                    {currentModule.fileUrl && !currentModule.file && <FormDescription>Current file uploaded. Upload a new one to replace it.</FormDescription>}
+                    {moduleUploadProgress[index] > 0 && <Progress value={moduleUploadProgress[index]} className="w-full mt-2" />}
+                    <FormMessage>{form.formState.errors.modules?.[index]?.file?.message as string}</FormMessage>
+                </FormItem>
+            );
+        default:
+            return null;
+    }
+  }
+
 
   return (
     <Form {...form}>
@@ -269,17 +392,29 @@ export function CourseForm({ course }: CourseFormProps) {
                                 />
                                 <FormField
                                     control={form.control}
-                                    name={`modules.${index}.description`}
+                                    name={`modules.${index}.type`}
                                     render={({ field }) => (
                                         <FormItem>
-                                        <FormLabel>Module {index + 1} Description</FormLabel>
-                                        <FormControl>
-                                            <Textarea placeholder="Describe this module." {...field} disabled={isLoading} />
-                                        </FormControl>
+                                        <FormLabel>Module Type</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a module type" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />Text</SelectItem>
+                                                <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />Video URL</SelectItem>
+                                                <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />Video Upload</SelectItem>
+                                                <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />File Upload</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                         <FormMessage />
                                         </FormItem>
                                     )}
                                 />
+
+                                {renderModuleContentInput(index)}
                             </div>
                         ))}
                         <FormMessage>{form.formState.errors.modules?.message}</FormMessage>
@@ -288,7 +423,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => append({ title: '', description: '' })}
+                        onClick={() => append(defaultModule)}
                         disabled={isLoading}
                         >
                         <PlusCircle className="mr-2 h-4 w-4" />
