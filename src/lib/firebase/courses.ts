@@ -176,6 +176,11 @@ import {
       enrolledAt: Timestamp.now(),
     });
   }
+
+  export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
+    const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
+    await deleteDoc(enrollmentRef);
+  }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);

@@ -2,19 +2,32 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module, checkEnrollment } from '@/lib/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from "@/components/ui/alert-dialog"
 
 export default function CourseViewerPage() {
   const params = useParams();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { toast } = useToast();
   const id = params.id as string;
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -49,6 +62,25 @@ export default function CourseViewerPage() {
         fetchCourseAndCheckEnrollment();
     }
   }, [id, user, authLoading, router]);
+
+  const handleWithdraw = async () => {
+    if (!user) return;
+    try {
+        await withdrawFromCourse(user.uid, id);
+        toast({
+            title: "Withdrawn",
+            description: "You have successfully withdrawn from the course.",
+        });
+        router.push('/courses');
+    } catch (error) {
+        console.error("Withdrawal failed:", error);
+        toast({
+            variant: "destructive",
+            title: "Withdrawal Failed",
+            description: "Could not withdraw from the course.",
+        });
+    }
+  };
 
   const getLevelVariant = (level: Course['level']) => {
     switch(level) {
@@ -156,10 +188,37 @@ export default function CourseViewerPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-        <Button variant="ghost" onClick={() => router.push('/courses')} className="mb-4">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to All Courses
-        </Button>
+        <div className="flex justify-between items-center mb-4">
+            <Button variant="ghost" onClick={() => router.push('/courses')}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to All Courses
+            </Button>
+
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive">
+                        <LogOut className="mr-2 h-4 w-4" /> Withdraw
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure you want to withdraw?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        You will lose access to this course content. You can enroll again later if you wish.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleWithdraw}
+                        className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                    >
+                        Withdraw
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
 
         <Card className="overflow-hidden">
             {course.videoUrl && (
