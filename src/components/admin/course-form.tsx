@@ -31,6 +31,7 @@ import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, Course } from '@/lib/firebase/courses';
 import { Loader2, Upload, PlusCircle, Trash2 } from 'lucide-react';
 import { Progress } from '../ui/progress';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Module title must be at least 3 characters.' }),
@@ -152,187 +153,199 @@ export function CourseForm({ course }: CourseFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="space-y-6">
-                <FormField
-                    control={form.control}
-                    name="title"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Course Title</FormLabel>
-                        <FormControl>
-                            <Input placeholder="e.g., Introduction to Next.js" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="description"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Course Description</FormLabel>
-                        <FormControl>
-                            <Textarea
-                            placeholder="Describe the course content, goals, and target audience."
-                            rows={5}
-                            {...field}
-                            />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="level"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Level</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+        <Tabs defaultValue="info" className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="info">Course Information</TabsTrigger>
+                <TabsTrigger value="modules">Modules</TabsTrigger>
+                <TabsTrigger value="settings">Settings</TabsTrigger>
+            </TabsList>
+            <TabsContent value="info" className="mt-6">
+                <div className="space-y-6">
+                    <FormField
+                        control={form.control}
+                        name="title"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Course Title</FormLabel>
                             <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select a course level" />
-                            </SelectTrigger>
+                                <Input placeholder="e.g., Introduction to Next.js" {...field} />
                             </FormControl>
-                            <SelectContent>
-                            <SelectItem value="beginner">Beginner</SelectItem>
-                            <SelectItem value="intermediate">Intermediate</SelectItem>
-                            <SelectItem value="advanced">Advanced</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                 <FormItem>
-                    <FormLabel>Course Video</FormLabel>
-                    <FormControl>
-                        <Button 
-                            type="button" 
-                            variant="outline" 
-                            className="w-full" 
-                            onClick={() => videoInputRef.current?.click()}
-                        >
-                            <Upload className="mr-2 h-4 w-4" />
-                            {videoFile ? 'Change Video' : 'Upload Video'}
-                        </Button>
-                    </FormControl>
-                    <Input 
-                        type="file" 
-                        ref={videoInputRef}
-                        className="hidden"
-                        accept="video/*"
-                        onChange={handleVideoSelect}
+                            <FormMessage />
+                            </FormItem>
+                        )}
                     />
-                    {videoFile && <FormDescription>Selected file: {videoFile.name}</FormDescription>}
-                    {course?.videoUrl && !videoFile && <FormDescription>Current video uploaded. Upload a new one to replace it.</FormDescription>}
-                    {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full mt-2" />}
-                </FormItem>
-                 <FormField
-                    control={form.control}
-                    name="status"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Status</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormField
+                        control={form.control}
+                        name="description"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Course Description</FormLabel>
                             <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select status" />
-                            </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                            <SelectItem value="draft">Draft</SelectItem>
-                            <SelectItem value="published">Published</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                <FormField
-                    control={form.control}
-                    name="isPublic"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                            <div className="space-y-0.5">
-                                <FormLabel>Make Public</FormLabel>
-                                <FormDescription>
-                                    Should this course be visible to all users?
-                                </FormDescription>
-                            </div>
-                            <FormControl>
-                                <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
+                                <Textarea
+                                placeholder="Describe the course content, goals, and target audience."
+                                rows={5}
+                                {...field}
                                 />
                             </FormControl>
-                        </FormItem>
-                    )}
-                />
-
-            </div>
-            <div className="space-y-6">
-                <div>
-                    <h3 className="text-lg font-medium">Course Modules</h3>
-                    <p className="text-sm text-muted-foreground">Define the modules for this course.</p>
-                </div>
-                <div className="space-y-4">
-                    {fields.map((field, index) => (
-                        <div key={field.id} className="rounded-lg border p-4 space-y-4 relative">
-                             <Button
-                                type="button"
-                                variant="destructive"
-                                size="icon"
-                                className="absolute -top-3 -right-3 h-7 w-7"
-                                onClick={() => remove(index)}
-                                disabled={fields.length <= 1}
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="level"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Level</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a course level" />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                <SelectItem value="beginner">Beginner</SelectItem>
+                                <SelectItem value="intermediate">Intermediate</SelectItem>
+                                <SelectItem value="advanced">Advanced</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormItem>
+                        <FormLabel>Course Video</FormLabel>
+                        <FormControl>
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                className="w-full" 
+                                onClick={() => videoInputRef.current?.click()}
                             >
-                                <Trash2 className="h-4 w-4" />
+                                <Upload className="mr-2 h-4 w-4" />
+                                {videoFile ? 'Change Video' : 'Upload Video'}
                             </Button>
-                            <FormField
-                                control={form.control}
-                                name={`modules.${index}.title`}
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>Module {index + 1} Title</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="e.g., Getting Started" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name={`modules.${index}.description`}
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>Module {index + 1} Description</FormLabel>
-                                    <FormControl>
-                                        <Textarea placeholder="Describe this module." {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
-                    ))}
-                    <FormMessage>{form.formState.errors.modules?.message}</FormMessage>
+                        </FormControl>
+                        <Input 
+                            type="file" 
+                            ref={videoInputRef}
+                            className="hidden"
+                            accept="video/*"
+                            onChange={handleVideoSelect}
+                        />
+                        {videoFile && <FormDescription>Selected file: {videoFile.name}</FormDescription>}
+                        {course?.videoUrl && !videoFile && <FormDescription>Current video uploaded. Upload a new one to replace it.</FormDescription>}
+                        {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full mt-2" />}
+                    </FormItem>
                 </div>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => append({ title: '', description: '' })}
-                    >
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Add Module
-                </Button>
-            </div>
-        </div>
-
+            </TabsContent>
+            <TabsContent value="modules" className="mt-6">
+                 <div className="space-y-6">
+                    <div>
+                        <h3 className="text-lg font-medium">Course Modules</h3>
+                        <p className="text-sm text-muted-foreground">Define the modules for this course.</p>
+                    </div>
+                    <div className="space-y-4">
+                        {fields.map((field, index) => (
+                            <div key={field.id} className="rounded-lg border p-4 space-y-4 relative">
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="icon"
+                                    className="absolute -top-3 -right-3 h-7 w-7"
+                                    onClick={() => remove(index)}
+                                    disabled={fields.length <= 1}
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                                <FormField
+                                    control={form.control}
+                                    name={`modules.${index}.title`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Module {index + 1} Title</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="e.g., Getting Started" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`modules.${index}.description`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Module {index + 1} Description</FormLabel>
+                                        <FormControl>
+                                            <Textarea placeholder="Describe this module." {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                        ))}
+                        <FormMessage>{form.formState.errors.modules?.message}</FormMessage>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => append({ title: '', description: '' })}
+                        >
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add Module
+                    </Button>
+                </div>
+            </TabsContent>
+            <TabsContent value="settings" className="mt-6">
+                <div className="space-y-6">
+                    <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Status</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select status" />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                <SelectItem value="draft">Draft</SelectItem>
+                                <SelectItem value="published">Published</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                    <FormField
+                        control={form.control}
+                        name="isPublic"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                                <div className="space-y-0.5">
+                                    <FormLabel>Make Public</FormLabel>
+                                    <FormDescription>
+                                        Should this course be visible to all users?
+                                    </FormDescription>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                </div>
+            </TabsContent>
+        </Tabs>
+        
         <Separator />
 
         <div className="flex items-center gap-4">
