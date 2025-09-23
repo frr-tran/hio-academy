@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video } from 'lucide-react';
+import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video, EyeOff, Eye } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -127,7 +127,7 @@ export default function CourseManagementPage() {
                     Create Course
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[625px]">
+            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{selectedCourse && !isFormDialogOpen ? selectedCourse.title : (selectedCourse ? 'Edit Course' : 'Create New Course')}</DialogTitle>
                 </DialogHeader>
@@ -142,7 +142,7 @@ export default function CourseManagementPage() {
               <TableRow>
                 <TableHead>Title</TableHead>
                 <TableHead className="hidden md:table-cell">Video</TableHead>
-                <TableHead className="hidden md:table-cell">Date Created</TableHead>
+                <TableHead className="hidden md:table-cell">Status</TableHead>
                 <TableHead className="hidden sm:table-cell">Last Updated</TableHead>
                 <TableHead><span className="sr-only">Actions</span></TableHead>
               </TableRow>
@@ -153,7 +153,7 @@ export default function CourseManagementPage() {
                     <TableRow key={i}>
                         <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-10 w-16" /></TableCell>
-                        <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
+                        <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-20" /></TableCell>
                         <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                         <TableCell><Skeleton className="h-6 w-6 rounded-full" /></TableCell>
                     </TableRow>
@@ -164,7 +164,7 @@ export default function CourseManagementPage() {
                     <TableCell>
                       <div className="font-medium flex items-center gap-2">
                         {course.title}
-                        {course.level && <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>}
+                        <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                       </div>
                       <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
                     </TableCell>
@@ -187,7 +187,13 @@ export default function CourseManagementPage() {
                       )}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {formatDistanceToNow(course.createdAt.toDate(), { addSuffix: true })}
+                        <div className="flex flex-col gap-1 items-start">
+                            <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
+                            <Badge variant={course.isPublic ? 'outline' : 'secondary'} className="capitalize flex items-center gap-1">
+                                {course.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                                {course.isPublic ? 'Public' : 'Private'}
+                            </Badge>
+                        </div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                         {formatDistanceToNow(course.updatedAt.toDate(), { addSuffix: true })}

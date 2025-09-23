@@ -16,6 +16,11 @@ import {
   const db = getFirestore(app);
   const storage = getStorage(app);
   
+  export interface Module {
+    title: string;
+    description: string;
+  }
+  
   export interface Course {
     id: string;
     title: string;
@@ -25,6 +30,9 @@ import {
     thumbnailUrl?: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
+    modules: Module[];
+    status: 'draft' | 'published';
+    isPublic: boolean;
   }
   
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) {
@@ -46,7 +54,10 @@ import {
       return {
         id: doc.id,
         ...data,
-        level: data.level || 'beginner', // Default to beginner if level is not set
+        level: data.level || 'beginner',
+        modules: data.modules || [],
+        status: data.status || 'draft',
+        isPublic: data.isPublic === undefined ? true : data.isPublic,
       } as Course;
     });
     return courseList;
