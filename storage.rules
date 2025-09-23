@@ -2,13 +2,20 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    // Course-level videos
     match /course-videos/{allPaths=**} {
+      // Allow anyone to read video files
       allow read;
-      allow write: if request.auth != null;
+      // Allow authenticated users to upload, update, or delete
+      allow create, update, delete: if request.auth != null;
     }
+
+    // Module-level files (videos, documents, etc.)
     match /module-files/{allPaths=**} {
+      // Allow anyone to read module files
       allow read;
-      allow write: if request.auth != null;
+      // Allow authenticated users to upload, update, or delete
+      allow create, update, delete: if request.auth != null;
     }
   }
 }
