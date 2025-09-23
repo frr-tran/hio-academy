@@ -1,27 +1,47 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-
+  
+    // Helper functions
     function isAdmin() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // USERS collection
     match /users/{userId} {
-      allow read: if request.auth.uid == userId || isAdmin();
-      allow create: if request.auth != null;
-      allow update (role): if isAdmin();
+      // Anyone can create their own user document (signup)
+      allow create: if request.auth.uid == userId;
 
-      match /enrollments/{enrollmentId} {
-        allow create, read, delete: if request.auth.uid == userId;
-        allow list: if request.auth.uid == userId;
+      // Users can read their own document
+      // Admins can read any user document
+      allow read: if request.auth.uid == userId || isAdmin();
+      
+      // Allow admins to list all users
+      allow list: if isAdmin();
+      
+      // Admins can update any user's role
+      allow update: if isAdmin();
+      
+      // Nobody can delete user documents for now
+      allow delete: if false;
+
+      // ENROLLMENTS subcollection
+      match /enrollments/{courseId} {
+        // Users can create/delete their own enrollment records
+        allow write: if request.auth.uid == userId;
+        // Users can read their own enrollment records
+        allow read: if request.auth.uid == userId;
       }
     }
 
+    // COURSES collection
     match /courses/{courseId} {
+      // Any authenticated user can read (list and get) courses
       allow read: if request.auth != null;
-      allow list: if request.auth != null;
-      allow create, update, delete: if isAdmin();
+      
+      // Only admins can create, update, or delete courses
+      allow write: if isAdmin();
     }
   }
 }
