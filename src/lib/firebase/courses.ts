@@ -11,11 +11,10 @@ import {
     query,
     orderBy,
   } from 'firebase/firestore';
-  import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-  import { app } from './config';
+  import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+  import { app, storage } from './config';
   
   const db = getFirestore(app);
-  const storage = getStorage(app);
   
   export interface Module {
     title: string;
@@ -121,4 +120,3 @@ import {
       );
     });
   }
-
