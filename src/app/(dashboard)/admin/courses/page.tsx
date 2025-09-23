@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
-import { CourseForm } from '@/components/admin/course-form';
+import Link from 'next/link';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -39,7 +39,6 @@ import {
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isFormDialogOpen, setFormDialogOpen] = useState(false);
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
   const { toast } = useToast();
@@ -64,21 +63,6 @@ export default function CourseManagementPage() {
   useEffect(() => {
     fetchCourses();
   }, [fetchCourses]);
-
-  const handleFormSubmit = () => {
-    fetchCourses();
-    setFormDialogOpen(false);
-  };
-  
-  const handleEdit = (course: Course) => {
-    setSelectedCourse(course);
-    setFormDialogOpen(true);
-  };
-
-  const handleCreateNew = () => {
-    setSelectedCourse(undefined);
-    setFormDialogOpen(true);
-  }
 
   const handleViewVideo = (course: Course) => {
     setSelectedCourse(course);
@@ -120,20 +104,12 @@ export default function CourseManagementPage() {
           <CardTitle>Course Management</CardTitle>
           <CardDescription>Create, edit, and manage all courses for HioAcademy.</CardDescription>
         </div>
-        <Dialog open={isFormDialogOpen} onOpenChange={setFormDialogOpen}>
-            <DialogTrigger asChild>
-                <Button onClick={handleCreateNew}>
-                    <PlusCircle />
-                    Create Course
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>{selectedCourse && !isFormDialogOpen ? selectedCourse.title : (selectedCourse ? 'Edit Course' : 'Create New Course')}</DialogTitle>
-                </DialogHeader>
-                <CourseForm course={selectedCourse} onFormSubmit={handleFormSubmit} />
-            </DialogContent>
-        </Dialog>
+        <Button asChild>
+            <Link href="/admin/courses/new">
+                <PlusCircle />
+                Create Course
+            </Link>
+        </Button>
       </CardHeader>
       <CardContent>
         <div className="rounded-md border">
@@ -208,8 +184,10 @@ export default function CourseManagementPage() {
                                 </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => handleEdit(course)}>
-                                    <Edit className="mr-2 h-4 w-4" /> Edit
+                                <DropdownMenuItem asChild>
+                                    <Link href={`/admin/courses/${course.id}`}>
+                                        <Edit className="mr-2 h-4 w-4" /> Edit
+                                    </Link>
                                 </DropdownMenuItem>
                                 <AlertDialogTrigger asChild>
                                     <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">

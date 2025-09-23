@@ -4,6 +4,7 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -51,11 +52,11 @@ type CourseFormValues = z.infer<typeof courseFormSchema>;
 
 interface CourseFormProps {
   course?: Course;
-  onFormSubmit: () => void;
 }
 
-export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
+export function CourseForm({ course }: CourseFormProps) {
   const { toast } = useToast();
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -79,14 +80,16 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
   });
 
   useEffect(() => {
-    form.reset({
-      title: course?.title || '',
-      description: course?.description || '',
-      level: course?.level || 'beginner',
-      status: course?.status || 'draft',
-      isPublic: course?.isPublic === undefined ? true : course.isPublic,
-      modules: course?.modules && course.modules.length > 0 ? course.modules : [{ title: '', description: '' }],
-    });
+    if(course) {
+        form.reset({
+            title: course.title || '',
+            description: course.description || '',
+            level: course.level || 'beginner',
+            status: course.status || 'draft',
+            isPublic: course.isPublic === undefined ? true : course.isPublic,
+            modules: course.modules && course.modules.length > 0 ? course.modules : [{ title: '', description: '' }],
+        });
+    }
     setVideoFile(null);
     setUploadProgress(0);
   }, [course, form]);
@@ -106,8 +109,14 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
 
     try {
       if (videoFile) {
-        setUploadProgress(50);
+        let progress = 10;
+        setUploadProgress(progress);
+        const interval = setInterval(() => {
+            progress = Math.min(progress + 10, 90);
+            setUploadProgress(progress);
+        }, 500);
         videoUrl = await uploadVideo(videoFile);
+        clearInterval(interval);
         setUploadProgress(100);
       }
 
@@ -126,9 +135,7 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
           description: 'The new course has been successfully created.',
         });
       }
-      onFormSubmit();
-      form.reset();
-      setVideoFile(null);
+      router.push('/admin/courses');
     } catch (error: any) {
       console.error('Course submission error:', error);
       toast({
@@ -328,14 +335,23 @@ export function CourseForm({ course, onFormSubmit }: CourseFormProps) {
 
         <Separator />
 
-        <Button
-          type="submit"
-          className="w-full md:w-auto"
-          disabled={isLoading}
-        >
-          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {course ? 'Update Course' : 'Create Course'}
-        </Button>
+        <div className="flex items-center gap-4">
+            <Button
+            type="submit"
+            disabled={isLoading}
+            >
+            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {course ? 'Update Course' : 'Create Course'}
+            </Button>
+            <Button
+                type="button"
+                variant="outline"
+                onClick={() => router.back()}
+                disabled={isLoading}
+            >
+                Cancel
+            </Button>
+        </div>
       </form>
     </Form>
   );

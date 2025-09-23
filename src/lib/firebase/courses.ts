@@ -4,6 +4,7 @@ import {
     addDoc,
     getDocs,
     doc,
+    getDoc,
     updateDoc,
     deleteDoc,
     Timestamp,
@@ -61,6 +62,25 @@ import {
       } as Course;
     });
     return courseList;
+  }
+
+  export async function getCourseById(id: string): Promise<Course | undefined> {
+    const courseDocRef = doc(db, 'courses', id);
+    const docSnap = await getDoc(courseDocRef);
+
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      return {
+        id: docSnap.id,
+        ...data,
+        level: data.level || 'beginner',
+        modules: data.modules || [],
+        status: data.status || 'draft',
+        isPublic: data.isPublic === undefined ? true : data.isPublic,
+      } as Course;
+    } else {
+      return undefined;
+    }
   }
   
   export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
