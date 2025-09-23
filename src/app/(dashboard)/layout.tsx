@@ -47,6 +47,7 @@ export default function DashboardLayout({
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['user', 'admin'] },
+    { href: '/courses', label: 'Courses', icon: BookCopy, roles: ['user', 'admin'] },
     { href: '/admin/dashboard', label: 'User Management', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', label: 'Course Management', icon: BookCopy, roles: ['admin'] },
   ];
@@ -63,7 +64,7 @@ export default function DashboardLayout({
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname.startsWith(item.href)}
+                  isActive={pathname.startsWith(item.href) && (item.href !== '/admin/courses' || pathname === '/admin/courses')}
                   tooltip={item.label}
                 >
                   <Link href={item.href}>
