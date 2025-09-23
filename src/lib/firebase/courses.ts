@@ -11,12 +11,13 @@ import {
     query,
     orderBy,
     where,
+    setDoc,
   } from 'firebase/firestore';
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app, storage } from './config';
-  
+
   const db = getFirestore(app);
-  
+
   export interface Module {
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
@@ -24,7 +25,7 @@ import {
     fileUrl?: string; // For 'videoUpload' and 'file'
     fileName?: string; // To display the name of the uploaded file
   }
-  
+
   export interface Course {
     id: string;
     title:string;
@@ -38,7 +39,7 @@ import {
     status: 'draft' | 'published';
     isPublic: boolean;
   }
-  
+
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) {
     const coursesCol = collection(db, 'courses');
     const docRef = await addDoc(coursesCol, {
@@ -48,7 +49,7 @@ import {
     });
     return docRef.id;
   }
-  
+
   export async function getAllCourses(): Promise<Course[]> {
     const coursesCol = collection(db, 'courses');
     const q = query(coursesCol, orderBy('createdAt', 'desc'));
@@ -103,7 +104,7 @@ import {
       return undefined;
     }
   }
-  
+
   export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
     const courseDoc = doc(db, 'courses', id);
     await updateDoc(courseDoc, {
@@ -111,18 +112,18 @@ import {
         updatedAt: Timestamp.now(),
     });
   }
-  
+
   export async function deleteCourse(id: string) {
     const courseDoc = doc(db, 'courses', id);
     await deleteDoc(courseDoc);
   }
-  
+
   export function uploadVideo(file: File, onProgress: (progress: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
       console.log(`Uploading video: ${file.name}`);
       const storageRef = ref(storage, `course-videos/${Date.now()}-${file.name}`);
       const uploadTask = uploadBytesResumable(storageRef, file);
-  
+
       uploadTask.on('state_changed',
         (snapshot) => {
           const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
@@ -148,7 +149,7 @@ import {
       console.log(`Uploading module file: ${file.name}`);
       const storageRef = ref(storage, `module-files/${Date.now()}-${file.name}`);
       const uploadTask = uploadBytesResumable(storageRef, file);
-  
+
       uploadTask.on('state_changed',
         (snapshot) => {
           const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
@@ -166,4 +167,24 @@ import {
         }
       );
     });
+  }
+
+  export async function enrollInCourse(userId: string, courseId: string): Promise<void> {
+    const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
+    await setDoc(enrollmentRef, {
+      courseId,
+      enrolledAt: Timestamp.now(),
+    });
+  }
+  
+  export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
+    const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
+    const docSnap = await getDoc(enrollmentRef);
+    return docSnap.exists();
+  }
+  
+  export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
+    const enrollmentsCol = collection(db, 'users', userId, 'enrollments');
+    const snapshot = await getDocs(enrollmentsCol);
+    return snapshot.docs.map(doc => doc.id);
   }

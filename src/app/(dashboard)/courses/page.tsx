@@ -1,22 +1,30 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getAllCourses, Course } from '@/lib/firebase/courses';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Video, Search } from 'lucide-react';
+import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses } from '@/lib/firebase/courses';
+import { useAuth } from '@/hooks/use-auth';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 
 export default function CoursesPage() {
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [filteredCourses, setFilteredCourses] = useState<Course[]>([]);
+  const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [enrolling, setEnrolling] = useState<string | null>(null);
+  
+  const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
+  const router = useRouter();
 
   const fetchCourses = useCallback(async () => {
     setLoading(true);
@@ -37,9 +45,26 @@ export default function CoursesPage() {
     }
   }, [toast]);
 
+  const fetchEnrollments = useCallback(async () => {
+    if (user) {
+      try {
+        const enrolledIds = await getUserEnrolledCourses(user.uid);
+        setEnrolledCourseIds(new Set(enrolledIds));
+      } catch (error) {
+        console.error('Failed to fetch enrollments:', error);
+      }
+    }
+  }, [user]);
+
   useEffect(() => {
     fetchCourses();
   }, [fetchCourses]);
+
+  useEffect(() => {
+    if (!authLoading) {
+      fetchEnrollments();
+    }
+  }, [authLoading, fetchEnrollments]);
 
   useEffect(() => {
     const lowercasedQuery = searchTerm.toLowerCase();
@@ -51,6 +76,24 @@ export default function CoursesPage() {
     setFilteredCourses(results);
   }, [searchTerm, allCourses]);
 
+  const handleEnroll = async (courseId: string) => {
+    if (!user) {
+        toast({ variant: "destructive", title: "Not logged in", description: "You must be logged in to enroll." });
+        return;
+    }
+    setEnrolling(courseId);
+    try {
+        await enrollInCourse(user.uid, courseId);
+        setEnrolledCourseIds(prev => new Set(prev).add(courseId));
+        toast({ title: "Enrolled!", description: "You have successfully enrolled in the course." });
+        router.push(`/courses/${courseId}`);
+    } catch (error) {
+        console.error("Enrollment failed:", error);
+        toast({ variant: "destructive", title: "Enrollment Failed", description: "Could not enroll in the course." });
+    } finally {
+        setEnrolling(null);
+    }
+  }
 
   const getLevelVariant = (level: Course['level']) => {
     switch (level) {
@@ -81,7 +124,7 @@ export default function CoursesPage() {
         </CardContent>
       </Card>
       
-      {loading ? (
+      {loading || authLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {Array.from({ length: 3 }).map((_, i) => (
             <Card key={i}>
@@ -92,16 +135,17 @@ export default function CoursesPage() {
                 <Skeleton className="h-5 w-3/4" />
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-5/6" />
-                <Skeleton className="h-6 w-20" />
               </CardContent>
+              <CardFooter>
+                 <Skeleton className="h-10 w-full" />
+              </CardFooter>
             </Card>
           ))}
         </div>
       ) : filteredCourses.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCourses.map((course) => (
-            <Link href={`/courses/${course.id}`} key={course.id} className="block group">
-              <Card className="h-full flex flex-col transition-all duration-200 group-hover:shadow-lg group-hover:border-primary">
+            <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
                 <CardHeader className="p-0">
                   <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center">
                     {course.videoUrl ? (
@@ -124,11 +168,24 @@ export default function CoursesPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col flex-1 p-4">
                   <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit mb-2">{course.level}</Badge>
-                  <CardTitle className="text-lg font-semibold leading-snug group-hover:text-primary transition-colors">{course.title}</CardTitle>
+                  <CardTitle className="text-lg font-semibold leading-snug transition-colors">{course.title}</CardTitle>
                   <CardDescription className="mt-1 line-clamp-3 text-sm flex-grow">{course.description}</CardDescription>
                 </CardContent>
-              </Card>
-            </Link>
+                <CardFooter>
+                    {enrolledCourseIds.has(course.id) ? (
+                        <Button asChild className="w-full" variant="outline">
+                            <Link href={`/courses/${course.id}`}>
+                                <CheckCircle className="mr-2 h-4 w-4" /> View Course
+                            </Link>
+                        </Button>
+                    ) : (
+                        <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
+                            {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
+                            Enroll
+                        </Button>
+                    )}
+                </CardFooter>
+            </Card>
           ))}
         </div>
       ) : (

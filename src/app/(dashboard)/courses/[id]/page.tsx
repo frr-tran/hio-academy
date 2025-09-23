@@ -2,41 +2,53 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module } from '@/lib/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment } from '@/lib/firebase/courses';
+import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export default function CourseViewerPage() {
   const params = useParams();
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const id = params.id as string;
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  const [isEnrolled, setIsEnrolled] = useState(false);
 
   useEffect(() => {
-    async function fetchCourse() {
+    async function fetchCourseAndCheckEnrollment() {
+      if (!user || !id) return;
+
       try {
-        const fetchedCourse = await getCourseById(id);
-        if (fetchedCourse && fetchedCourse.isPublic && fetchedCourse.status === 'published') {
-          setCourse(fetchedCourse);
+        const enrolled = await checkEnrollment(user.uid, id);
+        setIsEnrolled(enrolled);
+
+        if (enrolled) {
+            const fetchedCourse = await getCourseById(id);
+            if (fetchedCourse) {
+              setCourse(fetchedCourse);
+            } else {
+                router.replace('/courses');
+            }
         } else {
-            // Handle course not found or not accessible
-            router.replace('/courses');
+            // If not enrolled, don't fetch course data, just show access denied.
         }
       } catch (error) {
-        console.error('Failed to fetch course:', error);
+        console.error('Failed to fetch course or enrollment status:', error);
       } finally {
         setLoading(false);
       }
     }
-    if (id) {
-      fetchCourse();
+
+    if (!authLoading) {
+        fetchCourseAndCheckEnrollment();
     }
-  }, [id, router]);
+  }, [id, user, authLoading, router]);
 
   const getLevelVariant = (level: Course['level']) => {
     switch(level) {
@@ -69,11 +81,11 @@ export default function CourseViewerPage() {
         case 'videoUrl':
             return (
                 <div className="aspect-video">
-                    <iframe 
+                    <iframe
                         src={module.content}
                         className="w-full h-full rounded-lg"
                         title={module.title}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen>
                     </iframe>
                 </div>
@@ -101,9 +113,9 @@ export default function CourseViewerPage() {
   }
 
 
-  if (loading) {
+  if (loading || authLoading) {
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 max-w-4xl mx-auto">
             <Skeleton className="h-10 w-48" />
             <Skeleton className="h-48 w-full" />
             <div className="space-y-4">
@@ -115,15 +127,31 @@ export default function CourseViewerPage() {
     );
   }
 
-  if (!course) {
+  if (!isEnrolled) {
     return (
-      <div className="text-center">
-        <p>Course not found or is not available.</p>
-        <Button onClick={() => router.push('/courses')} className="mt-4">
-            Back to Courses
-        </Button>
+      <div className="text-center max-w-4xl mx-auto">
+         <Card className="flex flex-col items-center justify-center p-8 text-center">
+            <Lock className="w-16 h-16 text-primary mb-4" />
+            <CardTitle className="text-2xl mb-2">Access Denied</CardTitle>
+            <CardDescription className="mb-6">You must enroll in this course to view its content.</CardDescription>
+            <Button onClick={() => router.push('/courses')}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Courses
+            </Button>
+        </Card>
       </div>
     );
+  }
+  
+  if (!course) {
+    return (
+        <div className="text-center">
+          <p>Course not found.</p>
+          <Button onClick={() => router.push('/courses')} className="mt-4">
+              Back to Courses
+          </Button>
+        </div>
+      );
   }
 
   return (
