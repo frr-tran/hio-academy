@@ -38,11 +38,9 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getAllUsers, UserProfile } from '@/lib/firebase/auth';
 
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
-  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
@@ -61,17 +59,12 @@ export default function CourseManagementPage() {
     try {
       const fetchedCourses = await getAllCourses(user.uid, role);
       setCourses(fetchedCourses);
-
-      if (role === 'admin') {
-        const fetchedUsers = await getAllUsers();
-        setAllUsers(fetchedUsers);
-      }
     } catch (error) {
       console.error('Failed to fetch data:', error);
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'Failed to load course or user data.',
+        description: 'Failed to load course data.',
       });
     } finally {
       setLoading(false);
@@ -156,12 +149,6 @@ export default function CourseManagementPage() {
     }
   }
 
-  const getCreatorName = (creatorId: string) => {
-    if (role !== 'admin') return '';
-    const creator = allUsers.find(u => u.uid === creatorId);
-    return creator ? creator.name : 'Unknown';
-  };
-
   return (
     <>
     <Card>
@@ -233,7 +220,6 @@ export default function CourseManagementPage() {
               <TableRow>
                 <TableHead>Title</TableHead>
                 <TableHead>Level</TableHead>
-                {role === 'admin' && <TableHead className="hidden lg:table-cell">Created By</TableHead>}
                 <TableHead className="hidden md:table-cell">Video</TableHead>
                 <TableHead className="hidden md:table-cell">Status</TableHead>
                 <TableHead className="hidden sm:table-cell">Last Updated</TableHead>
@@ -246,7 +232,6 @@ export default function CourseManagementPage() {
                     <TableRow key={i}>
                         <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                         <TableCell><Skeleton className="h-6 w-24" /></TableCell>
-                        {role === 'admin' && <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>}
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-10 w-16" /></TableCell>
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-20" /></TableCell>
                         <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
@@ -265,11 +250,6 @@ export default function CourseManagementPage() {
                     <TableCell>
                       <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                     </TableCell>
-                    {role === 'admin' && (
-                        <TableCell className="hidden lg:table-cell">
-                          {getCreatorName(course.createdBy)}
-                        </TableCell>
-                    )}
                     <TableCell className="hidden md:table-cell">
                       {course.videoUrl ? (
                         <div
@@ -345,7 +325,7 @@ export default function CourseManagementPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={role === 'admin' ? 7 : 6} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     No courses found. Get started by creating one.
                   </TableCell>
                 </TableRow>
