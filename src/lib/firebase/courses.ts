@@ -57,7 +57,7 @@ import {
     
     let q;
     if (role === 'teacher' && userId) {
-      q = query(coursesCol, where('createdBy', '==', userId), orderBy('createdAt', 'desc'));
+      q = query(coursesCol, where('createdBy', '==', userId));
     } else {
       q = query(coursesCol, orderBy('createdAt', 'desc'));
     }
@@ -74,6 +74,11 @@ import {
         isPublic: data.isPublic === undefined ? true : data.isPublic,
       } as Course;
     });
+
+    if (role === 'teacher') {
+        courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    }
+
     return courseList;
   }
 
