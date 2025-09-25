@@ -61,7 +61,11 @@ export function UserManagement() {
     
     setIsSearching(true);
     try {
-      const results = await adminUserSearch({ query, userProfiles: allUsers });
+      const serializableUsers = allUsers.map(user => ({
+        ...user,
+        createdAt: user.createdAt.toDate().toISOString(),
+      }));
+      const results = await adminUserSearch({ query, userProfiles: serializableUsers });
       const resultUids = new Set(results.map(u => (u as any).uid));
       const sortedResults = allUsers
         .filter(u => resultUids.has(u.uid))
