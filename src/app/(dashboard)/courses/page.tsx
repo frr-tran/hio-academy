@@ -30,9 +30,8 @@ export default function CoursesPage() {
     setLoading(true);
     try {
       const fetchedCourses = await getAllCourses();
-      const publicCourses = fetchedCourses.filter(course => course.isPublic && course.status === 'published');
-      setAllCourses(publicCourses);
-      setFilteredCourses(publicCourses);
+      setAllCourses(fetchedCourses);
+      setFilteredCourses(fetchedCourses);
     } catch (error) {
       console.error('Failed to fetch courses:', error);
       toast({

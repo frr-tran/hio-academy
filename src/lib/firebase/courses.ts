@@ -65,7 +65,8 @@ import {
     if (role === 'teacher' && userId) {
       q = query(coursesCol, where('createdBy', '==', userId));
     } else {
-      q = query(coursesCol, orderBy('createdAt', 'desc'));
+      // Public query for all users
+      q = query(coursesCol, where('isPublic', '==', true), where('status', '==', 'published'), orderBy('createdAt', 'desc'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -85,24 +86,6 @@ import {
         courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
     }
 
-    return courseList;
-  }
-
-  export async function getPublishedCourses(): Promise<Course[]> {
-    const coursesCol = collection(db, 'courses');
-    const q = query(coursesCol, where('status', '==', 'published'), where('isPublic', '==', true), orderBy('createdAt', 'desc'));
-    const courseSnapshot = await getDocs(q);
-    const courseList = courseSnapshot.docs.map(doc => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        ...data,
-        level: data.level || 'beginner',
-        modules: data.modules || [],
-        status: data.status || 'draft',
-        isPublic: data.isPublic === undefined ? true : data.isPublic,
-      } as Course;
-    });
     return courseList;
   }
 
