@@ -10,8 +10,12 @@ export default function AdminDashboardPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && role !== 'admin') {
-      router.replace('/dashboard');
+    if (!loading) {
+      if (role === 'teacher') {
+        router.replace('/admin/courses');
+      } else if (role !== 'admin') {
+        router.replace('/dashboard');
+      }
     }
   }, [role, loading, router]);
 
