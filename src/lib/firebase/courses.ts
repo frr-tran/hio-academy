@@ -62,11 +62,16 @@ import {
     const coursesCol = collection(db, 'courses');
     
     let q;
+    let shouldFilterPublic = true;
 
     if (role === 'teacher' && userId) {
       q = query(coursesCol, where('createdBy', '==', userId));
+      shouldFilterPublic = false;
+    } else if (role === 'admin') {
+        q = query(coursesCol, orderBy('createdAt', 'desc'));
+        shouldFilterPublic = false;
     } else {
-      q = query(coursesCol, where('status', '==', 'published'));
+      q = query(coursesCol, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -82,12 +87,13 @@ import {
       } as Course;
     });
 
-    if (role !== 'teacher') {
+    if (shouldFilterPublic) {
       courseList = courseList.filter(course => course.isPublic);
     }
     
-    // Sort courses by creation date descending
-    courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    if (role !== 'admin') {
+      courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    }
 
     return courseList;
   }

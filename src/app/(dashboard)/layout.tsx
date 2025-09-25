@@ -49,7 +49,7 @@ export default function DashboardLayout({
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['user', 'teacher'] },
     { href: '/courses', label: 'Courses', icon: BookOpen, roles: ['user', 'teacher'] },
     { href: '/admin/dashboard', label: 'User Management', icon: Users, roles: ['admin'] },
-    { href: '/admin/courses', label: 'Course Management', icon: BookCopy, roles: ['teacher'] },
+    { href: '/admin/courses', label: 'Course Management', icon: BookCopy, roles: ['teacher', 'admin'] },
   ];
 
   return (
