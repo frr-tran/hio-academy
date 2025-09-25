@@ -62,15 +62,19 @@ import {
     const coursesCol = collection(db, 'courses');
     
     let q;
+    let clientSideFilter = false;
+
     if (role === 'teacher' && userId) {
       q = query(coursesCol, where('createdBy', '==', userId));
     } else {
-      // Public query for all users
-      q = query(coursesCol, where('isPublic', '==', true), where('status', '==', 'published'), orderBy('createdAt', 'desc'));
+      // Public query for all users. Query is simplified to avoid needing a composite index.
+      // Filtering for isPublic is handled on the client side below.
+      q = query(coursesCol, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
+      clientSideFilter = true;
     }
 
     const courseSnapshot = await getDocs(q);
-    const courseList = courseSnapshot.docs.map(doc => {
+    let courseList = courseSnapshot.docs.map(doc => {
       const data = doc.data();
       return {
         id: doc.id,
@@ -82,6 +86,10 @@ import {
       } as Course;
     });
 
+    if (clientSideFilter) {
+      courseList = courseList.filter(course => course.isPublic);
+    }
+    
     if (role === 'teacher') {
         courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
     }
