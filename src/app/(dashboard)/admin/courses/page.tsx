@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getAllCourses, Course, deleteCourse } from '@/lib/firebase/courses';
 import {
   Table,
@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video, EyeOff, Eye } from 'lucide-react';
+import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video, EyeOff, Eye, Search, ArrowDownUp } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -36,6 +36,8 @@ import {
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
 import { useAuth } from '@/hooks/use-auth';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -44,6 +46,12 @@ export default function CourseManagementPage() {
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
   const { toast } = useToast();
   const { user, role } = useAuth();
+  
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [levelFilter, setLevelFilter] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
+  const [sortBy, setSortBy] = useState<'updatedAt-desc' | 'updatedAt-asc' | 'title-asc' | 'title-desc'>('updatedAt-desc');
+
 
   const fetchCourses = useCallback(async () => {
     if (!user) return;
@@ -66,6 +74,48 @@ export default function CourseManagementPage() {
   useEffect(() => {
     fetchCourses();
   }, [fetchCourses]);
+
+  const filteredAndSortedCourses = useMemo(() => {
+    let filtered = courses;
+
+    // Search
+    if (searchTerm) {
+        filtered = filtered.filter(course => 
+            course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            course.description.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+    }
+
+    // Filter by status
+    if (statusFilter !== 'all') {
+        filtered = filtered.filter(course => course.status === statusFilter);
+    }
+
+    // Filter by level
+    if (levelFilter !== 'all') {
+        filtered = filtered.filter(course => course.level === levelFilter);
+    }
+
+    // Sort
+    const [sortKey, sortDirection] = sortBy.split('-');
+    filtered.sort((a, b) => {
+        let valA, valB;
+
+        if (sortKey === 'title') {
+            valA = a.title.toLowerCase();
+            valB = b.title.toLowerCase();
+        } else { // updatedAt
+            valA = a.updatedAt.toMillis();
+            valB = b.updatedAt.toMillis();
+        }
+
+        if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+        if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+        return 0;
+    });
+
+    return filtered;
+  }, [courses, searchTerm, statusFilter, levelFilter, sortBy]);
 
   const handleViewVideo = (course: Course) => {
     setSelectedCourse(course);
@@ -102,19 +152,68 @@ export default function CourseManagementPage() {
   return (
     <>
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle>Course Management</CardTitle>
-          <CardDescription>Create, edit, and manage all courses for HioAcademy.</CardDescription>
+      <CardHeader>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+            <CardTitle>Course Management</CardTitle>
+            <CardDescription>Create, edit, and manage all courses for HioAcademy.</CardDescription>
+            </div>
+            <Button asChild>
+                <Link href="/admin/courses/new">
+                    <PlusCircle />
+                    Create Course
+                </Link>
+            </Button>
         </div>
-        <Button asChild>
-            <Link href="/admin/courses/new">
-                <PlusCircle />
-                Create Course
-            </Link>
-        </Button>
       </CardHeader>
       <CardContent>
+        <div className="flex flex-wrap items-center gap-4 mb-6">
+            <div className="relative flex-grow sm:flex-grow-0 sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search by title..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                />
+            </div>
+            <div className="flex flex-wrap gap-4">
+                <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as any)}>
+                    <SelectTrigger className="w-[160px]">
+                        <SelectValue placeholder="Filter by status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All Statuses</SelectItem>
+                        <SelectItem value="published">Published</SelectItem>
+                        <SelectItem value="draft">Draft</SelectItem>
+                    </SelectContent>
+                </Select>
+                 <Select value={levelFilter} onValueChange={(value) => setLevelFilter(value as any)}>
+                    <SelectTrigger className="w-[160px]">
+                        <SelectValue placeholder="Filter by level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All Levels</SelectItem>
+                        <SelectItem value="beginner">Beginner</SelectItem>
+                        <SelectItem value="intermediate">Intermediate</SelectItem>
+                        <SelectItem value="advanced">Advanced</SelectItem>
+                    </SelectContent>
+                </Select>
+                 <Select value={sortBy} onValueChange={(value) => setSortBy(value as any)}>
+                    <SelectTrigger className="w-[180px]">
+                         <ArrowDownUp className="mr-2 h-4 w-4" />
+                        <SelectValue placeholder="Sort by" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="updatedAt-desc">Last Updated (Newest)</SelectItem>
+                        <SelectItem value="updatedAt-asc">Last Updated (Oldest)</SelectItem>
+                        <SelectItem value="title-asc">Title (A-Z)</SelectItem>
+                        <SelectItem value="title-desc">Title (Z-A)</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+        </div>
+
         <div className="rounded-md border">
           <Table>
             <TableHeader>
@@ -139,8 +238,8 @@ export default function CourseManagementPage() {
                         <TableCell><Skeleton className="h-6 w-6 rounded-full" /></TableCell>
                     </TableRow>
                 ))
-              ) : courses.length > 0 ? (
-                courses.map((course) => (
+              ) : filteredAndSortedCourses.length > 0 ? (
+                filteredAndSortedCourses.map((course) => (
                   <TableRow key={course.id}>
                     <TableCell>
                       <div className="font-medium">
