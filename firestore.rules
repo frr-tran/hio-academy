@@ -1,42 +1,72 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper functions
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
 
-    function isTeacher() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    function isSignedIn() { return request.auth != null; }
+    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function roleOf(uid) {
+      return isSignedIn() && exists(userDoc(uid))
+        ? get(userDoc(uid)).data.role
+        : "";
     }
+    function isAdmin()   { return roleOf(request.auth.uid) == 'admin'; }
+    function isTeacher() { return roleOf(request.auth.uid) == 'teacher'; }
 
-    // Rules for user profiles
+    // USERS
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && (request.auth.uid == userId || isAdmin());
-    }
+      allow read: if isSignedIn(); // (you may want to restrict to self+admin)
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
 
-    // Rules for courses and their lessons
-    match /courses/{courseId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && (isAdmin() || isTeacher());
-      allow update, delete: if request.auth != null && (isAdmin() || (isTeacher() && resource.data.createdBy == request.auth.uid));
-
-      // Rules for modules (lessons) within a course
-      match /lessons/{lessonId} {
-        allow read: if request.auth != null;
-        allow write: if request.auth != null && (isAdmin() || isTeacher());
+      // ENROLLMENTS under user
+      match /enrollments/{enrollmentId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
     }
-    
-    // Rules for enrollments
-    match /users/{userId}/enrollments/{enrollmentId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+    // COURSES
+    match /courses/{courseId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isAdmin() || isTeacher());
+
+      // prefer ownership check on teacherId/teacherIds, not createdBy
+      allow update, delete: if isSignedIn() && (
+        isAdmin() ||
+        (
+          isTeacher() && (
+            resource.data.teacherId == request.auth.uid ||
+            (resource.data.teacherIds != null && request.auth.uid in resource.data.teacherIds)
+          )
+        )
+      );
+
+      match /lessons/{lessonId} {
+        allow read: if isSignedIn();
+        allow write: if isSignedIn() && (
+          isAdmin() ||
+          (
+            isTeacher() && (
+              get(/databases/$(database)/documents/courses/$(courseId)).data.teacherId == request.auth.uid ||
+              (get(/databases/$(database)/documents/courses/$(courseId)).data.teacherIds != null &&
+               request.auth.uid in get(/databases/$(database)/documents/courses/$(courseId)).data.teacherIds)
+            )
+          )
+        );
+      }
     }
-    
-    // Rules for learner progress
+
+    // PROGRESS (top-level)
     match /progress/{progressId} {
-        allow read, write: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // create: check incoming (request.resource)
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid;
+
+      // read/query single or many: check stored doc (resource)
+      allow get, list: if isSignedIn() &&
+        resource.data.userId == request.auth.uid;
+
+      // update/delete: must own the stored doc
+      allow update, delete: if isSignedIn() &&
+        resource.data.userId == request.auth.uid;
     }
   }
 }

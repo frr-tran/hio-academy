@@ -62,15 +62,11 @@ import {
     const coursesCol = collection(db, 'courses');
     
     let q;
-    let clientSideFilter = false;
 
     if (role === 'teacher' && userId) {
       q = query(coursesCol, where('createdBy', '==', userId));
     } else {
-      // Public query for all users. Query is simplified to avoid needing a composite index.
-      // Filtering for isPublic is handled on the client side below.
-      q = query(coursesCol, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
-      clientSideFilter = true;
+      q = query(coursesCol, where('status', '==', 'published'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -86,13 +82,12 @@ import {
       } as Course;
     });
 
-    if (clientSideFilter) {
+    if (role !== 'teacher') {
       courseList = courseList.filter(course => course.isPublic);
     }
     
-    if (role === 'teacher') {
-        courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-    }
+    // Sort courses by creation date descending
+    courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
 
     return courseList;
   }
