@@ -120,6 +120,7 @@ export default function CourseManagementPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
+                <TableHead>Level</TableHead>
                 <TableHead className="hidden md:table-cell">Video</TableHead>
                 <TableHead className="hidden md:table-cell">Status</TableHead>
                 <TableHead className="hidden sm:table-cell">Last Updated</TableHead>
@@ -131,6 +132,7 @@ export default function CourseManagementPage() {
                 Array.from({ length: 3 }).map((_, i) => (
                     <TableRow key={i}>
                         <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                        <TableCell><Skeleton className="h-6 w-24" /></TableCell>
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-10 w-16" /></TableCell>
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-20" /></TableCell>
                         <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
@@ -141,11 +143,13 @@ export default function CourseManagementPage() {
                 courses.map((course) => (
                   <TableRow key={course.id}>
                     <TableCell>
-                      <div className="font-medium flex items-center gap-2">
+                      <div className="font-medium">
                         {course.title}
-                        <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                       </div>
                       <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {course.videoUrl ? (
@@ -222,7 +226,7 @@ export default function CourseManagementPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     No courses found. Get started by creating one.
                   </TableCell>
                 </TableRow>
