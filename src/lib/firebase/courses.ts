@@ -38,21 +38,30 @@ import {
     modules: Module[];
     status: 'draft' | 'published';
     isPublic: boolean;
+    createdBy: string;
   }
 
-  export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) {
+  export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
     const docRef = await addDoc(coursesCol, {
       ...courseData,
+      createdBy: creatorId,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     });
     return docRef.id;
   }
 
-  export async function getAllCourses(): Promise<Course[]> {
+  export async function getAllCourses(userId?: string, role?: string | null): Promise<Course[]> {
     const coursesCol = collection(db, 'courses');
-    const q = query(coursesCol, orderBy('createdAt', 'desc'));
+    
+    let q;
+    if (role === 'teacher' && userId) {
+      q = query(coursesCol, where('createdBy', '==', userId), orderBy('createdAt', 'desc'));
+    } else {
+      q = query(coursesCol, orderBy('createdAt', 'desc'));
+    }
+
     const courseSnapshot = await getDocs(q);
     const courseList = courseSnapshot.docs.map(doc => {
       const data = doc.data();

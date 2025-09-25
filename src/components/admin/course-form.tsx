@@ -32,6 +32,7 @@ import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Modu
 import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/hooks/use-auth';
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Module title must be at least 3 characters.' }),
@@ -62,6 +63,7 @@ interface CourseFormProps {
 export function CourseForm({ course }: CourseFormProps) {
   const { toast } = useToast();
   const router = useRouter();
+  const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -133,6 +135,10 @@ export function CourseForm({ course }: CourseFormProps) {
 
 
   async function onSubmit(values: CourseFormValues) {
+    if (!user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create or update a course.'});
+        return;
+    }
     setIsLoading(true);
     setUploadProgress(0);
     setModuleUploadProgress({});
@@ -172,7 +178,7 @@ export function CourseForm({ course }: CourseFormProps) {
           description: 'The course has been successfully updated.',
         });
       } else {
-        await createCourse(courseData);
+        await createCourse(courseData, user.uid);
         toast({
           title: 'Course Created!',
           description: 'The new course has been successfully created.',

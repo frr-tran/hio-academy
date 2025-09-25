@@ -35,6 +35,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
+import { useAuth } from '@/hooks/use-auth';
 
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -42,11 +43,13 @@ export default function CourseManagementPage() {
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
   const { toast } = useToast();
+  const { user, role } = useAuth();
 
   const fetchCourses = useCallback(async () => {
+    if (!user) return;
     setLoading(true);
     try {
-      const fetchedCourses = await getAllCourses();
+      const fetchedCourses = await getAllCourses(user.uid, role);
       setCourses(fetchedCourses);
     } catch (error) {
       console.error('Failed to fetch courses:', error);
@@ -58,7 +61,7 @@ export default function CourseManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, user, role]);
 
   useEffect(() => {
     fetchCourses();
