@@ -11,13 +11,21 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+const UserProfileSchema = z.object({
+  uid: z.string(),
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(['user', 'admin']),
+  createdAt: z.string().describe("The creation date in ISO 8601 format"),
+});
+
 const AdminUserSearchInputSchema = z.object({
   query: z.string().describe('The natural language query to search users.'),
-  userProfiles: z.array(z.record(z.any())).describe('The array of user profiles to search through.'),
+  userProfiles: z.array(UserProfileSchema).describe('The array of user profiles to search through.'),
 });
 export type AdminUserSearchInput = z.infer<typeof AdminUserSearchInputSchema>;
 
-const AdminUserSearchOutputSchema = z.array(z.record(z.any())).describe('The filtered and ordered user profiles based on the query.');
+const AdminUserSearchOutputSchema = z.array(UserProfileSchema).describe('The filtered and ordered user profiles based on the query.');
 export type AdminUserSearchOutput = z.infer<typeof AdminUserSearchOutputSchema>;
 
 export async function adminUserSearch(input: AdminUserSearchInput): Promise<AdminUserSearchOutput> {
