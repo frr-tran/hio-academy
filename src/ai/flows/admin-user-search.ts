@@ -41,7 +41,7 @@ const prompt = ai.definePrompt({
 You will take a natural language query from an admin and an array of user profiles, and return a filtered and ordered array of user profiles that best match the query.
 
 Query: {{{query}}}
-User Profiles: {{{userProfiles}}}
+User Profiles: {{{json userProfiles}}}
 
 Return the user profiles as a JSON array.
 `,
