@@ -12,6 +12,7 @@ import {
     orderBy,
     where,
     setDoc,
+    writeBatch,
   } from 'firebase/firestore';
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app, storage } from './config';
@@ -39,6 +40,11 @@ import {
     status: 'draft' | 'published';
     isPublic: boolean;
     createdBy: string;
+  }
+  
+  export interface LessonProgress {
+    completed: boolean;
+    updatedAt: Date;
   }
 
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
@@ -207,3 +213,33 @@ import {
     const snapshot = await getDocs(enrollmentsCol);
     return snapshot.docs.map(doc => doc.id);
   }
+
+  export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
+    const progressMap = new Map<string, LessonProgress>();
+    const progressCol = collection(db, 'progress');
+    const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
+    
+    const querySnapshot = await getDocs(q);
+    querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        progressMap.set(doc.id, {
+            completed: data.completed,
+            updatedAt: (data.updatedAt as Timestamp).toDate(),
+        });
+    });
+
+    return progressMap;
+  }
+
+  export async function toggleLessonCompleted(userId: string, courseId: string, moduleId: string, completed: boolean): Promise<void> {
+    const lessonId = `${courseId}_${moduleId}`;
+    const progressDocRef = doc(db, 'progress', lessonId);
+    
+    // Use setDoc with merge to create or update the document
+    await setDoc(progressDocRef, {
+        userId,
+        courseId,
+        completed,
+        updatedAt: Timestamp.now(),
+    }, { merge: true });
+}

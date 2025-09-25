@@ -1,16 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse } from '@/lib/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, toggleLessonCompleted, getLessonProgressForCourse, LessonProgress } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { Progress } from '@/components/ui/progress';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -22,6 +24,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
+import { cn } from '@/lib/utils';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -32,36 +35,67 @@ export default function CourseViewerPage() {
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
+
+  const fetchCourseData = useCallback(async () => {
+    if (!user || !id) return;
+
+    try {
+      setLoading(true);
+      const enrolled = await checkEnrollment(user.uid, id);
+      setIsEnrolled(enrolled);
+
+      if (enrolled) {
+          const [fetchedCourse, lessonProgress] = await Promise.all([
+            getCourseById(id),
+            getLessonProgressForCourse(user.uid, id)
+          ]);
+          
+          if (fetchedCourse) {
+            setCourse(fetchedCourse);
+            setProgress(lessonProgress);
+          } else {
+              router.replace('/courses');
+          }
+      }
+    } catch (error) {
+      console.error('Failed to fetch course or enrollment status:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, user, router]);
+
 
   useEffect(() => {
-    async function fetchCourseAndCheckEnrollment() {
-      if (!user || !id) return;
-
-      try {
-        const enrolled = await checkEnrollment(user.uid, id);
-        setIsEnrolled(enrolled);
-
-        if (enrolled) {
-            const fetchedCourse = await getCourseById(id);
-            if (fetchedCourse) {
-              setCourse(fetchedCourse);
-            } else {
-                router.replace('/courses');
-            }
-        } else {
-            // If not enrolled, don't fetch course data, just show access denied.
-        }
-      } catch (error) {
-        console.error('Failed to fetch course or enrollment status:', error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
     if (!authLoading) {
-        fetchCourseAndCheckEnrollment();
+        fetchCourseData();
     }
-  }, [id, user, authLoading, router]);
+  }, [id, user, authLoading, fetchCourseData]);
+
+  const handleToggleLesson = async (moduleId: string, completed: boolean) => {
+    if (!user || !course) return;
+
+    // Optimistically update UI
+    const updatedProgress = new Map(progress);
+    const lessonId = `${course.id}_${moduleId}`;
+    const currentLessonProgress = updatedProgress.get(lessonId) || { completed: !completed, updatedAt: new Date() };
+    updatedProgress.set(lessonId, { ...currentLessonProgress, completed });
+    setProgress(updatedProgress);
+
+    try {
+      await toggleLessonCompleted(user.uid, course.id, moduleId, completed);
+    } catch (error) {
+       console.error('Failed to update progress', error);
+       toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to update your progress.',
+       });
+       // Revert optimistic update on error
+       setProgress(progress);
+    }
+  };
+
 
   const handleWithdraw = async () => {
     if (!user) return;
@@ -143,6 +177,10 @@ export default function CourseViewerPage() {
             return null;
     }
   }
+  
+  const completedModules = course ? course.modules.filter(m => progress.get(`${course.id}_${m.title}`)?.completed).length : 0;
+  const totalModules = course ? course.modules.length : 0;
+  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
 
   if (loading || authLoading) {
@@ -234,21 +272,47 @@ export default function CourseViewerPage() {
                 <CardDescription className="text-lg">{course.description}</CardDescription>
             </CardHeader>
             <CardContent>
+                <div className="mb-6 space-y-2">
+                    <div className="flex justify-between items-center text-sm text-muted-foreground">
+                        <span>Course Progress</span>
+                        <span>{completedModules} / {totalModules} Modules</span>
+                    </div>
+                    <Progress value={progressPercentage} className="w-full" />
+                </div>
+                
                 <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Course Content</h3>
                 <Accordion type="single" collapsible className="w-full">
-                    {course.modules.map((module, index) => (
+                    {course.modules.map((module, index) => {
+                        const lessonId = `${course.id}_${module.title}`;
+                        const isCompleted = progress.get(lessonId)?.completed || false;
+                        return (
                         <AccordionItem value={`item-${index}`} key={index}>
                             <AccordionTrigger className="text-lg hover:no-underline">
-                                <div className="flex items-center">
+                                <div className="flex items-center flex-1">
                                     {renderModuleIcon(module.type)}
-                                    <span>{`Module ${index + 1}: ${module.title}`}</span>
+                                    <span className={cn('transition-all', isCompleted && 'line-through text-muted-foreground')}>
+                                        {`Module ${index + 1}: ${module.title}`}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="p-4 bg-muted/50 rounded-md">
+                            <AccordionContent className="p-4 bg-muted/50 rounded-md space-y-4">
                                 {renderModuleContent(module)}
+                                <div className="flex items-center space-x-2 pt-4 border-t">
+                                    <Checkbox 
+                                        id={`module-${index}`} 
+                                        checked={isCompleted}
+                                        onCheckedChange={(checked) => handleToggleLesson(module.title, !!checked)}
+                                    />
+                                    <label
+                                        htmlFor={`module-${index}`}
+                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                    >
+                                        Mark as completed
+                                    </label>
+                                </div>
                             </AccordionContent>
                         </AccordionItem>
-                    ))}
+                    )})}
                 </Accordion>
             </CardContent>
         </Card>
