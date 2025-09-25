@@ -13,7 +13,7 @@ export const CreateUserInputSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(6),
-  role: z.enum(['user', 'admin']),
+  role: z.enum(['user', 'admin', 'teacher']),
 });
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 

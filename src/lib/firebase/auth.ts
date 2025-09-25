@@ -17,11 +17,11 @@ export interface UserProfile {
   uid: string;
   name: string;
   email: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'admin' | 'teacher';
   createdAt: Timestamp;
 }
 
-export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin') {
+export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin' | 'teacher') {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
 
@@ -49,7 +49,7 @@ export async function signOut() {
   await firebaseSignOut(auth);
 }
 
-export async function getUserRole(uid: string): Promise<'user' | 'admin' | null> {
+export async function getUserRole(uid: string): Promise<'user' | 'admin' | 'teacher' | null> {
   const userDocRef = doc(db, 'users', uid);
   const userDocSnap = await getDoc(userDocRef);
 
@@ -71,7 +71,7 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   return userList;
 }
 
-export async function updateUserRole(uid: string, role: 'user' | 'admin') {
+export async function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
   const userDocRef = doc(db, 'users', uid);
   await updateDoc(userDocRef, { role });
 }

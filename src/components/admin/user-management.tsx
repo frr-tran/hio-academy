@@ -127,6 +127,19 @@ export function UserManagement() {
     setCreateUserOpen(false);
   }
 
+  const getRoleVariant = (role: UserProfile['role']) => {
+    switch (role) {
+      case 'admin':
+        return 'default';
+      case 'teacher':
+        return 'destructive';
+      case 'user':
+      default:
+        return 'secondary';
+    }
+  };
+
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -203,7 +216,7 @@ export function UserManagement() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+                      <Badge variant={getRoleVariant(user.role)}>
                         {user.role}
                       </Badge>
                     </TableCell>

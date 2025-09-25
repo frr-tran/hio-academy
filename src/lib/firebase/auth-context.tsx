@@ -6,7 +6,7 @@ import { auth } from './config';
 
 interface AuthContextType {
   user: FirebaseUser | null;
-  role: 'user' | 'admin' | null;
+  role: 'user' | 'admin' | 'teacher' | null;
   loading: boolean;
 }
 
@@ -14,7 +14,7 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
-  const [role, setRole] = useState<'user' | 'admin' | null>(null);
+  const [role, setRole] = useState<'user' | 'admin' | 'teacher' | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

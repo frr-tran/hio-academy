@@ -46,8 +46,8 @@ export default function DashboardLayout({
   }
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['user', 'admin'] },
-    { href: '/courses', label: 'Courses', icon: BookOpen, roles: ['user', 'admin'] },
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['user', 'admin', 'teacher'] },
+    { href: '/courses', label: 'Courses', icon: BookOpen, roles: ['user', 'admin', 'teacher'] },
     { href: '/admin/dashboard', label: 'User Management', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', label: 'Course Management', icon: BookCopy, roles: ['admin'] },
   ];

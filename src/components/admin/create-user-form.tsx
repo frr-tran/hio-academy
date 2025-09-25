@@ -123,6 +123,12 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
                     </FormControl>
                     <FormLabel className="font-normal">User</FormLabel>
                   </FormItem>
+                   <FormItem className="flex items-center space-x-3 space-y-0">
+                    <FormControl>
+                      <RadioGroupItem value="teacher" />
+                    </FormControl>
+                    <FormLabel className="font-normal">Teacher</FormLabel>
+                  </FormItem>
                   <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>
                       <RadioGroupItem value="admin" />

@@ -51,7 +51,7 @@ export default function ProfilePage() {
         }
       };
 
-    const handleRoleChange = async (newRole: 'user' | 'admin') => {
+    const handleRoleChange = async (newRole: 'user' | 'admin' | 'teacher') => {
         if (!user) return;
         try {
             await updateUserRole(user.uid, newRole);
@@ -119,6 +119,7 @@ export default function ProfilePage() {
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="user">User</SelectItem>
+                                        <SelectItem value="teacher">Teacher</SelectItem>
                                         <SelectItem value="admin">Admin</SelectItem>
                                     </SelectContent>
                                 </Select>

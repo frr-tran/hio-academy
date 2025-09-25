@@ -15,7 +15,7 @@ const UserProfileSchema = z.object({
   uid: z.string(),
   name: z.string(),
   email: z.string(),
-  role: z.enum(['user', 'admin']),
+  role: z.enum(['user', 'admin', 'teacher']),
   createdAt: z.string().describe("The creation date in ISO 8601 format"),
 });
 

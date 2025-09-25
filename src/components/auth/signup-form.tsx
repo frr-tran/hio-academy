@@ -25,7 +25,7 @@ const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['user', 'admin'], {
+  role: z.enum(['user', 'teacher'], {
     required_error: 'You need to select a role.',
   }),
 });
@@ -132,9 +132,9 @@ export function SignupForm() {
                   </FormItem>
                   <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>
-                      <RadioGroupItem value="admin" />
+                      <RadioGroupItem value="teacher" />
                     </FormControl>
-                    <FormLabel className="font-normal">Admin</FormLabel>
+                    <FormLabel className="font-normal">Teacher</FormLabel>
                   </FormItem>
                 </RadioGroup>
               </FormControl>
