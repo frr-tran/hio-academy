@@ -304,7 +304,14 @@ import {
 
 
     if (docSnap.exists()) {
-        await updateDoc(progressDocRef, data);
+        // When updating, we don't need to pass the userId again if the rules are set up correctly
+        const updateData: any = {
+          updatedAt: Timestamp.now(),
+        };
+        if (data.completed !== undefined) {
+          updateData.completed = data.completed;
+        }
+        await updateDoc(progressDocRef, updateData);
     } else {
         await setDoc(progressDocRef, data);
     }
