@@ -266,15 +266,6 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
-                {(isVideoLesson && !isCompleted) && (
-                    <div className="space-y-2 pt-4">
-                        <div className="flex justify-between items-center text-sm text-muted-foreground">
-                            <span>Lesson Progress</span>
-                            <span>{Math.round(moduleProgress)}%</span>
-                        </div>
-                        <Progress value={moduleProgress} />
-                    </div>
-                )}
                 <div className="space-y-6 pt-6 border-t">
                     <div className="flex items-center space-x-2">
                         <Checkbox
