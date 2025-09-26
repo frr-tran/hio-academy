@@ -72,7 +72,7 @@ export default function LessonDetailPage() {
     }
   }, [authLoading, fetchLessonData]);
 
-  const handleManualToggleComplete = async (completed: boolean) => {
+  const handleManualToggleComplete = useCallback(async (completed: boolean) => {
     if (!user || !course || !lesson) return;
     
     const newStatus = completed ? 'complete' : 'incomplete';
@@ -80,7 +80,8 @@ export default function LessonDetailPage() {
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    updatedProgress.set(lessonId, { userId: user.uid, completed: completed, updatedAt: new Date() });
+    const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid };
+    updatedProgress.set(lessonId, { ...currentProgress, completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
 
     try {
@@ -92,16 +93,10 @@ export default function LessonDetailPage() {
     } catch(error) {
         console.error("Failed to mark lesson complete", error);
         // Revert on error
-        const revertedProgress = new Map(allProgress);
-        if (lessonProgress) {
-            revertedProgress.set(lessonId, lessonProgress);
-        } else {
-            revertedProgress.delete(lessonId);
-        }
-        setAllProgress(revertedProgress);
+        setAllProgress(allProgress);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
-  }
+  }, [user, course, lesson, allProgress, toast, courseId]);
 
   // Effect for video progress tracking
   useEffect(() => {
@@ -132,7 +127,7 @@ export default function LessonDetailPage() {
     }
     
     const saveVideoTimestamp = () => {
-      if (video.currentTime > 0 && !isCompleted) {
+      if (video.currentTime > 0 && video.duration > 0 && !isCompleted) {
         markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, (video.currentTime / video.duration) * 100);
       }
     }
@@ -267,6 +262,7 @@ export default function LessonDetailPage() {
                 {course && <CardDescription>From the course: {course.title}</CardDescription>}
             </CardHeader>
             <CardContent className="space-y-6">
+                {isVideoLesson && <Progress value={moduleProgress} className="w-full h-2" />}
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
                     <div className="flex items-center space-x-2">
