@@ -3,21 +3,59 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    /* -------- Helpers -------- */
+    function isSignedIn() { return request.auth != null; }
+    function userRef(uid) { return /databases/$(database)/documents/users/$(uid); }
+
+    function myRole() {
+      return isSignedIn() && exists(userRef(request.auth.uid))
+        ? get(userRef(request.auth.uid)).data.role
+        : "";
+    }
+    function isAdmin()   { return myRole() == 'admin'; }
+    function isTeacher() { return myRole() == 'teacher'; }
+
+    function courseData(courseId) {
+      return get(/databases/$(database)/documents/courses/$(courseId)).data;
+    }
+    // Giáo viên sở hữu khóa (bất kỳ 1 trong 3 cách gán)
+    function isTeacherOf(courseId) {
+      let c = courseData(courseId);
+      return isTeacher() && (
+        c.teacherId == request.auth.uid ||
+        (c.teacherIds != null && request.auth.uid in c.teacherIds) ||
+        c.createdBy == request.auth.uid
+      );
+    }
+
+    /* -------- USERS -------- */
     match /users/{userId} {
-      allow read: if request.auth.uid == userId;
-      allow write: if request.auth.uid == userId;
+      // (giữ như cũ) – nếu muốn kín hơn: chỉ self + admin
+      allow read:  if isSignedIn();
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      match /enrollments/{courseId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
     }
 
+    /* -------- COURSES + LESSONS (như bạn đang dùng) -------- */
     match /courses/{courseId} {
-      allow read: if true; // Public read for now, can be tightened
-      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'teacher'];
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isAdmin() || isTeacher());
+      allow update, delete: if isSignedIn() && (
+        isAdmin() || isTeacherOf(courseId)
+      );
+
+      match /lessons/{lessonId} {
+        allow read: if isSignedIn();
+        allow write: if isSignedIn() && (
+          isAdmin() || isTeacherOf(courseId)
+        );
+      }
     }
 
-    match /courses/{courseId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'teacher'];
-    }
-
+    /* ---------- PROGRESS (top-level) ---------- */
     match /progress/{lessonId} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.resource.data.userId == request.auth.uid;

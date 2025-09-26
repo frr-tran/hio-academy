@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
+import { Progress } from '@/components/ui/progress';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -26,9 +27,13 @@ export default function LessonDetailPage() {
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [moduleProgress, setModuleProgress] = useState(0);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
   
   const currentLessonId = lesson ? `${courseId}_${slugify(lesson.title)}` : '';
   const lessonProgress = allProgress.get(currentLessonId);
+  const isCompleted = lessonProgress?.completed || false;
 
   const fetchLessonData = useCallback(async () => {
     if (!user || !courseId || !lessonSlug) return;
@@ -75,7 +80,7 @@ export default function LessonDetailPage() {
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    updatedProgress.set(lessonId, { completed: completed, updatedAt: new Date() });
+    updatedProgress.set(lessonId, { userId: user.uid, completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
 
     try {
@@ -97,6 +102,53 @@ export default function LessonDetailPage() {
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
   }
+
+  // Effect for video progress tracking
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !user || !lesson) return;
+
+    let progressSaveInterval: NodeJS.Timeout;
+
+    const handleTimeUpdate = async () => {
+        if (!video.duration) return;
+        const progress = (video.currentTime / video.duration) * 100;
+        setModuleProgress(progress);
+
+        if (progress >= 75 && !isCompleted) {
+            handleManualToggleComplete(true);
+            toast({
+                title: "Lesson Completed!",
+                description: `You've finished "${lesson.title}".`,
+            });
+        }
+    };
+    
+    const handlePlay = () => {
+      const currentLessonProgress = allProgress.get(currentLessonId);
+      if (currentLessonProgress?.videoTimestamp) {
+        video.currentTime = currentLessonProgress.videoTimestamp;
+      }
+    }
+    
+    const saveVideoTimestamp = () => {
+      if (video.currentTime > 0 && !isCompleted) {
+        markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, moduleProgress);
+      }
+    }
+
+    video.addEventListener('timeupdate', handleTimeUpdate);
+    video.addEventListener('play', handlePlay);
+    progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
+
+    return () => {
+        video.removeEventListener('timeupdate', handleTimeUpdate);
+        video.removeEventListener('play', handlePlay);
+        clearInterval(progressSaveInterval);
+        saveVideoTimestamp();
+    };
+
+  }, [lesson, user, isCompleted, courseId, lessonSlug, toast, handleManualToggleComplete, allProgress, currentLessonId, moduleProgress]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -121,6 +173,7 @@ export default function LessonDetailPage() {
             return (
                 <div className="aspect-video">
                     <iframe
+                        ref={videoRef as any}
                         src={module.content}
                         className="w-full h-full rounded-lg"
                         title={module.title}
@@ -132,7 +185,7 @@ export default function LessonDetailPage() {
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video controls src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
+                    <video controls ref={videoRef} src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
                         Your browser does not support the video tag.
                     </video>
                 </div>
@@ -171,8 +224,6 @@ export default function LessonDetailPage() {
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
-  const isCompleted = lessonProgress?.completed || false;
-  
   if (loading || authLoading) {
     return (
         <div className="max-w-4xl mx-auto space-y-6">
@@ -194,6 +245,8 @@ export default function LessonDetailPage() {
         </div>
       );
   }
+  
+  const isVideoLesson = lesson.type === 'videoUpload' || lesson.type === 'videoUrl';
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -213,6 +266,15 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
+                {(isVideoLesson && !isCompleted) && (
+                    <div className="space-y-2 pt-4">
+                        <div className="flex justify-between items-center text-sm text-muted-foreground">
+                            <span>Lesson Progress</span>
+                            <span>{Math.round(moduleProgress)}%</span>
+                        </div>
+                        <Progress value={moduleProgress} />
+                    </div>
+                )}
                 <div className="space-y-6 pt-6 border-t">
                     <div className="flex items-center space-x-2">
                         <Checkbox

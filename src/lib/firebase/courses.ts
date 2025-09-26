@@ -48,6 +48,8 @@ import {
     userId: string;
     completed: boolean;
     updatedAt: Date;
+    progress?: number;
+    videoTimestamp?: number;
   }
 
   export type ProgressStatus = 'view' | 'complete' | 'incomplete';
@@ -282,7 +284,7 @@ import {
     return progressMap;
   }
 
-  export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, status: ProgressStatus): Promise<void> {
+  export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, status: ProgressStatus, videoTimestamp?: number, progress?: number): Promise<void> {
     const lessonId = `${courseId}_${moduleSlug}`;
     const progressDocRef = doc(db, 'progress', lessonId);
     
@@ -297,8 +299,14 @@ import {
         updatedAt: Timestamp.now(),
     };
 
+    if (progress) {
+      data.progress = progress;
+    }
+    if (videoTimestamp) {
+      data.videoTimestamp = videoTimestamp;
+    }
+
     if (docSnap.exists()) {
-        if(docSnap.data().completed === isCompleted) return;
         await updateDoc(progressDocRef, data);
     } else {
         await setDoc(progressDocRef, data);
