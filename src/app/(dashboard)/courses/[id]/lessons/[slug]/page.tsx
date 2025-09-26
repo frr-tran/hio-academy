@@ -27,6 +27,7 @@ export default function LessonDetailPage() {
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [moduleProgress, setModuleProgress] = useState(0);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -49,12 +50,16 @@ export default function LessonDetailPage() {
         setLesson(foundLesson);
         setAllProgress(allProgressData);
         
-        if (foundLesson && foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
+        if (foundLesson) {
           const lessonId = `${courseId}_${foundLesson.title}`;
           const currentProgress = allProgressData.get(lessonId);
-          if (!currentProgress || currentProgress.status !== 'complete') {
-             await markLessonProgress(user.uid, courseId, foundLesson.title, { status: 'view' });
+
+          if (foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
+            if (!currentProgress || currentProgress.status !== 'complete') {
+               await markLessonProgress(user.uid, courseId, foundLesson.title, { status: 'view' });
+            }
           }
+           setModuleProgress(currentProgress?.completed ? 100 : currentProgress?.progress || 0);
         }
       }
     } catch (error) {
@@ -79,8 +84,9 @@ export default function LessonDetailPage() {
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    updatedProgress.set(lessonId, { completed: completed, updatedAt: new Date() });
+    updatedProgress.set(lessonId, { completed: completed, updatedAt: new Date(), progress: completed ? 100 : 0 });
     setAllProgress(updatedProgress);
+    setModuleProgress(completed ? 100 : 0);
 
     try {
         await markLessonProgress(user.uid, course.id, lesson.title, { status: newStatus });
@@ -98,6 +104,7 @@ export default function LessonDetailPage() {
             revertedProgress.delete(lessonId);
         }
         setAllProgress(revertedProgress);
+        setModuleProgress(lessonProgress?.completed ? 100 : lessonProgress?.progress || 0);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
   }
@@ -110,6 +117,7 @@ export default function LessonDetailPage() {
     const handleTimeUpdate = async () => {
       if (!video) return;
       const progressPercentage = (video.currentTime / video.duration) * 100;
+      setModuleProgress(Math.floor(progressPercentage));
       const lessonId = `${courseId}_${lesson.title}`;
       const currentProgress = allProgress.get(lessonId);
 
@@ -120,6 +128,7 @@ export default function LessonDetailPage() {
         const updatedProgress = new Map(allProgress);
         updatedProgress.set(lessonId, { completed: true, updatedAt: new Date(), progress: 100, timestamp: video.currentTime });
         setAllProgress(updatedProgress);
+        setModuleProgress(100);
 
         await markLessonProgress(user.uid, course.id, lesson.title, {
           status: 'complete',
@@ -149,6 +158,7 @@ export default function LessonDetailPage() {
     const handleLoadedMetadata = () => {
         if (lessonProgress?.timestamp && video) {
             video.currentTime = lessonProgress.timestamp;
+            setModuleProgress(lessonProgress.progress || 0);
         }
     };
 
@@ -247,12 +257,8 @@ export default function LessonDetailPage() {
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
-  const isVideoLesson = lesson?.type === 'videoUpload' || lesson?.type === 'videoUrl';
+  const isVideoLesson = lesson?.type === 'videoUpload';
   const isCompleted = lessonProgress?.completed || false;
-  
-  const completedModules = course ? course.modules.filter(m => allProgress.get(`${course.id}_${m.title}`)?.completed).length : 0;
-  const totalModules = course ? course.modules.length : 0;
-  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
   if (loading || authLoading) {
     return (
@@ -297,10 +303,10 @@ export default function LessonDetailPage() {
                 <div className="space-y-6 pt-6 border-t">
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm text-muted-foreground">
-                            <span>Course Progress</span>
-                            <span>{completedModules} / {totalModules} Modules</span>
+                            <span>Lesson Progress</span>
+                            <span>{isCompleted ? 'Completed' : `${Math.floor(moduleProgress)}%`}</span>
                         </div>
-                        <Progress value={progressPercentage} className="w-full" />
+                        <Progress value={moduleProgress} className="w-full" />
                     </div>
 
                     { !isVideoLesson && (
