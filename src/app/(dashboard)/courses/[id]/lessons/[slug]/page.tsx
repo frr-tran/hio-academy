@@ -73,6 +73,10 @@ export default function LessonDetailPage() {
 
     try {
         await markLessonProgress(user.uid, course.id, lesson.title, { status: completed ? 'complete' : 'uncomplete' });
+        toast({
+            title: "Progress Updated",
+            description: `Lesson marked as ${completed ? 'complete' : 'incomplete'}.`
+        });
     } catch(error) {
         console.error("Failed to mark lesson complete", error);
         // Revert on error
@@ -96,6 +100,10 @@ export default function LessonDetailPage() {
           status: 'complete',
           progress: 100,
           timestamp: video.currentTime
+        });
+        toast({
+            title: "Lesson Completed!",
+            description: `You've completed "${lesson.title}".`,
         });
         if (progressIntervalRef.current) {
           clearInterval(progressIntervalRef.current);
@@ -127,9 +135,11 @@ export default function LessonDetailPage() {
       if (progressIntervalRef.current) {
         clearInterval(progressIntervalRef.current);
       }
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      if (video) {
+        video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      }
     };
-  }, [user, course, lesson, lessonProgress, setLessonProgress]);
+  }, [user, course, lesson, lessonProgress, toast]);
 
   useEffect(() => {
     const cleanup = setupVideoProgressListener();
@@ -210,7 +220,7 @@ export default function LessonDetailPage() {
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
-  const isVideoLesson = lesson?.type === 'videoUpload';
+  const isVideoLesson = lesson?.type === 'videoUpload' || lesson?.type === 'videoUrl';
   const isCompleted = lessonProgress?.completed || false;
 
 
