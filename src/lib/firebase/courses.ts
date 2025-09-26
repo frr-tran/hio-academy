@@ -1,3 +1,4 @@
+'use client';
 import {
     getFirestore,
     collection,
@@ -278,6 +279,8 @@ import {
             userId: data.userId,
             completed: data.completed,
             updatedAt: (data.updatedAt as Timestamp).toDate(),
+            progress: data.progress,
+            videoTimestamp: data.videoTimestamp
         });
     });
 
@@ -288,8 +291,6 @@ import {
     const lessonId = `${courseId}_${moduleSlug}`;
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    const docSnap = await getDoc(progressDocRef);
-
     const isCompleted = status === 'complete';
     
     const data: any = {
@@ -299,13 +300,14 @@ import {
         updatedAt: Timestamp.now(),
     };
 
-    if (progress) {
+    if (progress !== undefined) {
       data.progress = progress;
     }
-    if (videoTimestamp) {
+    if (videoTimestamp !== undefined) {
       data.videoTimestamp = videoTimestamp;
     }
 
+    const docSnap = await getDoc(progressDocRef);
     if (docSnap.exists()) {
         await updateDoc(progressDocRef, data);
     } else {
