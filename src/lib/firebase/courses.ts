@@ -71,7 +71,7 @@ import {
         q = query(coursesCol, orderBy('createdAt', 'desc'));
         shouldFilterPublic = false;
     } else {
-      q = query(coursesCol, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
+      q = query(coursesCol, where('status', '==', 'published'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -91,6 +91,7 @@ import {
       courseList = courseList.filter(course => course.isPublic);
     }
     
+    // Sort client-side if not sorted by query
     if (role !== 'admin') {
       courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
     }
