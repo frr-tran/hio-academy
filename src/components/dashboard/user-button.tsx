@@ -14,13 +14,16 @@ import { useAuth } from '@/hooks/use-auth';
 import { signOut } from '@/lib/firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, User as UserIcon, MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
+import { useSidebar } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 
 export function UserButton() {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const { state } = useSidebar();
 
   const getInitials = (name?: string | null) => {
     if (!name) return <UserIcon className="h-5 w-5" />;
@@ -53,12 +56,32 @@ export function UserButton() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-          <Avatar className="h-10 w-10">
+        <button
+          className={cn(
+            'flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+            state === 'collapsed' &&
+              'group/menu-item relative h-10 w-10 justify-center rounded-full !p-0'
+          )}
+        >
+          <Avatar className="h-8 w-8">
             <AvatarImage src={`https://picsum.photos/seed/${user.uid}/100/100`} data-ai-hint="person portrait" />
             <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
           </Avatar>
-        </Button>
+          <div
+            className={cn(
+              'flex-1 truncate',
+              state === 'collapsed' && 'hidden'
+            )}
+          >
+            <p className="font-medium">{user.displayName}</p>
+          </div>
+          <MoreHorizontal
+            className={cn(
+              'h-4 w-4 shrink-0',
+              state === 'collapsed' && 'hidden'
+            )}
+          />
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
