@@ -224,15 +224,26 @@ import {
     return progressMap;
   }
 
-  export async function toggleLessonCompleted(userId: string, courseId: string, moduleId: string, completed: boolean): Promise<void> {
+  export async function markLessonProgress(userId: string, courseId: string, moduleId: string, status: 'view' | 'complete' | 'uncomplete'): Promise<void> {
     const lessonId = `${courseId}_${moduleId}`;
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    // Use setDoc with merge to create or update the document
-    await setDoc(progressDocRef, {
+    const updateData: any = {
         userId,
         courseId,
-        completed,
         updatedAt: Timestamp.now(),
-    }, { merge: true });
+    };
+    
+    if (status === 'complete' || status === 'uncomplete') {
+        updateData.completed = (status === 'complete');
+    } else if (status === 'view') {
+        const docSnap = await getDoc(progressDocRef);
+        if (docSnap.exists() && docSnap.data().completed) {
+            // Don't overwrite a 'completed' status with a 'view'
+            return;
+        }
+        updateData.completed = false;
+    }
+
+    await setDoc(progressDocRef, updateData, { merge: true });
 }
