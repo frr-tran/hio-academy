@@ -126,14 +126,14 @@ export default function LessonDetailPage() {
     
     const handlePlay = () => {
       const currentLessonProgress = allProgress.get(currentLessonId);
-      if (currentLessonProgress?.videoTimestamp) {
+      if (currentLessonProgress?.videoTimestamp && !currentLessonProgress.completed) {
         video.currentTime = currentLessonProgress.videoTimestamp;
       }
     }
     
     const saveVideoTimestamp = () => {
       if (video.currentTime > 0 && !isCompleted) {
-        markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, moduleProgress);
+        markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, (video.currentTime / video.duration) * 100);
       }
     }
 
@@ -145,10 +145,12 @@ export default function LessonDetailPage() {
         video.removeEventListener('timeupdate', handleTimeUpdate);
         video.removeEventListener('play', handlePlay);
         clearInterval(progressSaveInterval);
-        saveVideoTimestamp();
+        if(videoRef.current) { // check if component is still mounted
+          saveVideoTimestamp();
+        }
     };
 
-  }, [lesson, user, isCompleted, courseId, lessonSlug, toast, handleManualToggleComplete, allProgress, currentLessonId, moduleProgress]);
+  }, [lesson, user, isCompleted, courseId, lessonSlug, toast, handleManualToggleComplete, allProgress, currentLessonId]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
