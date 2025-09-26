@@ -45,6 +45,7 @@ import {
   }
   
   export interface LessonProgress {
+    userId: string;
     completed: boolean;
     updatedAt: Date;
   }
@@ -76,7 +77,7 @@ import {
         q = query(coursesCol, orderBy('createdAt', 'desc'));
         shouldFilterPublic = false;
     } else {
-      q = query(coursesCol, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
+      q = query(coursesCol, where('status', '==', 'published'), orderBy('updatedAt', 'desc'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -272,6 +273,7 @@ import {
     querySnapshot.forEach((doc) => {
         const data = doc.data();
         progressMap.set(doc.id, {
+            userId: data.userId,
             completed: data.completed,
             updatedAt: (data.updatedAt as Timestamp).toDate(),
         });
@@ -283,35 +285,20 @@ import {
   export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, status: ProgressStatus): Promise<void> {
     const lessonId = `${courseId}_${moduleSlug}`;
     const progressDocRef = doc(db, 'progress', lessonId);
-
+    
     const docSnap = await getDoc(progressDocRef);
 
+    const isCompleted = status === 'complete';
+    
     const data: any = {
         userId,
         courseId,
+        completed: isCompleted,
         updatedAt: Timestamp.now(),
     };
 
-    if (status === 'complete' || status === 'incomplete') {
-        data.completed = (status === 'complete');
-    } else if (status === 'view' && !docSnap.exists()) {
-        // Only set 'view' if document doesn't exist, to avoid overwriting a 'complete' status
-        data.completed = false;
-    } else if (status === 'view' && docSnap.exists() && docSnap.data().completed) {
-        // If it's already complete, don't revert to just 'viewed'
-        return;
-    }
-
-
     if (docSnap.exists()) {
-        // When updating, we don't need to pass the userId again if the rules are set up correctly
-        const updateData: any = {
-          updatedAt: Timestamp.now(),
-        };
-        if (data.completed !== undefined) {
-          updateData.completed = data.completed;
-        }
-        await updateDoc(progressDocRef, updateData);
+        await updateDoc(progressDocRef, data);
     } else {
         await setDoc(progressDocRef, data);
     }
