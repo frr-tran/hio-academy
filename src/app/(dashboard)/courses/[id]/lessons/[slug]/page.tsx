@@ -74,13 +74,16 @@ export default function LessonDetailPage() {
   const handleManualToggleComplete = async (completed: boolean) => {
     if (!user || !course || !lesson) return;
     
+    const newStatus = completed ? 'complete' : 'uncomplete';
+    const lessonId = `${courseId}_${lesson.title}`;
+
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    updatedProgress.set(currentLessonId, { completed, updatedAt: new Date() });
+    updatedProgress.set(lessonId, { completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
 
     try {
-        await markLessonProgress(user.uid, course.id, lesson.title, { status: completed ? 'complete' : 'uncomplete' });
+        await markLessonProgress(user.uid, course.id, lesson.title, { status: newStatus });
         toast({
             title: "Progress Updated",
             description: `Lesson marked as ${completed ? 'complete' : 'incomplete'}.`
@@ -89,7 +92,11 @@ export default function LessonDetailPage() {
         console.error("Failed to mark lesson complete", error);
         // Revert on error
         const revertedProgress = new Map(allProgress);
-        revertedProgress.set(currentLessonId, { completed: !completed, updatedAt: new Date() });
+        if (lessonProgress) {
+            revertedProgress.set(lessonId, lessonProgress);
+        } else {
+            revertedProgress.delete(lessonId);
+        }
         setAllProgress(revertedProgress);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
@@ -101,13 +108,17 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     
     const handleTimeUpdate = async () => {
+      if (!video) return;
       const progressPercentage = (video.currentTime / video.duration) * 100;
+      const lessonId = `${courseId}_${lesson.title}`;
+      const currentProgress = allProgress.get(lessonId);
+
 
       // Mark as complete if over 75% and not already marked
-      if (progressPercentage >= 75 && !lessonProgress?.completed) {
+      if (progressPercentage >= 75 && !currentProgress?.completed) {
         
         const updatedProgress = new Map(allProgress);
-        updatedProgress.set(currentLessonId, { completed: true, updatedAt: new Date() });
+        updatedProgress.set(lessonId, { completed: true, updatedAt: new Date(), progress: 100, timestamp: video.currentTime });
         setAllProgress(updatedProgress);
 
         await markLessonProgress(user.uid, course.id, lesson.title, {
@@ -125,7 +136,7 @@ export default function LessonDetailPage() {
           clearInterval(progressIntervalRef.current);
           progressIntervalRef.current = null;
         }
-      } else if (!lessonProgress?.completed) {
+      } else if (!currentProgress?.completed) {
         // Save progress periodically
         await markLessonProgress(user.uid, course.id, lesson.title, {
           status: 'view',
@@ -155,7 +166,7 @@ export default function LessonDetailPage() {
         video.removeEventListener('loadedmetadata', handleLoadedMetadata);
       }
     };
-  }, [user, course, lesson, lessonProgress, toast, allProgress, currentLessonId]);
+  }, [user, course, lesson, lessonProgress, toast, allProgress, courseId]);
 
   useEffect(() => {
     const cleanup = setupVideoProgressListener();
