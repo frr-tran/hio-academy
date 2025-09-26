@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
@@ -130,6 +130,15 @@ export default function LessonDetailPage() {
     }
   }
   
+  const getPreviousLessonSlug = () => {
+    if (!course || !lesson) return null;
+    const currentIndex = course.modules.findIndex(m => m.title === lesson.title);
+    if (currentIndex > 0) {
+        return slugify(course.modules[currentIndex - 1].title);
+    }
+    return null;
+  }
+
   const getNextLessonSlug = () => {
     if (!course || !lesson) return null;
     const currentIndex = course.modules.findIndex(m => m.title === lesson.title);
@@ -138,6 +147,7 @@ export default function LessonDetailPage() {
     }
     return null;
   }
+  const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
 
@@ -181,7 +191,7 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
-                <div className="flex items-center justify-between pt-6 border-t">
+                <div className="space-y-4 pt-6 border-t">
                     <div className="flex items-center space-x-2">
                         <Checkbox
                             id="mark-complete"
@@ -195,11 +205,24 @@ export default function LessonDetailPage() {
                             Mark as completed
                         </label>
                     </div>
-                    {nextLessonSlug && (
-                        <Button asChild>
-                            <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>Next Lesson</Link>
-                        </Button>
-                    )}
+                    <div className="flex justify-between">
+                        {previousLessonSlug ? (
+                            <Button asChild variant="outline">
+                                <Link href={`/courses/${courseId}/lessons/${previousLessonSlug}`}>
+                                    <ArrowLeft className="mr-2 h-4 w-4" />
+                                    Previous Lesson
+                                </Link>
+                            </Button>
+                        ) : <div />}
+                        {nextLessonSlug && (
+                            <Button asChild>
+                                <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
+                                    Next Lesson
+                                    <ArrowRight className="ml-2 h-4 w-4" />
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 </div>
             </CardContent>
         </Card>
