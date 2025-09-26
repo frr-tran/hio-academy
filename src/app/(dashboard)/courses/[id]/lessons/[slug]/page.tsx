@@ -80,7 +80,7 @@ export default function LessonDetailPage() {
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid };
+    const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid, completed: false };
     updatedProgress.set(lessonId, { ...currentProgress, completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
 
@@ -109,14 +109,6 @@ export default function LessonDetailPage() {
         if (!video.duration) return;
         const progress = (video.currentTime / video.duration) * 100;
         setModuleProgress(progress);
-
-        if (progress >= 75 && !isCompleted) {
-            handleManualToggleComplete(true);
-            toast({
-                title: "Lesson Completed!",
-                description: `You've finished "${lesson.title}".`,
-            });
-        }
     };
     
     const handlePlay = () => {
