@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
+import { Progress } from '@/components/ui/progress';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -24,31 +25,36 @@ export default function LessonDetailPage() {
 
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
-  const [lessonProgress, setLessonProgress] = useState<LessonProgress | undefined>(undefined);
+  const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  const currentLessonId = lesson ? `${courseId}_${lesson.title}` : '';
+  const lessonProgress = allProgress.get(currentLessonId);
+
   const fetchLessonData = useCallback(async () => {
     if (!user || !courseId || !lessonSlug) return;
     setLoading(true);
     try {
-      const fetchedCourse = await getCourseById(courseId);
+      const [fetchedCourse, allProgressData] = await Promise.all([
+        getCourseById(courseId),
+        getLessonProgressForCourse(user.uid, courseId)
+      ]);
+
       if (fetchedCourse) {
         const foundLesson = fetchedCourse.modules.find(m => slugify(m.title) === lessonSlug);
         setCourse(fetchedCourse);
         setLesson(foundLesson);
+        setAllProgress(allProgressData);
         
-        if (foundLesson) {
-            const allProgress = await getLessonProgressForCourse(user.uid, courseId);
-            const lessonId = `${courseId}_${foundLesson.title}`;
-            const currentProgress = allProgress.get(lessonId);
-            setLessonProgress(currentProgress);
-
-            if(foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
-                await markLessonProgress(user.uid, courseId, foundLesson.title, { status: 'view' });
-            }
+        if (foundLesson && foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
+          const lessonId = `${courseId}_${foundLesson.title}`;
+          const currentProgress = allProgressData.get(lessonId);
+          if (!currentProgress || currentProgress.status !== 'complete') {
+             await markLessonProgress(user.uid, courseId, foundLesson.title, { status: 'view' });
+          }
         }
       }
     } catch (error) {
@@ -69,7 +75,9 @@ export default function LessonDetailPage() {
     if (!user || !course || !lesson) return;
     
     // Optimistic update
-    setLessonProgress(prev => ({...prev, completed, updatedAt: new Date() }));
+    const updatedProgress = new Map(allProgress);
+    updatedProgress.set(currentLessonId, { completed, updatedAt: new Date() });
+    setAllProgress(updatedProgress);
 
     try {
         await markLessonProgress(user.uid, course.id, lesson.title, { status: completed ? 'complete' : 'uncomplete' });
@@ -80,7 +88,9 @@ export default function LessonDetailPage() {
     } catch(error) {
         console.error("Failed to mark lesson complete", error);
         // Revert on error
-        setLessonProgress(prev => ({...prev, completed: !completed, updatedAt: new Date() }));
+        const revertedProgress = new Map(allProgress);
+        revertedProgress.set(currentLessonId, { completed: !completed, updatedAt: new Date() });
+        setAllProgress(revertedProgress);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
   }
@@ -95,16 +105,22 @@ export default function LessonDetailPage() {
 
       // Mark as complete if over 75% and not already marked
       if (progressPercentage >= 75 && !lessonProgress?.completed) {
-        setLessonProgress(prev => ({...prev, completed: true, updatedAt: new Date() }));
+        
+        const updatedProgress = new Map(allProgress);
+        updatedProgress.set(currentLessonId, { completed: true, updatedAt: new Date() });
+        setAllProgress(updatedProgress);
+
         await markLessonProgress(user.uid, course.id, lesson.title, {
           status: 'complete',
           progress: 100,
           timestamp: video.currentTime
         });
+
         toast({
             title: "Lesson Completed!",
             description: `You've completed "${lesson.title}".`,
         });
+
         if (progressIntervalRef.current) {
           clearInterval(progressIntervalRef.current);
           progressIntervalRef.current = null;
@@ -139,7 +155,7 @@ export default function LessonDetailPage() {
         video.removeEventListener('loadedmetadata', handleLoadedMetadata);
       }
     };
-  }, [user, course, lesson, lessonProgress, toast]);
+  }, [user, course, lesson, lessonProgress, toast, allProgress, currentLessonId]);
 
   useEffect(() => {
     const cleanup = setupVideoProgressListener();
@@ -222,7 +238,10 @@ export default function LessonDetailPage() {
 
   const isVideoLesson = lesson?.type === 'videoUpload' || lesson?.type === 'videoUrl';
   const isCompleted = lessonProgress?.completed || false;
-
+  
+  const completedModules = course ? course.modules.filter(m => allProgress.get(`${course.id}_${m.title}`)?.completed).length : 0;
+  const totalModules = course ? course.modules.length : 0;
+  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
   if (loading || authLoading) {
     return (
@@ -264,7 +283,15 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
-                <div className="space-y-4 pt-6 border-t">
+                <div className="space-y-6 pt-6 border-t">
+                    <div className="space-y-2">
+                        <div className="flex justify-between items-center text-sm text-muted-foreground">
+                            <span>Course Progress</span>
+                            <span>{completedModules} / {totalModules} Modules</span>
+                        </div>
+                        <Progress value={progressPercentage} className="w-full" />
+                    </div>
+
                     { !isVideoLesson && (
                         <div className="flex items-center space-x-2">
                             <Checkbox
