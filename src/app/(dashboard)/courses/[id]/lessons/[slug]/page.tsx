@@ -260,9 +260,6 @@ export default function LessonDetailPage() {
   const isVideoLesson = lesson?.type === 'videoUpload';
   const isCompleted = lessonProgress?.completed || false;
   
-  const completedModules = course ? course.modules.filter(m => allProgress.get(`${course.id}_${slugify(m.title)}`)?.completed).length : 0;
-  const totalModules = course ? course.modules.length : 0;
-  const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
   if (loading || authLoading) {
     return (
@@ -312,15 +309,6 @@ export default function LessonDetailPage() {
                         </div>
                         <Progress value={moduleProgress} className="w-full" />
                     </div>
-
-                    <div className="space-y-2">
-                        <div className="flex justify-between items-center text-sm text-muted-foreground">
-                            <span>Overall Course Progress</span>
-                            <span>{Math.floor(courseProgressPercentage)}%</span>
-                        </div>
-                        <Progress value={courseProgressPercentage} className="w-full" />
-                    </div>
-
 
                     { !isVideoLesson && (
                         <div className="flex items-center space-x-2">
