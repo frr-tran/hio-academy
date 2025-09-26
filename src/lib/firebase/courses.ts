@@ -47,16 +47,10 @@ import {
   export interface LessonProgress {
     completed: boolean;
     updatedAt: Date;
-    progress?: number; // e.g. percentage for videos
-    timestamp?: number; // e.g. last video position
-    status?: 'view' | 'complete';
   }
 
-  export interface MarkProgressOptions {
-    status: 'view' | 'complete' | 'uncomplete';
-    progress?: number;
-    timestamp?: number;
-  }
+  export type ProgressStatus = 'view' | 'complete' | 'incomplete';
+
 
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
@@ -106,7 +100,6 @@ import {
       const enrollmentPromises = courseList.map(async (course) => {
         const enrollmentsCol = collection(db, 'users');
         const enrollmentsQuery = query(enrollmentsCol, where(`enrollments.${course.id}`, '!=', null));
-        const enrollmentsSnapshot = await getDocs(query(collection(db, 'users'), where(`enrolledCourses.${course.id}`, '==', true)));
         
         const enrollmentsRef = collection(db, 'courses', course.id, 'enrollments');
         const enrollmentsSnapshot2 = await getDocs(enrollmentsRef);
@@ -281,15 +274,13 @@ import {
         progressMap.set(doc.id, {
             completed: data.completed,
             updatedAt: (data.updatedAt as Timestamp).toDate(),
-            progress: data.progress,
-            timestamp: data.timestamp,
         });
     });
 
     return progressMap;
   }
 
-  export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, options: MarkProgressOptions): Promise<void> {
+  export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, status: ProgressStatus): Promise<void> {
     const lessonId = `${courseId}_${moduleSlug}`;
     const progressDocRef = doc(db, 'progress', lessonId);
     
@@ -302,22 +293,14 @@ import {
         updatedAt: Timestamp.now(),
     };
     
-    if (options.status === 'complete' || options.status === 'uncomplete') {
-        updateData.completed = (options.status === 'complete');
-    } else if (options.status === 'view') {
+    if (status === 'complete' || status === 'incomplete') {
+        updateData.completed = (status === 'complete');
+    } else if (status === 'view') {
         // Don't overwrite a 'completed' status with a 'view'
         if (existingData.completed) {
             return;
         }
         updateData.completed = false;
-    }
-    updateData.status = options.status;
-
-    if (options.progress !== undefined) {
-        updateData.progress = options.progress;
-    }
-    if (options.timestamp !== undefined) {
-        updateData.timestamp = options.timestamp;
     }
 
     await setDoc(progressDocRef, updateData, { merge: true });

@@ -12,7 +12,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
-import { Progress } from '@/components/ui/progress';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -27,11 +26,7 @@ export default function LessonDetailPage() {
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [moduleProgress, setModuleProgress] = useState(0);
   
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
   const currentLessonId = lesson ? `${courseId}_${slugify(lesson.title)}` : '';
   const lessonProgress = allProgress.get(currentLessonId);
 
@@ -51,15 +46,11 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const lessonId = `${courseId}_${slugify(foundLesson.title)}`;
-          const currentProgress = allProgressData.get(lessonId);
+          const currentProgress = allProgressData.get(`${courseId}_${slugify(foundLesson.title)}`);
 
-          if (foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
-            if (!currentProgress || currentProgress.status !== 'complete') {
-               await markLessonProgress(user.uid, courseId, slugify(foundLesson.title), { status: 'view' });
-            }
+          if (!currentProgress) {
+             await markLessonProgress(user.uid, courseId, slugify(foundLesson.title), 'view');
           }
-           setModuleProgress(currentProgress?.completed ? 100 : currentProgress?.progress || 0);
         }
       }
     } catch (error) {
@@ -79,17 +70,16 @@ export default function LessonDetailPage() {
   const handleManualToggleComplete = async (completed: boolean) => {
     if (!user || !course || !lesson) return;
     
-    const newStatus = completed ? 'complete' : 'uncomplete';
+    const newStatus = completed ? 'complete' : 'incomplete';
     const lessonId = `${courseId}_${slugify(lesson.title)}`;
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    updatedProgress.set(lessonId, { completed: completed, updatedAt: new Date(), progress: completed ? 100 : 0 });
+    updatedProgress.set(lessonId, { completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
-    setModuleProgress(completed ? 100 : 0);
 
     try {
-        await markLessonProgress(user.uid, course.id, slugify(lesson.title), { status: newStatus });
+        await markLessonProgress(user.uid, course.id, slugify(lesson.title), newStatus);
         toast({
             title: "Progress Updated",
             description: `Lesson marked as ${completed ? 'complete' : 'incomplete'}.`
@@ -104,98 +94,10 @@ export default function LessonDetailPage() {
             revertedProgress.delete(lessonId);
         }
         setAllProgress(revertedProgress);
-        setModuleProgress(lessonProgress?.completed ? 100 : lessonProgress?.progress || 0);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
   }
 
-  const markVideoComplete = useCallback(async (video: HTMLVideoElement) => {
-    if (!user || !course || !lesson) return;
-    
-    const lessonId = `${courseId}_${slugify(lesson.title)}`;
-    const currentProgress = allProgress.get(lessonId);
-    
-    if (currentProgress?.completed) return;
-
-    const progressPercentage = (video.currentTime / video.duration) * 100;
-    
-    if (progressPercentage >= 75) {
-      const updatedProgress = new Map(allProgress);
-      updatedProgress.set(lessonId, { completed: true, updatedAt: new Date(), progress: 100, timestamp: video.currentTime });
-      setAllProgress(updatedProgress);
-      setModuleProgress(100);
-
-      await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
-        status: 'complete',
-        progress: 100,
-        timestamp: video.currentTime
-      });
-
-      toast({
-        title: "Lesson Completed!",
-        description: `You've completed "${lesson.title}".`,
-      });
-
-      if (progressIntervalRef.current) {
-        clearInterval(progressIntervalRef.current);
-        progressIntervalRef.current = null;
-      }
-    }
-  }, [user, course, lesson, allProgress, toast, courseId]);
-
-
-  const setupVideoProgressListener = useCallback(() => {
-    if (!videoRef.current || !user || !course || !lesson) return;
-
-    const video = videoRef.current;
-    
-    const handleTimeUpdate = async () => {
-      if (!video.duration) return;
-      const progressPercentage = (video.currentTime / video.duration) * 100;
-      setModuleProgress(Math.floor(progressPercentage));
-
-      if (progressPercentage >= 75) {
-        markVideoComplete(video);
-      } else {
-        await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
-          status: 'view',
-          progress: Math.floor(progressPercentage),
-          timestamp: video.currentTime
-        });
-      }
-    };
-    
-    const handleLoadedMetadata = () => {
-      if (lessonProgress?.timestamp && video) {
-        video.currentTime = lessonProgress.timestamp;
-        setModuleProgress(lessonProgress.progress || 0);
-      }
-    };
-
-    video.addEventListener('loadedmetadata', handleLoadedMetadata);
-    
-    if (!lessonProgress?.completed) {
-      progressIntervalRef.current = setInterval(handleTimeUpdate, 5000); // Save every 5 seconds
-    }
-
-    return () => {
-      if (progressIntervalRef.current) {
-        clearInterval(progressIntervalRef.current);
-      }
-      if (video) {
-        video.removeEventListener('loadedmetadata', handleLoadedMetadata);
-        // Final check on cleanup
-        markVideoComplete(video);
-      }
-    };
-  }, [user, course, lesson, lessonProgress, markVideoComplete]);
-
-  useEffect(() => {
-    const cleanup = setupVideoProgressListener();
-    return cleanup;
-  }, [setupVideoProgressListener]);
-
-  
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
       case 'text':
@@ -230,7 +132,7 @@ export default function LessonDetailPage() {
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video ref={videoRef} controls src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
+                    <video controls src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
                         Your browser does not support the video tag.
                     </video>
                 </div>
@@ -269,10 +171,8 @@ export default function LessonDetailPage() {
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
-  const isVideoLesson = lesson?.type === 'videoUpload';
   const isCompleted = lessonProgress?.completed || false;
   
-
   if (loading || authLoading) {
     return (
         <div className="max-w-4xl mx-auto space-y-6">
@@ -314,29 +214,19 @@ export default function LessonDetailPage() {
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
-                    <div className="space-y-2">
-                        <div className="flex justify-between items-center text-sm text-muted-foreground">
-                            <span>Lesson Progress</span>
-                            <span>{isCompleted ? 'Completed' : `${Math.floor(moduleProgress)}%`}</span>
-                        </div>
-                        <Progress value={moduleProgress} className="w-full" />
+                    <div className="flex items-center space-x-2">
+                        <Checkbox
+                            id="mark-complete"
+                            checked={isCompleted}
+                            onCheckedChange={(checked) => handleManualToggleComplete(!!checked)}
+                        />
+                        <label
+                            htmlFor="mark-complete"
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                        >
+                            Mark as completed
+                        </label>
                     </div>
-
-                    { !isVideoLesson && (
-                        <div className="flex items-center space-x-2">
-                            <Checkbox
-                                id="mark-complete"
-                                checked={isCompleted}
-                                onCheckedChange={(checked) => handleManualToggleComplete(!!checked)}
-                            />
-                            <label
-                                htmlFor="mark-complete"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Mark as completed
-                            </label>
-                        </div>
-                    )}
                     <div className="flex justify-between">
                         {previousLessonSlug ? (
                             <Button asChild variant="outline">

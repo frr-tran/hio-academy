@@ -54,19 +54,30 @@ service cloud.firestore {
       }
     }
 
-    /* -------- PROGRESS (works for top-level or nested) -------- */
+    /* -------- PROGRESS (áp dụng cho top-level hoặc nested) -------- */
     match /{path=**}/progress/{progressId} {
-      // Learner creates their own progress
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
 
-      // Learner can read/update/delete only their own doc
-      allow get, list, update, delete: if isSignedIn() && (
+      // Tạo: chỉ được tạo doc của chính mình
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid;
+
+      // Đọc 1 doc / cập nhật / xóa: chỉ chủ sở hữu doc
+      allow get, update, delete: if isSignedIn() &&
+        resource.data.userId == request.auth.uid;
+
+      // LIST (query): tạm thời nới cho phép nếu:
+      // - Doc thuộc khóa mà người gọi đã enroll, hoặc
+      // - Người gọi là admin/teacher của khóa đó, hoặc
+      // - Doc là của chính họ.
+      allow list: if isSignedIn() && (
         resource.data.userId == request.auth.uid ||
-        // Teachers/Admin can READ (not write) progress for their course
         (
-          request.method in ['get', 'list'] &&
           resource.data.courseId != null &&
-          (isAdmin() || isTeacherOf(resource.data.courseId))
+          (
+            isAdmin() ||
+            isTeacherOf(resource.data.courseId) ||
+            isEnrolled(resource.data.courseId)
+          )
         )
       );
     }
