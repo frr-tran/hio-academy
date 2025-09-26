@@ -36,40 +36,40 @@ export default function CourseViewerPage() {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
 
-  const fetchCourseData = useCallback(async () => {
-    if (!user || !id) return;
-
-    try {
-      setLoading(true);
-      const enrolled = await checkEnrollment(user.uid, id);
-      setIsEnrolled(enrolled);
-
-      if (enrolled) {
-          const [fetchedCourse, lessonProgress] = await Promise.all([
-            getCourseById(id),
-            getLessonProgressForCourse(user.uid, id)
-          ]);
-          
-          if (fetchedCourse) {
-            setCourse(fetchedCourse);
-            setProgress(lessonProgress);
-          } else {
-              router.replace('/courses');
-          }
-      }
-    } catch (error) {
-      console.error('Failed to fetch course or enrollment status:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [id, user, router]);
-
-
   useEffect(() => {
+    const fetchCourseData = async () => {
+      if (!user || !id) return;
+
+      try {
+        setLoading(true);
+        const enrolled = await checkEnrollment(user.uid, id);
+        setIsEnrolled(enrolled);
+
+        if (enrolled) {
+            const [fetchedCourse, lessonProgress] = await Promise.all([
+              getCourseById(id),
+              getLessonProgressForCourse(user.uid, id)
+            ]);
+            
+            if (fetchedCourse) {
+              setCourse(fetchedCourse);
+              setProgress(lessonProgress);
+            } else {
+                router.replace('/courses');
+            }
+        }
+      } catch (error) {
+        console.error('Failed to fetch course or enrollment status:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
     if (!authLoading) {
         fetchCourseData();
     }
-  }, [id, user, authLoading, fetchCourseData]);
+  }, [id, user, authLoading, router]);
+
 
   const handleWithdraw = async () => {
     if (!user) return;
@@ -114,7 +114,7 @@ export default function CourseViewerPage() {
     }
   }
   
-  const completedModules = course ? course.modules.filter(m => progress.get(`${course.id}_${m.title}`)?.completed).length : 0;
+  const completedModules = course ? course.modules.filter(m => progress.get(`${course.id}_${slugify(m.title)}`)?.completed).length : 0;
   const totalModules = course ? course.modules.length : 0;
   const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
@@ -220,7 +220,7 @@ export default function CourseViewerPage() {
                 <div className="border rounded-md">
                     <ul className="divide-y">
                         {course.modules.map((module, index) => {
-                            const lessonId = `${course.id}_${module.title}`;
+                            const lessonId = `${course.id}_${slugify(module.title)}`;
                             const isCompleted = progress.get(lessonId)?.completed || false;
                             return (
                                 <li key={index} className="transition-colors hover:bg-muted/50">

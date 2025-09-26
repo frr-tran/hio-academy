@@ -16,6 +16,7 @@ import {
   } from 'firebase/firestore';
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app, storage } from './config';
+  import { slugify } from '../utils';
 
   const db = getFirestore(app);
 
@@ -40,6 +41,7 @@ import {
     status: 'draft' | 'published';
     isPublic: boolean;
     createdBy: string;
+    enrollmentCount?: number;
   }
   
   export interface LessonProgress {
@@ -47,6 +49,7 @@ import {
     updatedAt: Date;
     progress?: number; // e.g. percentage for videos
     timestamp?: number; // e.g. last video position
+    status?: 'view' | 'complete';
   }
 
   export interface MarkProgressOptions {
@@ -73,13 +76,13 @@ import {
     let shouldFilterPublic = true;
 
     if (role === 'teacher' && userId) {
-      q = query(coursesCol, where('createdBy', '==', userId));
+      q = query(coursesCol, where('createdBy', '==', userId), orderBy('createdAt', 'desc'));
       shouldFilterPublic = false;
     } else if (role === 'admin') {
         q = query(coursesCol, orderBy('createdAt', 'desc'));
         shouldFilterPublic = false;
     } else {
-      q = query(coursesCol, where('status', '==', 'published'));
+      q = query(coursesCol, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -99,10 +102,19 @@ import {
       courseList = courseList.filter(course => course.isPublic);
     }
     
-    // Sort client-side if not sorted by query
-    if (role !== 'admin') {
-      courseList.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    if (role === 'teacher' || role === 'admin') {
+      const enrollmentPromises = courseList.map(async (course) => {
+        const enrollmentsCol = collection(db, 'users');
+        const enrollmentsQuery = query(enrollmentsCol, where(`enrollments.${course.id}`, '!=', null));
+        const enrollmentsSnapshot = await getDocs(query(collection(db, 'users'), where(`enrolledCourses.${course.id}`, '==', true)));
+        
+        const enrollmentsRef = collection(db, 'courses', course.id, 'enrollments');
+        const enrollmentsSnapshot2 = await getDocs(enrollmentsRef);
+        return { ...course, enrollmentCount: enrollmentsSnapshot2.size };
+      });
+      courseList = await Promise.all(enrollmentPromises);
     }
+
 
     return courseList;
   }
@@ -191,16 +203,33 @@ import {
   }
 
   export async function enrollInCourse(userId: string, courseId: string): Promise<void> {
+    const batch = writeBatch(db);
+  
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    await setDoc(enrollmentRef, {
+    batch.set(enrollmentRef, {
       courseId,
       enrolledAt: Timestamp.now(),
     });
+  
+    const courseEnrollmentRef = doc(db, 'courses', courseId, 'enrollments', userId);
+    batch.set(courseEnrollmentRef, {
+      userId,
+      enrolledAt: Timestamp.now(),
+    });
+  
+    await batch.commit();
   }
-
+  
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
+    const batch = writeBatch(db);
+  
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    await deleteDoc(enrollmentRef);
+    batch.delete(enrollmentRef);
+  
+    const courseEnrollmentRef = doc(db, 'courses', courseId, 'enrollments', userId);
+    batch.delete(courseEnrollmentRef);
+  
+    await batch.commit();
   }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
@@ -213,6 +242,32 @@ import {
     const enrollmentsCol = collection(db, 'users', userId, 'enrollments');
     const snapshot = await getDocs(enrollmentsCol);
     return snapshot.docs.map(doc => doc.id);
+  }
+
+  export async function getEnrolledUsersForCourse(courseId: string): Promise<any[]> {
+    const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
+    const snapshot = await getDocs(enrollmentsCol);
+    const userIds = snapshot.docs.map(doc => doc.id);
+  
+    if (userIds.length === 0) {
+      return [];
+    }
+  
+    const usersCol = collection(db, 'users');
+    const usersQuery = query(usersCol, where('__name__', 'in', userIds));
+    const usersSnapshot = await getDocs(usersQuery);
+  
+    const usersData = usersSnapshot.docs.map(doc => ({
+      uid: doc.id,
+      ...doc.data(),
+    }));
+  
+    // Add enrollment date to user data
+    const enrollmentDates = new Map(snapshot.docs.map(doc => [doc.id, (doc.data().enrolledAt as Timestamp).toDate()]));
+    return usersData.map(user => ({
+      ...user,
+      enrolledAt: enrollmentDates.get(user.uid),
+    }));
   }
 
   export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
@@ -234,8 +289,8 @@ import {
     return progressMap;
   }
 
-  export async function markLessonProgress(userId: string, courseId: string, moduleId: string, options: MarkProgressOptions): Promise<void> {
-    const lessonId = `${courseId}_${moduleId}`;
+  export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, options: MarkProgressOptions): Promise<void> {
+    const lessonId = `${courseId}_${moduleSlug}`;
     const progressDocRef = doc(db, 'progress', lessonId);
     
     const docSnap = await getDoc(progressDocRef);
@@ -256,6 +311,7 @@ import {
         }
         updateData.completed = false;
     }
+    updateData.status = options.status;
 
     if (options.progress !== undefined) {
         updateData.progress = options.progress;

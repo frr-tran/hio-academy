@@ -32,7 +32,7 @@ export default function LessonDetailPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  const currentLessonId = lesson ? `${courseId}_${lesson.title}` : '';
+  const currentLessonId = lesson ? `${courseId}_${slugify(lesson.title)}` : '';
   const lessonProgress = allProgress.get(currentLessonId);
 
   const fetchLessonData = useCallback(async () => {
@@ -51,12 +51,12 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const lessonId = `${courseId}_${foundLesson.title}`;
+          const lessonId = `${courseId}_${slugify(foundLesson.title)}`;
           const currentProgress = allProgressData.get(lessonId);
 
           if (foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
             if (!currentProgress || currentProgress.status !== 'complete') {
-               await markLessonProgress(user.uid, courseId, foundLesson.title, { status: 'view' });
+               await markLessonProgress(user.uid, courseId, slugify(foundLesson.title), { status: 'view' });
             }
           }
            setModuleProgress(currentProgress?.completed ? 100 : currentProgress?.progress || 0);
@@ -80,7 +80,7 @@ export default function LessonDetailPage() {
     if (!user || !course || !lesson) return;
     
     const newStatus = completed ? 'complete' : 'uncomplete';
-    const lessonId = `${courseId}_${lesson.title}`;
+    const lessonId = `${courseId}_${slugify(lesson.title)}`;
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
@@ -89,7 +89,7 @@ export default function LessonDetailPage() {
     setModuleProgress(completed ? 100 : 0);
 
     try {
-        await markLessonProgress(user.uid, course.id, lesson.title, { status: newStatus });
+        await markLessonProgress(user.uid, course.id, slugify(lesson.title), { status: newStatus });
         toast({
             title: "Progress Updated",
             description: `Lesson marked as ${completed ? 'complete' : 'incomplete'}.`
@@ -118,7 +118,7 @@ export default function LessonDetailPage() {
       if (!video) return;
       const progressPercentage = (video.currentTime / video.duration) * 100;
       setModuleProgress(Math.floor(progressPercentage));
-      const lessonId = `${courseId}_${lesson.title}`;
+      const lessonId = `${courseId}_${slugify(lesson.title)}`;
       const currentProgress = allProgress.get(lessonId);
 
 
@@ -130,7 +130,7 @@ export default function LessonDetailPage() {
         setAllProgress(updatedProgress);
         setModuleProgress(100);
 
-        await markLessonProgress(user.uid, course.id, lesson.title, {
+        await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
           status: 'complete',
           progress: 100,
           timestamp: video.currentTime
@@ -147,7 +147,7 @@ export default function LessonDetailPage() {
         }
       } else if (!currentProgress?.completed) {
         // Save progress periodically
-        await markLessonProgress(user.uid, course.id, lesson.title, {
+        await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
           status: 'view',
           progress: Math.floor(progressPercentage),
           timestamp: video.currentTime
@@ -259,6 +259,10 @@ export default function LessonDetailPage() {
 
   const isVideoLesson = lesson?.type === 'videoUpload';
   const isCompleted = lessonProgress?.completed || false;
+  
+  const completedModules = course ? course.modules.filter(m => allProgress.get(`${course.id}_${slugify(m.title)}`)?.completed).length : 0;
+  const totalModules = course ? course.modules.length : 0;
+  const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
   if (loading || authLoading) {
     return (
@@ -308,6 +312,15 @@ export default function LessonDetailPage() {
                         </div>
                         <Progress value={moduleProgress} className="w-full" />
                     </div>
+
+                    <div className="space-y-2">
+                        <div className="flex justify-between items-center text-sm text-muted-foreground">
+                            <span>Overall Course Progress</span>
+                            <span>{Math.floor(courseProgressPercentage)}%</span>
+                        </div>
+                        <Progress value={courseProgressPercentage} className="w-full" />
+                    </div>
+
 
                     { !isVideoLesson && (
                         <div className="flex items-center space-x-2">
