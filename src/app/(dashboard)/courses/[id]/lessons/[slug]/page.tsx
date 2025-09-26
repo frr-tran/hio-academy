@@ -109,44 +109,54 @@ export default function LessonDetailPage() {
     }
   }
 
+  const markVideoComplete = useCallback(async (video: HTMLVideoElement) => {
+    if (!user || !course || !lesson) return;
+    
+    const lessonId = `${courseId}_${slugify(lesson.title)}`;
+    const currentProgress = allProgress.get(lessonId);
+    
+    if (currentProgress?.completed) return;
+
+    const progressPercentage = (video.currentTime / video.duration) * 100;
+    
+    if (progressPercentage >= 75) {
+      const updatedProgress = new Map(allProgress);
+      updatedProgress.set(lessonId, { completed: true, updatedAt: new Date(), progress: 100, timestamp: video.currentTime });
+      setAllProgress(updatedProgress);
+      setModuleProgress(100);
+
+      await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
+        status: 'complete',
+        progress: 100,
+        timestamp: video.currentTime
+      });
+
+      toast({
+        title: "Lesson Completed!",
+        description: `You've completed "${lesson.title}".`,
+      });
+
+      if (progressIntervalRef.current) {
+        clearInterval(progressIntervalRef.current);
+        progressIntervalRef.current = null;
+      }
+    }
+  }, [user, course, lesson, allProgress, toast, courseId]);
+
+
   const setupVideoProgressListener = useCallback(() => {
     if (!videoRef.current || !user || !course || !lesson) return;
 
     const video = videoRef.current;
     
     const handleTimeUpdate = async () => {
-      if (!video) return;
+      if (!video.duration) return;
       const progressPercentage = (video.currentTime / video.duration) * 100;
       setModuleProgress(Math.floor(progressPercentage));
-      const lessonId = `${courseId}_${slugify(lesson.title)}`;
-      const currentProgress = allProgress.get(lessonId);
 
-
-      // Mark as complete if over 75% and not already marked
-      if (progressPercentage >= 75 && !currentProgress?.completed) {
-        
-        const updatedProgress = new Map(allProgress);
-        updatedProgress.set(lessonId, { completed: true, updatedAt: new Date(), progress: 100, timestamp: video.currentTime });
-        setAllProgress(updatedProgress);
-        setModuleProgress(100);
-
-        await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
-          status: 'complete',
-          progress: 100,
-          timestamp: video.currentTime
-        });
-
-        toast({
-            title: "Lesson Completed!",
-            description: `You've completed "${lesson.title}".`,
-        });
-
-        if (progressIntervalRef.current) {
-          clearInterval(progressIntervalRef.current);
-          progressIntervalRef.current = null;
-        }
-      } else if (!currentProgress?.completed) {
-        // Save progress periodically
+      if (progressPercentage >= 75) {
+        markVideoComplete(video);
+      } else {
         await markLessonProgress(user.uid, course.id, slugify(lesson.title), {
           status: 'view',
           progress: Math.floor(progressPercentage),
@@ -156,10 +166,10 @@ export default function LessonDetailPage() {
     };
     
     const handleLoadedMetadata = () => {
-        if (lessonProgress?.timestamp && video) {
-            video.currentTime = lessonProgress.timestamp;
-            setModuleProgress(lessonProgress.progress || 0);
-        }
+      if (lessonProgress?.timestamp && video) {
+        video.currentTime = lessonProgress.timestamp;
+        setModuleProgress(lessonProgress.progress || 0);
+      }
     };
 
     video.addEventListener('loadedmetadata', handleLoadedMetadata);
@@ -174,9 +184,11 @@ export default function LessonDetailPage() {
       }
       if (video) {
         video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+        // Final check on cleanup
+        markVideoComplete(video);
       }
     };
-  }, [user, course, lesson, lessonProgress, toast, allProgress, courseId]);
+  }, [user, course, lesson, lessonProgress, markVideoComplete]);
 
   useEffect(() => {
     const cleanup = setupVideoProgressListener();

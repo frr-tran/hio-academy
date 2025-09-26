@@ -1,46 +1,74 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user has a specific role
-    function isRole(role) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    function isSignedIn() { return request.auth != null; }
+    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function roleOf(uid) {
+      return isSignedIn() && exists(userDoc(uid))
+        ? get(userDoc(uid)).data.role
+        : "";
     }
+    function isAdmin()   { return roleOf(request.auth.uid) == 'admin'; }
+    function isTeacher() { return roleOf(request.auth.uid) == 'teacher'; }
 
-    // Admins have god-mode
-    match /{document=**} {
-      allow read, write: if isRole('admin');
-    }
-
-    // Users can read their own user profile
+    // USERS
     match /users/{userId} {
-      allow read: if request.auth.uid == userId;
-      allow write: if isRole('admin'); // Only admins can edit user profiles
+      allow read: if isSignedIn(); // (you may want to restrict to self+admin)
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      // ENROLLMENTS under user
+      match /enrollments/{enrollmentId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
     }
 
-    // Courses
+    // COURSES
     match /courses/{courseId} {
-      // Any authenticated user can read a published, public course
-      allow read: if resource.data.status == 'published' && resource.data.isPublic == true;
-      // Teachers and Admins can read any course
-      allow read: if isRole('teacher') || isRole('admin');
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isAdmin() || isTeacher());
 
-      // Writes are restricted
-      allow write: if isRole('teacher') || isRole('admin');
+      // prefer ownership check on teacherId/teacherIds, not createdBy
+      allow update, delete: if isSignedIn() && (
+        isAdmin() ||
+        (
+          isTeacher() && (
+            resource.data.teacherId == request.auth.uid ||
+            (resource.data.teacherIds != null && request.auth.uid in resource.data.teacherIds)
+          )
+        )
+      );
+
+      match /lessons/{lessonId} {
+        allow read: if isSignedIn();
+        allow write: if isSignedIn() && (
+          isAdmin() ||
+          (
+            isTeacher() && (
+              get(/databases/$(database)/documents/courses/$(courseId)).data.teacherId == request.auth.uid ||
+              (get(/databases/$(database)/documents/courses/$(courseId)).data.teacherIds != null &&
+               request.auth.uid in get(/databases/$(database)/documents/courses/$(courseId)).data.teacherIds)
+            )
+          )
+        );
+      }
     }
 
-    // Enrollments
-    match /users/{userId}/enrollments/{courseId} {
-      allow read, write, delete: if request.auth.uid == userId;
-    }
-    match /courses/{courseId}/enrollments/{userId} {
-        allow read, write, delete: if request.auth.uid == userId;
-    }
+    /* -------- PROGRESS (works for top-level or nested) -------- */
+    match /{path=**}/progress/{progressId} {
+      // Learner creates their own progress
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
 
-    // Progress
-    match /progress/{lessonId} {
-      allow read, write: if request.auth.uid == request.resource.data.userId;
+      // Learner can read/update/delete only their own doc
+      allow get, list, update, delete: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        // Teachers/Admin can READ (not write) progress for their course
+        (
+          request.method in ['get', 'list'] &&
+          resource.data.courseId != null &&
+          (isAdmin() || isTeacherOf(resource.data.courseId))
+        )
+      );
     }
   }
 }
