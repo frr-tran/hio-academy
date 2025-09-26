@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, markLessonProgress } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
@@ -40,8 +40,8 @@ export default function CourseViewerPage() {
     const fetchCourseData = async () => {
       if (!user || !id) return;
 
+      setLoading(true);
       try {
-        setLoading(true);
         const enrolled = await checkEnrollment(user.uid, id);
         setIsEnrolled(enrolled);
 
