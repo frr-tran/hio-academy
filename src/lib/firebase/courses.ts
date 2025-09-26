@@ -283,25 +283,29 @@ import {
   export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, status: ProgressStatus): Promise<void> {
     const lessonId = `${courseId}_${moduleSlug}`;
     const progressDocRef = doc(db, 'progress', lessonId);
-    
-    const docSnap = await getDoc(progressDocRef);
-    const existingData = docSnap.exists() ? docSnap.data() : {};
 
-    const updateData: any = {
+    const docSnap = await getDoc(progressDocRef);
+
+    const data: any = {
         userId,
         courseId,
         updatedAt: Timestamp.now(),
     };
-    
+
     if (status === 'complete' || status === 'incomplete') {
-        updateData.completed = (status === 'complete');
-    } else if (status === 'view') {
-        // Don't overwrite a 'completed' status with a 'view'
-        if (existingData.completed) {
-            return;
-        }
-        updateData.completed = false;
+        data.completed = (status === 'complete');
+    } else if (status === 'view' && !docSnap.exists()) {
+        // Only set 'view' if document doesn't exist, to avoid overwriting a 'complete' status
+        data.completed = false;
+    } else if (status === 'view' && docSnap.exists() && docSnap.data().completed) {
+        // If it's already complete, don't revert to just 'viewed'
+        return;
     }
 
-    await setDoc(progressDocRef, updateData, { merge: true });
+
+    if (docSnap.exists()) {
+        await updateDoc(progressDocRef, data);
+    } else {
+        await setDoc(progressDocRef, data);
+    }
 }

@@ -1,85 +1,56 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() { return request.auth != null; }
-    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
-    function roleOf(uid) {
-      return isSignedIn() && exists(userDoc(uid))
-        ? get(userDoc(uid)).data.role
-        : "";
+    // Helper functions
+    function isUser(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
     }
-    function isAdmin()   { return roleOf(request.auth.uid) == 'admin'; }
-    function isTeacher() { return roleOf(request.auth.uid) == 'teacher'; }
+    
+    function isOwner(uid) {
+      return request.auth.uid == uid;
+    }
 
-    // USERS
+    function getUserRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+    
+    function isAdmin() {
+      return getUserRole(request.auth.uid) == 'admin';
+    }
+
+    function isTeacher() {
+      return getUserRole(request.auth.uid) == 'teacher';
+    }
+
+    // Rules
     match /users/{userId} {
-      allow read: if isSignedIn(); // (you may want to restrict to self+admin)
-      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-
-      // ENROLLMENTS under user
-      match /enrollments/{enrollmentId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
-      }
+      allow read: if isUser(userId) && isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if request.resource.data.role == 'user' || request.resource.data.role == 'teacher' || isAdmin();
+      allow update: if isAdmin() || isOwner(userId);
     }
 
-    // COURSES
     match /courses/{courseId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && (isAdmin() || isTeacher());
-
-      // prefer ownership check on teacherId/teacherIds, not createdBy
-      allow update, delete: if isSignedIn() && (
-        isAdmin() ||
-        (
-          isTeacher() && (
-            resource.data.teacherId == request.auth.uid ||
-            (resource.data.teacherIds != null && request.auth.uid in resource.data.teacherIds)
-          )
-        )
-      );
-
-      match /lessons/{lessonId} {
-        allow read: if isSignedIn();
-        allow write: if isSignedIn() && (
-          isAdmin() ||
-          (
-            isTeacher() && (
-              get(/databases/$(database)/documents/courses/$(courseId)).data.teacherId == request.auth.uid ||
-              (get(/databases/$(database)/documents/courses/$(courseId)).data.teacherIds != null &&
-               request.auth.uid in get(/databases/$(database)/documents/courses/$(courseId)).data.teacherIds)
-            )
-          )
-        );
-      }
+      allow read: if resource.data.isPublic == true || (isUser(request.auth.uid) && request.auth.uid in resource.data.enrolledUserIds) || isTeacher() || isAdmin();
+      allow list: if isTeacher() || isAdmin() || request.query.where.isPublic == true;
+      allow create, update, delete: if isTeacher() || isAdmin();
+    }
+    
+    match /courses/{courseId}/enrollments/{userId} {
+      allow read, create, delete: if isOwner(userId) || isAdmin();
+      allow list: if get(/databases/$(database)/documents/courses/$(courseId)).data.createdBy == request.auth.uid || isAdmin();
+    }
+    
+    match /progress/{lessonId} {
+      allow read: if request.auth != null && get(after /databases/$(database)/documents/progress/$(lessonId)).data.userId == request.auth.uid;
+      allow write: if request.auth != null && request.resource.data.userId == request.auth.uid;
     }
 
-    /* -------- PROGRESS (áp dụng cho top-level hoặc nested) -------- */
-    match /{path=**}/progress/{progressId} {
-
-      // Tạo: chỉ được tạo doc của chính mình
-      allow create: if isSignedIn() &&
-        request.resource.data.userId == request.auth.uid;
-
-      // Đọc 1 doc / cập nhật / xóa: chỉ chủ sở hữu doc
-      allow get, update, delete: if isSignedIn() &&
-        resource.data.userId == request.auth.uid;
-
-      // LIST (query): tạm thời nới cho phép nếu:
-      // - Doc thuộc khóa mà người gọi đã enroll, hoặc
-      // - Người gọi là admin/teacher của khóa đó, hoặc
-      // - Doc là của chính họ.
-      allow list: if isSignedIn() && (
-        resource.data.userId == request.auth.uid ||
-        (
-          resource.data.courseId != null &&
-          (
-            isAdmin() ||
-            isTeacherOf(resource.data.courseId) ||
-            isEnrolled(resource.data.courseId)
-          )
-        )
-      );
+    // Deny all other writes
+    match /{path=**} {
+      allow write: if false;
     }
   }
 }
