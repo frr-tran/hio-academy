@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getCourseById, Course, Module, markLessonProgress, getLessonProgressForCourse, LessonProgress } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
@@ -24,8 +24,11 @@ export default function LessonDetailPage() {
 
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
-  const [isCompleted, setIsCompleted] = useState(false);
+  const [lessonProgress, setLessonProgress] = useState<LessonProgress | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const fetchLessonData = useCallback(async () => {
     if (!user || !courseId || !lessonSlug) return;
@@ -38,12 +41,13 @@ export default function LessonDetailPage() {
         setLesson(foundLesson);
         
         if (foundLesson) {
-            const lessonProgress = await getLessonProgressForCourse(user.uid, courseId);
+            const allProgress = await getLessonProgressForCourse(user.uid, courseId);
             const lessonId = `${courseId}_${foundLesson.title}`;
-            setIsCompleted(lessonProgress.get(lessonId)?.completed || false);
+            const currentProgress = allProgress.get(lessonId);
+            setLessonProgress(currentProgress);
 
             if(foundLesson.type !== 'videoUrl' && foundLesson.type !== 'videoUpload') {
-                await markLessonProgress(user.uid, courseId, foundLesson.title, 'view');
+                await markLessonProgress(user.uid, courseId, foundLesson.title, { status: 'view' });
             }
         }
       }
@@ -60,22 +64,78 @@ export default function LessonDetailPage() {
       fetchLessonData();
     }
   }, [authLoading, fetchLessonData]);
-  
-  const handleToggleComplete = async (completed: boolean) => {
+
+  const handleManualToggleComplete = async (completed: boolean) => {
     if (!user || !course || !lesson) return;
     
     // Optimistic update
-    setIsCompleted(completed);
+    setLessonProgress(prev => ({...prev, completed, updatedAt: new Date() }));
 
     try {
-        await markLessonProgress(user.uid, course.id, lesson.title, completed ? 'complete' : 'uncomplete');
+        await markLessonProgress(user.uid, course.id, lesson.title, { status: completed ? 'complete' : 'uncomplete' });
     } catch(error) {
         console.error("Failed to mark lesson complete", error);
         // Revert on error
-        setIsCompleted(!completed);
+        setLessonProgress(prev => ({...prev, completed: !completed, updatedAt: new Date() }));
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
   }
+
+  const setupVideoProgressListener = useCallback(() => {
+    if (!videoRef.current || !user || !course || !lesson) return;
+
+    const video = videoRef.current;
+    
+    const handleTimeUpdate = async () => {
+      const progressPercentage = (video.currentTime / video.duration) * 100;
+
+      // Mark as complete if over 75% and not already marked
+      if (progressPercentage >= 75 && !lessonProgress?.completed) {
+        setLessonProgress(prev => ({...prev, completed: true, updatedAt: new Date() }));
+        await markLessonProgress(user.uid, course.id, lesson.title, {
+          status: 'complete',
+          progress: 100,
+          timestamp: video.currentTime
+        });
+        if (progressIntervalRef.current) {
+          clearInterval(progressIntervalRef.current);
+          progressIntervalRef.current = null;
+        }
+      } else if (!lessonProgress?.completed) {
+        // Save progress periodically
+        await markLessonProgress(user.uid, course.id, lesson.title, {
+          status: 'view',
+          progress: Math.floor(progressPercentage),
+          timestamp: video.currentTime
+        });
+      }
+    };
+    
+    const handleLoadedMetadata = () => {
+        if (lessonProgress?.timestamp && video) {
+            video.currentTime = lessonProgress.timestamp;
+        }
+    };
+
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
+    
+    if (!lessonProgress?.completed) {
+      progressIntervalRef.current = setInterval(handleTimeUpdate, 5000); // Save every 5 seconds
+    }
+
+    return () => {
+      if (progressIntervalRef.current) {
+        clearInterval(progressIntervalRef.current);
+      }
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+    };
+  }, [user, course, lesson, lessonProgress, setLessonProgress]);
+
+  useEffect(() => {
+    const cleanup = setupVideoProgressListener();
+    return cleanup;
+  }, [setupVideoProgressListener]);
+
   
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -111,7 +171,7 @@ export default function LessonDetailPage() {
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video controls src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
+                    <video ref={videoRef} controls src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
                         Your browser does not support the video tag.
                     </video>
                 </div>
@@ -149,6 +209,9 @@ export default function LessonDetailPage() {
   }
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
+
+  const isVideoLesson = lesson?.type === 'videoUpload';
+  const isCompleted = lessonProgress?.completed || false;
 
 
   if (loading || authLoading) {
@@ -192,19 +255,21 @@ export default function LessonDetailPage() {
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
                 <div className="space-y-4 pt-6 border-t">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="mark-complete"
-                            checked={isCompleted}
-                            onCheckedChange={(checked) => handleToggleComplete(!!checked)}
-                        />
-                        <label
-                            htmlFor="mark-complete"
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                        >
-                            Mark as completed
-                        </label>
-                    </div>
+                    { !isVideoLesson && (
+                        <div className="flex items-center space-x-2">
+                            <Checkbox
+                                id="mark-complete"
+                                checked={isCompleted}
+                                onCheckedChange={(checked) => handleManualToggleComplete(!!checked)}
+                            />
+                            <label
+                                htmlFor="mark-complete"
+                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            >
+                                Mark as completed
+                            </label>
+                        </div>
+                    )}
                     <div className="flex justify-between">
                         {previousLessonSlug ? (
                             <Button asChild variant="outline">
