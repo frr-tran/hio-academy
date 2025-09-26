@@ -68,16 +68,16 @@ import {
     const coursesCol = collection(db, 'courses');
     
     let q;
-    let shouldFilterPublic = true;
+    let shouldFilter = true;
 
     if (role === 'teacher' && userId) {
-      q = query(coursesCol, where('createdBy', '==', userId), orderBy('createdAt', 'desc'));
-      shouldFilterPublic = false;
+      q = query(coursesCol, where('createdBy', '==', userId), orderBy('updatedAt', 'desc'));
+      shouldFilter = false;
     } else if (role === 'admin') {
-        q = query(coursesCol, orderBy('createdAt', 'desc'));
-        shouldFilterPublic = false;
+        q = query(coursesCol, orderBy('updatedAt', 'desc'));
+        shouldFilter = false;
     } else {
-      q = query(coursesCol, where('status', '==', 'published'), orderBy('updatedAt', 'desc'));
+      q = query(coursesCol, orderBy('updatedAt', 'desc'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -93,8 +93,8 @@ import {
       } as Course;
     });
 
-    if (shouldFilterPublic) {
-      courseList = courseList.filter(course => course.isPublic);
+    if (shouldFilter) {
+      courseList = courseList.filter(course => course.isPublic && course.status === 'published');
     }
     
     if (role === 'teacher' || role === 'admin') {
@@ -298,6 +298,7 @@ import {
     };
 
     if (docSnap.exists()) {
+        if(docSnap.data().completed === isCompleted) return;
         await updateDoc(progressDocRef, data);
     } else {
         await setDoc(progressDocRef, data);
