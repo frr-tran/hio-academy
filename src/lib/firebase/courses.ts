@@ -71,44 +71,37 @@ import {
   }
 
   export async function getAllCourses(userId?: string, role?: string | null): Promise<Course[]> {
-    try {
-        const coursesCol = collection(db, 'courses');
-        
-        let q;
-        if (role === 'teacher' && userId) {
-            q = query(coursesCol, where('createdBy', '==', userId));
-        } else {
-            q = query(coursesCol, orderBy('updatedAt', 'desc'));
-        }
-
-        const courseSnapshot = await getDocs(q);
-        let courseList = courseSnapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-                level: data.level || 'beginner',
-                modules: data.modules || [],
-                status: data.status || 'draft',
-                isPublic: data.isPublic === undefined ? true : data.isPublic,
-            } as Course;
-        });
-        
-        if (role !== 'admin' && role !== 'teacher') {
-            courseList = courseList.filter(course => course.isPublic && course.status === 'published');
-        }
-
-        if (role === 'teacher' && userId) {
-            courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
-        }
-
-        return courseList;
-    } catch (err: any) {
-        console.error('[getAllCourses] failed', {
-            role, userId, code: err?.code, message: err?.message, stack: err?.stack
-        });
-        throw err;
+    const coursesCol = collection(db, 'courses');
+    
+    let q;
+    if (role === 'teacher' && userId) {
+        q = query(coursesCol, where('createdBy', '==', userId));
+    } else {
+        q = query(coursesCol, orderBy('updatedAt', 'desc'));
     }
+
+    const courseSnapshot = await getDocs(q);
+    let courseList = courseSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            id: doc.id,
+            ...data,
+            level: data.level || 'beginner',
+            modules: data.modules || [],
+            status: data.status || 'draft',
+            isPublic: data.isPublic === undefined ? true : data.isPublic,
+        } as Course;
+    });
+    
+    if (role !== 'admin' && role !== 'teacher') {
+        courseList = courseList.filter(course => course.isPublic && course.status === 'published');
+    }
+
+    if (role === 'teacher' && userId) {
+        courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
+    }
+
+    return courseList;
   }
 
   export async function getCourseById(id: string): Promise<Course | undefined> {
