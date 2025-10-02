@@ -47,6 +47,7 @@ import {
   
   export interface LessonProgress {
     userId: string;
+    courseId: string;
     completed: boolean;
     updatedAt: Date;
     progress?: number;
@@ -277,6 +278,7 @@ import {
         const data = doc.data();
         progressMap.set(doc.id, {
             userId: data.userId,
+            courseId: data.courseId,
             completed: data.completed,
             updatedAt: (data.updatedAt as Timestamp).toDate(),
             progress: data.progress,
@@ -287,21 +289,19 @@ import {
     return progressMap;
   }
 
-  export async function markLessonProgress(userId: string, courseId: string, moduleSlug: string, status: ProgressStatus, videoTimestamp?: number): Promise<void> {
-    const lessonId = `${courseId}_${moduleSlug}`;
+  export async function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, videoTimestamp?: number): Promise<void> {
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    const isCompleted = status === 'complete';
-    
-    const data: any = {
+    const data: Partial<LessonProgress & { updatedAt: Timestamp }> = {
         userId,
         courseId,
         updatedAt: Timestamp.now(),
     };
 
     if (status === 'complete' || status === 'incomplete') {
-        data.completed = isCompleted;
+        data.completed = (status === 'complete');
     }
+
     if (videoTimestamp !== undefined) {
       data.videoTimestamp = videoTimestamp;
     }

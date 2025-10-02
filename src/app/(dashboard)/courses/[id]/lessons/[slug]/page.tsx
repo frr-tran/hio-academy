@@ -12,7 +12,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
-import { Progress } from '@/components/ui/progress';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -30,8 +29,8 @@ export default function LessonDetailPage() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   
-  const currentLessonId = lesson ? `${courseId}_${slugify(lesson.title)}` : '';
-  const lessonProgress = allProgress.get(currentLessonId);
+  const lessonId = lesson ? `${courseId}_${slugify(lesson.title)}` : '';
+  const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
 
   const fetchLessonData = useCallback(async () => {
@@ -50,11 +49,11 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const lessonId = `${courseId}_${slugify(foundLesson.title)}`;
-          const currentProgress = allProgressData.get(lessonId);
+          const currentLessonId = `${courseId}_${slugify(foundLesson.title)}`;
+          const currentProgress = allProgressData.get(currentLessonId);
 
           if (!currentProgress) {
-             await markLessonProgress(user.uid, courseId, slugify(foundLesson.title), 'view');
+             await markLessonProgress(user.uid, courseId, currentLessonId, 'view');
           }
         }
       }
@@ -76,16 +75,16 @@ export default function LessonDetailPage() {
     if (!user || !course || !lesson) return;
     
     const newStatus = completed ? 'complete' : 'incomplete';
-    const lessonId = `${courseId}_${slugify(lesson.title)}`;
+    const currentLessonId = `${courseId}_${slugify(lesson.title)}`;
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid, completed: false, updatedAt: new Date() };
-    updatedProgress.set(lessonId, { ...currentProgress, completed: completed, updatedAt: new Date() });
+    const currentProgress = updatedProgress.get(currentLessonId) || { userId: user.uid, courseId: course.id, completed: false, updatedAt: new Date() };
+    updatedProgress.set(currentLessonId, { ...currentProgress, completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
 
     try {
-        await markLessonProgress(user.uid, course.id, slugify(lesson.title), newStatus);
+        await markLessonProgress(user.uid, course.id, currentLessonId, newStatus);
         if (completed) {
             toast({
                 title: "Lesson Completed!",
@@ -110,19 +109,19 @@ export default function LessonDetailPage() {
 
     const isFirstAttempt = !isCompleted;
     
-    const markCompletedSafely = async () => {
+    const markCompletedSafely = async (watchedSeconds: number) => {
         if (!user || !courseId || !lessonSlug || !isFirstAttempt) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
+        const currentLessonId = `${courseId}_${slugify(lesson.title)}`;
         
         try {
-            await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
+            await markLessonProgress(user.uid, courseId, currentLessonId, 'complete', video.currentTime);
 
             // Optimistic update of local state
-            const lessonId = `${courseId}_${slugify(lesson.title)}`;
             const updatedProgress = new Map(allProgress);
-            const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid, completed: false, updatedAt: new Date() };
-            updatedProgress.set(lessonId, { ...currentProgress, completed: true, updatedAt: new Date(), videoTimestamp: video.currentTime });
+            const currentProgress = updatedProgress.get(currentLessonId) || { userId: user.uid, courseId: courseId, completed: false, updatedAt: new Date() };
+            updatedProgress.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date(), videoTimestamp: video.currentTime });
             setAllProgress(updatedProgress);
 
             toast({ title: "Lesson Completed!", description: "Great job! Moving to the next lesson." });
@@ -155,7 +154,8 @@ export default function LessonDetailPage() {
   
     const saveVideoTimestamp = () => {
       if (!video || isCompleted || !isPlaying) return;
-      markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime);
+      const currentLessonId = `${courseId}_${slugify(lesson.title)}`;
+      markLessonProgress(user.uid, courseId, currentLessonId, 'view', video.currentTime);
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
@@ -181,7 +181,7 @@ export default function LessonDetailPage() {
         isFirstAttempt &&
         shouldComplete(watchedSeconds, duration)
       ) {
-        markCompletedSafely();
+        markCompletedSafely(watchedSeconds);
       }
     };
 
@@ -190,7 +190,7 @@ export default function LessonDetailPage() {
 
         const watchedSeconds = Math.max(watchedSecondsSet.size, Math.floor(video.duration));
         if (shouldComplete(watchedSeconds, video.duration)) {
-            markCompletedSafely();
+            markCompletedSafely(watchedSeconds);
         }
     };
 
@@ -213,7 +213,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, lessonProgress, handleManualToggleComplete, toast, allProgress, lesson?.title]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, lessonProgress, toast, allProgress]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
