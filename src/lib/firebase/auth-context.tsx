@@ -3,6 +3,7 @@ import { createContext, useState, useEffect, ReactNode } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { getUserRole } from './auth';
 import { auth } from './config';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -36,5 +37,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = { user, role, loading };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <FirebaseErrorListener />
+    </AuthContext.Provider>
+  );
 }

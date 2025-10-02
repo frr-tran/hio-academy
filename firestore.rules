@@ -3,13 +3,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* -------- Helpers -------- */
+    /* ---------- Helpers ---------- */
     function isSignedIn() { return request.auth != null; }
-    function userRef(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function uid() { return request.auth.uid; }
+
+    function userRef(u) { return /databases/$(database)/documents/users/$(u); }
 
     function myRole() {
-      return isSignedIn() && exists(userRef(request.auth.uid))
-        ? get(userRef(request.auth.uid)).data.role
+      return isSignedIn() && exists(userRef(uid()))
+        ? get(userRef(uid())).data.role
         : "";
     }
     function isAdmin()   { return myRole() == 'admin'; }
@@ -18,47 +20,81 @@ service cloud.firestore {
     function courseData(courseId) {
       return get(/databases/$(database)/documents/courses/$(courseId)).data;
     }
-    // Giáo viên sở hữu khóa (bất kỳ 1 trong 3 cách gán)
+
+    // Giáo viên sở hữu khoá
     function isTeacherOf(courseId) {
       let c = courseData(courseId);
       return isTeacher() && (
-        c.teacherId == request.auth.uid ||
-        (c.teacherIds != null && request.auth.uid in c.teacherIds) ||
-        c.createdBy == request.auth.uid
+        c.teacherId == uid() ||
+        (c.teacherIds != null && uid() in c.teacherIds) ||
+        c.createdBy == uid()
       );
     }
 
-    /* -------- USERS -------- */
-    match /users/{userId} {
-      // (giữ như cũ) – nếu muốn kín hơn: chỉ self + admin
-      allow read:  if isSignedIn();
-      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    // Điều kiện ghi progress an toàn
+    function canCreateOwnProgress() {
+      return isSignedIn() && request.resource.data.userId == uid();
+    }
+    function canUpdateOwnProgress() {
+      return isSignedIn() && resource.data.userId == uid();
+    }
 
+    /* ---------- USERS ---------- */
+    match /users/{userId} {
+      // User nào cũng có thể đọc thông tin user (hoặc bạn có thể siết lại chỉ self + admin nếu muốn)
+      allow read:  if isSignedIn();
+      allow write: if isSignedIn() && (uid() == userId || isAdmin());
+
+      /* Enrollments của user */
       match /enrollments/{courseId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        // User chỉ sửa được của mình; admin có thể đọc/ghi tất cả
+        allow read:  if isSignedIn() && (uid() == userId || isAdmin());
+        allow write: if isSignedIn() && (uid() == userId || isAdmin());
+      }
+
+      /* Progress theo user */
+      match /progress/{lessonId} {
+        allow read:    if isSignedIn() && (uid() == userId || isAdmin());
+        allow create:  if canCreateOwnProgress() && uid() == userId;
+        allow update:  if canUpdateOwnProgress() && uid() == userId;
+      }
+
+      /* (Nếu app có lưu progress theo path users/{uid}/courses/{cid}/lessons/{lid}) */
+      match /courses/{courseId}/lessons/{lessonId} {
+        allow read:  if isSignedIn() && (uid() == userId || isAdmin());
+        allow write: if isSignedIn() && uid() == userId;
       }
     }
 
-    /* -------- COURSES + LESSONS (như bạn đang dùng) -------- */
+    /* ---------- COURSES & LESSONS ---------- */
     match /courses/{courseId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && (isAdmin() || isTeacher());
-      allow update, delete: if isSignedIn() && (
-        isAdmin() || isTeacherOf(courseId)
-      );
+      // Ai đăng nhập cũng đọc được khoá học
+      allow read:    if isSignedIn();
+      // Tạo mới chỉ admin hoặc teacher
+      allow create:  if isSignedIn() && (isAdmin() || isTeacher());
+      // Sửa/xoá: admin hoặc giáo viên sở hữu khoá
+      allow update,
+            delete:  if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
 
       match /lessons/{lessonId} {
-        allow read: if isSignedIn();
-        allow write: if isSignedIn() && (
-          isAdmin() || isTeacherOf(courseId)
-        );
+        allow read:  if isSignedIn();
+        allow write: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
       }
     }
 
-    /* ---------- PROGRESS (top-level) ---------- */
+    /* ---------- PROGRESS top-level ---------- */
     match /progress/{lessonId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // Ai đăng nhập cũng đọc được progress này
+      allow read: if isSignedIn();
+      // Chỉ cho phép tạo mới nếu userId = uid
+      allow create: if canCreateOwnProgress();
+      // Chỉ cho phép update nếu doc thuộc về uid
+      allow update: if canUpdateOwnProgress();
+    }
+
+    /* ---------- ADMIN COLLECTION (nếu dùng riêng) ---------- */
+    match /admin/{anyPath=**} {
+      allow read, write: if isSignedIn() && isAdmin();
     }
   }
 }

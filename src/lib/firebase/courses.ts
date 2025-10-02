@@ -18,6 +18,8 @@ import {
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app, storage } from './config';
   import { slugify } from '../utils';
+  import { errorEmitter } from './error-emitter';
+  import { FirestorePermissionError } from './errors';
 
   const db = getFirestore(app);
 
@@ -289,10 +291,10 @@ import {
     return progressMap;
   }
 
-  export async function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, videoTimestamp?: number): Promise<void> {
+  export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, videoTimestamp?: number) {
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    const data: Partial<LessonProgress & { updatedAt: Timestamp }> = {
+    const data: Partial<LessonProgress & { updatedAt: Timestamp, userId: string, courseId: string }> = {
         userId,
         courseId,
         updatedAt: Timestamp.now(),
@@ -306,5 +308,19 @@ import {
       data.videoTimestamp = videoTimestamp;
     }
 
-    await setDoc(progressDocRef, data, { merge: true });
+    // Use setDoc with merge to create or update, and chain a .catch for error handling
+    setDoc(progressDocRef, data, { merge: true })
+      .catch(async (serverError) => {
+        // Check if the document exists to determine operation type
+        const docSnap = await getDoc(progressDocRef);
+        const operation = docSnap.exists() ? 'update' : 'create';
+
+        const permissionError = new FirestorePermissionError({
+          path: progressDocRef.path,
+          operation: operation,
+          requestResourceData: data,
+        });
+        
+        errorEmitter.emit('permission-error', permissionError);
+      });
 }
