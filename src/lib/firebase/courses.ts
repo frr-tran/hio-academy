@@ -76,22 +76,22 @@ import {
         
         let q;
         if (role === 'teacher' && userId) {
-        q = query(coursesCol, where('createdBy', '==', userId));
+            q = query(coursesCol, where('createdBy', '==', userId));
         } else {
-        q = query(coursesCol, orderBy('updatedAt', 'desc'));
+            q = query(coursesCol, orderBy('updatedAt', 'desc'));
         }
 
         const courseSnapshot = await getDocs(q);
         let courseList = courseSnapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-            id: doc.id,
-            ...data,
-            level: data.level || 'beginner',
-            modules: data.modules || [],
-            status: data.status || 'draft',
-            isPublic: data.isPublic === undefined ? true : data.isPublic,
-        } as Course;
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                level: data.level || 'beginner',
+                modules: data.modules || [],
+                status: data.status || 'draft',
+                isPublic: data.isPublic === undefined ? true : data.isPublic,
+            } as Course;
         });
         
         if (role !== 'admin' && role !== 'teacher') {
@@ -99,8 +99,7 @@ import {
         }
 
         if (role === 'teacher' && userId) {
-        // client-side sort for teachers to avoid composite index
-        courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
+            courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
         }
 
         return courseList;
@@ -108,7 +107,7 @@ import {
         console.error('[getAllCourses] failed', {
             role, userId, code: err?.code, message: err?.message, stack: err?.stack
         });
-        throw new Error(`getAllCourses failed: ${err?.code || ''} ${err?.message || err}`);
+        throw err;
     }
   }
 
