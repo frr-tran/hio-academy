@@ -76,15 +76,10 @@ import {
     const coursesCol = collection(db, 'courses');
     
     let q;
-    let shouldFilter = true;
-
     if (role === 'teacher' && userId) {
       q = query(coursesCol, where('createdBy', '==', userId));
-    } else if (role === 'admin') {
-        q = query(coursesCol, orderBy('updatedAt', 'desc'));
-        shouldFilter = false;
     } else {
-      q = query(coursesCol, orderBy('updatedAt', 'desc'));
+      q = query(coursesCol, orderBy('createdAt', 'desc'));
     }
 
     const courseSnapshot = await getDocs(q);
@@ -99,28 +94,15 @@ import {
         isPublic: data.isPublic === undefined ? true : data.isPublic,
       } as Course;
     });
+    
+    if (role !== 'admin' && role !== 'teacher') {
+        courseList = courseList.filter(course => course.isPublic && course.status === 'published');
+    }
 
     if (role === 'teacher' && userId) {
       // client-side sort for teachers to avoid composite index
       courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
     }
-
-    if (shouldFilter) {
-      courseList = courseList.filter(course => course.isPublic && course.status === 'published');
-    }
-    
-    if (role === 'teacher' || role === 'admin') {
-      const enrollmentPromises = courseList.map(async (course) => {
-        const enrollmentsCol = collection(db, 'users');
-        const enrollmentsQuery = query(enrollmentsCol, where(`enrollments.${course.id}`, '!=', null));
-        
-        const enrollmentsRef = collection(db, 'courses', course.id, 'enrollments');
-        const enrollmentsSnapshot2 = await getDocs(enrollmentsRef);
-        return { ...course, enrollmentCount: enrollmentsSnapshot2.size };
-      });
-      courseList = await Promise.all(enrollmentPromises);
-    }
-
 
     return courseList;
   }

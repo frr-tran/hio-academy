@@ -70,8 +70,7 @@ service cloud.firestore {
 
     /* COURSES & LESSONS */
     match /courses/{courseId} {
-      /* allow read:   if isSignedIn(); /*
-      allow read: if true;   // TẠM THỜI test
+      allow read:   if isSignedIn();
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
       allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
 
