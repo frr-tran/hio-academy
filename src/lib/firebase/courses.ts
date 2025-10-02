@@ -63,6 +63,7 @@ import {
     const coursesCol = collection(db, 'courses');
     const docRef = await addDoc(coursesCol, {
       ...courseData,
+      thumbnailUrl: courseData.thumbnailUrl || null,
       createdBy: creatorId,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
@@ -100,6 +101,7 @@ import {
     });
 
     if (role === 'teacher' && userId) {
+      // client-side sort for teachers to avoid composite index
       courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
     }
 
