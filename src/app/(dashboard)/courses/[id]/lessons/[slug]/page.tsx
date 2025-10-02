@@ -105,7 +105,6 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     if (!video || !user || !lesson || lesson.type !== 'videoUpload') return;
   
-    // --- Local variables for this session, per spec ---
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
@@ -114,13 +113,11 @@ export default function LessonDetailPage() {
       const duration = video.duration;
       const savedProgress = lessonProgress?.videoTimestamp || 0;
       
-      // If completed, don't auto-seek
       if (isCompleted) {
         video.currentTime = 0;
         return;
       }
 
-      // If progress is near the end, start over to avoid getting stuck
       if (duration && savedProgress >= duration - 5) {
         video.currentTime = 0;
       } else if (savedProgress) {
@@ -143,16 +140,14 @@ export default function LessonDetailPage() {
       const currentTime = video.currentTime;
       if (!duration) return;
 
-      // Log watched seconds safely
       const roundedTime = Math.floor(currentTime);
       if (roundedTime >= 0 && roundedTime < duration) {
         watchedSecondsSet.add(roundedTime);
       }
       
       const watchedSeconds = watchedSecondsSet.size;
-      const watchedRatio = watchedSeconds / duration;
+      const watchedRatio = duration > 0 ? watchedSeconds / duration : 0;
       
-      // Auto-complete logic, per spec
       const isFirstAttempt = !isCompleted;
 
       if (
@@ -160,7 +155,7 @@ export default function LessonDetailPage() {
         isFirstAttempt &&
         watchedRatio >= 0.75
       ) {
-        hasAutoCompleted = true; // Prevent multiple calls in one session
+        hasAutoCompleted = true; 
         handleManualToggleComplete(true);
       }
     };
