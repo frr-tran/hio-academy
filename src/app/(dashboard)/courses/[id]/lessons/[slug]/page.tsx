@@ -100,17 +100,42 @@ export default function LessonDetailPage() {
     }
   }, [user, course, lesson, allProgress, toast, courseId]);
 
-  // Effect for video progress tracking, per user spec
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !user || !lesson || lesson.type !== 'videoUpload') return;
-  
+    if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
+
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
-  
+
+    const isFirstAttempt = !isCompleted;
+    
+    const markCompletedSafely = async () => {
+        if (!user || !courseId || !lessonSlug || !isFirstAttempt) return;
+        
+        hasAutoCompleted = true; // Prevent multiple calls
+        
+        try {
+            await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
+
+            // Optimistic update of local state
+            const lessonId = `${courseId}_${slugify(lesson.title)}`;
+            const updatedProgress = new Map(allProgress);
+            const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid, completed: false, updatedAt: new Date() };
+            updatedProgress.set(lessonId, { ...currentProgress, completed: true, updatedAt: new Date(), videoTimestamp: video.currentTime });
+            setAllProgress(updatedProgress);
+
+            toast({ title: "Lesson Completed!", description: "Great job! Moving to the next lesson." });
+        } catch (e) {
+            hasAutoCompleted = false; // Allow retry if API call fails
+            console.error('Auto-complete failed:', e);
+        }
+    }
+
     const handleMetadata = () => {
       const duration = video.duration;
+      if (!duration) return;
+
       const savedProgress = lessonProgress?.videoTimestamp || 0;
       
       if (isCompleted) {
@@ -118,7 +143,7 @@ export default function LessonDetailPage() {
         return;
       }
 
-      if (duration && savedProgress >= duration - 5) {
+      if (savedProgress >= duration - 5) {
         video.currentTime = 0;
       } else if (savedProgress) {
         video.currentTime = savedProgress;
@@ -129,35 +154,44 @@ export default function LessonDetailPage() {
     const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || isCompleted) return;
+      if (!video || isCompleted || !isPlaying) return;
       markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime);
     };
     
+    const shouldComplete = (watchedSeconds: number, duration: number) => {
+        const threshold = duration < 30 ? 1 : 0.75;
+        return duration > 0 && (watchedSeconds / duration) >= threshold;
+    }
+
     const handleTimeUpdate = () => {
       if (!isPlaying) return;
       
       const duration = video.duration;
-      const currentTime = video.currentTime;
       if (!duration) return;
 
-      const roundedTime = Math.floor(currentTime);
+      const roundedTime = Math.floor(video.currentTime);
       if (roundedTime >= 0 && roundedTime < duration) {
         watchedSecondsSet.add(roundedTime);
       }
       
       const watchedSeconds = watchedSecondsSet.size;
-      const watchedRatio = duration > 0 ? watchedSeconds / duration : 0;
       
-      const isFirstAttempt = !isCompleted;
-
       if (
         !hasAutoCompleted &&
         isFirstAttempt &&
-        watchedRatio >= 0.75
+        shouldComplete(watchedSeconds, duration)
       ) {
-        hasAutoCompleted = true; 
-        handleManualToggleComplete(true);
+        markCompletedSafely();
       }
+    };
+
+    const handleEnded = () => {
+        if (hasAutoCompleted || !isFirstAttempt) return;
+
+        const watchedSeconds = Math.max(watchedSecondsSet.size, Math.floor(video.duration));
+        if (shouldComplete(watchedSeconds, video.duration)) {
+            markCompletedSafely();
+        }
     };
 
     const progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
@@ -166,6 +200,7 @@ export default function LessonDetailPage() {
     video.addEventListener('play', handlePlay);
     video.addEventListener('pause', handlePause);
     video.addEventListener('timeupdate', handleTimeUpdate);
+    video.addEventListener('ended', handleEnded);
   
     return () => {
       clearInterval(progressSaveInterval);
@@ -176,8 +211,9 @@ export default function LessonDetailPage() {
       video.removeEventListener('play', handlePlay);
       video.removeEventListener('pause', handlePause);
       video.removeEventListener('timeupdate', handleTimeUpdate);
+      video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, lessonProgress, handleManualToggleComplete]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, lessonProgress, handleManualToggleComplete, toast, allProgress, lesson?.title]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -323,6 +359,7 @@ export default function LessonDetailPage() {
                                     Next Lesson
                                     <ArrowRight className="ml-2 h-4 w-4" />
                                 </Link>
+
                             </Button>
                         )}
                     </div>
