@@ -23,18 +23,38 @@ import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-reac
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 
-function GlobalErrorTrap() {
-    useEffect(() => {
-      const onErr = (e: ErrorEvent) => console.error('[window.error]', e.message, e.error, e.filename, e.lineno);
-      const onRej = (e: PromiseRejectionEvent) => console.error('[unhandledrejection]', e.reason);
-      window.addEventListener('error', onErr);
-      window.addEventListener('unhandledrejection', onRej);
-      return () => {
-        window.removeEventListener('error', onErr);
-        window.removeEventListener('unhandledrejection', onRej);
-      };
-    }, []);
-    return null;
+function detail(v: any) {
+  try {
+    if (v instanceof Error) return { name: v.name, message: v.message, stack: v.stack };
+    return { type: typeof v, value: v, json: JSON.stringify(v, null, 2) };
+  } catch { return { type: typeof v, value: v }; }
+}
+
+export function GlobalErrorTrap() {
+  useEffect(() => {
+    const onErr = (e: ErrorEvent) => {
+      console.error('[window.error]', detail(e.error), { filename: e.filename, lineno: e.lineno, colno: e.colno });
+    };
+    const onRej = (e: PromiseRejectionEvent) => {
+      // Avoid React swallowing the details
+      const info = detail(e.reason);
+      console.error('[unhandledrejection]', info, e);
+      // Optional: stop browser default so overlay doesn’t hide logs
+      // e.preventDefault();
+      // Re-wrap null/undefined/string into Error so stacks appear
+      if (!(e.reason instanceof Error)) {
+        const wrapped = new Error(`Non-Error rejection: ${String(e.reason)}`);
+        console.error('[wrapped rejection]', wrapped.stack);
+      }
+    };
+    window.addEventListener('error', onErr);
+    window.addEventListener('unhandledrejection', onRej);
+    return () => {
+      window.removeEventListener('error', onErr);
+      window.removeEventListener('unhandledrejection', onRej);
+    };
+  }, []);
+  return null;
 }
 
 export default function DashboardLayout({
