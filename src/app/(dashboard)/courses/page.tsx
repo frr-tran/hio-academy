@@ -36,8 +36,8 @@ export default function CoursesPage() {
       console.error('Failed to fetch courses:', error);
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to load course data.',
+        title: 'Error Loading Courses',
+        description: 'There was a problem fetching the course catalog.',
       });
     } finally {
       setLoading(false);
@@ -51,9 +51,14 @@ export default function CoursesPage() {
         setEnrolledCourseIds(new Set(enrolledIds));
       } catch (error) {
         console.error('Failed to fetch enrollments:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not load your enrollment status for courses.',
+        });
       }
     }
-  }, [user]);
+  }, [user, toast]);
 
   useEffect(() => {
     fetchCourses();

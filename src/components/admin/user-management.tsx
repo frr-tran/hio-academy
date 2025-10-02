@@ -41,8 +41,8 @@ export function UserManagement() {
       console.error('Failed to fetch users:', error);
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to load user data.',
+        title: 'Error Loading Users',
+        description: 'There was a problem fetching the user list. You may not have the required permissions.',
       });
     } finally {
       setLoading(false);
