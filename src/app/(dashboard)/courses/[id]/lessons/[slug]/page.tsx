@@ -101,37 +101,37 @@ export default function LessonDetailPage() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !user || !lesson) return;
-
+  
     let progressSaveInterval: NodeJS.Timeout;
-
-    const handlePlay = () => {
+  
+    const handleLoadedMetadata = () => {
       const currentLessonProgress = allProgress.get(currentLessonId);
-      if (isCompleted) {
-        video.currentTime = 0;
-      } else if (currentLessonProgress?.videoTimestamp) {
-        video.currentTime = currentLessonProgress.videoTimestamp;
-      }
-    }
-    
-    const saveVideoTimestamp = () => {
-        if (!video || video.currentTime === 0 || video.duration <= 0 || isCompleted) return;
-
-        // Only save the timestamp, don't affect completion status
-        markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime);
-    }
-
-    video.addEventListener('play', handlePlay);
-    progressSaveInterval = setInterval(saveVideoTimestamp, 5000); // Save every 5 seconds
-
-    return () => {
-        video.removeEventListener('play', handlePlay);
-        clearInterval(progressSaveInterval);
-        // Save one last time when leaving the page
-        if(videoRef.current) {
-          saveVideoTimestamp();
+      if (currentLessonProgress?.videoTimestamp && !isCompleted) {
+        // If saved progress is near the end, start from the beginning.
+        if (currentLessonProgress.videoTimestamp >= video.duration - 5) {
+          video.currentTime = 0;
+        } else {
+          video.currentTime = currentLessonProgress.videoTimestamp;
         }
+      }
     };
-  }, [lesson, user, isCompleted, courseId, lessonSlug, allProgress, currentLessonId]);
+  
+    const saveVideoTimestamp = () => {
+      if (!video || video.paused || video.currentTime === 0 || video.duration <= 0 || isCompleted) return;
+      markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, (video.currentTime / video.duration) * 100);
+    };
+  
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
+    progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
+  
+    return () => {
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      clearInterval(progressSaveInterval);
+      if (videoRef.current) {
+        saveVideoTimestamp();
+      }
+    };
+  }, [lesson, user, courseId, lessonSlug, allProgress, currentLessonId, isCompleted]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
