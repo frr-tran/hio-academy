@@ -50,7 +50,8 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const currentProgress = allProgressData.get(`${courseId}_${slugify(foundLesson.title)}`);
+          const lessonId = `${courseId}_${slugify(foundLesson.title)}`;
+          const currentProgress = allProgressData.get(lessonId);
 
           if (!currentProgress) {
              await markLessonProgress(user.uid, courseId, slugify(foundLesson.title), 'view');
@@ -85,10 +86,12 @@ export default function LessonDetailPage() {
 
     try {
         await markLessonProgress(user.uid, course.id, slugify(lesson.title), newStatus);
-        toast({
-            title: "Progress Updated",
-            description: `Lesson marked as ${completed ? 'complete' : 'incomplete'}.`
-        });
+        if (completed) {
+            toast({
+                title: "Lesson Completed!",
+                description: "Great job! You've completed this lesson."
+            });
+        }
     } catch(error) {
         console.error("Failed to mark lesson complete", error);
         // Revert on error
@@ -97,41 +100,89 @@ export default function LessonDetailPage() {
     }
   }, [user, course, lesson, allProgress, toast, courseId]);
 
-  // Effect for video progress tracking
+  // Effect for video progress tracking, per user spec
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !user || !lesson) return;
+    if (!video || !user || !lesson || lesson.type !== 'videoUpload') return;
   
-    let progressSaveInterval: NodeJS.Timeout;
+    // --- Local variables for this session, per spec ---
+    let hasAutoCompleted = false;
+    const watchedSecondsSet = new Set<number>();
+    let isPlaying = false;
   
-    const handleLoadedMetadata = () => {
-      const currentLessonProgress = allProgress.get(currentLessonId);
-      if (currentLessonProgress?.videoTimestamp && !isCompleted) {
-        // If saved progress is near the end, start from the beginning.
-        if (currentLessonProgress.videoTimestamp >= video.duration - 5) {
-          video.currentTime = 0;
-        } else {
-          video.currentTime = currentLessonProgress.videoTimestamp;
-        }
+    const handleMetadata = () => {
+      const duration = video.duration;
+      const savedProgress = lessonProgress?.videoTimestamp || 0;
+      
+      // If completed, don't auto-seek
+      if (isCompleted) {
+        video.currentTime = 0;
+        return;
+      }
+
+      // If progress is near the end, start over to avoid getting stuck
+      if (duration && savedProgress >= duration - 5) {
+        video.currentTime = 0;
+      } else if (savedProgress) {
+        video.currentTime = savedProgress;
       }
     };
+  
+    const handlePlay = () => { isPlaying = true; };
+    const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || video.paused || video.currentTime === 0 || video.duration <= 0 || isCompleted) return;
-      markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, (video.currentTime / video.duration) * 100);
+      if (!video || isCompleted) return;
+      markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime);
     };
-  
-    video.addEventListener('loadedmetadata', handleLoadedMetadata);
-    progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
-  
-    return () => {
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      clearInterval(progressSaveInterval);
-      if (videoRef.current) {
-        saveVideoTimestamp();
+    
+    const handleTimeUpdate = () => {
+      if (!isPlaying) return;
+      
+      const duration = video.duration;
+      const currentTime = video.currentTime;
+      if (!duration) return;
+
+      // Log watched seconds safely
+      const roundedTime = Math.floor(currentTime);
+      if (roundedTime >= 0 && roundedTime < duration) {
+        watchedSecondsSet.add(roundedTime);
+      }
+      
+      const watchedSeconds = watchedSecondsSet.size;
+      const watchedRatio = watchedSeconds / duration;
+      
+      // Auto-complete logic, per spec
+      const isFirstAttempt = !isCompleted;
+
+      if (
+        !hasAutoCompleted &&
+        isFirstAttempt &&
+        watchedRatio >= 0.75
+      ) {
+        hasAutoCompleted = true; // Prevent multiple calls in one session
+        handleManualToggleComplete(true);
       }
     };
-  }, [lesson, user, courseId, lessonSlug, allProgress, currentLessonId, isCompleted]);
+
+    const progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
+  
+    video.addEventListener('loadedmetadata', handleMetadata);
+    video.addEventListener('play', handlePlay);
+    video.addEventListener('pause', handlePause);
+    video.addEventListener('timeupdate', handleTimeUpdate);
+  
+    return () => {
+      clearInterval(progressSaveInterval);
+      if (videoRef.current) {
+        saveVideoTimestamp(); // Save final position
+      }
+      video.removeEventListener('loadedmetadata', handleMetadata);
+      video.removeEventListener('play', handlePlay);
+      video.removeEventListener('pause', handlePause);
+      video.removeEventListener('timeupdate', handleTimeUpdate);
+    };
+  }, [lesson, user, courseId, lessonSlug, isCompleted, lessonProgress, handleManualToggleComplete]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -153,8 +204,6 @@ export default function LessonDetailPage() {
         case 'text':
             return <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: module.content.replace(/\n/g, '<br />') }} />;
         case 'videoUrl':
-            // Note: iframe doesn't work well with videoRef for progress tracking.
-            // This implementation is mainly for videoUpload.
             return (
                 <div className="aspect-video">
                     <iframe
