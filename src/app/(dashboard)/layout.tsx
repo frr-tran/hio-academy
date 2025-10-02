@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
@@ -22,6 +22,20 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
+
+function GlobalErrorTrap() {
+    useEffect(() => {
+      const onErr = (e: ErrorEvent) => console.error('[window.error]', e.message, e.error, e.filename, e.lineno);
+      const onRej = (e: PromiseRejectionEvent) => console.error('[unhandledrejection]', e.reason);
+      window.addEventListener('error', onErr);
+      window.addEventListener('unhandledrejection', onRej);
+      return () => {
+        window.removeEventListener('error', onErr);
+        window.removeEventListener('unhandledrejection', onRej);
+      };
+    }, []);
+    return null;
+}
 
 export default function DashboardLayout({
   children,
@@ -55,6 +69,7 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
+      <GlobalErrorTrap />
       <Sidebar>
         <SidebarRail />
         <SidebarHeader>
