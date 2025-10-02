@@ -72,10 +72,11 @@ import {
 
   export async function getAllCourses(userId?: string, role?: string | null): Promise<Course[]> {
     try {
+        const r = (role ?? '').toLowerCase();
         const coursesCol = collection(db, 'courses');
         
         let q;
-        if (role === 'teacher' && userId) {
+        if (r === 'teacher' && userId) {
             q = query(coursesCol, where('createdBy', '==', userId));
         } else {
             q = query(coursesCol, orderBy('updatedAt', 'desc'));
@@ -98,16 +99,18 @@ import {
             courseList = courseList.filter(course => course.isPublic && course.status === 'published');
         }
 
-        if (role === 'teacher' && userId) {
+        if (r === 'teacher' && userId) {
             courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
         }
 
         return courseList;
     } catch (err: any) {
-        console.error('[getAllCourses] failed', { code: err?.code, message: err?.message, err });
-        // never throw null/undefined
-        if (err instanceof Error) throw err;
-        throw new Error(`getAllCourses rejected with non-Error: ${String(err)}`);
+        console.error('[getAllCourses] failed', {
+            code: err?.code, message: err?.message, err, stack: err?.stack,
+        });
+        throw (err instanceof Error)
+            ? err
+            : new Error(`getAllCourses: non-Error rejection: ${String(err)}`);
     }
   }
 

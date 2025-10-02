@@ -23,29 +23,36 @@ import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-reac
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 
-function detail(v: any) {
-  try {
-    if (v instanceof Error) return { name: v.name, message: v.message, stack: v.stack };
-    return { type: typeof v, value: v, json: JSON.stringify(v, null, 2) };
-  } catch { return { type: typeof v, value: v }; }
+function dumpAny(v: any) {
+  const base: any = {
+    typeof: typeof v,
+    toString: Object.prototype.toString.call(v),
+    constructor: v?.constructor?.name ?? null,
+  };
+  try { base.keys = Object.keys(v); } catch {}
+  try { base.json = JSON.stringify(v); } catch {}
+  if (v instanceof Error) base.error = { name: v.name, message: v.message, stack: v.stack };
+  // thu thập các props thường gặp từ SDK
+  base.code = v?.code; base.message = v?.message; base.stack = v?.stack;
+  return base;
 }
 
 export function GlobalErrorTrap() {
   useEffect(() => {
     const onErr = (e: ErrorEvent) => {
-      console.error('[window.error]', detail(e.error), { filename: e.filename, lineno: e.lineno, colno: e.colno });
+      console.group('[window.error]');
+      console.log('detail:', dumpAny(e.error));
+      console.log('filename:', e.filename, 'line:', e.lineno, 'col:', e.colno);
+      console.trace('stack at window.error');
+      console.groupEnd();
     };
     const onRej = (e: PromiseRejectionEvent) => {
-      // Avoid React swallowing the details
-      const info = detail(e.reason);
-      console.error('[unhandledrejection]', info, e);
-      // Optional: stop browser default so overlay doesn’t hide logs
-      // e.preventDefault();
-      // Re-wrap null/undefined/string into Error so stacks appear
-      if (!(e.reason instanceof Error)) {
-        const wrapped = new Error(`Non-Error rejection: ${String(e.reason)}`);
-        console.error('[wrapped rejection]', wrapped.stack);
-      }
+      console.group('[unhandledrejection]');
+      console.log('reason dump:', dumpAny(e.reason));
+      console.log('raw event:', e);
+      console.trace('stack at unhandledrejection');
+      console.groupEnd();
+      // e.preventDefault(); // bật nếu overlay che log
     };
     window.addEventListener('error', onErr);
     window.addEventListener('unhandledrejection', onRej);
