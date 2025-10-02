@@ -113,15 +113,24 @@ export default function LessonDetailPage() {
     
     const handlePlay = () => {
       const currentLessonProgress = allProgress.get(currentLessonId);
-      if (currentLessonProgress?.videoTimestamp && !currentLessonProgress.completed) {
+      if (isCompleted) {
+        video.currentTime = 0;
+      } else if (currentLessonProgress?.videoTimestamp) {
         video.currentTime = currentLessonProgress.videoTimestamp;
       }
     }
     
     const saveVideoTimestamp = () => {
-      if (video.currentTime > 0 && video.duration > 0 && !isCompleted) {
-        markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, (video.currentTime / video.duration) * 100);
-      }
+        if (!video || video.currentTime === 0 || !video.duration) return;
+
+        const currentProgressPercentage = (video.currentTime / video.duration) * 100;
+
+        if (isCompleted) {
+            // If already complete, maybe just update timestamp without changing completion status
+             markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, currentProgressPercentage);
+        } else {
+            markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, currentProgressPercentage);
+        }
     }
 
     video.addEventListener('timeupdate', handleTimeUpdate);
