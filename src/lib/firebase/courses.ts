@@ -63,6 +63,7 @@ import {
     const coursesCol = collection(db, 'courses');
     const docRef = await addDoc(coursesCol, {
       ...courseData,
+      videoUrl: courseData.videoUrl || null,
       thumbnailUrl: courseData.thumbnailUrl || null,
       createdBy: creatorId,
       createdAt: Timestamp.now(),
@@ -79,7 +80,6 @@ import {
 
     if (role === 'teacher' && userId) {
       q = query(coursesCol, where('createdBy', '==', userId));
-      shouldFilter = false;
     } else if (role === 'admin') {
         q = query(coursesCol, orderBy('updatedAt', 'desc'));
         shouldFilter = false;
