@@ -77,7 +77,7 @@ import {
     let shouldFilter = true;
 
     if (role === 'teacher' && userId) {
-      q = query(coursesCol, where('createdBy', '==', userId), orderBy('updatedAt', 'desc'));
+      q = query(coursesCol, where('createdBy', '==', userId));
       shouldFilter = false;
     } else if (role === 'admin') {
         q = query(coursesCol, orderBy('updatedAt', 'desc'));
@@ -98,6 +98,10 @@ import {
         isPublic: data.isPublic === undefined ? true : data.isPublic,
       } as Course;
     });
+
+    if (role === 'teacher' && userId) {
+      courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
+    }
 
     if (shouldFilter) {
       courseList = courseList.filter(course => course.isPublic && course.status === 'published');
