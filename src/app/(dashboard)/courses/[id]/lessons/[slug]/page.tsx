@@ -27,7 +27,6 @@ export default function LessonDetailPage() {
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [moduleProgress, setModuleProgress] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   
@@ -80,7 +79,7 @@ export default function LessonDetailPage() {
 
     // Optimistic update
     const updatedProgress = new Map(allProgress);
-    const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid, completed: false };
+    const currentProgress = updatedProgress.get(lessonId) || { userId: user.uid, completed: false, updatedAt: new Date() };
     updatedProgress.set(lessonId, { ...currentProgress, completed: completed, updatedAt: new Date() });
     setAllProgress(updatedProgress);
 
@@ -105,12 +104,6 @@ export default function LessonDetailPage() {
 
     let progressSaveInterval: NodeJS.Timeout;
 
-    const handleTimeUpdate = async () => {
-        if (!video.duration) return;
-        const progress = (video.currentTime / video.duration) * 100;
-        setModuleProgress(progress);
-    };
-    
     const handlePlay = () => {
       const currentLessonProgress = allProgress.get(currentLessonId);
       if (isCompleted) {
@@ -121,32 +114,24 @@ export default function LessonDetailPage() {
     }
     
     const saveVideoTimestamp = () => {
-        if (!video || video.currentTime === 0 || !video.duration) return;
+        if (!video || video.currentTime === 0 || video.duration <= 0 || isCompleted) return;
 
-        const currentProgressPercentage = (video.currentTime / video.duration) * 100;
-
-        if (isCompleted) {
-            // If already complete, maybe just update timestamp without changing completion status
-             markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, currentProgressPercentage);
-        } else {
-            markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime, currentProgressPercentage);
-        }
+        // Only save the timestamp, don't affect completion status
+        markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime);
     }
 
-    video.addEventListener('timeupdate', handleTimeUpdate);
     video.addEventListener('play', handlePlay);
-    progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
+    progressSaveInterval = setInterval(saveVideoTimestamp, 5000); // Save every 5 seconds
 
     return () => {
-        video.removeEventListener('timeupdate', handleTimeUpdate);
         video.removeEventListener('play', handlePlay);
         clearInterval(progressSaveInterval);
-        if(videoRef.current) { // check if component is still mounted
+        // Save one last time when leaving the page
+        if(videoRef.current) {
           saveVideoTimestamp();
         }
     };
-
-  }, [lesson, user, isCompleted, courseId, lessonSlug, toast, handleManualToggleComplete, allProgress, currentLessonId]);
+  }, [lesson, user, isCompleted, courseId, lessonSlug, allProgress, currentLessonId]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -168,10 +153,11 @@ export default function LessonDetailPage() {
         case 'text':
             return <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: module.content.replace(/\n/g, '<br />') }} />;
         case 'videoUrl':
+            // Note: iframe doesn't work well with videoRef for progress tracking.
+            // This implementation is mainly for videoUpload.
             return (
                 <div className="aspect-video">
                     <iframe
-                        ref={videoRef as any}
                         src={module.content}
                         className="w-full h-full rounded-lg"
                         title={module.title}
@@ -263,7 +249,6 @@ export default function LessonDetailPage() {
                 {course && <CardDescription>From the course: {course.title}</CardDescription>}
             </CardHeader>
             <CardContent className="space-y-6">
-                {isVideoLesson && <Progress value={moduleProgress} className="w-full h-2" />}
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
                     <div className="flex items-center space-x-2">
