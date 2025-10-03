@@ -187,11 +187,9 @@ export default function LessonDetailPage() {
 
     const handleEnded = () => {
         if (hasAutoCompleted || !isFirstAttempt) return;
-
-        const watchedSeconds = Math.max(watchedSecondsSet.size, Math.floor(video.duration));
-        if (shouldComplete(watchedSeconds, video.duration)) {
-            markCompletedSafely(watchedSeconds);
-        }
+        // Mark as complete when video ends, regardless of watched percentage
+        // This handles cases where user seeks forward
+        markCompletedSafely(video.duration);
     };
 
     const progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
