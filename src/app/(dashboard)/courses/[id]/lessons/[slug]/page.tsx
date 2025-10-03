@@ -2,16 +2,120 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module, markLessonProgress, getLessonProgressForCourse, LessonProgress } from '@/lib/firebase/courses';
+import { getCourseById, Course, Module, markLessonProgress, getLessonProgressForCourse, LessonProgress, QuizQuestion } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, HelpCircle, XCircle, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
+
+function QuizModule({ 
+    lesson,
+    onComplete,
+    initialProgress,
+}: { 
+    lesson: Module,
+    onComplete: (score: number) => void,
+    initialProgress?: LessonProgress,
+}) {
+    const [answers, setAnswers] = useState<Record<number, number>>({});
+    const [submitted, setSubmitted] = useState(false);
+    const [score, setScore] = useState<number | null>(null);
+
+    useEffect(() => {
+        if (initialProgress?.completed) {
+            setSubmitted(true);
+            setScore(initialProgress.quizScore ?? 0);
+        }
+    }, [initialProgress]);
+
+    const handleAnswerChange = (questionIndex: number, optionIndex: number) => {
+        setAnswers(prev => ({ ...prev, [questionIndex]: optionIndex }));
+    };
+
+    const handleSubmit = () => {
+        const correctAnswers = lesson.questions!.reduce((count, question, index) => {
+            return answers[index] === question.correctAnswer ? count + 1 : count;
+        }, 0);
+        
+        const calculatedScore = Math.round((correctAnswers / lesson.questions!.length) * 100);
+        setScore(calculatedScore);
+        setSubmitted(true);
+        onComplete(calculatedScore);
+    };
+    
+    const handleRetry = () => {
+        setAnswers({});
+        setSubmitted(false);
+        setScore(null);
+    }
+
+    if (!lesson.questions || lesson.questions.length === 0) {
+        return <p>This quiz has no questions.</p>;
+    }
+    
+    const isPassed = score !== null && score >= 80;
+
+    return (
+        <div className="space-y-8">
+            {lesson.questions.map((q, qIndex) => (
+                <div key={qIndex} className={cn(
+                    "p-4 rounded-lg border",
+                    submitted && (answers[qIndex] === q.correctAnswer ? "border-green-500 bg-green-500/10" : "border-red-500 bg-red-500/10")
+                )}>
+                    <p className="font-semibold mb-4">{qIndex + 1}. {q.question}</p>
+                    <RadioGroup
+                        value={String(answers[qIndex])}
+                        onValueChange={(value) => handleAnswerChange(qIndex, Number(value))}
+                        disabled={submitted}
+                    >
+                        {q.options.map((option, oIndex) => (
+                            <div key={oIndex} className="flex items-center space-x-2">
+                                <RadioGroupItem value={String(oIndex)} id={`q${qIndex}o${oIndex}`} />
+                                <Label htmlFor={`q${qIndex}o${oIndex}`} className={cn(
+                                    "flex-1",
+                                    submitted && oIndex === q.correctAnswer && "text-green-700 dark:text-green-400 font-bold",
+                                    submitted && answers[qIndex] === oIndex && oIndex !== q.correctAnswer && "text-red-700 dark:text-red-400 line-through"
+                                )}>
+                                    {option}
+                                </Label>
+                                {submitted && oIndex === q.correctAnswer && <CheckCircle className="h-5 w-5 text-green-500" />}
+                                {submitted && answers[qIndex] === oIndex && oIndex !== q.correctAnswer && <XCircle className="h-5 w-5 text-red-500" />}
+                            </div>
+                        ))}
+                    </RadioGroup>
+                </div>
+            ))}
+            {!submitted && (
+                <Button onClick={handleSubmit} disabled={Object.keys(answers).length !== lesson.questions.length}>
+                    Submit Quiz
+                </Button>
+            )}
+            {submitted && (
+                <div className="p-4 rounded-lg text-center space-y-4" style={{ backgroundColor: isPassed ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--destructive) / 0.1)'}}>
+                    <h3 className="text-2xl font-bold">Your Score: {score}%</h3>
+                    {isPassed ? (
+                        <p className="text-primary/90">Congratulations, you passed! This lesson is now marked as complete.</p>
+                    ) : (
+                        <div className="space-y-2">
+                            <p className="text-destructive/90">You need a score of 80% or higher to pass.</p>
+                            <Button onClick={handleRetry} variant="secondary">
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                                Try Again
+                            </Button>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -71,17 +175,51 @@ export default function LessonDetailPage() {
     }
   }, [authLoading, fetchLessonData]);
 
+  const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>) => {
+    const updatedProgressMap = new Map(allProgress);
+    const currentProgress = updatedProgressMap.get(lessonIdentifier) || { userId: user!.uid, courseId: courseId, completed: false, updatedAt: new Date() };
+    updatedProgressMap.set(lessonIdentifier, { ...currentProgress, ...progressUpdate, updatedAt: new Date() });
+    setAllProgress(updatedProgressMap);
+  };
+
+
+  const handleQuizComplete = useCallback(async (score: number) => {
+    if (!user || !course || !lesson) return;
+    
+    const passScore = 80;
+    const passed = score >= passScore;
+    const currentLessonId = `${courseId}_${slugify(lesson.title)}`;
+
+    updateProgressState(currentLessonId, { completed: passed, quizScore: score });
+
+    try {
+        await markLessonProgress(user.uid, course.id, currentLessonId, passed ? 'complete' : 'incomplete', score);
+        if (passed) {
+            toast({
+                title: "Lesson Completed!",
+                description: `Great job! You scored ${score}%.`
+            });
+        } else {
+             toast({
+                variant: 'destructive',
+                title: "Quiz Failed",
+                description: `You scored ${score}%. You need ${passScore}% to pass.`,
+            });
+        }
+    } catch(error) {
+        console.error("Failed to save quiz progress", error);
+        setAllProgress(allProgress); // Revert optimistic update on error
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not save your quiz score.' });
+    }
+  }, [user, course, lesson, allProgress, toast, courseId]);
+
   const handleManualToggleComplete = useCallback(async (completed: boolean) => {
     if (!user || !course || !lesson) return;
     
     const newStatus = completed ? 'complete' : 'incomplete';
     const currentLessonId = `${courseId}_${slugify(lesson.title)}`;
 
-    // Optimistic update
-    const updatedProgress = new Map(allProgress);
-    const currentProgress = updatedProgress.get(currentLessonId) || { userId: user.uid, courseId: course.id, completed: false, updatedAt: new Date() };
-    updatedProgress.set(currentLessonId, { ...currentProgress, completed: completed, updatedAt: new Date() });
-    setAllProgress(updatedProgress);
+    updateProgressState(currentLessonId, { completed });
 
     try {
         await markLessonProgress(user.uid, course.id, currentLessonId, newStatus);
@@ -93,7 +231,6 @@ export default function LessonDetailPage() {
         }
     } catch(error) {
         console.error("Failed to mark lesson complete", error);
-        // Revert on error
         setAllProgress(allProgress);
         toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
     }
@@ -110,7 +247,7 @@ export default function LessonDetailPage() {
     const isFirstAttempt = !isCompleted;
     
     const markCompletedSafely = async (watchedSeconds: number) => {
-        if (!user || !courseId || !lessonSlug || !isFirstAttempt) return;
+        if (!user || !courseId || !lessonSlug || !isFirstAttempt || hasAutoCompleted) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
         const currentLessonId = `${courseId}_${slugify(lesson.title)}`;
@@ -118,11 +255,7 @@ export default function LessonDetailPage() {
         try {
             await markLessonProgress(user.uid, courseId, currentLessonId, 'complete', video.currentTime);
 
-            // Optimistic update of local state
-            const updatedProgress = new Map(allProgress);
-            const currentProgress = updatedProgress.get(currentLessonId) || { userId: user.uid, courseId: courseId, completed: false, updatedAt: new Date() };
-            updatedProgress.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date(), videoTimestamp: video.currentTime });
-            setAllProgress(updatedProgress);
+            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
 
             toast({ title: "Lesson Completed!", description: "Great job! Moving to the next lesson." });
         } catch (e) {
@@ -223,6 +356,8 @@ export default function LessonDetailPage() {
         return <VideoIcon className="h-5 w-5 mr-3 text-primary" />;
       case 'file':
         return <FileIcon className="h-5 w-5 mr-3 text-primary" />;
+      case 'quiz':
+        return <HelpCircle className="h-5 w-5 mr-3 text-primary" />;
       default:
         return null;
     }
@@ -261,6 +396,8 @@ export default function LessonDetailPage() {
                     </a>
                 </Button>
             );
+        case 'quiz':
+            return <QuizModule lesson={module} onComplete={handleQuizComplete} initialProgress={lessonProgress} />;
         default:
             return null;
     }
@@ -329,19 +466,21 @@ export default function LessonDetailPage() {
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="mark-complete"
-                            checked={isCompleted}
-                            onCheckedChange={(checked) => handleManualToggleComplete(!!checked)}
-                        />
-                        <label
-                            htmlFor="mark-complete"
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                        >
-                            Mark as completed
-                        </label>
-                    </div>
+                    {lesson.type !== 'quiz' && (
+                        <div className="flex items-center space-x-2">
+                            <Checkbox
+                                id="mark-complete"
+                                checked={isCompleted}
+                                onCheckedChange={(checked) => handleManualToggleComplete(!!checked)}
+                            />
+                            <label
+                                htmlFor="mark-complete"
+                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            >
+                                Mark as completed
+                            </label>
+                        </div>
+                    )}
                     <div className="flex justify-between">
                         {previousLessonSlug ? (
                             <Button asChild variant="outline">

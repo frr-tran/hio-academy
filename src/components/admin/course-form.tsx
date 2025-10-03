@@ -28,19 +28,27 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module } from '@/lib/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type } from 'lucide-react';
+import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, QuizQuestion } from '@/lib/firebase/courses';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, HelpCircle, GripVertical } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+
+const questionSchema = z.object({
+    question: z.string().min(1, "Question text cannot be empty."),
+    options: z.array(z.string().min(1, "Option text cannot be empty.")).min(2, "Must have at least 2 options."),
+    correctAnswer: z.number().min(0, "You must select a correct answer."),
+});
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Module title must be at least 3 characters.' }),
-    type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
+    type: z.enum(['text', 'videoUrl', 'videoUpload', 'file', 'quiz']),
     content: z.string().optional(),
     file: z.any().optional(),
     fileUrl: z.string().optional(),
     fileName: z.string().optional(),
+    questions: z.array(questionSchema).optional(),
 });
 
 const courseFormSchema = z.object({
@@ -88,7 +96,7 @@ export function CourseForm({ course }: CourseFormProps) {
     },
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, remove, update, move } = useFieldArray({
     control: form.control,
     name: "modules"
   });
@@ -101,7 +109,7 @@ export function CourseForm({ course }: CourseFormProps) {
             level: course.level || 'beginner',
             status: course.status || 'draft',
             isPublic: course.isPublic === undefined ? true : course.isPublic,
-            modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined})) : [defaultModule],
+            modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined, questions: m.questions || []})) : [defaultModule],
         });
     } else {
         form.reset({
@@ -160,13 +168,19 @@ export function CourseForm({ course }: CourseFormProps) {
           });
         }
         
-        processedModules.push({
+        const newModule: Module = {
           title: module.title,
           type: module.type,
           content: module.content || '',
           fileUrl: fileUrl,
           fileName: module.fileName,
-        });
+        };
+
+        if (module.type === 'quiz') {
+          newModule.questions = module.questions;
+        }
+
+        processedModules.push(newModule);
       }
 
       const courseData = { ...values, videoUrl, modules: processedModules };
@@ -198,7 +212,113 @@ export function CourseForm({ course }: CourseFormProps) {
       setModuleUploadProgress({});
     }
   }
+
+  function QuestionFieldArray({ moduleIndex }: { moduleIndex: number }) {
+    const { fields, append, remove, update } = useFieldArray({
+      control: form.control,
+      name: `modules.${moduleIndex}.questions`,
+    });
   
+    const addQuestion = () => {
+      append({
+        question: '',
+        options: ['', '', ''],
+        correctAnswer: 0,
+      });
+    };
+  
+    return (
+      <div className="space-y-4">
+        {fields.map((field, questionIndex) => (
+          <div key={field.id} className="rounded-md border bg-muted/50 p-4 space-y-3 relative">
+             <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute top-2 right-2 h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => remove(questionIndex)}
+                disabled={isLoading}
+            >
+                <Trash2 className="h-4 w-4" />
+            </Button>
+
+            <FormField
+                control={form.control}
+                name={`modules.${moduleIndex}.questions.${questionIndex}.question`}
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Question {questionIndex + 1}</FormLabel>
+                        <FormControl>
+                            <Input placeholder="What is Next.js?" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            
+            <FormField
+              control={form.control}
+              name={`modules.${moduleIndex}.questions.${questionIndex}.correctAnswer`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Answers</FormLabel>
+                  <FormDescription>Select the correct answer.</FormDescription>
+                  <RadioGroup
+                    onValueChange={(val) => field.onChange(parseInt(val))}
+                    defaultValue={String(field.value)}
+                    className="space-y-2"
+                  >
+                    <OptionsFieldArray moduleIndex={moduleIndex} questionIndex={questionIndex} />
+                  </RadioGroup>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" onClick={addQuestion}>
+          <PlusCircle className="mr-2 h-4 w-4" /> Add Question
+        </Button>
+      </div>
+    );
+  }
+  
+  function OptionsFieldArray({ moduleIndex, questionIndex }: { moduleIndex: number; questionIndex: number }) {
+    const { fields, append, remove } = useFieldArray({
+      control: form.control,
+      name: `modules.${moduleIndex}.questions.${questionIndex}.options`,
+    });
+  
+    return (
+      <div className="space-y-2">
+        {fields.map((field, optionIndex) => (
+          <div key={field.id} className="flex items-center gap-2">
+            <FormControl>
+                <RadioGroupItem value={String(optionIndex)} id={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`}/>
+            </FormControl>
+            <FormField
+              control={form.control}
+              name={`modules.${moduleIndex}.questions.${questionIndex}.options.${optionIndex}`}
+              render={({ field }) => (
+                <FormItem className="flex-grow">
+                    <FormControl>
+                        <Input placeholder={`Option ${optionIndex + 1}`} {...field} />
+                    </FormControl>
+                </FormItem>
+              )}
+            />
+             <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => remove(optionIndex)} disabled={fields.length <= 2}>
+                <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+         <Button type="button" variant="link" size="sm" onClick={() => append('')}>
+            Add Option
+        </Button>
+      </div>
+    );
+  }
+
   const renderModuleContentInput = (index: number) => {
     const moduleType = form.watch(`modules.${index}.type`);
     const currentModule = form.getValues(`modules.${index}`);
@@ -267,6 +387,8 @@ export function CourseForm({ course }: CourseFormProps) {
                     <FormMessage>{form.formState.errors.modules?.[index]?.file?.message as string}</FormMessage>
                 </FormItem>
             );
+        case 'quiz':
+            return <QuestionFieldArray moduleIndex={index} />;
         default:
             return null;
     }
@@ -402,7 +524,12 @@ export function CourseForm({ course }: CourseFormProps) {
                                     render={({ field }) => (
                                         <FormItem>
                                         <FormLabel>Module Type</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <Select onValueChange={(value) => {
+                                            const currentModule = form.getValues(`modules.${index}`);
+                                            const newModule = { ...currentModule, type: value, questions: value === 'quiz' ? currentModule.questions || [] : undefined };
+                                            update(index, newModule);
+                                            field.onChange(value);
+                                        }} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder="Select a module type" />
@@ -413,6 +540,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                 <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />Video URL</SelectItem>
                                                 <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />Video Upload</SelectItem>
                                                 <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />File Upload</SelectItem>
+                                                <SelectItem value="quiz"><HelpCircle className="inline-block mr-2 h-4 w-4" />Quiz</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />
