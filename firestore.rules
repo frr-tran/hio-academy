@@ -3,40 +3,44 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
 
-    function isTeacherOrAdmin() {
-      return request.auth.uid != null && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'teacher'];
+    function isRole(role) {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
     }
 
     match /users/{userId} {
-      allow read, update, delete: if request.auth.uid == userId;
-      allow create: if request.auth.uid != null;
-      
-      match /enrollments/{courseId} {
-        allow list: if request.auth.uid == userId;
-        allow read, write, delete: if request.auth.uid == userId;
+      allow read: if isOwner(userId) || isRole('admin');
+      allow create: if !exists(/databases/$(database)/documents/users/$(userId));
+      allow write: if isOwner(userId) || isRole('admin');
+
+      match /enrollments/{enrollmentId} {
+        allow read, write: if isOwner(userId);
+        allow list: if isOwner(userId);
       }
     }
-    
+
     match /courses/{courseId} {
-      // Admins/teachers can get any course. Others can only get public, published ones.
-      allow get: if resource.data.isPublic == true && resource.data.status == 'published'
-                  || isTeacherOrAdmin();
-      
-      // Admins/teachers can list all courses. Others can only list public, published ones.
-      allow list: if isTeacherOrAdmin() || (query.filters.size() == 0 || (query.filters.size() > 0 && ('isPublic' in query.filters[0].field) && ('status' in query.filters[1].field)));
+      allow create: if isRole('admin') || isRole('teacher');
+      // A user can read/list courses if they are public & published, or if they are an admin/teacher.
+      // This single read rule covers both get (single doc) and list (query) operations.
+      allow read: if (isRole('admin') || isRole('teacher')) || 
+                    (resource.data.isPublic == true && resource.data.status == 'published');
+      allow update, delete: if isRole('admin') || (isRole('teacher') && resource.data.createdBy == request.auth.uid);
 
-      // Admins/teachers can create, update, delete courses.
-      allow create, update, delete: if isTeacherOrAdmin();
-
-      match /enrollments/{userId} {
-        allow read, write: if request.auth.uid == userId || isTeacherOrAdmin();
+      match /enrollments/{enrollmentId} {
+        allow create: if isSignedIn();
       }
     }
 
     match /progress/{lessonId} {
-       allow read, write: if request.auth.uid != null && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.uid == resource.data.userId;
     }
   }
 }
