@@ -22,18 +22,19 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
       {
-        protocol: 'https',
+        protocol: 'https,
         hostname: 'picsum.photos',
         port: '',
         pathname: '/**',
       },
     ],
   },
-  ...(process.env.NODE_ENV !== 'development' ? {} : {
+  experimental: {
+    // This is the correct location for this property
     allowedDevOrigins: [
       'https://9000-firebase-studio-1757759157204.cluster-wurh6gchdjcjmwrw2tqtufvhss.cloudworkstations.dev',
-    ]
-  }),
+    ],
+  },
 };
 
 export default nextConfig;
