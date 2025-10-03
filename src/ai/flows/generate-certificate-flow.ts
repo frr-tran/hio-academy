@@ -3,23 +3,11 @@
  * @fileOverview A flow for generating a course completion certificate.
  *
  * - generateCertificate - Generates certificate text using an AI model.
- * - GenerateCertificateInput - The input type for the generateCertificate function.
- * - GenerateCertificateOutput - The return type for the generateCertificate function.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
+import { GenerateCertificateInput, GenerateCertificateInputSchema, GenerateCertificateOutput, GenerateCertificateOutputSchema } from './generate-certificate';
 
-export const GenerateCertificateInputSchema = z.object({
-  courseTitle: z.string().describe('The title of the course completed.'),
-  userName: z.string().describe('The name of the user who completed the course.'),
-});
-export type GenerateCertificateInput = z.infer<typeof GenerateCertificateInputSchema>;
-
-export const GenerateCertificateOutputSchema = z.object({
-  congratulatoryMessage: z.string().describe('A unique, encouraging, and congratulatory message for the certificate.'),
-});
-export type GenerateCertificateOutput = z.infer<typeof GenerateCertificateOutputSchema>;
 
 export async function generateCertificate(input: GenerateCertificateInput): Promise<GenerateCertificateOutput> {
   return generateCertificateFlow(input);
