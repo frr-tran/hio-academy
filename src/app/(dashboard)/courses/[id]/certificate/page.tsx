@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Award, Lock, Share2 } from 'lucide-react';
+import { ArrowLeft, Award, Lock, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -116,46 +116,21 @@ export default function CertificatePage() {
     }
   }, [isCompleted, congratulatoryMessage, generating, handleGenerateCertificate]);
 
-  const handleShare = useCallback(async () => {
-    if (!certificateRef.current || !course || !user) return;
+  const handleDownload = useCallback(async () => {
+    if (!certificateRef.current || !course) return;
   
-    const courseTitle = course.title;
-    const shareUrl = window.location.href;
-  
-    // Convert the certificate div to a PNG image
-    const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
-    
-    // Convert data URL to a Blob
-    const blob = await (await fetch(dataUrl)).blob();
-    const imageFile = new File([blob], `${slugify(courseTitle)}-certificate.png`, { type: blob.type });
-
-    // Use Web Share API if available
-    if (navigator.share && navigator.canShare({ files: [imageFile] })) {
-      try {
-        await navigator.share({
-          title: `I completed the ${courseTitle} course!`,
-          text: `I just finished the "${courseTitle}" course on HioAcademy. Check out my certificate!`,
-          url: shareUrl,
-          files: [imageFile],
-        });
-        toast({ title: 'Shared successfully!', description: 'Your certificate has been shared.' });
-      } catch (error) {
-        console.error('Sharing failed:', error);
-        toast({ variant: 'destructive', title: 'Sharing failed', description: 'There was an error trying to share your certificate.' });
-      }
-    } else {
-      // Fallback to simple download
-      try {
-        const link = document.createElement('a');
-        link.download = `${slugify(courseTitle)}-certificate.png`;
-        link.href = dataUrl;
-        link.click();
-      } catch (error) {
-         console.error('Download failed:', error);
-         toast({ variant: 'destructive', title: 'Download failed', description: 'Could not download the certificate image.' });
-      }
+    try {
+      const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
+      const link = document.createElement('a');
+      link.download = `${slugify(course.title)}-certificate.png`;
+      link.href = dataUrl;
+      link.click();
+      toast({ title: 'Download Started', description: 'Your certificate is being downloaded.' });
+    } catch (error) {
+       console.error('Download failed:', error);
+       toast({ variant: 'destructive', title: 'Download failed', description: 'Could not download the certificate image.' });
     }
-  }, [course, user, toast]);
+  }, [course, toast]);
 
   if (loading || authLoading || generating) {
     return (
@@ -200,9 +175,9 @@ export default function CertificatePage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back to Course
             </Button>
-            <Button onClick={handleShare}>
-                <Share2 className="mr-2 h-4 w-4" />
-                Share
+            <Button onClick={handleDownload}>
+                <Download className="mr-2 h-4 w-4" />
+                Download
             </Button>
         </div>
         {course && user && (
