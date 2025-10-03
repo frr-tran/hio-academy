@@ -17,12 +17,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Loader2, Search, User, PlusCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { Skeleton } from '../ui/skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { CreateUserForm } from './create-user-form';
+import { CreateUserForm } from '@/components/admin/create-user-form';
+import { getInitials } from '@/lib/utils';
 
-export function UserManagement() {
+
+export default function UserManagementPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -110,16 +112,6 @@ export function UserManagement() {
     } else {
         debouncedSearch(query);
     }
-  };
-
-  const getInitials = (name?: string | null) => {
-    if (!name) return <User className="h-5 w-5" />;
-    return name
-      .split(' ')
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
   };
 
   const onUserCreated = () => {

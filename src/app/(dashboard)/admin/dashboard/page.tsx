@@ -2,9 +2,8 @@
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { UserManagement } from '@/components/admin/user-management';
+import { AdminDashboard } from '@/components/admin/admin-dashboard';
 import { Loader2 } from 'lucide-react';
-import { DebugErrorBoundary } from '@/components/DebugErrorBoundary';
 
 export default function AdminDashboardPage() {
   const { role, loading } = useAuth();
@@ -25,8 +24,6 @@ export default function AdminDashboardPage() {
   }
   
   return (
-    <DebugErrorBoundary name="UserManagement">
-      <UserManagement />
-    </DebugErrorBoundary>
+      <AdminDashboard />
   );
 }

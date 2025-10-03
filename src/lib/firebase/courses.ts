@@ -17,6 +17,7 @@ import {
     writeBatch,
     increment,
     collectionGroup,
+    getCountFromServer,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -26,19 +27,12 @@ import {
   import { FirestorePermissionError } from './errors';
 import { UserProfile } from './auth';
 
-export interface QuizQuestion {
-  question: string;
-  options: { text: string }[];
-  correctAnswer: number;
-}
-
   export interface Module {
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text' and 'videoUrl'
     fileUrl?: string; // For 'videoUpload' and 'file'
     fileName?: string; // To display the name of the uploaded file
-    questions?: QuizQuestion[];
   }
 
   export interface Course {
@@ -83,17 +77,7 @@ export interface QuizQuestion {
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
-      title: courseData.title,
-      description: courseData.description,
-      level: courseData.level,
-      status: courseData.status,
-      isPublic: courseData.isPublic,
-      modules: courseData.modules.map(m => ({
-        ...m,
-        questions: m.questions || null,
-      })),
-      videoUrl: courseData.videoUrl || null,
-      thumbnailUrl: courseData.thumbnailUrl || null,
+      ...courseData,
       createdBy: creatorId,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
@@ -220,16 +204,10 @@ export interface QuizQuestion {
 
   export function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
     const courseDoc = doc(db, 'courses', id);
-    const updateData: any = {
+    const updateData = {
         ...courseData,
         updatedAt: Timestamp.now(),
     };
-    if (courseData.modules) {
-        updateData.modules = courseData.modules.map(m => ({
-            ...m,
-            questions: m.questions || null,
-        }));
-    }
 
     updateDoc(courseDoc, updateData)
       .catch(async (serverError) => {
@@ -628,4 +606,23 @@ export async function getStudentProgressForCourse(courseId: string): Promise<{ u
     });
 
     return studentProgress;
+}
+
+
+export async function getTotalEnrollments(): Promise<number> {
+    try {
+        const enrollmentsColGroup = collectionGroup(db, 'enrollments');
+        const snapshot = await getCountFromServer(enrollmentsColGroup);
+        return snapshot.data().count;
+    } catch (err: any) {
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: 'enrollments', // This is a collection group, path is not specific
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        // Re-throw other errors
+        throw err;
+    }
 }
