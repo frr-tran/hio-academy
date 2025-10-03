@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm, useFieldArray, useFormContext } from 'react-hook-form';
+import { useForm, useFieldArray, useFormContext, Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useState, useRef, useEffect } from 'react';
@@ -212,7 +212,7 @@ export function CourseForm({ course }: CourseFormProps) {
   }
 
   function QuestionFieldArray({ moduleIndex }: { moduleIndex: number }) {
-    const { fields, append, remove, update } = useFieldArray({
+    const { fields, append, remove } = useFieldArray({
       control: form.control,
       name: `modules.${moduleIndex}.questions`,
     });
@@ -264,6 +264,7 @@ export function CourseForm({ course }: CourseFormProps) {
                     <OptionsFieldArray 
                         moduleIndex={moduleIndex} 
                         questionIndex={questionIndex} 
+                        control={form.control}
                     />
                   <FormMessage />
                 </FormItem>
@@ -281,12 +282,14 @@ export function CourseForm({ course }: CourseFormProps) {
   function OptionsFieldArray({ 
       moduleIndex, 
       questionIndex,
+      control
     }: { 
         moduleIndex: number; 
         questionIndex: number;
+        control: Control<CourseFormValues>;
     }) {
     const { fields, append, remove } = useFieldArray({
-      control: form.control,
+      control,
       name: `modules.${moduleIndex}.questions.${questionIndex}.options`,
     });
 
@@ -305,7 +308,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         <RadioGroupItem value={String(optionIndex)} id={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`}/>
                          <Label htmlFor={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`} className="flex-grow">
                             <FormField
-                                control={form.control}
+                                control={control}
                                 name={`modules.${moduleIndex}.questions.${questionIndex}.options.${optionIndex}`}
                                 render={({ field: inputField }) => (
                                     <FormItem>
