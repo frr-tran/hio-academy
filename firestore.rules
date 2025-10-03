@@ -1,66 +1,48 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
-    
-    function isSignedIn() {
+
+    function isUser() {
       return request.auth != null;
     }
 
-    function isRole(role) {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
-    }
-    
-    function isTeacher() {
-        return isRole('teacher');
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
     function isAdmin() {
-        return isRole('admin');
+      return isUser() && userRole() == 'admin';
     }
 
-    // User profiles
+    function isTeacher() {
+      return isUser() && userRole() == 'teacher';
+    }
+
     match /users/{userId} {
-      // Admins can read/write any user profile
-      // Users can only read/write their own profile
       allow read, write: if isAdmin() || isOwner(userId);
+      
+      match /enrollments/{enrollmentId} {
+        allow read, list, write: if isOwner(userId) || isAdmin();
+      }
     }
     
-    // Courses
     match /courses/{courseId} {
-      // Public, published courses can be read by any signed-in user
-      // All courses can be read by admins or teachers
-      allow read: if (resource.data.isPublic == true && resource.data.status == 'published' && isSignedIn()) || isAdmin() || isTeacher();
-      
-      // Admins and teachers can list all courses.
-      // Other users can only list public, published courses.
-      allow list: if (isAdmin() || isTeacher()) || (query.where('isPublic', '==', true).where('status', '==', 'published'));
+      allow create: if isTeacher() || isAdmin();
+      allow read, list: if (resource.data.isPublic == true && resource.data.status == 'published') || isTeacher() || isAdmin();
+      allow update, delete: if isTeacher() || isAdmin();
 
-      // Only admins or the course creator (if they are a teacher) can create, update, or delete courses.
-      allow write: if isAdmin() || (isTeacher() && resource.data.createdBy == request.auth.uid);
-      
-       match /enrollments/{userId} {
-          // Users can manage their own enrollment status
-          allow read, write: if isOwner(userId) || isAdmin();
-        }
-
-       match /lessons/{lessonId} {
-        allow read: if get( /databases/$(database)/documents/courses/$(courseId)).data.isPublic == true || 
-                     exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(request.auth.uid)) ||
-                     isAdmin() || isTeacher();
-        allow write: if isAdmin() || isTeacher();
+      match /enrollments/{userId} {
+        allow read, write: if isOwner(userId) || isAdmin() || isTeacher();
       }
     }
 
-    // Progress
     match /progress/{lessonId} {
-      allow read, write: if isOwner(get(/databases/$(database)/documents/progress/$(lessonId)).data.userId) || isAdmin();
+        allow read, write: if isUser();
     }
   }
 }
