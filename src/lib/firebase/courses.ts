@@ -23,8 +23,14 @@ import {
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
   import { FirestorePermissionError } from './errors';
+import { UserProfile } from './auth';
 
   const functions = getFunctions(app);
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  correctAnswer: string;
+}
 
   export interface Module {
     title: string;
@@ -32,6 +38,7 @@ import {
     content: string; // For 'text' and 'videoUrl'
     fileUrl?: string; // For 'videoUpload' and 'file'
     fileName?: string; // To display the name of the uploaded file
+    questions?: QuizQuestion[];
   }
 
   export interface Course {
@@ -56,6 +63,7 @@ import {
     updatedAt: Date;
     progress?: number;
     videoTimestamp?: number;
+    quizScore?: number;
   }
 
   export type ProgressStatus = 'view' | 'complete' | 'incomplete';
@@ -80,7 +88,10 @@ import {
       level: courseData.level,
       status: courseData.status,
       isPublic: courseData.isPublic,
-      modules: courseData.modules,
+      modules: courseData.modules.map(m => ({
+        ...m,
+        questions: m.questions || null,
+      })),
       videoUrl: courseData.videoUrl || null,
       thumbnailUrl: courseData.thumbnailUrl || null,
       createdBy: creatorId,
@@ -189,10 +200,17 @@ import {
 
   export function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
     const courseDoc = doc(db, 'courses', id);
-    const updateData = {
+    const updateData: any = {
         ...courseData,
         updatedAt: Timestamp.now(),
     };
+    if (courseData.modules) {
+        updateData.modules = courseData.modules.map(m => ({
+            ...m,
+            questions: m.questions || null,
+        }));
+    }
+
     updateDoc(courseDoc, updateData)
       .catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
@@ -360,7 +378,7 @@ import {
     }
   }
 
-  export async function getEnrolledUsersForCourse(courseId: string): Promise<any[]> {
+  export async function getEnrolledUsersForCourse(courseId: string): Promise<(UserProfile & { enrolledAt: Date })[]> {
     const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
     const snapshot = await getDocs(enrollmentsCol);
     const userIds = snapshot.docs.map(doc => doc.id);
@@ -373,17 +391,21 @@ import {
     const usersQuery = query(usersCol, where('__name__', 'in', userIds));
     const usersSnapshot = await getDocs(usersQuery);
   
-    const usersData = usersSnapshot.docs.map(doc => ({
-      uid: doc.id,
-      ...doc.data(),
-    }));
-  
-    // Add enrollment date to user data
+    const usersData: Record<string, UserProfile> = {};
+    usersSnapshot.docs.forEach(doc => {
+      usersData[doc.id] = { uid: doc.id, ...doc.data() } as UserProfile
+    });
+
     const enrollmentDates = new Map(snapshot.docs.map(doc => [doc.id, (doc.data().enrolledAt as Timestamp).toDate()]));
-    return usersData.map(user => ({
-      ...user,
-      enrolledAt: enrollmentDates.get(user.uid),
-    }));
+    
+    return userIds.map(uid => {
+      const user = usersData[uid];
+      const enrolledAt = enrollmentDates.get(uid);
+      return {
+        ...user,
+        enrolledAt: enrolledAt || new Date(), // Fallback to now, though it should exist
+      };
+    }).filter(user => user.uid); // Filter out any potential mismatches
   }
 
   export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
@@ -418,7 +440,7 @@ import {
     return progressMap;
   }
 
-  export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, videoTimestamp?: number) {
+  export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, value?: number) {
     const progressDocRef = doc(db, 'progress', lessonId);
     
     const data: Partial<LessonProgress & { updatedAt: Timestamp, userId: string, courseId: string }> = {
@@ -431,8 +453,14 @@ import {
         data.completed = (status === 'complete');
     }
 
-    if (videoTimestamp !== undefined) {
-        data.videoTimestamp = videoTimestamp;
+    const lessonType = lessonId.split('_')[0];
+
+    if (lessonType === 'videoUpload' && typeof value === 'number') {
+        data.videoTimestamp = value;
+    }
+    
+    if (lessonType === 'quiz' && typeof value === 'number') {
+        data.quizScore = value;
     }
 
     // Use setDoc with merge to create or update, and chain a .catch for error handling
@@ -544,3 +572,44 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     return coursesWithProgress;
   }
   
+export async function getStudentProgressForCourse(courseId: string): Promise<{ userId: string, progress: number }[]> {
+    // 1. Get all enrollments for the course to find user IDs
+    const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
+    const enrollmentsSnapshot = await getDocs(enrollmentsCol);
+    const studentIds = enrollmentsSnapshot.docs.map(doc => doc.id);
+
+    if (studentIds.length === 0) {
+        return [];
+    }
+
+    // 2. Get the course document to know the total number of modules
+    const course = await getCourseById(courseId);
+    const totalModules = course?.modules?.length || 1; // Avoid division by zero
+
+    // 3. Get all progress documents for the users in this course
+    const progressCol = collection(db, 'progress');
+    const progressQuery = query(progressCol, where('courseId', '==', courseId), where('userId', 'in', studentIds));
+    const progressSnapshot = await getDocs(progressQuery);
+    
+    // 4. Group progress by user
+    const progressByUser = new Map<string, number>();
+    progressSnapshot.forEach(doc => {
+        const data = doc.data();
+        if (data.completed) {
+            const currentCount = progressByUser.get(data.userId) || 0;
+            progressByUser.set(data.userId, currentCount + 1);
+        }
+    });
+
+    // 5. Calculate percentage for each student
+    const studentProgress = studentIds.map(userId => {
+        const completedCount = progressByUser.get(userId) || 0;
+        const percentage = (completedCount / totalModules) * 100;
+        return {
+            userId,
+            progress: percentage,
+        };
+    });
+
+    return studentProgress;
+}
