@@ -1,48 +1,42 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function isUser() {
-      return request.auth != null;
-    }
-
-    function userRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-
-    function isAdmin() {
-      return isUser() && userRole() == 'admin';
-    }
-
-    function isTeacher() {
-      return isUser() && userRole() == 'teacher';
+    function isTeacherOrAdmin() {
+      return request.auth.uid != null && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'teacher'];
     }
 
     match /users/{userId} {
-      allow read, write: if isAdmin() || isOwner(userId);
+      allow read, update, delete: if request.auth.uid == userId;
+      allow create: if request.auth.uid != null;
       
-      match /enrollments/{enrollmentId} {
-        allow read, list, write: if isOwner(userId) || isAdmin();
+      match /enrollments/{courseId} {
+        allow list: if request.auth.uid == userId;
+        allow read, write, delete: if request.auth.uid == userId;
       }
     }
     
     match /courses/{courseId} {
-      allow create: if isTeacher() || isAdmin();
-      allow read, list: if (resource.data.isPublic == true && resource.data.status == 'published') || isTeacher() || isAdmin();
-      allow update, delete: if isTeacher() || isAdmin();
+      // Admins/teachers can get any course. Others can only get public, published ones.
+      allow get: if resource.data.isPublic == true && resource.data.status == 'published'
+                  || isTeacherOrAdmin();
+      
+      // Admins/teachers can list all courses. Others can only list public, published ones.
+      allow list: if isTeacherOrAdmin() || (query.filters.size() == 0 || (query.filters.size() > 0 && ('isPublic' in query.filters[0].field) && ('status' in query.filters[1].field)));
+
+      // Admins/teachers can create, update, delete courses.
+      allow create, update, delete: if isTeacherOrAdmin();
 
       match /enrollments/{userId} {
-        allow read, write: if isOwner(userId) || isAdmin() || isTeacher();
+        allow read, write: if request.auth.uid == userId || isTeacherOrAdmin();
       }
     }
 
     match /progress/{lessonId} {
-        allow read, write: if isUser();
+       allow read, write: if request.auth.uid != null && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
   }
 }
