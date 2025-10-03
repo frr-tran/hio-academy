@@ -34,6 +34,7 @@ import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Label } from '../ui/label';
 
 const questionSchema = z.object({
     question: z.string().min(1, "Question text cannot be empty."),
@@ -307,20 +308,20 @@ export function CourseForm({ course }: CourseFormProps) {
             >
                 {fields.map((field, optionIndex) => (
                     <div key={field.id} className="flex items-center gap-2">
-                        <FormControl>
-                            <RadioGroupItem value={String(optionIndex)} id={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`}/>
-                        </FormControl>
-                        <FormField
-                            control={form.control}
-                            name={`modules.${moduleIndex}.questions.${questionIndex}.options.${optionIndex}`}
-                            render={({ field: inputField }) => (
-                                <FormItem className="flex-grow">
-                                    <FormControl>
-                                        <Input placeholder={`Option ${optionIndex + 1}`} {...inputField} />
-                                    </FormControl>
-                                </FormItem>
-                            )}
-                        />
+                        <RadioGroupItem value={String(optionIndex)} id={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`}/>
+                         <Label htmlFor={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`} className="flex-grow">
+                            <FormField
+                                control={form.control}
+                                name={`modules.${moduleIndex}.questions.${questionIndex}.options.${optionIndex}`}
+                                render={({ field: inputField }) => (
+                                    <FormItem>
+                                        <FormControl>
+                                            <Input placeholder={`Option ${optionIndex + 1}`} {...inputField} />
+                                        </FormControl>
+                                    </FormItem>
+                                )}
+                            />
+                        </Label>
                         <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => remove(optionIndex)} disabled={fields.length <= 2}>
                             <Trash2 className="h-4 w-4" />
                         </Button>
@@ -651,3 +652,5 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+    
