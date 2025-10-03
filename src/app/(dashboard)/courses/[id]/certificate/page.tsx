@@ -14,6 +14,7 @@ import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toPng } from 'html-to-image';
 import { Timestamp } from 'firebase/firestore';
+import Link from 'next/link';
 
 
 export default function CertificatePage() {
