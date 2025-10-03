@@ -1,51 +1,132 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
+    /* ---------- Helpers ---------- */
+    function isSignedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function userRef(u) { return /databases/$(database)/documents/users/$(u); }
+
+    function myRole() {
+      return isSignedIn() && exists(userRef(uid()))
+        ? get(userRef(uid())).data.role
+        : "";
+    }
+    function isAdmin()   { return myRole() == 'admin'; }
+    function isTeacher() { return myRole() == 'teacher'; }
+
+    function courseData(courseId) {
+      return exists(/databases/$(database)/documents/courses/$(courseId))
+        ? get(/databases/$(database)/documents/courses/$(courseId)).data
+        : null;
     }
 
-    function isOwner(userId) {
-      return request.auth.uid == userId;
+    function isTeacherOf(courseId) {
+      let c = courseData(courseId);
+      return isTeacher()
+        && c != null
+        && (
+          c.teacherId == uid() ||
+          (c.teacherIds != null && uid() in c.teacherIds) ||
+          c.createdBy == uid()
+        );
     }
 
-    function getRole(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    /* ---------- Collection-group READ mở cho UI ---------- */
+
+    /* Bất kỳ subcollection tên 'enrollments' → CHỈ READ cho user đã đăng nhập
+       (UI hay list enrollments để hiển thị trạng thái/đếm). */
+    match /{any=**}/enrollments/{enrollmentId} {
+      allow read: if isSignedIn();
+      // create/update/delete: dùng các rule cụ thể bên dưới (không mở ở đây).
     }
 
-    function isRole(role) {
-      return isSignedIn() && getRole(request.auth.uid) == role;
+    /* Bất kỳ subcollection tên 'progress' → READ có điều kiện:
+       - chủ doc (userId == uid hoặc docId = uid)
+       - admin đọc tất cả
+       - teacher đọc doc có courseId thuộc khoá của mình */
+    match /{any=**}/progress/{progressId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        progressId == uid() ||
+        (exists(resource) && resource.data.userId == uid()) ||
+        (isTeacher() && exists(resource) &&
+         resource.data.courseId != null &&
+         isTeacherOf(resource.data.courseId))
+      );
+      // write vẫn theo rule cụ thể bên dưới
     }
 
+    /* ---------- USERS ---------- */
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
-      allow list: if isRole('admin');
-    }
-    
-    match /users/{userId}/enrollments/{courseId} {
-      allow read, create, delete: if isOwner(userId);
-      allow list: if isOwner(userId) || isRole('admin');
-    }
-    
-    match /courses/{courseId} {
-       allow read: if (isRole('admin') || isRole('teacher'))
-              || (resource.data.isPublic == true && resource.data.status == 'published');
-      allow create, update: if isRole('admin') || isRole('teacher');
-      allow delete: if isRole('admin') || (isRole('teacher') && resource.data.createdBy == request.auth.uid);
-      
-      match /enrollments/{userId} {
-        allow read, create: if isOwner(userId) || isRole('admin') || isRole('teacher');
-        allow delete: if isOwner(userId) || isRole('admin');
-        allow list: if isRole('admin') || isRole('teacher');
+      allow read:  if isSignedIn();
+      allow write: if isSignedIn() && (uid() == userId || isAdmin());
+
+      match /enrollments/{courseId} {
+        allow read:  if isSignedIn() && (
+          uid() == userId || isAdmin() || isTeacherOf(courseId)
+        );
+        allow write: if isSignedIn() && (uid() == userId || isAdmin());
+      }
+
+      match /progress/{lessonId} {
+        allow read: if isSignedIn() && (
+          uid() == userId ||
+          isAdmin() ||
+          (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+        );
+        allow create: if isSignedIn() && request.resource.data.userId == uid();
+        allow update: if isSignedIn() && resource.data.userId == uid();
+      }
+
+      match /courses/{courseId}/lessons/{lessonId} {
+        allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
+        allow write: if isSignedIn() && uid() == userId;
       }
     }
 
+    /* ---------- COURSES + subcollections ---------- */
+    match /courses/{courseId} {
+      // Cho phép LIST/GET công khai để tránh lỗi khi SSR/không có auth
+      allow read:   if true;
+
+      allow create: if isSignedIn() && (isAdmin() || isTeacher());
+      allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+
+      match /lessons/{lessonId} {
+        allow read:  if true;
+        allow write: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+      }
+
+      match /enrollments/{enrollmentId} {
+        // list được để hiển thị trạng thái/đếm
+        allow read: if isSignedIn();
+
+        // tạo ghi danh cho chính mình (docId = uid hoặc field userId = uid)
+        allow create: if isSignedIn() && (
+          enrollmentId == uid() || request.resource.data.userId == uid()
+        );
+
+        // sửa/huỷ: chủ doc, admin, hoặc teacher của khoá
+        allow update, delete: if isSignedIn() && (
+          isAdmin() || isTeacherOf(courseId) ||
+          (exists(resource) && resource.data.userId == uid()) ||
+          enrollmentId == uid()
+        );
+      }
+    }
+
+    /* ---------- PROGRESS top-level (nếu app dùng) ---------- */
     match /progress/{lessonId} {
-      allow read, write: if isSignedIn() && request.auth.uid == request.resource.data.userId;
-      allow list: if isSignedIn();
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      allow update: if isSignedIn() && resource.data.userId == uid();
+    }
+
+    /* ---------- ADMIN collection (nếu dùng) ---------- */
+    match /admin/{anyPath=**} {
+      allow read, write: if isSignedIn() && isAdmin();
     }
   }
 }

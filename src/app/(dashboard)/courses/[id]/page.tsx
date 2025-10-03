@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -215,6 +215,24 @@ export default function CourseViewerPage() {
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
                 </div>
+
+                {progressPercentage === 100 && (
+                  <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div className="flex items-center">
+                            <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
+                            <div>
+                                <h4 className="font-bold text-green-800 dark:text-green-200">Congratulations!</h4>
+                                <p className="text-sm text-green-700 dark:text-green-300">You have completed this course.</p>
+                            </div>
+                        </div>
+                        <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                            <Link href={`/courses/${id}/certificate`}>
+                                <Award className="mr-2 h-4 w-4" />
+                                Get Certificate
+                            </Link>
+                        </Button>
+                    </div>
+                )}
                 
                 <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Course Content</h3>
                 <div className="border rounded-md">
