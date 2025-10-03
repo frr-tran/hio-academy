@@ -59,6 +59,17 @@ import {
 
   export type ProgressStatus = 'view' | 'complete' | 'incomplete';
 
+  export interface CertificateData {
+    id: string;
+    userId: string;
+    courseId: string;
+    courseTitle: string;
+    userName: string;
+    completionDate: Timestamp;
+    congratulatoryMessage: string;
+    createdAt: Timestamp;
+  }
+
 
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
@@ -290,25 +301,23 @@ import {
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
-    try {
-        await deleteDoc(doc(db, `users/${userId}/enrollments/${courseId}`));
-    } catch (e) {
-        console.error('[withdraw] delete user enrollment failed', e);
-    }
+    const batch = writeBatch(db);
 
-    try {
-        await deleteDoc(doc(db, `courses/${courseId}/enrollments/${userId}`));
-    } catch (e) {
-        console.error('[withdraw] delete course enrollment failed', e);
-    }
-  
-    try {
-        await updateDoc(doc(db, `courses/${courseId}`), {
-            enrolledCount: increment(-1),
-        });
-    } catch (e) {
-        console.error('[withdraw] decrement course failed', e);
-    }
+    const userEnrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
+    batch.delete(userEnrollmentRef);
+
+    const courseEnrollmentRef = doc(db, 'courses', courseId, 'enrollments', userId);
+    batch.delete(courseEnrollmentRef);
+
+    const courseRef = doc(db, 'courses', courseId);
+    batch.update(courseRef, { enrolledCount: increment(-1) });
+
+    return batch.commit().catch(e => {
+        console.error("Withdrawal failed:", e);
+        // We can't know which write failed, so we don't emit a specific permission error here.
+        // The individual operations inside a transaction or batch don't fail, the whole thing does.
+        throw new Error("Failed to withdraw from course.");
+    });
 }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
@@ -435,4 +444,48 @@ import {
         
         errorEmitter.emit('permission-error', permissionError);
       });
+}
+
+export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
+    const certRef = doc(db, 'certificates', `${userId}_${courseId}`);
+    try {
+        const docSnap = await getDoc(certRef);
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                ...data
+            } as CertificateData;
+        }
+        return null;
+    } catch (err: any) {
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: certRef.path,
+                operation: 'get',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw err;
+    }
+}
+
+export async function saveCertificate(certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
+    const certRef = doc(db, 'certificates', `${certificateData.userId}_${certificateData.courseId}`);
+    const dataToSave = {
+        ...certificateData,
+        createdAt: Timestamp.now(),
+    };
+    
+    return setDoc(certRef, dataToSave)
+        .then(() => certRef.id)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: certRef.path,
+                operation: 'create',
+                requestResourceData: dataToSave,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            throw serverError;
+        });
 }

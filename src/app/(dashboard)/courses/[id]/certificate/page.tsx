@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, getLessonProgressForCourse } from '@/lib/firebase/courses';
+import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,6 +13,7 @@ import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toPng } from 'html-to-image';
+import { Timestamp } from 'firebase/firestore';
 
 
 export default function CertificatePage() {
@@ -26,17 +27,27 @@ export default function CertificatePage() {
 
 
   const [course, setCourse] = useState<Course | null>(null);
-  const [completionDate, setCompletionDate] = useState<Date | null>(null);
-  const [congratulatoryMessage, setCongratulatoryMessage] = useState<string>('');
+  const [certificateData, setCertificateData] = useState<CertificateData | null>(null);
   const [loading, setLoading] = useState(true);
   const [isCompleted, setIsCompleted] = useState(false);
   const [generating, setGenerating] = useState(false);
 
-  const checkCompletionStatus = useCallback(async () => {
+  const checkAndGenerateCertificate = useCallback(async () => {
     if (!user || !courseId) return;
 
     setLoading(true);
     try {
+      // 1. Check for existing certificate
+      const existingCert = await getCertificate(user.uid, courseId);
+      if (existingCert) {
+        setCertificateData(existingCert);
+        setCourse(await getCourseById(courseId)); // Still need course title
+        setIsCompleted(true);
+        setLoading(false);
+        return;
+      }
+
+      // 2. If no cert, verify completion status
       const [fetchedCourse, progressMap] = await Promise.all([
         getCourseById(courseId),
         getLessonProgressForCourse(user.uid, courseId),
@@ -47,7 +58,6 @@ export default function CertificatePage() {
         router.push('/courses');
         return;
       }
-
       setCourse(fetchedCourse);
 
       const totalModules = fetchedCourse.modules.length;
@@ -63,58 +73,67 @@ export default function CertificatePage() {
 
       const progressPercentage = (completedModules / totalModules) * 100;
       
-      if (progressPercentage >= 100) {
-        setIsCompleted(true);
-        let latestCompletion: Date | null = null;
-        progressMap.forEach(progress => {
-            if(progress.completed) {
-                if(!latestCompletion || progress.updatedAt > latestCompletion) {
-                    latestCompletion = progress.updatedAt;
-                }
-            }
-        });
-        setCompletionDate(latestCompletion);
-      } else {
+      if (progressPercentage < 100) {
         setIsCompleted(false);
+        setLoading(false);
+        return;
       }
+      
+      setIsCompleted(true);
+      setGenerating(true);
+
+      // 3. Generate certificate message
+      const result = await generateCertificate({
+          userName: user.displayName || 'Student',
+          courseTitle: fetchedCourse.title,
+      });
+
+      // 4. Find completion date
+      let latestCompletion: Date | null = null;
+      progressMap.forEach(progress => {
+          if(progress.completed) {
+              if(!latestCompletion || progress.updatedAt > latestCompletion) {
+                  latestCompletion = progress.updatedAt;
+              }
+          }
+      });
+      const completionDate = latestCompletion ? Timestamp.fromDate(latestCompletion) : Timestamp.now();
+
+      // 5. Save the new certificate data to Firestore
+      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
+        userId: user.uid,
+        courseId: courseId,
+        courseTitle: fetchedCourse.title,
+        userName: user.displayName || 'Student',
+        completionDate: completionDate,
+        congratulatoryMessage: result.congratulatoryMessage,
+      };
+
+      await saveCertificate(newCertificateData);
+      
+      // 6. Set state to display the new certificate
+      setCertificateData({
+        ...newCertificateData,
+        id: `${user.uid}_${courseId}`,
+        createdAt: Timestamp.now(),
+      });
+
     } catch (error) {
-      console.error('Failed to verify course completion:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not verify your course completion status.' });
+      console.error('Failed during certificate process:', error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not load or generate your certificate.' });
     } finally {
       setLoading(false);
+      setGenerating(false);
     }
   }, [user, courseId, toast, router]);
 
   useEffect(() => {
-    if (!authLoading) {
-      checkCompletionStatus();
+    if (!authLoading && user) {
+      checkAndGenerateCertificate();
+    } else if (!authLoading && !user) {
+        router.replace('/login');
     }
-  }, [authLoading, checkCompletionStatus]);
-
-  const handleGenerateCertificate = useCallback(async () => {
-    if (!user?.displayName || !course?.title) return;
-    setGenerating(true);
-    try {
-        const result = await generateCertificate({
-            userName: user.displayName,
-            courseTitle: course.title,
-        });
-        setCongratulatoryMessage(result.congratulatoryMessage);
-    } catch(error) {
-        console.error("Certificate generation failed", error);
-        toast({ variant: 'destructive', title: 'Generation Failed', description: 'Could not generate the certificate message.'});
-        // Fallback message
-        setCongratulatoryMessage(`Congratulations on your hard work and dedication in completing the "${course.title}" course. This achievement is a testament to your commitment to learning.`);
-    } finally {
-        setGenerating(false);
-    }
-  }, [user, course, toast]);
-
-  useEffect(() => {
-    if(isCompleted && !congratulatoryMessage && !generating) {
-        handleGenerateCertificate();
-    }
-  }, [isCompleted, congratulatoryMessage, generating, handleGenerateCertificate]);
+  }, [authLoading, user, checkAndGenerateCertificate, router]);
 
   const handleDownload = useCallback(async () => {
     if (!certificateRef.current || !course) return;
@@ -180,13 +199,13 @@ export default function CertificatePage() {
                 Download
             </Button>
         </div>
-        {course && user && (
+        {certificateData && (
             <Certificate 
                 ref={certificateRef}
-                courseTitle={course.title}
-                userName={user.displayName || 'Student'}
-                completionDate={completionDate}
-                congratulatoryMessage={congratulatoryMessage}
+                courseTitle={certificateData.courseTitle}
+                userName={certificateData.userName}
+                completionDate={certificateData.completionDate.toDate()}
+                congratulatoryMessage={certificateData.congratulatoryMessage}
             />
         )}
     </div>
