@@ -263,13 +263,12 @@ export function CourseForm({ course }: CourseFormProps) {
                 <FormItem>
                   <FormLabel>Answers</FormLabel>
                   <FormDescription>Select the correct answer.</FormDescription>
-                  <RadioGroup
-                    onValueChange={(val) => field.onChange(parseInt(val))}
-                    defaultValue={String(field.value)}
-                    className="space-y-2"
-                  >
-                    <OptionsFieldArray moduleIndex={moduleIndex} questionIndex={questionIndex} />
-                  </RadioGroup>
+                    <OptionsFieldArray 
+                        moduleIndex={moduleIndex} 
+                        questionIndex={questionIndex} 
+                        correctAnswerValue={field.value}
+                        onCorrectAnswerChange={field.onChange}
+                    />
                   <FormMessage />
                 </FormItem>
               )}
@@ -283,39 +282,55 @@ export function CourseForm({ course }: CourseFormProps) {
     );
   }
   
-  function OptionsFieldArray({ moduleIndex, questionIndex }: { moduleIndex: number; questionIndex: number }) {
+  function OptionsFieldArray({ 
+      moduleIndex, 
+      questionIndex,
+      correctAnswerValue,
+      onCorrectAnswerChange,
+    }: { 
+        moduleIndex: number; 
+        questionIndex: number;
+        correctAnswerValue: number;
+        onCorrectAnswerChange: (value: number) => void;
+    }) {
     const { fields, append, remove } = useFieldArray({
       control: form.control,
       name: `modules.${moduleIndex}.questions.${questionIndex}.options`,
     });
   
     return (
-      <div className="space-y-2">
-        {fields.map((field, optionIndex) => (
-          <div key={field.id} className="flex items-center gap-2">
-            <FormControl>
-                <RadioGroupItem value={String(optionIndex)} id={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`}/>
-            </FormControl>
-            <FormField
-              control={form.control}
-              name={`modules.${moduleIndex}.questions.${questionIndex}.options.${optionIndex}`}
-              render={({ field }) => (
-                <FormItem className="flex-grow">
-                    <FormControl>
-                        <Input placeholder={`Option ${optionIndex + 1}`} {...field} />
-                    </FormControl>
-                </FormItem>
-              )}
-            />
-             <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => remove(optionIndex)} disabled={fields.length <= 2}>
-                <Trash2 className="h-4 w-4" />
+        <div className="space-y-3">
+            <RadioGroup
+                onValueChange={(val) => onCorrectAnswerChange(parseInt(val))}
+                defaultValue={String(correctAnswerValue)}
+                className="space-y-2"
+            >
+                {fields.map((field, optionIndex) => (
+                    <div key={field.id} className="flex items-center gap-2">
+                        <FormControl>
+                            <RadioGroupItem value={String(optionIndex)} id={`m${moduleIndex}-q${questionIndex}-o${optionIndex}`}/>
+                        </FormControl>
+                        <FormField
+                            control={form.control}
+                            name={`modules.${moduleIndex}.questions.${questionIndex}.options.${optionIndex}`}
+                            render={({ field: inputField }) => (
+                                <FormItem className="flex-grow">
+                                    <FormControl>
+                                        <Input placeholder={`Option ${optionIndex + 1}`} {...inputField} />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => remove(optionIndex)} disabled={fields.length <= 2}>
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </div>
+                ))}
+            </RadioGroup>
+            <Button type="button" variant="link" size="sm" className="pl-0" onClick={() => append('')}>
+                Add Option
             </Button>
-          </div>
-        ))}
-         <Button type="button" variant="link" size="sm" onClick={() => append('')}>
-            Add Option
-        </Button>
-      </div>
+        </div>
     );
   }
 
