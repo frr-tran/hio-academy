@@ -159,7 +159,7 @@ export default function LessonDetailPage() {
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
-        const threshold = duration < 30 ? 1 : 0.75;
+        const threshold = duration < 30 ? 1 : 0.8;
         return duration > 0 && (watchedSeconds / duration) >= threshold;
     }
 
