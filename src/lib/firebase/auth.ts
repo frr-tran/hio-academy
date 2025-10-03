@@ -29,14 +29,24 @@ export async function signUpWithEmail(name: string, email: string, password:stri
 
     await updateProfile(user, { displayName: name });
 
-    const userProfile: Omit<UserProfile, 'uid'> = {
+    const userProfileData = {
         name,
         email: user.email!,
         role,
         createdAt: Timestamp.now(),
     };
     
-    await setDoc(doc(db, 'users', user.uid), userProfile);
+    const userDocRef = doc(db, 'users', user.uid);
+
+    setDoc(userDocRef, userProfileData)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'create',
+          requestResourceData: userProfileData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
     
     return {uid: user.uid, email: user.email, displayName: user.displayName};
 }
@@ -96,9 +106,18 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   }
 }
 
-export async function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
+export function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
   const userDocRef = doc(db, 'users', uid);
-  await updateDoc(userDocRef, { role });
+  const roleUpdate = { role };
+  updateDoc(userDocRef, roleUpdate)
+    .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'update',
+            requestResourceData: roleUpdate,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
 }
 
 export { auth, type FirebaseUser };
