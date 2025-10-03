@@ -30,11 +30,9 @@ const nextConfig: NextConfig = {
     ],
   },
   ...(process.env.NODE_ENV === 'development' && {
-    experimental: {
-      allowedDevOrigins: [
-        'https://9000-firebase-studio-1757759157204.cluster-wurh6gchdjcjmwrw2tqtufvhss.cloudworkstations.dev',
-      ],
-    },
+    allowedDevOrigins: [
+      'https://9000-firebase-studio-1757759157204.cluster-wurh6gchdjcjmwrw2tqtufvhss.cloudworkstations.dev',
+    ],
   }),
 };
 
