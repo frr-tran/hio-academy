@@ -15,6 +15,7 @@ import {
     setDoc,
     writeBatch,
     increment,
+    collectionGroup,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -489,3 +490,52 @@ export async function saveCertificate(certificateData: Omit<CertificateData, 'id
             throw serverError;
         });
 }
+
+interface CourseWithProgress extends Course {
+    progress: number;
+}
+  
+export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
+    // 1. Get all course IDs the user is enrolled in
+    const enrolledCourseIds = await getUserEnrolledCourses(userId);
+    if (enrolledCourseIds.length === 0) {
+      return [];
+    }
+  
+    // 2. Get all progress documents for that user
+    const progressCol = collection(db, 'progress');
+    const progressQuery = query(progressCol, where('userId', '==', userId));
+    const progressSnapshot = await getDocs(progressQuery);
+    const progressByCourse = new Map<string, { completed: number; total: number }>();
+  
+    // This part is tricky because we need total modules per course.
+    // Let's defer calculating progress until after we fetch courses.
+    const allUserProgressDocs = progressSnapshot.docs.map(d => d.data() as { courseId: string; completed: boolean });
+  
+    // 3. Get all the course documents for the enrolled courses
+    const coursesCol = collection(db, 'courses');
+    const coursesQuery = query(coursesCol, where('__name__', 'in', enrolledCourseIds));
+    const coursesSnapshot = await getDocs(coursesQuery);
+  
+    const enrolledCourses = coursesSnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+    } as Course));
+  
+    // 4. Calculate progress for each course
+    const coursesWithProgress = enrolledCourses.map(course => {
+      const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
+      const completedModules = courseProgressDocs.filter(p => p.completed).length;
+      const totalModules = course.modules.length > 0 ? course.modules.length : 1; // Avoid division by zero
+  
+      const progressPercentage = (completedModules / totalModules) * 100;
+  
+      return {
+        ...course,
+        progress: progressPercentage,
+      };
+    });
+  
+    return coursesWithProgress;
+  }
+  

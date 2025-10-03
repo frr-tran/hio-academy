@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { CourseProgressChart } from '@/components/user/charts';
 import { useState, useEffect } from 'react';
-import { Course, getLessonProgressForCourse, getUserEnrolledCourses, getAllCourses } from '@/lib/firebase/courses';
+import { Course, getEnrolledCoursesWithProgress } from '@/lib/firebase/courses';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -26,39 +26,23 @@ export function UserDashboard() {
         if (!user) return;
         setLoading(true);
 
-        const [enrolledCourseIds, allPublicCourses] = await Promise.all([
-            getUserEnrolledCourses(user.uid),
-            getAllCourses() 
-        ]);
-
-        const enrolledCourses = allPublicCourses.filter(course => enrolledCourseIds.includes(course.id));
-
-        const coursesData = await Promise.all(
-            enrolledCourses.map(async (course) => {
-                const progressMap = await getLessonProgressForCourse(user.uid, course.id);
-                const completedModules = course.modules.filter(m => progressMap.get(`${course.id}_${slugify(m.title)}`)?.completed).length;
-                const totalModules = course.modules.length;
-                const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
-                return {
-                    ...course,
-                    progress: progressPercentage,
-                };
-            })
-        );
-        setCoursesWithProgress(coursesData);
-        setLoading(false);
-    }
-
-    if (!authLoading && user) {
-        fetchCourseData().catch(error => {
+        try {
+            const coursesData = await getEnrolledCoursesWithProgress(user.uid);
+            setCoursesWithProgress(coursesData);
+        } catch (error) {
             console.error("Failed to fetch user's course progress:", error);
-             toast({
+            toast({
                 variant: 'destructive',
                 title: 'Error Loading Dashboard',
                 description: 'There was a problem fetching your course data.',
             });
+        } finally {
             setLoading(false);
-        });
+        }
+    }
+
+    if (!authLoading && user) {
+        fetchCourseData();
     } else if (!authLoading) {
         setLoading(false);
     }
