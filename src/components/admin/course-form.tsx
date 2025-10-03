@@ -652,5 +652,3 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
-
-    
