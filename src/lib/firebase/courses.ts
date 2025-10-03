@@ -61,15 +61,27 @@ import {
 
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
-    const docRef = await addDoc(coursesCol, {
+    const newCourseData = {
       ...courseData,
       videoUrl: courseData.videoUrl || null,
       thumbnailUrl: courseData.thumbnailUrl || null,
       createdBy: creatorId,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
-    });
-    return docRef.id;
+    };
+
+    return addDoc(coursesCol, newCourseData)
+      .then(docRef => docRef.id)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: coursesCol.path,
+          operation: 'create',
+          requestResourceData: newCourseData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        // Re-throw to allow the caller to handle the failed promise
+        throw serverError;
+      });
   }
 
   export async function getAllCourses(userId?: string, role?: string | null): Promise<Course[]> {
@@ -121,34 +133,61 @@ import {
 
   export async function getCourseById(id: string): Promise<Course | undefined> {
     const courseDocRef = doc(db, 'courses', id);
-    const docSnap = await getDoc(courseDocRef);
+    try {
+      const docSnap = await getDoc(courseDocRef);
 
-    if (docSnap.exists()) {
-      const data = docSnap.data();
-      return {
-        id: docSnap.id,
-        ...data,
-        level: data.level || 'beginner',
-        modules: data.modules || [],
-        status: data.status || 'draft',
-        isPublic: data.isPublic === undefined ? true : data.isPublic,
-      } as Course;
-    } else {
-      return undefined;
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        return {
+          id: docSnap.id,
+          ...data,
+          level: data.level || 'beginner',
+          modules: data.modules || [],
+          status: data.status || 'draft',
+          isPublic: data.isPublic === undefined ? true : data.isPublic,
+        } as Course;
+      } else {
+        return undefined;
+      }
+    } catch (err: any) {
+      if (err.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: courseDocRef.path,
+          operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      }
+      throw err;
     }
   }
 
-  export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
+  export function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
     const courseDoc = doc(db, 'courses', id);
-    await updateDoc(courseDoc, {
+    const updateData = {
         ...courseData,
         updatedAt: Timestamp.now(),
-    });
+    };
+    updateDoc(courseDoc, updateData)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: courseDoc.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   }
 
-  export async function deleteCourse(id: string) {
+  export function deleteCourse(id: string) {
     const courseDoc = doc(db, 'courses', id);
-    await deleteDoc(courseDoc);
+    deleteDoc(courseDoc)
+      .catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+              path: courseDoc.path,
+              operation: 'delete',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      });
   }
 
   export function uploadVideo(file: File, onProgress: (progress: number) => void): Promise<string> {
@@ -206,18 +245,39 @@ import {
     const batch = writeBatch(db);
   
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    batch.set(enrollmentRef, {
+    const userEnrollmentData = {
       courseId,
       enrolledAt: Timestamp.now(),
-    });
+    };
+    batch.set(enrollmentRef, userEnrollmentData);
   
     const courseEnrollmentRef = doc(db, 'courses', courseId, 'enrollments', userId);
-    batch.set(courseEnrollmentRef, {
+    const courseEnrollmentData = {
       userId,
       enrolledAt: Timestamp.now(),
-    });
+    };
+    batch.set(courseEnrollmentRef, courseEnrollmentData);
   
-    await batch.commit();
+    return batch.commit()
+      .catch(async (serverError) => {
+        // Since this is a batch, we can't easily know which write failed.
+        // We will emit two potential errors. The dev overlay will show the one that is correct.
+        const userPermissionError = new FirestorePermissionError({
+          path: enrollmentRef.path,
+          operation: 'create',
+          requestResourceData: userEnrollmentData,
+        });
+        errorEmitter.emit('permission-error', userPermissionError);
+
+        const coursePermissionError = new FirestorePermissionError({
+            path: courseEnrollmentRef.path,
+            operation: 'create',
+            requestResourceData: courseEnrollmentData,
+        });
+        errorEmitter.emit('permission-error', coursePermissionError);
+        
+        throw serverError;
+      });
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
@@ -227,8 +287,19 @@ import {
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    const docSnap = await getDoc(enrollmentRef);
-    return docSnap.exists();
+    try {
+        const docSnap = await getDoc(enrollmentRef);
+        return docSnap.exists();
+    } catch(err: any) {
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: enrollmentRef.path,
+                operation: 'get',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw err;
+    }
   }
   
   export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
