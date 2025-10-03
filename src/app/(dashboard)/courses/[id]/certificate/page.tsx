@@ -1,17 +1,19 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getCourseById, Course, getLessonProgressForCourse } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Award, Lock } from 'lucide-react';
+import { ArrowLeft, Award, Lock, Share2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { toPng } from 'html-to-image';
+
 
 export default function CertificatePage() {
   const params = useParams();
@@ -20,6 +22,8 @@ export default function CertificatePage() {
   const { toast } = useToast();
 
   const courseId = params.id as string;
+  const certificateRef = useRef<HTMLDivElement>(null);
+
 
   const [course, setCourse] = useState<Course | null>(null);
   const [completionDate, setCompletionDate] = useState<Date | null>(null);
@@ -112,6 +116,47 @@ export default function CertificatePage() {
     }
   }, [isCompleted, congratulatoryMessage, generating, handleGenerateCertificate]);
 
+  const handleShare = useCallback(async () => {
+    if (!certificateRef.current || !course || !user) return;
+  
+    const courseTitle = course.title;
+    const shareUrl = window.location.href;
+  
+    // Convert the certificate div to a PNG image
+    const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
+    
+    // Convert data URL to a Blob
+    const blob = await (await fetch(dataUrl)).blob();
+    const imageFile = new File([blob], `${slugify(courseTitle)}-certificate.png`, { type: blob.type });
+
+    // Use Web Share API if available
+    if (navigator.share && navigator.canShare({ files: [imageFile] })) {
+      try {
+        await navigator.share({
+          title: `I completed the ${courseTitle} course!`,
+          text: `I just finished the "${courseTitle}" course on HioAcademy. Check out my certificate!`,
+          url: shareUrl,
+          files: [imageFile],
+        });
+        toast({ title: 'Shared successfully!', description: 'Your certificate has been shared.' });
+      } catch (error) {
+        console.error('Sharing failed:', error);
+        toast({ variant: 'destructive', title: 'Sharing failed', description: 'There was an error trying to share your certificate.' });
+      }
+    } else {
+      // Fallback to simple download
+      try {
+        const link = document.createElement('a');
+        link.download = `${slugify(courseTitle)}-certificate.png`;
+        link.href = dataUrl;
+        link.click();
+      } catch (error) {
+         console.error('Download failed:', error);
+         toast({ variant: 'destructive', title: 'Download failed', description: 'Could not download the certificate image.' });
+      }
+    }
+  }, [course, user, toast]);
+
   if (loading || authLoading || generating) {
     return (
       <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8">
@@ -150,14 +195,19 @@ export default function CertificatePage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-        <div className="mb-4">
+        <div className="mb-4 flex justify-between">
             <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back to Course
             </Button>
+            <Button onClick={handleShare}>
+                <Share2 className="mr-2 h-4 w-4" />
+                Share
+            </Button>
         </div>
         {course && user && (
             <Certificate 
+                ref={certificateRef}
                 courseTitle={course.title}
                 userName={user.displayName || 'Student'}
                 completionDate={completionDate}
