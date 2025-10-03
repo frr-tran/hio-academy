@@ -9,6 +9,8 @@ import {
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { app } from './config';
+import { errorEmitter } from './error-emitter';
+import { FirestorePermissionError } from './errors';
 
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -51,24 +53,47 @@ export async function signOut() {
 
 export async function getUserRole(uid: string): Promise<'user' | 'admin' | 'teacher' | null> {
   const userDocRef = doc(db, 'users', uid);
-  const userDocSnap = await getDoc(userDocRef);
+  try {
+    const userDocSnap = await getDoc(userDocRef);
 
-  if (userDocSnap.exists()) {
-    const userData = userDocSnap.data();
-    return userData.role;
+    if (userDocSnap.exists()) {
+      const userData = userDocSnap.data();
+      return userData.role;
+    }
+    return null;
+  } catch (err: any) {
+    if (err.code === 'permission-denied') {
+      const permissionError = new FirestorePermissionError({
+        path: userDocRef.path,
+        operation: 'get',
+      });
+      errorEmitter.emit('permission-error', permissionError);
+    }
+    throw err;
   }
-  return null;
 }
 
 export async function getAllUsers(): Promise<UserProfile[]> {
   const usersCol = collection(db, 'users');
   const q = query(usersCol, orderBy('createdAt', 'desc'));
-  const userSnapshot = await getDocs(q);
-  const userList = userSnapshot.docs.map(doc => ({
-    uid: doc.id,
-    ...doc.data(),
-  } as UserProfile));
-  return userList;
+  try {
+    const userSnapshot = await getDocs(q);
+    const userList = userSnapshot.docs.map(doc => ({
+      uid: doc.id,
+      ...doc.data(),
+    } as UserProfile));
+    return userList;
+  } catch (err: any) {
+    if (err.code === 'permission-denied') {
+      const permissionError = new FirestorePermissionError({
+        path: usersCol.path,
+        operation: 'list',
+      });
+      errorEmitter.emit('permission-error', permissionError);
+    }
+    // Re-throw other errors
+    throw err;
+  }
 }
 
 export async function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
