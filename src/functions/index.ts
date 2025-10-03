@@ -176,6 +176,11 @@ const UpsertModulesPayloadSchema = z.object({
     deletes: z.array(z.string()).optional(),
 })
 
+const WithdrawFromCoursePayloadSchema = z.object({
+  courseId: z.string(),
+});
+
+
 // ======= CALLABLE FUNCTIONS =======
 
 /**
@@ -423,5 +428,40 @@ export const upsertModulesBatch = https.onCall({ maxInstances: 5 }, async (reque
         console.error('upsertModulesBatch failed:', error);
         if (error instanceof HttpsError) throw error;
         throw new HttpsError('internal', 'An unexpected error occurred while updating modules.');
+    }
+});
+
+/**
+ * Callable: withdrawFromCourse
+ * Allows a user to withdraw from a course.
+ */
+export const withdrawFromCourse = https.onCall({ maxInstances: 10 }, async (request) => {
+    const { auth, data } = request;
+    const uid = auth?.uid;
+    if (!uid) {
+        throw new HttpsError('unauthenticated', 'User must be authenticated to withdraw.');
+    }
+
+    const payload = WithdrawFromCoursePayloadSchema.safeParse(data);
+    if (!payload.success) {
+        throw new HttpsError('invalid-argument', 'Invalid payload.', payload.error.flatten());
+    }
+    const { courseId } = payload.data;
+
+    try {
+        const batch = db.batch();
+
+        const userEnrollmentRef = db.doc(`users/${uid}/enrollments/${courseId}`);
+        batch.delete(userEnrollmentRef);
+
+        const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${uid}`);
+        batch.delete(courseEnrollmentRef);
+
+        await batch.commit();
+
+        return { ok: true, message: 'Successfully withdrawn from the course.' };
+    } catch (error) {
+        console.error('withdrawFromCourse failed:', error);
+        throw new HttpsError('internal', 'An unexpected error occurred while withdrawing from the course.');
     }
 });

@@ -15,11 +15,14 @@ import {
     setDoc,
     writeBatch,
   } from 'firebase/firestore';
+  import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app, storage, db } from './config';
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
   import { FirestorePermissionError } from './errors';
+
+  const functions = getFunctions(app);
 
   export interface Module {
     title: string;
@@ -218,15 +221,8 @@ import {
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
-    const batch = writeBatch(db);
-  
-    const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    batch.delete(enrollmentRef);
-  
-    const courseEnrollmentRef = doc(db, 'courses', courseId, 'enrollments', userId);
-    batch.delete(courseEnrollmentRef);
-  
-    await batch.commit();
+    const withdraw = httpsCallable(functions, 'withdrawFromCourse');
+    await withdraw({ courseId });
   }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
