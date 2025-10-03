@@ -83,7 +83,12 @@ import {
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
-      ...courseData,
+      title: courseData.title,
+      description: courseData.description,
+      level: courseData.level,
+      status: courseData.status,
+      isPublic: courseData.isPublic,
+      modules: courseData.modules,
       videoUrl: courseData.videoUrl || null,
       thumbnailUrl: courseData.thumbnailUrl || null,
       createdBy: creatorId,
