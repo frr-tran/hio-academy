@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, HelpCircle } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -109,8 +109,6 @@ export default function CourseViewerPage() {
         return <VideoIcon className="h-5 w-5 mr-3 text-primary" />;
       case 'file':
         return <FileIcon className="h-5 w-5 mr-3 text-primary" />;
-      case 'quiz':
-        return <HelpCircle className="h-5 w-5 mr-3 text-primary" />;
       default:
         return null;
     }

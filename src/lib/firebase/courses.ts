@@ -26,19 +26,12 @@ import {
 
   const functions = getFunctions(app);
 
-  export interface QuizQuestion {
-    question: string;
-    options: string[];
-    correctAnswer: number;
-  }
-
   export interface Module {
     title: string;
-    type: 'text' | 'videoUrl' | 'videoUpload' | 'file' | 'quiz';
+    type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text' and 'videoUrl'
     fileUrl?: string; // For 'videoUpload' and 'file'
     fileName?: string; // To display the name of the uploaded file
-    questions?: QuizQuestion[];
   }
 
   export interface Course {
@@ -63,7 +56,6 @@ import {
     updatedAt: Date;
     progress?: number;
     videoTimestamp?: number;
-    quizScore?: number;
   }
 
   export type ProgressStatus = 'view' | 'complete' | 'incomplete';
@@ -410,7 +402,6 @@ import {
                 updatedAt: (data.updatedAt as Timestamp).toDate(),
                 progress: data.progress,
                 videoTimestamp: data.videoTimestamp,
-                quizScore: data.quizScore,
             });
         });
     } catch (err: any) {
@@ -427,7 +418,7 @@ import {
     return progressMap;
   }
 
-  export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, videoTimestampOrQuizScore?: number) {
+  export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, videoTimestamp?: number) {
     const progressDocRef = doc(db, 'progress', lessonId);
     
     const data: Partial<LessonProgress & { updatedAt: Timestamp, userId: string, courseId: string }> = {
@@ -440,15 +431,8 @@ import {
         data.completed = (status === 'complete');
     }
 
-    if (videoTimestampOrQuizScore !== undefined) {
-      // A bit of a hack to distinguish them. Scores are usually >= 0, timestamps can be anything.
-      // A better way would be to know the module type here.
-      // For now, let's assume if it has a decimal it's a timestamp.
-      if (Number.isInteger(videoTimestampOrQuizScore) && videoTimestampOrQuizScore >= 0 && videoTimestampOrQuizScore <= 100) {
-        data.quizScore = videoTimestampOrQuizScore;
-      } else {
-        data.videoTimestamp = videoTimestampOrQuizScore;
-      }
+    if (videoTimestamp !== undefined) {
+        data.videoTimestamp = videoTimestamp;
     }
 
     // Use setDoc with merge to create or update, and chain a .catch for error handling
