@@ -14,6 +14,7 @@ import {
     where,
     setDoc,
     writeBatch,
+    increment,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -90,10 +91,16 @@ import {
     try {
         const r = (role ?? '').toLowerCase();
         
-        if (r === 'teacher' && userId) {
-            q = query(coursesCol, where('createdBy', '==', userId));
+        if (r === 'admin' || r === 'teacher') {
+            // Admins and teachers can see all courses
+             q = query(coursesCol, orderBy('updatedAt', 'desc'));
         } else {
-            q = query(coursesCol, orderBy('updatedAt', 'desc'));
+            // Regular users only see published and public courses
+            q = query(coursesCol, 
+                where('isPublic', '==', true), 
+                where('status', '==', 'published'),
+                orderBy('updatedAt', 'desc')
+            );
         }
 
         const courseSnapshot = await getDocs(q);
@@ -108,14 +115,16 @@ import {
                 isPublic: data.isPublic === undefined ? true : data.isPublic,
             } as Course;
         });
-        
-        if (role !== 'admin' && role !== 'teacher') {
-            courseList = courseList.filter(course => course.isPublic && course.status === 'published');
-        }
 
+        // For teachers, additionally filter for their created courses if that's a requirement for a specific view
         if (r === 'teacher' && userId) {
-            courseList.sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
+            // This logic might need adjustment if teachers should see all courses plus their own drafts
+            // The current logic shows admins all, and teachers only their own.
+            const allCourses = await getDocs(query(coursesCol, orderBy('updatedAt', 'desc')));
+            const allCoursesList = allCourses.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course));
+            courseList = allCoursesList.filter(c => c.createdBy === userId || (c.isPublic && c.status === 'published'));
         }
+        
 
         return courseList;
     } catch (err: any) {
@@ -281,9 +290,26 @@ import {
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
-    const withdraw = httpsCallable(functions, 'withdrawFromCourse');
-    await withdraw({ courseId });
-  }
+    try {
+        await deleteDoc(doc(db, `users/${userId}/enrollments/${courseId}`));
+    } catch (e) {
+        console.error('[withdraw] delete user enrollment failed', e);
+    }
+
+    try {
+        await deleteDoc(doc(db, `courses/${courseId}/enrollments/${userId}`));
+    } catch (e) {
+        console.error('[withdraw] delete course enrollment failed', e);
+    }
+  
+    try {
+        await updateDoc(doc(db, `courses/${courseId}`), {
+            enrolledCount: increment(-1),
+        });
+    } catch (e) {
+        console.error('[withdraw] decrement course failed', e);
+    }
+}
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
