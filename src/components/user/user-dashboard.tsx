@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { Course, getLessonProgressForCourse, getUserEnrolledCourses, getAllCourses } from '@/lib/firebase/courses';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '../ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
 interface CourseWithProgress extends Course {
     progress: number;
@@ -15,6 +16,7 @@ interface CourseWithProgress extends Course {
 
 export function UserDashboard() {
   const { user, loading: authLoading } = useAuth();
+  const { toast } = useToast();
   const welcomeImage = PlaceHolderImages.find(p => p.id === 'user-dashboard-welcome');
   const [coursesWithProgress, setCoursesWithProgress] = useState<CourseWithProgress[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,40 +26,43 @@ export function UserDashboard() {
         if (!user) return;
         setLoading(true);
 
-        try {
-            const [enrolledCourseIds, allPublicCourses] = await Promise.all([
-                getUserEnrolledCourses(user.uid),
-                getAllCourses() 
-            ]);
+        const [enrolledCourseIds, allPublicCourses] = await Promise.all([
+            getUserEnrolledCourses(user.uid),
+            getAllCourses() 
+        ]);
 
-            const enrolledCourses = allPublicCourses.filter(course => enrolledCourseIds.includes(course.id));
+        const enrolledCourses = allPublicCourses.filter(course => enrolledCourseIds.includes(course.id));
 
-            const coursesData = await Promise.all(
-                enrolledCourses.map(async (course) => {
-                    const progressMap = await getLessonProgressForCourse(user.uid, course.id);
-                    const completedModules = course.modules.filter(m => progressMap.get(`${course.id}_${slugify(m.title)}`)?.completed).length;
-                    const totalModules = course.modules.length;
-                    const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
-                    return {
-                        ...course,
-                        progress: progressPercentage,
-                    };
-                })
-            );
-            setCoursesWithProgress(coursesData);
-        } catch (error) {
-            console.error("Failed to fetch user's course progress:", error);
-        } finally {
-            setLoading(false);
-        }
+        const coursesData = await Promise.all(
+            enrolledCourses.map(async (course) => {
+                const progressMap = await getLessonProgressForCourse(user.uid, course.id);
+                const completedModules = course.modules.filter(m => progressMap.get(`${course.id}_${slugify(m.title)}`)?.completed).length;
+                const totalModules = course.modules.length;
+                const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
+                return {
+                    ...course,
+                    progress: progressPercentage,
+                };
+            })
+        );
+        setCoursesWithProgress(coursesData);
+        setLoading(false);
     }
 
     if (!authLoading && user) {
-        fetchCourseData();
+        fetchCourseData().catch(error => {
+            console.error("Failed to fetch user's course progress:", error);
+             toast({
+                variant: 'destructive',
+                title: 'Error Loading Dashboard',
+                description: 'There was a problem fetching your course data.',
+            });
+            setLoading(false);
+        });
     } else if (!authLoading) {
         setLoading(false);
     }
-  }, [user, authLoading]);
+  }, [user, authLoading, toast]);
 
   return (
     <div className="grid gap-6">

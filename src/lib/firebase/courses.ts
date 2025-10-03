@@ -42,7 +42,6 @@ import {
     status: 'draft' | 'published';
     isPublic: boolean;
     createdBy: string;
-    enrollmentCount?: number;
   }
   
   export interface LessonProgress {
@@ -71,11 +70,11 @@ import {
   }
 
   export async function getAllCourses(userId?: string, role?: string | null): Promise<Course[]> {
+    const coursesCol = collection(db, 'courses');
+    let q;
     try {
         const r = (role ?? '').toLowerCase();
-        const coursesCol = collection(db, 'courses');
         
-        let q;
         if (r === 'teacher' && userId) {
             q = query(coursesCol, where('createdBy', '==', userId));
         } else {
@@ -105,12 +104,15 @@ import {
 
         return courseList;
     } catch (err: any) {
-        console.error('[getAllCourses] failed', {
-            code: err?.code, message: err?.message, err, stack: err?.stack,
-        });
-        throw (err instanceof Error)
-            ? err
-            : new Error(`getAllCourses: non-Error rejection: ${String(err)}`);
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: coursesCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        // Re-throw other errors
+        throw err;
     }
   }
 
@@ -235,8 +237,19 @@ import {
   
   export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
     const enrollmentsCol = collection(db, 'users', userId, 'enrollments');
-    const snapshot = await getDocs(enrollmentsCol);
-    return snapshot.docs.map(doc => doc.id);
+    try {
+        const snapshot = await getDocs(enrollmentsCol);
+        return snapshot.docs.map(doc => doc.id);
+    } catch(err: any) {
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: enrollmentsCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw err;
+    }
   }
 
   export async function getEnrolledUsersForCourse(courseId: string): Promise<any[]> {
@@ -270,18 +283,29 @@ import {
     const progressCol = collection(db, 'progress');
     const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
     
-    const querySnapshot = await getDocs(q);
-    querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        progressMap.set(doc.id, {
-            userId: data.userId,
-            courseId: data.courseId,
-            completed: data.completed,
-            updatedAt: (data.updatedAt as Timestamp).toDate(),
-            progress: data.progress,
-            videoTimestamp: data.videoTimestamp
+    try {
+        const querySnapshot = await getDocs(q);
+        querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            progressMap.set(doc.id, {
+                userId: data.userId,
+                courseId: data.courseId,
+                completed: data.completed,
+                updatedAt: (data.updatedAt as Timestamp).toDate(),
+                progress: data.progress,
+                videoTimestamp: data.videoTimestamp
+            });
         });
-    });
+    } catch (err: any) {
+         if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: progressCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw err;
+    }
 
     return progressMap;
   }
