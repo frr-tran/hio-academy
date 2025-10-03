@@ -239,95 +239,100 @@ export default function CourseManagementPage() {
                     </TableRow>
                 ))
               ) : filteredAndSortedCourses.length > 0 ? (
-                filteredAndSortedCourses.map((course) => (
-                  <TableRow key={course.id}>
-                    <TableCell>
-                      <div className="font-medium">
-                        {course.title}
-                      </div>
-                      <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {course.videoUrl ? (
-                        <div
-                          className="w-24 h-16 rounded-md overflow-hidden cursor-pointer"
-                          onClick={() => handleViewVideo(course)}
-                        >
-                          <video
-                            src={`${course.videoUrl}#t=0.1`}
-                            preload="metadata"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
-                          <Video className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                        <div className="flex flex-col gap-1 items-start">
-                            <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
-                            <Badge variant={course.isPublic ? 'outline' : 'secondary'} className="capitalize flex items-center gap-1">
-                                {course.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                                {course.isPublic ? 'Public' : 'Private'}
-                            </Badge>
-                        </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                        {formatDistanceToNow(course.updatedAt.toDate(), { addSuffix: true })}
-                    </TableCell>
-                    <TableCell>
-                        <AlertDialog>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                <Button aria-haspopup="true" size="icon" variant="ghost">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                    <span className="sr-only">Toggle menu</span>
-                                </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                <DropdownMenuItem asChild>
-                                    <Link href={`/admin/courses/${course.id}/analytics`}>
-                                        <BarChart className="mr-2 h-4 w-4" /> Analytics
-                                    </Link>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={`/admin/courses/${course.id}`}>
-                                        <Edit className="mr-2 h-4 w-4" /> Edit
-                                    </Link>
-                                </DropdownMenuItem>
-                                <AlertDialogTrigger asChild>
-                                    <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                    </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                             <AlertDialogContent>
-                                <AlertDialogHeader>
-                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    This action cannot be undone. This will permanently delete the course.
-                                </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                    onClick={() => handleDelete(course.id)}
-                                    className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                filteredAndSortedCourses.map((course) => {
+                    const canManage = role === 'admin' || course.createdBy === user?.uid;
+                    return (
+                        <TableRow key={course.id}>
+                            <TableCell>
+                            <div className="font-medium">
+                                {course.title}
+                            </div>
+                            <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
+                            </TableCell>
+                            <TableCell>
+                            <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">
+                            {course.videoUrl ? (
+                                <div
+                                className="w-24 h-16 rounded-md overflow-hidden cursor-pointer"
+                                onClick={() => handleViewVideo(course)}
                                 >
-                                    Delete
-                                </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                    </TableCell>
-                  </TableRow>
-                ))
+                                <video
+                                    src={`${course.videoUrl}#t=0.1`}
+                                    preload="metadata"
+                                    className="w-full h-full object-cover"
+                                />
+                                </div>
+                            ) : (
+                                <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
+                                <Video className="h-6 w-6 text-muted-foreground" />
+                                </div>
+                            )}
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">
+                                <div className="flex flex-col gap-1 items-start">
+                                    <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
+                                    <Badge variant={course.isPublic ? 'outline' : 'secondary'} className="capitalize flex items-center gap-1">
+                                        {course.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                                        {course.isPublic ? 'Public' : 'Private'}
+                                    </Badge>
+                                </div>
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell">
+                                {formatDistanceToNow(course.updatedAt.toDate(), { addSuffix: true })}
+                            </TableCell>
+                            <TableCell>
+                            {canManage ? (
+                                <AlertDialog>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                                            <MoreHorizontal className="h-4 w-4" />
+                                            <span className="sr-only">Toggle menu</span>
+                                        </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/admin/courses/${course.id}/analytics`}>
+                                                <BarChart className="mr-2 h-4 w-4" /> Analytics
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/admin/courses/${course.id}`}>
+                                                <Edit className="mr-2 h-4 w-4" /> Edit
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        <AlertDialogTrigger asChild>
+                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                            </DropdownMenuItem>
+                                        </AlertDialogTrigger>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This action cannot be undone. This will permanently delete the course.
+                                        </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction
+                                            onClick={() => handleDelete(course.id)}
+                                            className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                                        >
+                                            Delete
+                                        </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                                ) : <div className="h-10 w-10"></div>}
+                            </TableCell>
+                        </TableRow>
+                    )
+                })
               ) : (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
