@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -25,11 +26,10 @@ import {
   import { FirestorePermissionError } from './errors';
 import { UserProfile } from './auth';
 
-  const functions = getFunctions(app);
 export interface QuizQuestion {
   question: string;
-  options: string[];
-  correctAnswer: string;
+  options: { text: string }[];
+  correctAnswer: number;
 }
 
   export interface Module {
@@ -119,10 +119,16 @@ export interface QuizQuestion {
     try {
         const r = (role ?? '').toLowerCase();
         
-        if (r === 'admin' || r === 'teacher') {
-            // Admins and teachers can see all courses
-             q = query(coursesCol, orderBy('updatedAt', 'desc'));
-        } else {
+        if (r === 'admin') {
+            q = query(coursesCol, orderBy('updatedAt', 'desc'));
+        } else if (r === 'teacher' && userId) {
+            // This now correctly fetches ALL courses for a teacher, including drafts.
+            // And also public/published courses from others. This logic is used in course management list.
+            const allCourses = await getDocs(query(coursesCol, orderBy('updatedAt', 'desc')));
+            const courseList = allCourses.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course));
+            return courseList.filter(c => c.createdBy === userId || (c.isPublic && c.status === 'published'));
+        }
+        else {
             // Regular users only see published and public courses
             q = query(coursesCol, 
                 where('isPublic', '==', true), 
@@ -143,17 +149,7 @@ export interface QuizQuestion {
                 isPublic: data.isPublic === undefined ? true : data.isPublic,
             } as Course;
         });
-
-        // For teachers, additionally filter for their created courses if that's a requirement for a specific view
-        if (r === 'teacher' && userId) {
-            // This logic might need adjustment if teachers should see all courses plus their own drafts
-            // The current logic shows admins all, and teachers only their own.
-            const allCourses = await getDocs(query(coursesCol, orderBy('updatedAt', 'desc')));
-            const allCoursesList = allCourses.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course));
-            courseList = allCoursesList.filter(c => c.createdBy === userId || (c.isPublic && c.status === 'published'));
-        }
         
-
         return courseList;
     } catch (err: any) {
         if (err.code === 'permission-denied') {
@@ -165,6 +161,30 @@ export interface QuizQuestion {
         }
         // Re-throw other errors
         throw err;
+    }
+  }
+
+  export async function getTeacherCourses(teacherId: string): Promise<Course[]> {
+    const coursesCol = collection(db, 'courses');
+    const q = query(coursesCol, where('createdBy', '==', teacherId), orderBy('updatedAt', 'desc'));
+    try {
+      const courseSnapshot = await getDocs(q);
+      return courseSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+        } as Course;
+      });
+    } catch (err: any) {
+      if (err.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: coursesCol.path,
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      }
+      throw err;
     }
   }
 
@@ -539,10 +559,6 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     const progressCol = collection(db, 'progress');
     const progressQuery = query(progressCol, where('userId', '==', userId));
     const progressSnapshot = await getDocs(progressQuery);
-    const progressByCourse = new Map<string, { completed: number; total: number }>();
-  
-    // This part is tricky because we need total modules per course.
-    // Let's defer calculating progress until after we fetch courses.
     const allUserProgressDocs = progressSnapshot.docs.map(d => d.data() as { courseId: string; completed: boolean });
   
     // 3. Get all the course documents for the enrolled courses
