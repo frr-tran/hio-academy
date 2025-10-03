@@ -175,16 +175,13 @@ export function CourseForm({ course }: CourseFormProps) {
           content: module.content || '',
           fileUrl: fileUrl,
           fileName: module.fileName,
+          questions: module.questions,
         };
-
-        if (module.type === 'quiz') {
-          newModule.questions = module.questions;
-        }
 
         processedModules.push(newModule);
       }
 
-      const courseData = { ...values, videoUrl, modules: processedModules };
+      const courseData = { ...values, videoUrl, modules: processedModules, createdBy: course?.createdBy ?? user.uid };
 
       if (course) {
         await updateCourse(course.id, courseData);
@@ -223,7 +220,7 @@ export function CourseForm({ course }: CourseFormProps) {
     const addQuestion = () => {
       append({
         question: '',
-        options: ['', '', ''],
+        options: ['', ''],
         correctAnswer: 0,
       });
     };
@@ -267,8 +264,6 @@ export function CourseForm({ course }: CourseFormProps) {
                     <OptionsFieldArray 
                         moduleIndex={moduleIndex} 
                         questionIndex={questionIndex} 
-                        correctAnswerValue={field.value}
-                        onCorrectAnswerChange={field.onChange}
                     />
                   <FormMessage />
                 </FormItem>
@@ -286,23 +281,22 @@ export function CourseForm({ course }: CourseFormProps) {
   function OptionsFieldArray({ 
       moduleIndex, 
       questionIndex,
-      correctAnswerValue,
-      onCorrectAnswerChange,
     }: { 
         moduleIndex: number; 
         questionIndex: number;
-        correctAnswerValue: number;
-        onCorrectAnswerChange: (value: number) => void;
     }) {
     const { fields, append, remove } = useFieldArray({
       control: form.control,
       name: `modules.${moduleIndex}.questions.${questionIndex}.options`,
     });
+
+    const { getValues, setValue } = useFormContext();
+    const correctAnswerValue = getValues(`modules.${moduleIndex}.questions.${questionIndex}.correctAnswer`);
   
     return (
         <div className="space-y-3">
             <RadioGroup
-                onValueChange={(val) => onCorrectAnswerChange(parseInt(val))}
+                onValueChange={(val) => setValue(`modules.${moduleIndex}.questions.${questionIndex}.correctAnswer`, parseInt(val))}
                 defaultValue={String(correctAnswerValue)}
                 className="space-y-2"
             >
