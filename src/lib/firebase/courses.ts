@@ -221,6 +221,21 @@ import { UserProfile } from './auth';
       });
   }
 
+  export function transferCourseOwnership(courseId: string, newOwnerId: string) {
+    const courseDoc = doc(db, 'courses', courseId);
+    const updateData = { createdBy: newOwnerId };
+
+    updateDoc(courseDoc, updateData)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: courseDoc.path,
+          operation: 'update',
+          requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+  }
+
   export function deleteCourse(id: string) {
     const courseDoc = doc(db, 'courses', id);
     deleteDoc(courseDoc)
