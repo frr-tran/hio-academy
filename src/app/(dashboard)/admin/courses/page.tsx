@@ -36,7 +36,8 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
-import { useAuth, UserProfile, getAllUsers } from '@/lib/firebase/auth';
+import { useAuth } from '@/hooks/use-auth';
+import { UserProfile, getAllUsers } from '@/lib/firebase/auth';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -447,3 +448,5 @@ export default function CourseManagementPage() {
     </>
   );
 }
+
+    
