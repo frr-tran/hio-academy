@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, deleteCourse, transferCourseOwnership } from '@/lib/firebase/courses';
+import { getAllCourses, Course, deleteCourse } from '@/lib/firebase/courses';
 import {
   Table,
   TableBody,
@@ -46,10 +46,10 @@ export default function CourseManagementPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
-  const [isTransferDialogOpen, setTransferDialogOpen] = useState(false);
+  // const [isTransferDialogOpen, setTransferDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
-  const [newOwnerId, setNewOwnerId] = useState<string>('');
-  const [isTransferring, setIsTransferring] = useState(false);
+  // const [newOwnerId, setNewOwnerId] = useState<string>('');
+  // const [isTransferring, setIsTransferring] = useState(false);
 
   const { toast } = useToast();
   const { user, role } = useAuth();
@@ -86,7 +86,7 @@ export default function CourseManagementPage() {
     fetchData();
   }, [fetchData]);
 
-  const teachers = useMemo(() => allUsers.filter(u => u.role === 'teacher'), [allUsers]);
+  // const teachers = useMemo(() => allUsers.filter(u => u.role === 'teacher'), [allUsers]);
 
   const filteredAndSortedCourses = useMemo(() => {
     let filtered = courses;
@@ -135,34 +135,34 @@ export default function CourseManagementPage() {
     setVideoDialogOpen(true);
   }
   
-  const handleOpenTransferDialog = (course: Course) => {
-    setSelectedCourse(course);
-    setNewOwnerId('');
-    setTransferDialogOpen(true);
-  }
+  // const handleOpenTransferDialog = (course: Course) => {
+  //   setSelectedCourse(course);
+  //   setNewOwnerId('');
+  //   setTransferDialogOpen(true);
+  // }
 
-  const handleTransferOwnership = async () => {
-    if (!selectedCourse || !newOwnerId) return;
-    setIsTransferring(true);
-    try {
-      await transferCourseOwnership(selectedCourse.id, newOwnerId);
-      toast({
-        title: "Ownership Transferred",
-        description: `Course "${selectedCourse.title}" has been transferred.`,
-      });
-      fetchData(); // Refresh data
-      setTransferDialogOpen(false);
-    } catch(error) {
-      console.error('Failed to transfer ownership:', error);
-      toast({
-        variant: "destructive",
-        title: "Transfer Failed",
-        description: "Could not transfer course ownership.",
-      });
-    } finally {
-      setIsTransferring(false);
-    }
-  }
+  // const handleTransferOwnership = async () => {
+  //   if (!selectedCourse || !newOwnerId) return;
+  //   setIsTransferring(true);
+  //   try {
+  //     await transferCourseOwnership(selectedCourse.id, newOwnerId);
+  //     toast({
+  //       title: "Ownership Transferred",
+  //       description: `Course "${selectedCourse.title}" has been transferred.`,
+  //     });
+  //     fetchData(); // Refresh data
+  //     setTransferDialogOpen(false);
+  //   } catch(error) {
+  //     console.error('Failed to transfer ownership:', error);
+  //     toast({
+  //       variant: "destructive",
+  //       title: "Transfer Failed",
+  //       description: "Could not transfer course ownership.",
+  //     });
+  //   } finally {
+  //     setIsTransferring(false);
+  //   }
+  // }
 
 
   const handleDelete = async (id: string) => {
@@ -346,14 +346,14 @@ export default function CourseManagementPage() {
                                                 <Edit className="mr-2 h-4 w-4" /> Edit
                                             </Link>
                                         </DropdownMenuItem>
-                                        {role === 'admin' && (
+                                        {/* {role === 'admin' && (
                                             <>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem onClick={() => handleOpenTransferDialog(course)}>
                                                     <MoveRight className="mr-2 h-4 w-4" /> Transfer
                                                 </DropdownMenuItem>
                                             </>
-                                        )}
+                                        )} */}
                                         <DropdownMenuSeparator />
                                         <AlertDialogTrigger asChild>
                                             <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
@@ -412,7 +412,7 @@ export default function CourseManagementPage() {
             )}
         </DialogContent>
     </Dialog>
-    <Dialog open={isTransferDialogOpen} onOpenChange={setTransferDialogOpen}>
+    {/* <Dialog open={isTransferDialogOpen} onOpenChange={setTransferDialogOpen}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Transfer Course Ownership</DialogTitle>
@@ -444,7 +444,7 @@ export default function CourseManagementPage() {
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </Dialog> */}
     </>
   );
 }

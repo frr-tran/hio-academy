@@ -32,8 +32,8 @@ import { UserProfile } from './auth';
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text' and 'videoUrl'
-    fileUrl?: string; // For 'videoUpload' and 'file'
-    fileName?: string; // To display the name of the uploaded file
+    fileUrl: string | null; // For 'videoUpload' and 'file'
+    fileName: string | null; // To display the name of the uploaded file
   }
 
   export interface Course {
@@ -75,7 +75,7 @@ import { UserProfile } from './auth';
   }
 
 
-  export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>, creatorId: string) {
+  export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>, creatorId: string) {
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
       ...courseData,
@@ -223,22 +223,22 @@ import { UserProfile } from './auth';
     }
   }
 
-  export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
-    const courseDoc = doc(db, 'courses', courseId);
-    const updateData = { createdBy: newOwnerId };
+  // export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
+  //   const courseDoc = doc(db, 'courses', courseId);
+  //   const updateData = { createdBy: newOwnerId };
 
-    try {
-        await updateDoc(courseDoc, updateData);
-    } catch (serverError: any) {
-        const permissionError = new FirestorePermissionError({
-          path: courseDoc.path,
-          operation: 'update',
-          requestResourceData: updateData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
-    }
-  }
+  //   try {
+  //       await updateDoc(courseDoc, updateData);
+  //   } catch (serverError: any) {
+  //       const permissionError = new FirestorePermissionError({
+  //         path: courseDoc.path,
+  //         operation: 'update',
+  //         requestResourceData: updateData,
+  //       });
+  //       errorEmitter.emit('permission-error', permissionError);
+  //       throw serverError;
+  //   }
+  // }
 
   export function deleteCourse(id: string) {
     const courseDoc = doc(db, 'courses', id);
