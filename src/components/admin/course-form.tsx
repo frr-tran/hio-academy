@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -97,7 +98,7 @@ export function CourseForm({ course }: CourseFormProps) {
             title: course.title || '',
             description: course.description || '',
             level: course.level || 'beginner',
-            isPublic: course.isPublic === undefined ? course.status === 'published' : course.isPublic,
+            isPublic: course.isPublic === undefined ? false : course.isPublic,
             modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined})) : [defaultModule],
         });
     } else {
@@ -160,8 +161,8 @@ export function CourseForm({ course }: CourseFormProps) {
           title: module.title,
           type: module.type,
           content: module.content || '',
-          fileUrl: fileUrl,
-          fileName: module.fileName,
+          fileUrl: fileUrl ?? null,
+          fileName: module.fileName ?? null,
         };
 
         processedModules.push(newModule);
@@ -486,3 +487,5 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+    
