@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -168,7 +169,7 @@ export function AdminDashboard() {
                       <TableRow key={course.id}>
                         <TableCell>
                           <div className="font-medium">{course.title}</div>
-                          <div className="text-sm text-muted-foreground">by {course.createdBy.substring(0,6)}...</div>
+                          <div className="text-sm text-muted-foreground">by {course.createdBy ? `${course.createdBy.substring(0,6)}...` : 'N/A'}</div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-lg">{course.enrollmentCount}</TableCell>
                       </TableRow>
@@ -249,4 +250,5 @@ export function AdminDashboard() {
         </Card>
     </div>
   );
-}
+
+    
