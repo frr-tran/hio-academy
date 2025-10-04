@@ -203,37 +203,41 @@ import { UserProfile } from './auth';
     }
   }
 
-  export function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
+  export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
     const courseDoc = doc(db, 'courses', id);
     const updateData = {
         ...courseData,
         updatedAt: Timestamp.now(),
     };
 
-    updateDoc(courseDoc, updateData)
-      .catch(async (serverError) => {
+    try {
+        await updateDoc(courseDoc, updateData);
+    } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
             path: courseDoc.path,
             operation: 'update',
             requestResourceData: updateData,
         });
         errorEmitter.emit('permission-error', permissionError);
-      });
+        throw serverError;
+    }
   }
 
-  export function transferCourseOwnership(courseId: string, newOwnerId: string) {
+  export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
     const courseDoc = doc(db, 'courses', courseId);
     const updateData = { createdBy: newOwnerId };
 
-    updateDoc(courseDoc, updateData)
-      .catch(async (serverError) => {
+    try {
+        await updateDoc(courseDoc, updateData);
+    } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
           path: courseDoc.path,
           operation: 'update',
           requestResourceData: updateData,
         });
         errorEmitter.emit('permission-error', permissionError);
-      });
+        throw serverError;
+    }
   }
 
   export function deleteCourse(id: string) {
