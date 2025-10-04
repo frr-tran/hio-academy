@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
     getFirestore,
@@ -626,3 +627,43 @@ export async function getTotalEnrollments(): Promise<number> {
         throw err;
     }
 }
+
+export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (courseIds.length === 0) {
+      return counts;
+    }
+  
+    // Firestore 'in' queries are limited to 30 items. We might need to batch this.
+    const MAX_IN_QUERIES = 30;
+    const promises = [];
+  
+    for (let i = 0; i < courseIds.length; i += MAX_IN_QUERIES) {
+      const batchIds = courseIds.slice(i, i + MAX_IN_QUERIES);
+      const enrollmentsColGroup = collectionGroup(db, 'enrollments');
+      const q = query(enrollmentsColGroup, where('courseId', 'in', batchIds));
+      promises.push(getDocs(q));
+    }
+  
+    try {
+      const snapshots = await Promise.all(promises);
+      snapshots.forEach(snapshot => {
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const courseId = data.courseId;
+          counts.set(courseId, (counts.get(courseId) || 0) + 1);
+        });
+      });
+    } catch (err: any) {
+      if (err.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: 'enrollments',
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      }
+      throw err;
+    }
+  
+    return counts;
+  }
