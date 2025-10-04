@@ -49,7 +49,6 @@ const courseFormSchema = z.object({
   level: z.enum(['beginner', 'intermediate', 'advanced'], {
     required_error: "You need to select a course level.",
   }),
-  status: z.enum(['draft', 'published']),
   isPublic: z.boolean(),
   modules: z.array(moduleSchema).min(1, { message: "Course must have at least one module."}),
 });
@@ -82,8 +81,7 @@ export function CourseForm({ course }: CourseFormProps) {
       title: course?.title || '',
       description: course?.description || '',
       level: course?.level || 'beginner',
-      status: course?.status || 'draft',
-      isPublic: course?.isPublic === undefined ? true : course.isPublic,
+      isPublic: course?.isPublic === undefined ? false : course.isPublic, // Default to Draft
       modules: course?.modules.map(m => ({...m, file: undefined})) || [defaultModule],
     },
   });
@@ -99,8 +97,7 @@ export function CourseForm({ course }: CourseFormProps) {
             title: course.title || '',
             description: course.description || '',
             level: course.level || 'beginner',
-            status: course.status || 'draft',
-            isPublic: course.isPublic === undefined ? true : course.isPublic,
+            isPublic: course.isPublic === undefined ? course.status === 'published' : course.isPublic,
             modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined})) : [defaultModule],
         });
     } else {
@@ -108,8 +105,7 @@ export function CourseForm({ course }: CourseFormProps) {
             title: '',
             description: '',
             level: 'beginner',
-            status: 'draft',
-            isPublic: true,
+            isPublic: false,
             modules: [defaultModule],
         });
     }
@@ -170,8 +166,9 @@ export function CourseForm({ course }: CourseFormProps) {
 
         processedModules.push(newModule);
       }
-
-      const courseData = { ...values, videoUrl, modules: processedModules, createdBy: course?.createdBy ?? user.uid };
+      
+      const status = values.isPublic ? 'published' : 'draft';
+      const courseData = { ...values, status, videoUrl, modules: processedModules, createdBy: course?.createdBy ?? user.uid };
 
       if (course) {
         await updateCourse(course.id, courseData);
@@ -443,34 +440,13 @@ export function CourseForm({ course }: CourseFormProps) {
                 <div className="space-y-6">
                     <FormField
                         control={form.control}
-                        name="status"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Status</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
-                                <FormControl>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select status" />
-                                </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                <SelectItem value="draft">Draft</SelectItem>
-                                <SelectItem value="published">Published</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                        />
-                    <FormField
-                        control={form.control}
                         name="isPublic"
                         render={({ field }) => (
                             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                                 <div className="space-y-0.5">
-                                    <FormLabel>Make Public</FormLabel>
+                                    <FormLabel>Publish Course</FormLabel>
                                     <FormDescription>
-                                        Should this course be visible to all users?
+                                       Once published, the course will be visible to all users. It will be a draft otherwise.
                                     </FormDescription>
                                 </div>
                                 <FormControl>
