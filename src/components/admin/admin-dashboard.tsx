@@ -250,5 +250,4 @@ export function AdminDashboard() {
         </Card>
     </div>
   );
-
-    
+}
