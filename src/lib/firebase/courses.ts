@@ -436,8 +436,8 @@ import { UserProfile } from './auth';
     const progressDocRef = doc(db, 'progress', lessonId);
     
     const data: any = {
-        userId,
-        courseId,
+        userId: userId,
+        courseId: courseId,
         updatedAt: Timestamp.now(),
     };
 
@@ -449,10 +449,8 @@ import { UserProfile } from './auth';
         data.videoTimestamp = value;
     }
     
-    // Use setDoc with merge to create or update, and chain a .catch for error handling
     setDoc(progressDocRef, data, { merge: true })
       .catch(async (serverError) => {
-        // Check if the document exists to determine operation type
         const docSnap = await getDoc(progressDocRef);
         const operation = docSnap.exists() ? 'update' : 'create';
 

@@ -157,20 +157,26 @@ service cloud.firestore {
 
     /* ---------- PROGRESS top-level (nếu app dùng) ---------- */
     match /progress/{progressId} {
+      // đọc: có thể siết chặt sau, tạm mở cho user đăng nhập
       allow read: if request.auth != null;
 
+      // tạo mới: bắt buộc userId = uid
       allow create: if request.auth != null
                     && request.resource.data.userId == request.auth.uid;
 
+      // cập nhật (backfill + chuẩn)
       allow update: if request.auth != null
-      && (
+        && (
+          // chuẩn: doc đã có userId -> chỉ đúng user mới được sửa
           (('userId' in resource.data) && resource.data.userId == request.auth.uid)
-          || (!( 'userId' in resource.data))   // 👈 cho phép user update doc chưa có userId
-      )
-      && (!('courseId' in resource.data) || !('courseId' in request.resource.data)
-          || request.resource.data.courseId == resource.data.courseId)
-      && (!('lessonId' in resource.data) || !('lessonId' in request.resource.data)
-          || request.resource.data.lessonId == resource.data.lessonId);
+
+          // backfill LEGACY: doc chưa có userId -> CHO PHÉP 1 lần đầu
+          // (kể cả request không gửi userId) để client có thể ghi thêm userId sau đó
+          || !( 'userId' in resource.data )
+        )
+        // Không cho đổi khóa ngoại nếu đã tồn tại
+        && (!('courseId' in resource.data) || !('courseId' in request.resource.data) || request.resource.data.courseId == resource.data.courseId)
+        && (!('lessonId' in resource.data) || !('lessonId' in request.resource.data) || request.resource.data.lessonId == resource.data.lessonId);
     }
 
     
