@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -171,12 +172,16 @@ export function CourseForm({ course }: CourseFormProps) {
       const status = values.isPublic ? 'published' : 'draft';
 
       if (course) {
-        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'createdBy'>> = { 
-          ...values, 
-          status, 
-          videoUrl, 
-          modules: processedModules
+        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = { 
+            ...values,
+            status,
+            videoUrl: videoUrl ?? null,
+            modules: processedModules,
         };
+        if (role !== 'admin') {
+            (courseData as Partial<Course>).createdBy = course.createdBy;
+        }
+
         await updateCourse(course.id, courseData);
         toast({
           title: 'Đã cập nhật khóa học!',
@@ -186,7 +191,7 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = { 
             ...values, 
             status, 
-            videoUrl, 
+            videoUrl: videoUrl ?? undefined,
             modules: processedModules, 
             createdBy: user.uid 
         };

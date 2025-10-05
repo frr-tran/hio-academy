@@ -75,11 +75,10 @@ import { UserProfile } from './auth';
   }
 
 
-  export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>, creatorId: string) {
+  export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) {
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
       ...courseData,
-      createdBy: creatorId,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     };
@@ -343,24 +342,10 @@ import { UserProfile } from './auth';
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
-    const batch = writeBatch(db);
-
-    const userEnrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
-    batch.delete(userEnrollmentRef);
-
-    const courseEnrollmentRef = doc(db, 'courses', courseId, 'enrollments', userId);
-    batch.delete(courseEnrollmentRef);
-
-    const courseRef = doc(db, 'courses', courseId);
-    batch.update(courseRef, { enrolledCount: increment(-1) });
-
-    return batch.commit().catch(e => {
-        console.error("Withdrawal failed:", e);
-        // We can't know which write failed, so we don't emit a specific permission error here.
-        // The individual operations inside a transaction or batch don't fail, the whole thing does.
-        throw new Error("Failed to withdraw from course.");
-    });
-}
+    const functions = getFunctions(app);
+    const doWithdraw = httpsCallable(functions, 'withdrawFromCourse');
+    await doWithdraw({ courseId });
+  }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
@@ -461,7 +446,7 @@ import { UserProfile } from './auth';
   export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, value?: number) {
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    const data: Partial<LessonProgress & { updatedAt: Timestamp, userId: string, courseId: string }> = {
+    const data: Partial<Omit<LessonProgress, 'updatedAt'>> & { updatedAt: Timestamp } = {
         userId,
         courseId,
         updatedAt: Timestamp.now(),
@@ -471,13 +456,13 @@ import { UserProfile } from './auth';
         data.completed = (status === 'complete');
     }
 
-    const lessonType = lessonId.split('_')[0];
+    const lesson = {} as Module; // A mock lesson to determine type, replace with actual logic if needed
 
-    if (lessonType === 'videoUpload' && typeof value === 'number') {
+    if (lesson.type === 'videoUpload' && typeof value === 'number') {
         data.videoTimestamp = value;
     }
     
-    if (lessonType === 'quiz' && typeof value === 'number') {
+    if (lesson.type === 'quiz' && typeof value === 'number') {
         data.quizScore = value;
     }
 

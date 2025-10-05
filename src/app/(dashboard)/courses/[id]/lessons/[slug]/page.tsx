@@ -246,7 +246,7 @@ export default function LessonDetailPage() {
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video controls ref={videoRef} src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
+                    <video controls ref={videoRef} src={module.fileUrl ?? undefined} className="w-full h-full rounded-lg bg-black">
                         Trình duyệt của bạn không hỗ trợ thẻ video.
                     </video>
                 </div>
@@ -254,7 +254,7 @@ export default function LessonDetailPage() {
         case 'file':
             return (
                 <Button asChild variant="outline">
-                    <a href={module.fileUrl} target="_blank" rel="noopener noreferrer" download={module.fileName}>
+                    <a href={module.fileUrl ?? undefined} target="_blank" rel="noopener noreferrer" download={module.fileName ?? undefined}>
                         <FileIcon className="mr-2 h-4 w-4" />
                         Tải xuống {module.fileName}
                     </a>
