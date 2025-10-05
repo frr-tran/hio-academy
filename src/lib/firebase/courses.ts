@@ -204,10 +204,16 @@ import { UserProfile } from './auth';
 
   export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
     const courseDoc = doc(db, 'courses', id);
-    const updateData = {
+    const updateData: any = {
         ...courseData,
         updatedAt: Timestamp.now(),
     };
+    
+    // Make sure createdBy is not part of the update payload unless it's a new course
+    if(courseData.createdBy) {
+      delete updateData.createdBy;
+    }
+
 
     try {
         await updateDoc(courseDoc, updateData);
@@ -325,9 +331,9 @@ import { UserProfile } from './auth';
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
-    const functions = getFunctions(app);
-    const doWithdraw = httpsCallable(functions, 'withdrawFromCourse');
-    await doWithdraw({ courseId });
+    // const functions = getFunctions(app);
+    // const doWithdraw = httpsCallable(functions, 'withdrawFromCourse');
+    // await doWithdraw({ courseId });
   }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
@@ -429,7 +435,7 @@ import { UserProfile } from './auth';
   export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, value?: number) {
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    const data: Partial<Omit<LessonProgress, 'updatedAt'>> & { updatedAt: Timestamp } = {
+    const data: any = {
         userId,
         courseId,
         updatedAt: Timestamp.now(),
@@ -439,16 +445,10 @@ import { UserProfile } from './auth';
         data.completed = (status === 'complete');
     }
 
-    const lesson = {} as Module; // A mock lesson to determine type, replace with actual logic if needed
-
-    if (lesson.type === 'videoUpload' && typeof value === 'number') {
+    if (typeof value === 'number') {
         data.videoTimestamp = value;
     }
     
-    if (lesson.type === 'quiz' && typeof value === 'number') {
-        data.quizScore = value;
-    }
-
     // Use setDoc with merge to create or update, and chain a .catch for error handling
     setDoc(progressDocRef, data, { merge: true })
       .catch(async (serverError) => {
