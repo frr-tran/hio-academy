@@ -3,115 +3,70 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
+    // Helper functions
+    function isAuthed() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return isAuthed() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
-    function isTeacher() {
-       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
+    function isOwner(docId) {
+      return isAuthed() && resource.data.createdBy == request.auth.uid;
     }
     
-    function isCourseOwner(courseId) {
-    	return get(/databases/$(database)/documents/courses/$(courseId)).data.createdBy == request.auth.uid;
-    }
-
     function isEnrolled(courseId) {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/enrollments/$(courseId));
+      return isAuthed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/enrollments/$(courseId));
     }
 
-    // User Profiles
+    // User profiles
     match /users/{userId} {
-      // Admins can read any user profile
-      // Users can only read their own profile
-      allow read: if isAdmin() || isOwner(userId);
+      allow read: if isAuthed();
+      allow create: if !isAuthed() || request.auth.uid == userId; // Allow creation on signup
+      allow update: if request.auth.uid == userId || isAdmin(); // Allow user to update their own profile, or admin
+      allow delete: if isAdmin();
       
-      // Admins can update anyone's role
-      // Users can update their own profile, but cannot change their role
-      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
-      
-      // Admins can create users (via backend function)
-      // Anyone can create their own user doc during signup
-      allow create: if isAdmin() || isOwner(userId);
+      // Enrollments subcollection
+      match /enrollments/{courseId} {
+        allow read, create, delete: if request.auth.uid == userId;
+        allow list: if request.auth.uid == userId;
+      }
     }
-    
+
     // Courses
     match /courses/{courseId} {
-      // Read:
-      // - Admins can read any course.
-      // - Any authenticated user can read if it's public and published.
-      // - The course owner (teacher) can read their own course regardless of status.
-      // - An enrolled user can read the course.
-      allow read: if isAdmin() 
-                  || (resource.data.isPublic == true && resource.data.status == 'published')
-                  || isCourseOwner(courseId)
-                  || isEnrolled(courseId);
-
-      // Create:
-      // - Only admins and teachers can create courses.
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.createdBy == request.auth.uid);
+      allow read: if resource.data.isPublic == true || isEnrolled(courseId) || isAdmin() || isOwner(courseId);
+      allow list: if isAdmin();
+      allow create: if isAuthed() && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher' || isAdmin());
+      allow update: if isAdmin() || isOwner(courseId);
+      allow delete: if isAdmin() || isOwner(courseId);
       
-      // Update:
-      // - Admins can update any course.
-      // - The course owner can update their own course.
-      allow update: if isAdmin() || isCourseOwner(courseId);
-
-      // Delete:
-      // - Only admins and the course owner can delete.
-      allow delete: if isAdmin() || isCourseOwner(courseId);
-
-      // Enrollments subcollection
+      // Course enrollments subcollection
       match /enrollments/{userId} {
-        // Create: A user can enroll themselves, or an admin can enroll them.
-        allow create: if isOwner(userId) || isAdmin();
-        // Read: The enrolled user, the course owner, or an admin can see the enrollment.
-        allow read: if isOwner(userId) || isCourseOwner(courseId) || isAdmin();
-        // Delete: The enrolled user (withdraw), the course owner, or an admin can remove the enrollment.
-        allow delete: if isOwner(userId) || isCourseOwner(courseId) || isAdmin();
-        allow list: if isCourseOwner(courseId) || isAdmin();
-        allow update: if false; // Enrollments are not updatable, only created/deleted.
+        allow read, list: if isAdmin() || isOwner(courseId);
+        allow create: if isAuthed() && request.auth.uid == userId;
+        allow delete: if false; // Deletion handled by cloud function 'withdrawFromCourse'
       }
-    }
-
-    // Progress Collection
-    match /progress/{lessonId} {
-      allow read, create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow delete: if false;
-    }
-
-    // Certificates Collection
-    match /certificates/{certId} {
-      // certId is formatted as {userId}_{courseId}
-      function getUserIdFromCertId() {
-        return certId.split('_')[0];
-      }
-       function getCourseIdFromCertId() {
-        return certId.split('_')[1];
-      }
-      
-      // Anyone can read a certificate (they are public shareable links)
-      allow read: if true;
-      // Only the user themselves can create their own certificate record.
-      // This is triggered from a trusted client after verifying course completion.
-      allow create: if request.resource.data.userId == request.auth.uid && getUserIdFromCertId() == request.auth.uid;
-      
-      allow update, delete: if false; // Certificates are immutable once created.
     }
     
-    // User enrollments subcollection
-    match /users/{userId}/enrollments/{courseId} {
-        // Create: User can enroll themselves. Admin can enroll them.
-        allow create: if isOwner(userId) || isAdmin();
-        // Read, List: A user can see their own enrollments. Admin can see anyone's.
-        allow read, list: if isOwner(userId) || isAdmin();
-        // Delete: User can withdraw. Admin can remove them.
-        allow delete: if isOwner(userId) || isAdmin();
-        allow update: if false;
+    match /courses/{courseId} {
+        allow list: if true;
+    }
+
+    // Progress
+    match /progress/{lessonId} {
+      allow read, create: if isAuthed() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthed() && resource.data.userId == request.auth.uid;
+      allow list: if isAuthed();
+      allow delete: if false; // Progress should not be deleted by clients
+    }
+
+    // Certificates
+    match /certificates/{certId} {
+      allow read: if isAuthed();
+      allow create: if isAuthed() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false; // Certificates are immutable
     }
   }
 }

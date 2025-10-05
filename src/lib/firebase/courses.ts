@@ -222,23 +222,6 @@ import { UserProfile } from './auth';
     }
   }
 
-  // export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
-  //   const courseDoc = doc(db, 'courses', courseId);
-  //   const updateData = { createdBy: newOwnerId };
-
-  //   try {
-  //       await updateDoc(courseDoc, updateData);
-  //   } catch (serverError: any) {
-  //       const permissionError = new FirestorePermissionError({
-  //         path: courseDoc.path,
-  //         operation: 'update',
-  //         requestResourceData: updateData,
-  //       });
-  //       errorEmitter.emit('permission-error', permissionError);
-  //       throw serverError;
-  //   }
-  // }
-
   export function deleteCourse(id: string) {
     const courseDoc = doc(db, 'courses', id);
     deleteDoc(courseDoc)
@@ -670,4 +653,21 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
     }
   
     return counts;
+  }
+
+  export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
+    const courseDoc = doc(db, 'courses', courseId);
+    const updateData = { createdBy: newOwnerId };
+
+    try {
+        await updateDoc(courseDoc, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+          path: courseDoc.path,
+          operation: 'update',
+          requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
   }
