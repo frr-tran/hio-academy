@@ -106,18 +106,20 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   }
 }
 
-export function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
+export async function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
   const userDocRef = doc(db, 'users', uid);
   const roleUpdate = { role };
-  updateDoc(userDocRef, roleUpdate)
-    .catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'update',
-            requestResourceData: roleUpdate,
-        });
-        errorEmitter.emit('permission-error', permissionError);
+  try {
+    await updateDoc(userDocRef, roleUpdate);
+  } catch(serverError: any) {
+    const permissionError = new FirestorePermissionError({
+        path: userDocRef.path,
+        operation: 'update',
+        requestResourceData: roleUpdate,
     });
+    errorEmitter.emit('permission-error', permissionError);
+    throw serverError;
+  }
 }
 
 export { auth, type FirebaseUser };

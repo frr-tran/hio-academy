@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminUserSearch } from '@/ai/flows/admin-user-search';
-import { getAllUsers, UserProfile } from '@/lib/firebase/auth';
+import { getAllUsers, UserProfile, updateUserRole } from '@/lib/firebase/auth';
 import {
   Table,
   TableBody,
@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Search, User, PlusCircle } from 'lucide-react';
+import { Loader2, Search, User, PlusCircle, MoreHorizontal, Edit } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,15 +22,19 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { CreateUserForm } from '@/components/admin/create-user-form';
 import { getInitials } from '@/lib/utils';
-
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { EditUserRoleForm } from '@/components/admin/edit-user-role-form';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function UserManagementPage() {
+  const { user: currentUser } = useAuth();
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
   const [isCreateUserOpen, setCreateUserOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const { toast } = useToast();
 
   const fetchUsers = useCallback(async () => {
@@ -119,6 +123,11 @@ export default function UserManagementPage() {
     setCreateUserOpen(false);
   }
 
+  const onRoleUpdated = () => {
+    fetchUsers();
+    setEditingUser(null);
+  }
+
   const getRoleVariant = (role: UserProfile['role']) => {
     switch (role) {
       case 'admin':
@@ -133,6 +142,7 @@ export default function UserManagementPage() {
 
 
   return (
+    <>
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
@@ -173,6 +183,7 @@ export default function UserManagementPage() {
                 <TableHead>Người dùng</TableHead>
                 <TableHead className="hidden sm:table-cell">Vai trò</TableHead>
                 <TableHead className="hidden md:table-cell">Ngày tham gia</TableHead>
+                <TableHead className="text-right">Hành động</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -190,6 +201,7 @@ export default function UserManagementPage() {
                         </TableCell>
                         <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-12" /></TableCell>
                         <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
+                        <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
                 ))
               ) : filteredUsers.length > 0 ? (
@@ -215,11 +227,26 @@ export default function UserManagementPage() {
                     <TableCell className="hidden md:table-cell">
                       {formatDistanceToNow(user.createdAt.toDate(), { addSuffix: true })}
                     </TableCell>
+                    <TableCell className="text-right">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" disabled={user.uid === currentUser?.uid}>
+                                    <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                                <DropdownMenuItem onSelect={() => setEditingUser(user)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Chỉnh sửa vai trò
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={3} className="h-24 text-center">
+                  <TableCell colSpan={4} className="h-24 text-center">
                     Không tìm thấy người dùng nào.
                   </TableCell>
                 </TableRow>
@@ -229,5 +256,14 @@ export default function UserManagementPage() {
         </div>
       </CardContent>
     </Card>
+    <Dialog open={!!editingUser} onOpenChange={(isOpen) => !isOpen && setEditingUser(null)}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Chỉnh sửa vai trò cho {editingUser?.name}</DialogTitle>
+            </DialogHeader>
+            {editingUser && <EditUserRoleForm user={editingUser} onRoleUpdated={onRoleUpdated} />}
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
