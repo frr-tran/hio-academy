@@ -162,23 +162,15 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && request.resource.data.userId == request.auth.uid;
 
-      allow update: if request.auth != null && (
-        // doc đã có userId -> user đó mới được sửa
-        (('userId' in resource.data) && resource.data.userId == request.auth.uid)
-
-        // legacy: doc chưa có userId -> cho phép nếu request gắn userId = uid
-        || (!( 'userId' in resource.data) && ('userId' in request.resource.data) && request.resource.data.userId == request.auth.uid)
-
-        // fallback tạm thời: doc không có userId và request cũng KHÔNG gửi userId,
-        // nhưng request có courseId và user đang enroll khoá đó
-        || (!( 'userId' in resource.data)
-            && !( 'userId' in request.resource.data)
-            && ('courseId' in request.resource.data)
-            && exists(/databases/$(database)/documents/users/$(request.auth.uid)/enrollments/$(request.resource.data.courseId))
-        )
+      allow update: if request.auth != null
+      && (
+          (('userId' in resource.data) && resource.data.userId == request.auth.uid)
+          || (!( 'userId' in resource.data))   // 👈 cho phép user update doc chưa có userId
       )
-      && (!('courseId' in resource.data) || request.resource.data.courseId == resource.data.courseId)
-      && (!('lessonId' in resource.data) || request.resource.data.lessonId == resource.data.lessonId);
+      && (!('courseId' in resource.data) || !('courseId' in request.resource.data)
+          || request.resource.data.courseId == resource.data.courseId)
+      && (!('lessonId' in resource.data) || !('lessonId' in request.resource.data)
+          || request.resource.data.lessonId == resource.data.lessonId);
     }
 
     
