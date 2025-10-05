@@ -59,7 +59,7 @@ export default function CourseViewerPage() {
             }
         }
       } catch (error) {
-        console.error('Failed to fetch course or enrollment status:', error);
+        console.error('Không thể tìm nạp khóa học hoặc trạng thái đăng ký:', error);
       } finally {
         setLoading(false);
       }
@@ -76,16 +76,16 @@ export default function CourseViewerPage() {
     try {
         await withdrawFromCourse(user.uid, id);
         toast({
-            title: "Withdrawn",
-            description: "You have successfully withdrawn from the course.",
+            title: "Đã rút lui",
+            description: "Bạn đã rút lui khỏi khóa học thành công.",
         });
         router.push('/courses');
     } catch (error) {
-        console.error("Withdrawal failed:", error);
+        console.error("Rút lui thất bại:", error);
         toast({
             variant: "destructive",
-            title: "Withdrawal Failed",
-            description: "Could not withdraw from the course.",
+            title: "Rút lui thất bại",
+            description: "Không thể rút lui khỏi khóa học.",
         });
     }
   };
@@ -138,11 +138,11 @@ export default function CourseViewerPage() {
       <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
-            <CardTitle className="text-2xl mb-2">Access Denied</CardTitle>
-            <CardDescription className="mb-6">You must enroll in this course to view its content.</CardDescription>
+            <CardTitle className="text-2xl mb-2">Truy cập bị từ chối</CardTitle>
+            <CardDescription className="mb-6">Bạn phải đăng ký khóa học này để xem nội dung của nó.</CardDescription>
             <Button onClick={() => router.push('/courses')}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Courses
+                Trở lại các khóa học
             </Button>
         </Card>
       </div>
@@ -152,9 +152,9 @@ export default function CourseViewerPage() {
   if (!course) {
     return (
         <div className="text-center">
-          <p>Course not found.</p>
+          <p>Không tìm thấy khóa học.</p>
           <Button onClick={() => router.push('/courses')} className="mt-4">
-              Back to Courses
+              Trở lại các khóa học
           </Button>
         </div>
       );
@@ -165,29 +165,29 @@ export default function CourseViewerPage() {
         <div className="flex justify-between items-center mb-4">
             <Button variant="ghost" onClick={() => router.push('/courses')}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to All Courses
+                Trở lại tất cả các khóa học
             </Button>
 
             <AlertDialog>
                 <AlertDialogTrigger asChild>
                     <Button variant="destructive">
-                        <LogOut className="mr-2 h-4 w-4" /> Withdraw
+                        <LogOut className="mr-2 h-4 w-4" /> Rút lui
                     </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure you want to withdraw?</AlertDialogTitle>
+                    <AlertDialogTitle>Bạn có chắc chắn muốn rút lui?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        You will lose access to this course content. You can enroll again later if you wish.
+                        Bạn sẽ mất quyền truy cập vào nội dung khóa học này. Bạn có thể đăng ký lại sau nếu muốn.
                     </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>Hủy</AlertDialogCancel>
                     <AlertDialogAction
                         onClick={handleWithdraw}
                         className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                     >
-                        Withdraw
+                        Rút lui
                     </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -198,7 +198,7 @@ export default function CourseViewerPage() {
             {course.videoUrl && (
                 <div className="aspect-video w-full bg-black">
                     <video controls src={course.videoUrl} className="w-full h-full object-contain">
-                        Your browser does not support the video tag.
+                        Trình duyệt của bạn không hỗ trợ thẻ video.
                     </video>
                 </div>
             )}
@@ -210,7 +210,7 @@ export default function CourseViewerPage() {
             <CardContent>
                 <div className="mb-6 space-y-2">
                     <div className="flex justify-between items-center text-sm text-muted-foreground">
-                        <span>Course Progress</span>
+                        <span>Tiến độ khóa học</span>
                         <span>{completedModules} / {totalModules} Modules</span>
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
@@ -221,20 +221,20 @@ export default function CourseViewerPage() {
                         <div className="flex items-center">
                             <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
                             <div>
-                                <h4 className="font-bold text-green-800 dark:text-green-200">Congratulations!</h4>
-                                <p className="text-sm text-green-700 dark:text-green-300">You have completed this course.</p>
+                                <h4 className="font-bold text-green-800 dark:text-green-200">Chúc mừng!</h4>
+                                <p className="text-sm text-green-700 dark:text-green-300">Bạn đã hoàn thành khóa học này.</p>
                             </div>
                         </div>
                         <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
                             <Link href={`/courses/${id}/certificate`}>
                                 <Award className="mr-2 h-4 w-4" />
-                                Get Certificate
+                                Lấy chứng chỉ
                             </Link>
                         </Button>
                     </div>
                 )}
                 
-                <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Course Content</h3>
+                <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Nội dung khóa học</h3>
                 <div className="border rounded-md">
                     <ul className="divide-y">
                         {course.modules.map((module, index) => {

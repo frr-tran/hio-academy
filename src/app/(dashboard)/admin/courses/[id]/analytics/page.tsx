@@ -52,7 +52,7 @@ export default function CourseAnalyticsPage() {
         ]);
 
         if (!courseData) {
-          toast({ variant: 'destructive', title: 'Error', description: 'Course not found.' });
+          toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
           router.replace('/admin/courses');
           return;
         }
@@ -68,8 +68,8 @@ export default function CourseAnalyticsPage() {
         setEnrolledUsers(combinedUsers);
 
       } catch (error) {
-        console.error('Failed to fetch analytics data:', error);
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not load analytics data.' });
+        console.error('Không thể tìm nạp dữ liệu phân tích:', error);
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải dữ liệu phân tích.' });
       } finally {
         setLoading(false);
       }
@@ -126,7 +126,7 @@ export default function CourseAnalyticsPage() {
   }
 
   if (!course) {
-    return <div>Course not found.</div>;
+    return <div>Không tìm thấy khóa học.</div>;
   }
 
   return (
@@ -134,53 +134,53 @@ export default function CourseAnalyticsPage() {
       <div className="flex items-center justify-between">
         <div>
             <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
-            <p className="text-muted-foreground">Analytics Overview</p>
+            <p className="text-muted-foreground">Tổng quan phân tích</p>
         </div>
         <Button variant="outline" onClick={() => router.push('/admin/courses')}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Courses
+          Trở lại các khóa học
         </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Enrollments</CardTitle>
+            <CardTitle className="text-sm font-medium">Tổng số lượt đăng ký</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalEnrollments}</div>
-            <p className="text-xs text-muted-foreground">students</p>
+            <p className="text-xs text-muted-foreground">học viên</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Completions</CardTitle>
+            <CardTitle className="text-sm font-medium">Hoàn thành</CardTitle>
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{completedCount}</div>
              <p className="text-xs text-muted-foreground">
-                {totalEnrollments > 0 ? `${((completedCount / totalEnrollments) * 100).toFixed(0)}% completion rate` : 'No enrollments yet'}
+                {totalEnrollments > 0 ? `${((completedCount / totalEnrollments) * 100).toFixed(0)}% tỷ lệ hoàn thành` : 'Chưa có lượt đăng ký nào'}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Average Progress</CardTitle>
+            <CardTitle className="text-sm font-medium">Tiến độ trung bình</CardTitle>
             <Percent className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{averageProgress.toFixed(1)}%</div>
-            <p className="text-xs text-muted-foreground">across all students</p>
+            <p className="text-xs text-muted-foreground">trên tất cả học viên</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Student Progress Distribution</CardTitle>
-          <CardDescription>Number of students in each progress bracket.</CardDescription>
+          <CardTitle>Phân phối tiến độ học viên</CardTitle>
+          <CardDescription>Số lượng học viên trong mỗi khung tiến độ.</CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
@@ -190,7 +190,7 @@ export default function CourseAnalyticsPage() {
               <YAxis allowDecimals={false} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="count" fill="hsl(var(--primary))" name="Number of Students" />
+              <Bar dataKey="count" fill="hsl(var(--primary))" name="Số lượng học viên" />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
@@ -198,9 +198,9 @@ export default function CourseAnalyticsPage() {
       
       <Card>
         <CardHeader>
-          <CardTitle>Enrolled Students</CardTitle>
+          <CardTitle>Học viên đã đăng ký</CardTitle>
            <CardDescription>
-                Showing {enrolledUsers.length} enrolled student{enrolledUsers.length !== 1 ? 's' : ''}.
+                Hiển thị {enrolledUsers.length} học viên đã đăng ký.
            </CardDescription>
         </CardHeader>
         <CardContent>
@@ -208,9 +208,9 @@ export default function CourseAnalyticsPage() {
             <Table>
                 <TableHeader>
                 <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Enrolled On</TableHead>
-                    <TableHead className="text-right">Progress</TableHead>
+                    <TableHead>Học viên</TableHead>
+                    <TableHead>Ngày đăng ký</TableHead>
+                    <TableHead className="text-right">Tiến độ</TableHead>
                 </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -242,7 +242,7 @@ export default function CourseAnalyticsPage() {
                 ) : (
                     <TableRow>
                     <TableCell colSpan={3} className="h-24 text-center">
-                        No students are enrolled in this course yet.
+                        Chưa có học viên nào đăng ký khóa học này.
                     </TableCell>
                     </TableRow>
                 )}

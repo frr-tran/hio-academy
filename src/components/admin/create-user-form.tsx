@@ -43,19 +43,19 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
     try {
       await createUser(values);
       toast({
-        title: 'User Created!',
-        description: 'The new user account has been successfully created.',
+        title: 'Đã tạo người dùng!',
+        description: 'Tài khoản người dùng mới đã được tạo thành công.',
       });
       onUserCreated();
     } catch (error: any) {
-      console.error('Create user error:', error);
-      let errorMessage = 'An unexpected error occurred. Please try again.';
+      console.error('Lỗi tạo người dùng:', error);
+      let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
       if (error.message.includes('auth/email-already-in-use') || error.message.includes('EMAIL_EXISTS')) {
-        errorMessage = 'This email is already registered.';
+        errorMessage = 'Email này đã được đăng ký.';
       }
       toast({
         variant: 'destructive',
-        title: 'Creation Failed',
+        title: 'Tạo thất bại',
         description: errorMessage,
       });
     } finally {
@@ -71,7 +71,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Full Name</FormLabel>
+              <FormLabel>Họ và tên</FormLabel>
               <FormControl>
                 <Input placeholder="John Doe" {...field} />
               </FormControl>
@@ -97,7 +97,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>Mật khẩu</FormLabel>
               <FormControl>
                 <Input type="password" placeholder="••••••••" {...field} />
               </FormControl>
@@ -110,7 +110,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
           name="role"
           render={({ field }) => (
             <FormItem className="space-y-3">
-              <FormLabel>Select a role</FormLabel>
+              <FormLabel>Chọn một vai trò</FormLabel>
               <FormControl>
                 <RadioGroup
                   onValueChange={field.onChange}
@@ -121,19 +121,19 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
                     <FormControl>
                       <RadioGroupItem value="user" />
                     </FormControl>
-                    <FormLabel className="font-normal">User</FormLabel>
+                    <FormLabel className="font-normal">Người dùng</FormLabel>
                   </FormItem>
                    <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>
                       <RadioGroupItem value="teacher" />
                     </FormControl>
-                    <FormLabel className="font-normal">Teacher</FormLabel>
+                    <FormLabel className="font-normal">Giáo viên</FormLabel>
                   </FormItem>
                   <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>
                       <RadioGroupItem value="admin" />
                     </FormControl>
-                    <FormLabel className="font-normal">Admin</FormLabel>
+                    <FormLabel className="font-normal">Quản trị viên</FormLabel>
                   </FormItem>
                 </RadioGroup>
               </FormControl>
@@ -147,7 +147,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
           disabled={isLoading}
         >
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Create User
+          Tạo người dùng
         </Button>
       </form>
     </Form>

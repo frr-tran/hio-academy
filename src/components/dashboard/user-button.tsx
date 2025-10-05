@@ -38,15 +38,15 @@ export function UserButton() {
     try {
       await signOut();
       toast({
-        title: 'Signed Out',
-        description: 'You have been successfully signed out.',
+        title: 'Đã đăng xuất',
+        description: 'Bạn đã đăng xuất thành công.',
       });
       router.push('/login');
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to sign out. Please try again.',
+        title: 'Lỗi',
+        description: 'Không thể đăng xuất. Vui lòng thử lại.',
       });
     }
   };
@@ -94,13 +94,13 @@ export function UserButton() {
         <DropdownMenuItem asChild>
             <Link href="/profile">
                 <UserIcon className="mr-2 h-4 w-4" />
-                <span>Profile</span>
+                <span>Hồ sơ</span>
             </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
-          <span>Log out</span>
+          <span>Đăng xuất</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -14,9 +14,9 @@ export default function SignupPage() {
   return (
     <Card>
       <CardHeader className="text-center">
-        <CardTitle>Create an Account</CardTitle>
+        <CardTitle>Tạo tài khoản</CardTitle>
         <CardDescription>
-          Join HioAcademy today!
+          Tham gia HioAcademy ngay hôm nay!
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -24,9 +24,9 @@ export default function SignupPage() {
         <Separator className="my-6" />
         <div className="text-center">
             <p className="text-sm text-muted-foreground">
-                Already have an account?{' '}
+                Đã có tài khoản?{' '}
                 <Button variant="link" asChild className="p-0">
-                    <Link href="/login">Sign in</Link>
+                    <Link href="/login">Đăng nhập</Link>
                 </Button>
             </p>
         </div>

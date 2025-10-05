@@ -29,11 +29,11 @@ export function TeacherDashboard() {
         const teacherCourses = await getTeacherCourses(user.uid);
         setCourses(teacherCourses);
       } catch (error) {
-        console.error("Failed to fetch teacher's courses:", error);
+        console.error("Không thể tìm nạp các khóa học của giáo viên:", error);
         toast({
           variant: 'destructive',
-          title: 'Error Loading Dashboard',
-          description: 'There was a problem fetching your course data.',
+          title: 'Lỗi tải bảng điều khiển',
+          description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
         });
       } finally {
         setLoading(false);
@@ -55,39 +55,39 @@ export function TeacherDashboard() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-3xl font-headline">Teacher Dashboard</CardTitle>
-          <CardDescription>Welcome back, {user?.displayName}! Manage your courses and view your impact.</CardDescription>
+          <CardTitle className="text-3xl font-headline">Bảng điều khiển giáo viên</CardTitle>
+          <CardDescription>Chào mừng trở lại, {user?.displayName}! Quản lý các khóa học của bạn và xem tác động của bạn.</CardDescription>
         </CardHeader>
         <CardContent>
             <div className="grid gap-4 md:grid-cols-3">
                  <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Total Courses</CardTitle>
+                        <CardTitle className="text-sm font-medium">Tổng số khóa học</CardTitle>
                         <BookCopy className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12" /> : stats.totalCourses}</div>
-                        <p className="text-xs text-muted-foreground">courses created</p>
+                        <p className="text-xs text-muted-foreground">khóa học đã tạo</p>
                     </CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Published</CardTitle>
+                        <CardTitle className="text-sm font-medium">Đã xuất bản</CardTitle>
                         <CheckCircle className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12" /> : stats.publishedCourses}</div>
-                        <p className="text-xs text-muted-foreground">courses are live</p>
+                        <p className="text-xs text-muted-foreground">khóa học đang hoạt động</p>
                     </CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Drafts</CardTitle>
+                        <CardTitle className="text-sm font-medium">Bản nháp</CardTitle>
                         <BookCopy className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12" /> : stats.draftCourses}</div>
-                        <p className="text-xs text-muted-foreground">courses in development</p>
+                        <p className="text-xs text-muted-foreground">khóa học đang phát triển</p>
                     </CardContent>
                 </Card>
             </div>
@@ -96,13 +96,13 @@ export function TeacherDashboard() {
              <Button asChild>
                 <Link href="/admin/courses/new">
                     <PlusCircle />
-                    Create New Course
+                    Tạo khóa học mới
                 </Link>
             </Button>
             <Button asChild variant="secondary">
                 <Link href="/admin/courses">
                     <BookCopy />
-                    Manage All Courses
+                    Quản lý tất cả khóa học
                 </Link>
             </Button>
         </CardFooter>
@@ -110,8 +110,8 @@ export function TeacherDashboard() {
 
       <Card>
         <CardHeader>
-            <CardTitle>My Courses</CardTitle>
-            <CardDescription>A quick overview of the courses you've created.</CardDescription>
+            <CardTitle>Khóa học của tôi</CardTitle>
+            <CardDescription>Tổng quan nhanh về các khóa học bạn đã tạo.</CardDescription>
         </CardHeader>
         <CardContent>
             {loading ? (
@@ -152,12 +152,12 @@ export function TeacherDashboard() {
                                 <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
                                 <Button asChild variant="ghost" size="sm">
                                     <Link href={`/admin/courses/${course.id}/analytics`}>
-                                        <BarChart className="mr-2 h-4 w-4" /> Analytics
+                                        <BarChart className="mr-2 h-4 w-4" /> Phân tích
                                     </Link>
                                 </Button>
                                 <Button asChild size="sm">
                                     <Link href={`/admin/courses/${course.id}`}>
-                                        Edit <ArrowRight className="ml-2 h-4 w-4" />
+                                        Chỉnh sửa <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
                                 </Button>
                             </div>
@@ -166,11 +166,11 @@ export function TeacherDashboard() {
                 </div>
             ) : (
                 <div className="text-center py-12">
-                    <p className="text-muted-foreground mb-4">You haven&apos;t created any courses yet.</p>
+                    <p className="text-muted-foreground mb-4">Bạn chưa tạo khóa học nào.</p>
                     <Button asChild>
                         <Link href="/admin/courses/new">
                             <PlusCircle />
-                            Create Your First Course
+                            Tạo khóa học đầu tiên của bạn
                         </Link>
                     </Button>
                 </div>

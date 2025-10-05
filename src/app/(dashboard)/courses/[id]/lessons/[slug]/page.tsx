@@ -58,8 +58,8 @@ export default function LessonDetailPage() {
         }
       }
     } catch (error) {
-      console.error('Failed to fetch lesson data:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not load lesson data.' });
+      console.error('Không thể tìm nạp dữ liệu bài học:', error);
+      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải dữ liệu bài học.' });
     } finally {
       setLoading(false);
     }
@@ -91,14 +91,14 @@ export default function LessonDetailPage() {
         await markLessonProgress(user.uid, course.id, currentLessonId, newStatus);
         if (completed) {
             toast({
-                title: "Lesson Completed!",
-                description: "Great job! You've completed this lesson."
+                title: "Bài học đã hoàn thành!",
+                description: "Làm tốt lắm! Bạn đã hoàn thành bài học này."
             });
         }
     } catch(error) {
-        console.error("Failed to mark lesson complete", error);
+        console.error("Không thể đánh dấu bài học hoàn thành", error);
         setAllProgress(allProgress);
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not update your progress.' });
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể cập nhật tiến độ của bạn.' });
     }
   }, [user, course, lesson, allProgress, toast, courseId]);
 
@@ -123,10 +123,10 @@ export default function LessonDetailPage() {
 
             updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
 
-            toast({ title: "Lesson Completed!", description: "Great job! Moving to the next lesson." });
+            toast({ title: "Bài học đã hoàn thành!", description: "Làm tốt lắm! Chuyển sang bài học tiếp theo." });
         } catch (e) {
             hasAutoCompleted = false; // Allow retry if API call fails
-            console.error('Auto-complete failed:', e);
+            console.error('Tự động hoàn thành thất bại:', e);
         }
     }
 
@@ -247,7 +247,7 @@ export default function LessonDetailPage() {
              return (
                 <div className="aspect-video">
                     <video controls ref={videoRef} src={module.fileUrl} className="w-full h-full rounded-lg bg-black">
-                        Your browser does not support the video tag.
+                        Trình duyệt của bạn không hỗ trợ thẻ video.
                     </video>
                 </div>
             );
@@ -256,7 +256,7 @@ export default function LessonDetailPage() {
                 <Button asChild variant="outline">
                     <a href={module.fileUrl} target="_blank" rel="noopener noreferrer" download={module.fileName}>
                         <FileIcon className="mr-2 h-4 w-4" />
-                        Download {module.fileName}
+                        Tải xuống {module.fileName}
                     </a>
                 </Button>
             );
@@ -299,9 +299,9 @@ export default function LessonDetailPage() {
   if (!lesson) {
     return (
         <div className="text-center">
-          <p>Lesson not found.</p>
+          <p>Không tìm thấy bài học.</p>
           <Button onClick={() => router.push(`/courses/${courseId}`)} className="mt-4">
-              Back to Course
+              Trở lại khóa học
           </Button>
         </div>
       );
@@ -313,7 +313,7 @@ export default function LessonDetailPage() {
     <div className="max-w-4xl mx-auto">
         <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)} className="mb-4">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Course Overview
+            Trở lại tổng quan khóa học
         </Button>
 
         <Card>
@@ -323,7 +323,7 @@ export default function LessonDetailPage() {
                     <span>Module</span>
                 </div>
                 <CardTitle className="text-4xl font-bold font-headline">{lesson.title}</CardTitle>
-                {course && <CardDescription>From the course: {course.title}</CardDescription>}
+                {course && <CardDescription>Từ khóa học: {course.title}</CardDescription>}
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
@@ -338,7 +338,7 @@ export default function LessonDetailPage() {
                             htmlFor="mark-complete"
                             className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                         >
-                            Mark as completed
+                            Đánh dấu là đã hoàn thành
                         </label>
                     </div>
                     <div className="flex justify-between">
@@ -346,14 +346,14 @@ export default function LessonDetailPage() {
                             <Button asChild variant="outline">
                                 <Link href={`/courses/${courseId}/lessons/${previousLessonSlug}`}>
                                     <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Previous Lesson
+                                    Bài học trước
                                 </Link>
                             </Button>
                         ) : <div />}
                         {nextLessonSlug && (
                             <Button asChild>
                                 <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
-                                    Next Lesson
+                                    Bài học tiếp theo
                                     <ArrowRight className="ml-2 h-4 w-4" />
                                 </Link>
 

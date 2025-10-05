@@ -62,11 +62,11 @@ export function AdminDashboard() {
         });
 
       } catch (error) {
-        console.error("Failed to fetch admin dashboard data:", error);
+        console.error("Không thể tìm nạp dữ liệu bảng điều khiển quản trị:", error);
         toast({
           variant: 'destructive',
-          title: 'Error Loading Dashboard',
-          description: 'There was a problem fetching dashboard data.',
+          title: 'Lỗi tải bảng điều khiển',
+          description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu bảng điều khiển.',
         });
       } finally {
         setLoading(false);
@@ -77,9 +77,9 @@ export function AdminDashboard() {
 
   const roleDistribution = useMemo(() => {
     const distribution = [
-      { name: 'Users', count: 0 },
-      { name: 'Teachers', count: 0 },
-      { name: 'Admins', count: 0 },
+      { name: 'Người dùng', count: 0 },
+      { name: 'Giáo viên', count: 0 },
+      { name: 'Quản trị viên', count: 0 },
     ];
 
     allUsers.forEach(user => {
@@ -102,49 +102,49 @@ export function AdminDashboard() {
   return (
     <div className="space-y-6">
       <CardHeader className="px-0">
-        <CardTitle className="text-3xl font-headline">Admin Dashboard</CardTitle>
-        <CardDescription>An overview of your HioAcademy platform.</CardDescription>
+        <CardTitle className="text-3xl font-headline">Bảng điều khiển quản trị</CardTitle>
+        <CardDescription>Tổng quan về nền tảng HioAcademy của bạn.</CardDescription>
       </CardHeader>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            <CardTitle className="text-sm font-medium">Tổng số người dùng</CardTitle>
             <UsersIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold">{stats.totalUsers}</div>}
-            <p className="text-xs text-muted-foreground">all registered users</p>
+            <p className="text-xs text-muted-foreground">tất cả người dùng đã đăng ký</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Published Courses</CardTitle>
+            <CardTitle className="text-sm font-medium">Khóa học đã xuất bản</CardTitle>
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold">{stats.publishedCourses}</div>}
-            <p className="text-xs text-muted-foreground">currently live</p>
+            <p className="text-xs text-muted-foreground">hiện đang trực tuyến</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Draft Courses</CardTitle>
+            <CardTitle className="text-sm font-medium">Khóa học nháp</CardTitle>
             <Edit className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold">{stats.draftCourses}</div>}
-            <p className="text-xs text-muted-foreground">in development</p>
+            <p className="text-xs text-muted-foreground">đang phát triển</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Enrollments</CardTitle>
+            <CardTitle className="text-sm font-medium">Tổng số lượt đăng ký</CardTitle>
             <UserPlus className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold">{stats.totalEnrollments}</div>}
-            <p className="text-xs text-muted-foreground">across all courses</p>
+            <p className="text-xs text-muted-foreground">trên tất cả các khóa học</p>
           </CardContent>
         </Card>
       </div>
@@ -152,16 +152,16 @@ export function AdminDashboard() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Top 5 Courses</CardTitle>
-            <CardDescription>The most popular courses by enrollment.</CardDescription>
+            <CardTitle>Top 5 khóa học</CardTitle>
+            <CardDescription>Các khóa học phổ biến nhất theo số lượt đăng ký.</CardDescription>
           </CardHeader>
           <CardContent>
              {loading ? <Skeleton className="w-full h-[250px]" /> : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Course</TableHead>
-                      <TableHead className="text-right">Enrollments</TableHead>
+                      <TableHead>Khóa học</TableHead>
+                      <TableHead className="text-right">Lượt đăng ký</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -169,7 +169,7 @@ export function AdminDashboard() {
                       <TableRow key={course.id}>
                         <TableCell>
                           <div className="font-medium">{course.title}</div>
-                          <div className="text-sm text-muted-foreground">by {course.createdBy ? `${course.createdBy.substring(0,6)}...` : 'N/A'}</div>
+                          <div className="text-sm text-muted-foreground">bởi {course.createdBy ? `${course.createdBy.substring(0,6)}...` : 'N/A'}</div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-lg">{course.enrollmentCount}</TableCell>
                       </TableRow>
@@ -181,15 +181,15 @@ export function AdminDashboard() {
            <CardFooter>
             <Button asChild className="w-full">
                 <Link href="/admin/courses">
-                    View All Courses <ArrowRight className="ml-2 h-4 w-4" />
+                    Xem tất cả khóa học <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
             </Button>
           </CardFooter>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>User Role Distribution</CardTitle>
-            <CardDescription>A breakdown of user roles on the platform.</CardDescription>
+            <CardTitle>Phân phối vai trò người dùng</CardTitle>
+            <CardDescription>Phân tích chi tiết vai trò người dùng trên nền tảng.</CardDescription>
           </CardHeader>
           <CardContent>
              {loading ? <Skeleton className="w-full h-[320px]" /> : (
@@ -200,7 +200,7 @@ export function AdminDashboard() {
                         <YAxis allowDecimals={false} />
                         <Tooltip />
                         <Legend />
-                        <Bar dataKey="count" fill="hsl(var(--primary))" name="Count" />
+                        <Bar dataKey="count" fill="hsl(var(--primary))" name="Số lượng" />
                     </BarChart>
                 </ResponsiveContainer>
              )}
@@ -210,8 +210,8 @@ export function AdminDashboard() {
       
        <Card>
           <CardHeader>
-            <CardTitle>Recent Users</CardTitle>
-            <CardDescription>The latest users who have joined the platform.</CardDescription>
+            <CardTitle>Người dùng gần đây</CardTitle>
+            <CardDescription>Những người dùng mới nhất đã tham gia nền tảng.</CardDescription>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -243,7 +243,7 @@ export function AdminDashboard() {
           <CardFooter>
             <Button asChild className="w-full">
                 <Link href="/admin/users">
-                    View All Users <ArrowRight className="ml-2 h-4 w-4" />
+                    Xem tất cả người dùng <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
             </Button>
           </CardFooter>

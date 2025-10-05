@@ -40,11 +40,11 @@ export default function UserManagementPage() {
       setAllUsers(users);
       setFilteredUsers(users);
     } catch (error) {
-      console.error('Failed to fetch users:', error);
+      console.error('Không thể tìm nạp người dùng:', error);
       toast({
         variant: 'destructive',
-        title: 'Error Loading Users',
-        description: 'There was a problem fetching the user list. You may not have the required permissions.',
+        title: 'Lỗi tải người dùng',
+        description: 'Đã xảy ra sự cố khi tìm nạp danh sách người dùng. Bạn có thể không có các quyền cần thiết.',
       });
     } finally {
       setLoading(false);
@@ -75,11 +75,11 @@ export default function UserManagementPage() {
 
       setFilteredUsers(sortedResults);
     } catch (error) {
-        console.error("AI Search Error:", error);
+        console.error("Lỗi tìm kiếm AI:", error);
         toast({
             variant: "destructive",
-            title: "Search Error",
-            description: "The AI search failed. Please try a simpler query.",
+            title: "Lỗi tìm kiếm",
+            description: "Tìm kiếm AI không thành công. Vui lòng thử một truy vấn đơn giản hơn.",
         });
         // Fallback to simple client-side search
         const lowercasedQuery = query.toLowerCase();
@@ -136,19 +136,19 @@ export default function UserManagementPage() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>User Management</CardTitle>
-          <CardDescription>Search, view, and manage users. Try queries like &quot;show me all admins&quot;.</CardDescription>
+          <CardTitle>Quản lý người dùng</CardTitle>
+          <CardDescription>Tìm kiếm, xem và quản lý người dùng. Thử các truy vấn như &quot;hiển thị tất cả quản trị viên&quot;.</CardDescription>
         </div>
         <Dialog open={isCreateUserOpen} onOpenChange={setCreateUserOpen}>
             <DialogTrigger asChild>
                 <Button>
                     <PlusCircle />
-                    Create User
+                    Tạo người dùng
                 </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Create New User</DialogTitle>
+                    <DialogTitle>Tạo người dùng mới</DialogTitle>
                 </DialogHeader>
                 <CreateUserForm onUserCreated={onUserCreated} />
             </DialogContent>
@@ -158,7 +158,7 @@ export default function UserManagementPage() {
         <div className="relative mb-6">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search users..."
+            placeholder="Tìm kiếm người dùng..."
             value={searchTerm}
             onChange={handleInputChange}
             className="pl-10 w-full"
@@ -170,9 +170,9 @@ export default function UserManagementPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead className="hidden sm:table-cell">Role</TableHead>
-                <TableHead className="hidden md:table-cell">Date Joined</TableHead>
+                <TableHead>Người dùng</TableHead>
+                <TableHead className="hidden sm:table-cell">Vai trò</TableHead>
+                <TableHead className="hidden md:table-cell">Ngày tham gia</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -220,7 +220,7 @@ export default function UserManagementPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={3} className="h-24 text-center">
-                    No users found.
+                    Không tìm thấy người dùng nào.
                   </TableCell>
                 </TableRow>
               )}

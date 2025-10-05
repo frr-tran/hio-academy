@@ -22,11 +22,11 @@ import { signUpWithEmail } from '@/lib/firebase/auth';
 import { Loader2 } from 'lucide-react';
 
 const formSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email.' }),
-  password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  name: z.string().min(2, { message: 'Tên phải có ít nhất 2 ký tự.' }),
+  email: z.string().email({ message: 'Vui lòng nhập một email hợp lệ.' }),
+  password: z.string().min(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự.' }),
   role: z.enum(['user', 'teacher'], {
-    required_error: 'You need to select a role.',
+    required_error: 'Bạn cần chọn một vai trò.',
   }),
 });
 
@@ -50,19 +50,19 @@ export function SignupForm() {
     try {
       await signUpWithEmail(values.name, values.email, values.password, values.role);
       toast({
-        title: 'Account Created!',
-        description: 'You have been successfully signed up.',
+        title: 'Tài khoản đã được tạo!',
+        description: 'Bạn đã đăng ký thành công.',
       });
       router.push('/');
     } catch (error: any) {
-      console.error('Signup error:', error);
-      let errorMessage = 'An unexpected error occurred. Please try again.';
+      console.error('Lỗi đăng ký:', error);
+      let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
       if (error.code === 'auth/email-already-in-use') {
-        errorMessage = 'This email is already registered. Please sign in.';
+        errorMessage = 'Email này đã được đăng ký. Vui lòng đăng nhập.';
       }
       toast({
         variant: 'destructive',
-        title: 'Sign Up Failed',
+        title: 'Đăng ký thất bại',
         description: errorMessage,
       });
     } finally {
@@ -78,7 +78,7 @@ export function SignupForm() {
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Full Name</FormLabel>
+              <FormLabel>Họ và tên</FormLabel>
               <FormControl>
                 <Input placeholder="John Doe" {...field} />
               </FormControl>
@@ -104,7 +104,7 @@ export function SignupForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>Mật khẩu</FormLabel>
               <FormControl>
                 <Input type="password" placeholder="••••••••" {...field} />
               </FormControl>
@@ -117,7 +117,7 @@ export function SignupForm() {
           name="role"
           render={({ field }) => (
             <FormItem className="space-y-3">
-              <FormLabel>Select your role</FormLabel>
+              <FormLabel>Chọn vai trò của bạn</FormLabel>
               <FormControl>
                 <RadioGroup
                   onValueChange={field.onChange}
@@ -128,13 +128,13 @@ export function SignupForm() {
                     <FormControl>
                       <RadioGroupItem value="user" />
                     </FormControl>
-                    <FormLabel className="font-normal">User</FormLabel>
+                    <FormLabel className="font-normal">Người dùng</FormLabel>
                   </FormItem>
                   <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>
                       <RadioGroupItem value="teacher" />
                     </FormControl>
-                    <FormLabel className="font-normal">Teacher</FormLabel>
+                    <FormLabel className="font-normal">Giáo viên</FormLabel>
                   </FormItem>
                 </RadioGroup>
               </FormControl>
@@ -148,7 +148,7 @@ export function SignupForm() {
           disabled={isLoading}
         >
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Create Account
+          Tạo tài khoản
         </Button>
       </form>
     </Form>

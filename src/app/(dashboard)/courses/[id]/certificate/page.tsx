@@ -55,7 +55,7 @@ export default function CertificatePage() {
       ]);
 
       if (!fetchedCourse) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Course not found.' });
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
         router.push('/courses');
         return;
       }
@@ -120,8 +120,8 @@ export default function CertificatePage() {
       });
 
     } catch (error) {
-      console.error('Failed during certificate process:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not load or generate your certificate.' });
+      console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
+      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải hoặc tạo chứng chỉ của bạn.' });
     } finally {
       setLoading(false);
       setGenerating(false);
@@ -145,10 +145,10 @@ export default function CertificatePage() {
       link.download = `${slugify(course.title)}-certificate.png`;
       link.href = dataUrl;
       link.click();
-      toast({ title: 'Download Started', description: 'Your certificate is being downloaded.' });
+      toast({ title: 'Bắt đầu tải xuống', description: 'Chứng chỉ của bạn đang được tải xuống.' });
     } catch (error) {
-       console.error('Download failed:', error);
-       toast({ variant: 'destructive', title: 'Download failed', description: 'Could not download the certificate image.' });
+       console.error('Tải xuống không thành công:', error);
+       toast({ variant: 'destructive', title: 'Tải xuống không thành công', description: 'Không thể tải xuống hình ảnh chứng chỉ.' });
     }
   }, [course, toast]);
 
@@ -175,12 +175,12 @@ export default function CertificatePage() {
        <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
-            <CardTitle className="text-2xl mb-2">Course Not Completed</CardTitle>
-            <CardDescription className="mb-6">You must complete 100% of the course to receive a certificate.</CardDescription>
+            <CardTitle className="text-2xl mb-2">Khóa học chưa hoàn thành</CardTitle>
+            <CardDescription className="mb-6">Bạn phải hoàn thành 100% khóa học để nhận được chứng chỉ.</CardDescription>
             <Button asChild>
                 <Link href={`/courses/${courseId}`}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Course
+                    Trở lại khóa học
                 </Link>
             </Button>
         </Card>
@@ -193,11 +193,11 @@ export default function CertificatePage() {
         <div className="mb-4 flex justify-between">
             <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Course
+                Trở lại khóa học
             </Button>
             <Button onClick={handleDownload}>
                 <Download className="mr-2 h-4 w-4" />
-                Download
+                Tải xuống
             </Button>
         </div>
         {certificateData && (

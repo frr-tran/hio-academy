@@ -88,10 +88,10 @@ export default function DashboardLayout({
   }
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },
-    { href: '/courses', label: 'Courses', icon: BookOpen, roles: ['user'] },
-    { href: '/admin/users', label: 'Users', icon: Users, roles: ['admin'] },
-    { href: '/admin/courses', label: 'Course Management', icon: BookCopy, roles: ['teacher', 'admin'] },
+    { href: '/dashboard', label: 'Bảng điều khiển', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },
+    { href: '/courses', label: 'Các khóa học', icon: BookOpen, roles: ['user'] },
+    { href: '/admin/users', label: 'Người dùng', icon: Users, roles: ['admin'] },
+    { href: '/admin/courses', label: 'Quản lý khóa học', icon: BookCopy, roles: ['teacher', 'admin'] },
   ];
 
   return (

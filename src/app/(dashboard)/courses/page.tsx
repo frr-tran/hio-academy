@@ -33,11 +33,11 @@ export default function CoursesPage() {
       setAllCourses(fetchedCourses);
       setFilteredCourses(fetchedCourses);
     } catch (error) {
-      console.error('Failed to fetch courses:', error);
+      console.error('Không thể tìm nạp khóa học:', error);
       toast({
         variant: 'destructive',
-        title: 'Error Loading Courses',
-        description: 'There was a problem fetching the course catalog.',
+        title: 'Lỗi tải khóa học',
+        description: 'Đã xảy ra sự cố khi tìm nạp danh mục khóa học.',
       });
     } finally {
       setLoading(false);
@@ -50,11 +50,11 @@ export default function CoursesPage() {
         const enrolledIds = await getUserEnrolledCourses(user.uid);
         setEnrolledCourseIds(new Set(enrolledIds));
       } catch (error) {
-        console.error('Failed to fetch enrollments:', error);
+        console.error('Không thể tìm nạp các lượt đăng ký:', error);
         toast({
             variant: 'destructive',
-            title: 'Error',
-            description: 'Could not load your enrollment status for courses.',
+            title: 'Lỗi',
+            description: 'Không thể tải trạng thái đăng ký của bạn cho các khóa học.',
         });
       }
     }
@@ -82,18 +82,18 @@ export default function CoursesPage() {
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
-        toast({ variant: "destructive", title: "Not logged in", description: "You must be logged in to enroll." });
+        toast({ variant: "destructive", title: "Chưa đăng nhập", description: "Bạn phải đăng nhập để đăng ký." });
         return;
     }
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
         setEnrolledCourseIds(prev => new Set(prev).add(courseId));
-        toast({ title: "Enrolled!", description: "You have successfully enrolled in the course." });
+        toast({ title: "Đã đăng ký!", description: "Bạn đã đăng ký thành công vào khóa học." });
         router.push(`/courses/${courseId}`);
     } catch (error) {
-        console.error("Enrollment failed:", error);
-        toast({ variant: "destructive", title: "Enrollment Failed", description: "Could not enroll in the course." });
+        console.error("Đăng ký không thành công:", error);
+        toast({ variant: "destructive", title: "Đăng ký không thành công", description: "Không thể đăng ký vào khóa học." });
     } finally {
         setEnrolling(null);
     }
@@ -112,14 +112,14 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-3xl font-headline">Explore Our Courses</CardTitle>
-          <CardDescription>Browse through our catalog of high-quality courses to expand your knowledge.</CardDescription>
+          <CardTitle className="text-3xl font-headline">Khám phá các khóa học của chúng tôi</CardTitle>
+          <CardDescription>Duyệt qua danh mục các khóa học chất lượng cao của chúng tôi để mở rộng kiến thức của bạn.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="relative mb-4 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search courses..."
+              placeholder="Tìm kiếm khóa học..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10 w-full"
@@ -179,13 +179,13 @@ export default function CoursesPage() {
                     {enrolledCourseIds.has(course.id) ? (
                         <Button asChild className="w-full" variant="outline">
                             <Link href={`/courses/${course.id}`}>
-                                <CheckCircle className="mr-2 h-4 w-4" /> View Course
+                                <CheckCircle className="mr-2 h-4 w-4" /> Xem khóa học
                             </Link>
                         </Button>
                     ) : (
                         <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
                             {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
-                            Enroll
+                            Đăng ký
                         </Button>
                     )}
                 </CardFooter>
@@ -195,7 +195,7 @@ export default function CoursesPage() {
       ) : (
         <Card>
           <CardContent className="h-48 flex items-center justify-center text-center">
-            <p className="text-muted-foreground">No courses found matching your search. <br /> Check back later for new content!</p>
+            <p className="text-muted-foreground">Không tìm thấy khóa học nào phù hợp với tìm kiếm của bạn. <br /> Quay lại sau để xem nội dung mới!</p>
           </CardContent>
         </Card>
       )}

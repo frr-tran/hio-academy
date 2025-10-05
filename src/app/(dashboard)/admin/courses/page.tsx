@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, deleteCourse } from '@/lib/firebase/courses';
+import { getAllCourses, Course, deleteCourse, transferCourseOwnership } from '@/lib/firebase/courses';
 import {
   Table,
   TableBody,
@@ -46,10 +46,10 @@ export default function CourseManagementPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
-  // const [isTransferDialogOpen, setTransferDialogOpen] = useState(false);
+  const [isTransferDialogOpen, setTransferDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
-  // const [newOwnerId, setNewOwnerId] = useState<string>('');
-  // const [isTransferring, setIsTransferring] = useState(false);
+  const [newOwnerId, setNewOwnerId] = useState<string>('');
+  const [isTransferring, setIsTransferring] = useState(false);
 
   const { toast } = useToast();
   const { user, role } = useAuth();
@@ -71,11 +71,11 @@ export default function CourseManagementPage() {
       setCourses(fetchedCourses);
       setAllUsers(fetchedUsers);
     } catch (error) {
-      console.error('Failed to fetch data:', error);
+      console.error('Không thể tìm nạp dữ liệu:', error);
       toast({
         variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to load course data.',
+        title: 'Lỗi',
+        description: 'Không thể tải dữ liệu khóa học.',
       });
     } finally {
       setLoading(false);
@@ -86,7 +86,7 @@ export default function CourseManagementPage() {
     fetchData();
   }, [fetchData]);
 
-  // const teachers = useMemo(() => allUsers.filter(u => u.role === 'teacher'), [allUsers]);
+  const teachers = useMemo(() => allUsers.filter(u => u.role === 'teacher'), [allUsers]);
 
   const filteredAndSortedCourses = useMemo(() => {
     let filtered = courses;
@@ -135,50 +135,50 @@ export default function CourseManagementPage() {
     setVideoDialogOpen(true);
   }
   
-  // const handleOpenTransferDialog = (course: Course) => {
-  //   setSelectedCourse(course);
-  //   setNewOwnerId('');
-  //   setTransferDialogOpen(true);
-  // }
+  const handleOpenTransferDialog = (course: Course) => {
+    setSelectedCourse(course);
+    setNewOwnerId('');
+    setTransferDialogOpen(true);
+  }
 
-  // const handleTransferOwnership = async () => {
-  //   if (!selectedCourse || !newOwnerId) return;
-  //   setIsTransferring(true);
-  //   try {
-  //     await transferCourseOwnership(selectedCourse.id, newOwnerId);
-  //     toast({
-  //       title: "Ownership Transferred",
-  //       description: `Course "${selectedCourse.title}" has been transferred.`,
-  //     });
-  //     fetchData(); // Refresh data
-  //     setTransferDialogOpen(false);
-  //   } catch(error) {
-  //     console.error('Failed to transfer ownership:', error);
-  //     toast({
-  //       variant: "destructive",
-  //       title: "Transfer Failed",
-  //       description: "Could not transfer course ownership.",
-  //     });
-  //   } finally {
-  //     setIsTransferring(false);
-  //   }
-  // }
+  const handleTransferOwnership = async () => {
+    if (!selectedCourse || !newOwnerId) return;
+    setIsTransferring(true);
+    try {
+      await transferCourseOwnership(selectedCourse.id, newOwnerId);
+      toast({
+        title: "Đã chuyển quyền sở hữu",
+        description: `Khóa học "${selectedCourse.title}" đã được chuyển giao.`,
+      });
+      fetchData(); // Refresh data
+      setTransferDialogOpen(false);
+    } catch(error) {
+      console.error('Không thể chuyển quyền sở hữu:', error);
+      toast({
+        variant: "destructive",
+        title: "Chuyển giao thất bại",
+        description: "Không thể chuyển quyền sở hữu khóa học.",
+      });
+    } finally {
+      setIsTransferring(false);
+    }
+  }
 
 
   const handleDelete = async (id: string) => {
     try {
         await deleteCourse(id);
         toast({
-            title: "Course Deleted",
-            description: "The course has been successfully deleted.",
+            title: "Đã xóa khóa học",
+            description: "Khóa học đã được xóa thành công.",
         });
         fetchData();
     } catch(error) {
-        console.error("Failed to delete course:", error);
+        console.error("Không thể xóa khóa học:", error);
         toast({
             variant: "destructive",
-            title: "Error",
-            description: "Failed to delete the course.",
+            title: "Lỗi",
+            description: "Không thể xóa khóa học.",
         });
     }
   }
@@ -198,13 +198,13 @@ export default function CourseManagementPage() {
       <CardHeader>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-            <CardTitle>Course Management</CardTitle>
-            <CardDescription>Create, edit, and manage all courses for HioAcademy.</CardDescription>
+            <CardTitle>Quản lý khóa học</CardTitle>
+            <CardDescription>Tạo, chỉnh sửa và quản lý tất cả các khóa học cho HioAcademy.</CardDescription>
             </div>
             <Button asChild>
                 <Link href="/admin/courses/new">
                     <PlusCircle />
-                    Create Course
+                    Tạo khóa học
                 </Link>
             </Button>
         </div>
@@ -214,7 +214,7 @@ export default function CourseManagementPage() {
             <div className="relative flex-grow sm:flex-grow-0 sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
-                    placeholder="Search by title..."
+                    placeholder="Tìm kiếm theo tiêu đề..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10"
@@ -223,35 +223,35 @@ export default function CourseManagementPage() {
             <div className="flex flex-wrap gap-4">
                 <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as any)}>
                     <SelectTrigger className="w-[160px]">
-                        <SelectValue placeholder="Filter by status" />
+                        <SelectValue placeholder="Lọc theo trạng thái" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">All Statuses</SelectItem>
-                        <SelectItem value="published">Published</SelectItem>
-                        <SelectItem value="draft">Draft</SelectItem>
+                        <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                        <SelectItem value="published">Đã xuất bản</SelectItem>
+                        <SelectItem value="draft">Bản nháp</SelectItem>
                     </SelectContent>
                 </Select>
                  <Select value={levelFilter} onValueChange={(value) => setLevelFilter(value as any)}>
                     <SelectTrigger className="w-[160px]">
-                        <SelectValue placeholder="Filter by level" />
+                        <SelectValue placeholder="Lọc theo cấp độ" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">All Levels</SelectItem>
-                        <SelectItem value="beginner">Beginner</SelectItem>
-                        <SelectItem value="intermediate">Intermediate</SelectItem>
-                        <SelectItem value="advanced">Advanced</SelectItem>
+                        <SelectItem value="all">Tất cả cấp độ</SelectItem>
+                        <SelectItem value="beginner">Sơ cấp</SelectItem>
+                        <SelectItem value="intermediate">Trung cấp</SelectItem>
+                        <SelectItem value="advanced">Nâng cao</SelectItem>
                     </SelectContent>
                 </Select>
                  <Select value={sortBy} onValueChange={(value) => setSortBy(value as any)}>
                     <SelectTrigger className="w-[180px]">
                          <ArrowDownUp className="mr-2 h-4 w-4" />
-                        <SelectValue placeholder="Sort by" />
+                        <SelectValue placeholder="Sắp xếp theo" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="updatedAt-desc">Last Updated (Newest)</SelectItem>
-                        <SelectItem value="updatedAt-asc">Last Updated (Oldest)</SelectItem>
-                        <SelectItem value="title-asc">Title (A-Z)</SelectItem>
-                        <SelectItem value="title-desc">Title (Z-A)</SelectItem>
+                        <SelectItem value="updatedAt-desc">Cập nhật mới nhất</SelectItem>
+                        <SelectItem value="updatedAt-asc">Cập nhật cũ nhất</SelectItem>
+                        <SelectItem value="title-asc">Tiêu đề (A-Z)</SelectItem>
+                        <SelectItem value="title-desc">Tiêu đề (Z-A)</SelectItem>
                     </SelectContent>
                 </Select>
             </div>
@@ -261,12 +261,12 @@ export default function CourseManagementPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Level</TableHead>
+                <TableHead>Tiêu đề</TableHead>
+                <TableHead>Cấp độ</TableHead>
                 <TableHead className="hidden md:table-cell">Video</TableHead>
-                <TableHead className="hidden md:table-cell">Status</TableHead>
-                <TableHead className="hidden sm:table-cell">Last Updated</TableHead>
-                <TableHead><span className="sr-only">Actions</span></TableHead>
+                <TableHead className="hidden md:table-cell">Trạng thái</TableHead>
+                <TableHead className="hidden sm:table-cell">Cập nhật lần cuối</TableHead>
+                <TableHead><span className="sr-only">Hành động</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -318,7 +318,7 @@ export default function CourseManagementPage() {
                                     <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
                                     <Badge variant={course.isPublic ? 'outline' : 'secondary'} className="capitalize flex items-center gap-1">
                                         {course.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                                        {course.isPublic ? 'Public' : 'Private'}
+                                        {course.isPublic ? 'Công khai' : 'Riêng tư'}
                                     </Badge>
                                 </div>
                             </TableCell>
@@ -332,50 +332,50 @@ export default function CourseManagementPage() {
                                         <DropdownMenuTrigger asChild>
                                         <Button aria-haspopup="true" size="icon" variant="ghost">
                                             <MoreHorizontal className="h-4 w-4" />
-                                            <span className="sr-only">Toggle menu</span>
+                                            <span className="sr-only">Mở menu</span>
                                         </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
                                         <DropdownMenuItem asChild>
                                             <Link href={`/admin/courses/${course.id}/analytics`}>
-                                                <BarChart className="mr-2 h-4 w-4" /> Analytics
+                                                <BarChart className="mr-2 h-4 w-4" /> Phân tích
                                             </Link>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem asChild>
                                             <Link href={`/admin/courses/${course.id}`}>
-                                                <Edit className="mr-2 h-4 w-4" /> Edit
+                                                <Edit className="mr-2 h-4 w-4" /> Chỉnh sửa
                                             </Link>
                                         </DropdownMenuItem>
-                                        {/* {role === 'admin' && (
+                                        {role === 'admin' && (
                                             <>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem onClick={() => handleOpenTransferDialog(course)}>
-                                                    <MoveRight className="mr-2 h-4 w-4" /> Transfer
+                                                    <MoveRight className="mr-2 h-4 w-4" /> Chuyển nhượng
                                                 </DropdownMenuItem>
                                             </>
-                                        )} */}
+                                        )}
                                         <DropdownMenuSeparator />
                                         <AlertDialogTrigger asChild>
                                             <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                <Trash2 className="mr-2 h-4 w-4" /> Xóa
                                             </DropdownMenuItem>
                                         </AlertDialogTrigger>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                     <AlertDialogContent>
                                         <AlertDialogHeader>
-                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
                                         <AlertDialogDescription>
-                                            This action cannot be undone. This will permanently delete the course.
+                                            Hành động này không thể được hoàn tác. Điều này sẽ xóa vĩnh viễn khóa học.
                                         </AlertDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogCancel>Hủy</AlertDialogCancel>
                                         <AlertDialogAction
                                             onClick={() => handleDelete(course.id)}
                                             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                                         >
-                                            Delete
+                                            Xóa
                                         </AlertDialogAction>
                                         </AlertDialogFooter>
                                     </AlertDialogContent>
@@ -388,7 +388,7 @@ export default function CourseManagementPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
-                    No courses found. Get started by creating one.
+                    Không tìm thấy khóa học. Bắt đầu bằng cách tạo một khóa học.
                   </TableCell>
                 </TableRow>
               )}
@@ -401,29 +401,29 @@ export default function CourseManagementPage() {
         <DialogContent className="sm:max-w-3xl">
             <DialogHeader>
                 <DialogTitle>{selectedCourse?.title}</DialogTitle>
-                <DialogDescription>Course Video</DialogDescription>
+                <DialogDescription>Video khóa học</DialogDescription>
             </DialogHeader>
             {selectedCourse?.videoUrl && (
                 <div className="aspect-video w-full">
                     <video controls src={selectedCourse.videoUrl} className="w-full h-full rounded-lg bg-black">
-                        Your browser does not support the video tag.
+                        Trình duyệt của bạn không hỗ trợ thẻ video.
                     </video>
                 </div>
             )}
         </DialogContent>
     </Dialog>
-    {/* <Dialog open={isTransferDialogOpen} onOpenChange={setTransferDialogOpen}>
+    <Dialog open={isTransferDialogOpen} onOpenChange={setTransferDialogOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Transfer Course Ownership</DialogTitle>
+          <DialogTitle>Chuyển quyền sở hữu khóa học</DialogTitle>
           <DialogDescription>
-            Transfer &quot;{selectedCourse?.title}&quot; to a new teacher. The current owner will lose edit permissions.
+            Chuyển nhượng &quot;{selectedCourse?.title}&quot; cho một giáo viên mới. Chủ sở hữu hiện tại sẽ mất quyền chỉnh sửa.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
             <Select value={newOwnerId} onValueChange={setNewOwnerId}>
                 <SelectTrigger>
-                    <SelectValue placeholder="Select a new teacher" />
+                    <SelectValue placeholder="Chọn một giáo viên mới" />
                 </SelectTrigger>
                 <SelectContent>
                     {teachers.map(teacher => (
@@ -436,15 +436,14 @@ export default function CourseManagementPage() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setTransferDialogOpen(false)} disabled={isTransferring}>
-            Cancel
+            Hủy
           </Button>
           <Button onClick={handleTransferOwnership} disabled={!newOwnerId || isTransferring}>
             {isTransferring && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Confirm Transfer
+            Xác nhận chuyển nhượng
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog> */}
     </>
   );
 }

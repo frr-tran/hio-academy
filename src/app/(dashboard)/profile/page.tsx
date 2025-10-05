@@ -38,15 +38,15 @@ export default function ProfilePage() {
         try {
           await signOut();
           toast({
-            title: 'Signed Out',
-            description: 'You have been successfully signed out.',
+            title: 'Đã đăng xuất',
+            description: 'Bạn đã đăng xuất thành công.',
           });
           router.push('/login');
         } catch (error) {
           toast({
             variant: 'destructive',
-            title: 'Error',
-            description: 'Failed to sign out. Please try again.',
+            title: 'Lỗi',
+            description: 'Không thể đăng xuất. Vui lòng thử lại.',
           });
         }
       };
@@ -57,16 +57,16 @@ export default function ProfilePage() {
             await updateUserRole(user.uid, newRole);
             setSelectedRole(newRole);
             toast({
-                title: "Role Updated",
-                description: `${user.displayName}'s role has been updated to ${newRole}.`,
+                title: "Đã cập nhật vai trò",
+                description: `Vai trò của ${user.displayName} đã được cập nhật thành ${newRole}.`,
             });
             // Note: A page refresh might be needed for all context to update everywhere.
         } catch(error) {
-            console.error("Failed to update role:", error);
+            console.error("Không thể cập nhật vai trò:", error);
             toast({
                 variant: "destructive",
-                title: "Error",
-                description: "Failed to update the user's role.",
+                title: "Lỗi",
+                description: "Không thể cập nhật vai trò của người dùng.",
             });
         }
     }
@@ -96,7 +96,7 @@ export default function ProfilePage() {
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <User className="mr-3 h-5 w-5" />
-                                <span className="text-sm font-medium">Full Name</span>
+                                <span className="text-sm font-medium">Họ và tên</span>
                             </div>
                             <span className="text-sm">{user.displayName}</span>
                         </div>
@@ -110,17 +110,17 @@ export default function ProfilePage() {
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <Shield className="mr-3 h-5 w-5" />
-                                <span className="text-sm font-medium">Role</span>
+                                <span className="text-sm font-medium">Vai trò</span>
                             </div>
                             {role === 'admin' ? (
                                 <Select value={selectedRole ?? ''} onValueChange={handleRoleChange}>
                                     <SelectTrigger className="w-[180px]">
-                                        <SelectValue placeholder="Select a role" />
+                                        <SelectValue placeholder="Chọn một vai trò" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="user">User</SelectItem>
-                                        <SelectItem value="teacher">Teacher</SelectItem>
-                                        <SelectItem value="admin">Admin</SelectItem>
+                                        <SelectItem value="user">Người dùng</SelectItem>
+                                        <SelectItem value="teacher">Giáo viên</SelectItem>
+                                        <SelectItem value="admin">Quản trị viên</SelectItem>
                                     </SelectContent>
                                 </Select>
                             ) : (
@@ -131,7 +131,7 @@ export default function ProfilePage() {
                     <Separator className="my-6" />
                     <Button variant="outline" className="w-full" onClick={handleSignOut}>
                         <LogOut className="mr-2 h-4 w-4" />
-                        Sign Out
+                        Đăng xuất
                     </Button>
                 </CardContent>
             </Card>

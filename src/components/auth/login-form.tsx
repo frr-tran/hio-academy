@@ -21,8 +21,8 @@ import { signInWithEmail } from '@/lib/firebase/auth';
 import { Loader2 } from 'lucide-react';
 
 const formSchema = z.object({
-  email: z.string().email({ message: 'Please enter a valid email.' }),
-  password: z.string().min(1, { message: 'Password is required.' }),
+  email: z.string().email({ message: 'Vui lòng nhập một email hợp lệ.' }),
+  password: z.string().min(1, { message: 'Mật khẩu là bắt buộc.' }),
 });
 
 export function LoginForm() {
@@ -43,19 +43,19 @@ export function LoginForm() {
     try {
       await signInWithEmail(values.email, values.password);
       toast({
-        title: 'Success!',
-        description: "You've been successfully signed in.",
+        title: 'Thành công!',
+        description: "Bạn đã đăng nhập thành công.",
       });
       router.push('/');
     } catch (error: any) {
-      console.error('Login error:', error);
-      let errorMessage = 'An unexpected error occurred. Please try again.';
+      console.error('Lỗi đăng nhập:', error);
+      let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        errorMessage = 'Invalid email or password. Please try again.';
+        errorMessage = 'Email hoặc mật khẩu không hợp lệ. Vui lòng thử lại.';
       }
       toast({
         variant: 'destructive',
-        title: 'Login Failed',
+        title: 'Đăng nhập thất bại',
         description: errorMessage,
       });
     } finally {
@@ -84,7 +84,7 @@ export function LoginForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>Mật khẩu</FormLabel>
               <FormControl>
                 <Input type="password" placeholder="••••••••" {...field} />
               </FormControl>
@@ -98,7 +98,7 @@ export function LoginForm() {
           disabled={isLoading}
         >
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Sign In
+          Đăng nhập
         </Button>
       </form>
     </Form>

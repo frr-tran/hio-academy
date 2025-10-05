@@ -22,8 +22,8 @@ export function CourseProgressChart({ courses }: CourseProgressChartProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Course Progress</CardTitle>
-        <CardDescription>Your progress in enrolled courses.</CardDescription>
+        <CardTitle>Tiến độ khóa học</CardTitle>
+        <CardDescription>Tiến độ của bạn trong các khóa học đã đăng ký.</CardDescription>
       </CardHeader>
       <CardContent>
         {courses.length > 0 ? (
@@ -32,14 +32,14 @@ export function CourseProgressChart({ courses }: CourseProgressChartProps) {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis type="number" domain={[0, 100]} unit="%" />
               <YAxis dataKey="course" type="category" width={120} tick={{ overflow: 'visible', textAnchor: 'end' }} />
-              <Tooltip formatter={(value: number) => [`${value.toFixed(0)}%`, "Progress"]}/>
+              <Tooltip formatter={(value: number) => [`${value.toFixed(0)}%`, "Tiến độ"]}/>
               <Legend />
-              <Bar dataKey="progress" fill="hsl(var(--primary))" name="Progress" barSize={20} />
+              <Bar dataKey="progress" fill="hsl(var(--primary))" name="Tiến độ" barSize={20} />
             </BarChart>
           </ResponsiveContainer>
         ) : (
           <div className="flex items-center justify-center h-[300px] text-muted-foreground">
-            <p>You are not enrolled in any courses yet. Enroll in a course to see your progress!</p>
+            <p>Bạn chưa đăng ký khóa học nào. Đăng ký một khóa học để xem tiến độ của bạn!</p>
           </div>
         )}
       </CardContent>

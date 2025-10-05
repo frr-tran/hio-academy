@@ -22,7 +22,7 @@ export default function CourseDetailPage() {
           const fetchedCourse = await getCourseById(id);
           setCourse(fetchedCourse);
         } catch (error) {
-          console.error('Failed to fetch course:', error);
+          console.error('Không thể tìm nạp khóa học:', error);
         } finally {
           setLoading(false);
         }
@@ -36,9 +36,9 @@ export default function CourseDetailPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{isNewCourse ? 'Create New Course' : 'Edit Course'}</CardTitle>
+        <CardTitle>{isNewCourse ? 'Tạo khóa học mới' : 'Chỉnh sửa khóa học'}</CardTitle>
         <CardDescription>
-          {isNewCourse ? 'Fill out the details to create a new course.' : 'Update the details for this course.'}
+          {isNewCourse ? 'Điền vào các chi tiết để tạo một khóa học mới.' : 'Cập nhật chi tiết cho khóa học này.'}
         </CardDescription>
       </CardHeader>
       <CardContent>

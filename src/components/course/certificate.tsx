@@ -20,21 +20,21 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
               <Logo />
               
               <div className="space-y-2">
-                  <p className="text-lg font-medium tracking-wider text-muted-foreground">CERTIFICATE OF COMPLETION</p>
-                  <p className="text-sm text-muted-foreground">Proudly Presented To</p>
+                  <p className="text-lg font-medium tracking-wider text-muted-foreground">CHỨNG NHẬN HOÀN THÀNH</p>
+                  <p className="text-sm text-muted-foreground">Trân trọng trao cho</p>
               </div>
 
               <h1 className="text-5xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
 
               <p className="max-w-2xl text-center text-muted-foreground">
-                  For successfully completing the course
+                  Vì đã hoàn thành xuất sắc khóa học
               </p>
               <h2 className="text-3xl font-semibold text-foreground">{courseTitle}</h2>
               
               <Award className="w-24 h-24 text-yellow-500 my-4" />
               
               <blockquote className="max-w-2xl text-center text-lg italic border-l-4 border-primary pl-4">
-                  {congratulatoryMessage || "Congratulations on your outstanding achievement and dedication. Your hard work has paid off, and we wish you the best in your future endeavors."}
+                  {congratulatoryMessage || "Chúc mừng thành tích và sự cống hiến xuất sắc của bạn. Sự chăm chỉ của bạn đã được đền đáp, và chúng tôi chúc bạn những điều tốt đẹp nhất trong những nỗ lực trong tương lai."}
               </blockquote>
 
               <div className="border-t-2 border-dashed w-3/4 my-6"></div>
@@ -42,11 +42,11 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
               <div className="flex justify-between w-full max-w-md text-sm">
                   <div className="flex flex-col items-center">
                       <p className="font-bold border-b-2 border-foreground pb-1 px-4">{completionDate ? completionDate.toLocaleDateString() : new Date().toLocaleDateString()}</p>
-                      <p className="text-xs text-muted-foreground mt-1">Date of Completion</p>
+                      <p className="text-xs text-muted-foreground mt-1">Ngày hoàn thành</p>
                   </div>
                    <div className="flex flex-col items-center">
-                      <p className="font-bold border-b-2 border-foreground pb-1 px-4">HioAcademy Staff</p>
-                      <p className="text-xs text-muted-foreground mt-1">Authorized Signature</p>
+                      <p className="font-bold border-b-2 border-foreground pb-1 px-4">Nhân viên HioAcademy</p>
+                      <p className="text-xs text-muted-foreground mt-1">Chữ ký được ủy quyền</p>
                   </div>
               </div>
           </div>
