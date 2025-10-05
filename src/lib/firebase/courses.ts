@@ -451,12 +451,9 @@ import { UserProfile } from './auth';
     
     setDoc(progressDocRef, data, { merge: true })
       .catch(async (serverError) => {
-        const docSnap = await getDoc(progressDocRef);
-        const operation = docSnap.exists() ? 'update' : 'create';
-
         const permissionError = new FirestorePermissionError({
           path: progressDocRef.path,
-          operation: operation,
+          operation: 'update',
           requestResourceData: data,
         });
         
@@ -669,4 +666,5 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
