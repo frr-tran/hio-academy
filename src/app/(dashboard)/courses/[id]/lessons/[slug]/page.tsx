@@ -49,7 +49,7 @@ export default function LessonDetailPage() {
         setCourse(fetchedCourse);
         setLesson(foundLesson);
         setAllProgress(allProgressData);
-        prevProgressRef.current = allProgressData;
+        prevProgressRef.current = new Map(allProgressData);
         
         if (foundLesson) {
           const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
@@ -122,7 +122,7 @@ export default function LessonDetailPage() {
         showCompletionToast(allProgress);
     }
     
-    prevProgressRef.current = allProgress;
+    prevProgressRef.current = new Map(allProgress);
   }, [allProgress, course]);
 
 
