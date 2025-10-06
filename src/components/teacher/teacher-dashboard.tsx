@@ -124,8 +124,8 @@ export function TeacherDashboard() {
                 <div className="space-y-4">
                     {courses.slice(0, 5).map(course => (
                         <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
-                            <div className="flex items-center gap-4">
-                                <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted">
+                            <div className="flex items-center gap-4 min-w-0">
+                                <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted flex-shrink-0">
                                      {course.videoUrl ? (
                                         <video
                                             src={`${course.videoUrl}#t=0.1`}
@@ -143,9 +143,9 @@ export function TeacherDashboard() {
                                         />
                                     )}
                                 </div>
-                                <div>
-                                    <h4 className="font-semibold">{course.title}</h4>
-                                    <p className="text-sm text-muted-foreground line-clamp-1">{course.description}</p>
+                                <div className="min-w-0">
+                                    <h4 className="font-semibold truncate">{course.title}</h4>
+                                    <p className="text-sm text-muted-foreground truncate">{course.description}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
