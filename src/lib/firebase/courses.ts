@@ -331,9 +331,9 @@ import { UserProfile } from './auth';
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
-    // const functions = getFunctions(app);
-    // const doWithdraw = httpsCallable(functions, 'withdrawFromCourse');
-    // await doWithdraw({ courseId });
+    const functions = getFunctions(app);
+    const doWithdraw = httpsCallable(functions, 'withdrawFromCourse');
+    await doWithdraw({ courseId });
   }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
@@ -435,19 +435,22 @@ import { UserProfile } from './auth';
   export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, value?: number) {
     const progressDocRef = doc(db, 'progress', lessonId);
     
-    const data: any = {
-        userId: userId,
-        courseId: courseId,
-        updatedAt: Timestamp.now(),
-    };
+    const partialData: any = {};
 
     if (status === 'complete' || status === 'incomplete') {
-        data.completed = (status === 'complete');
+      partialData.completed = (status === 'complete');
     }
 
     if (typeof value === 'number') {
-        data.videoTimestamp = value;
+      partialData.videoTimestamp = value;
     }
+
+    const data = {
+      ...partialData,
+      userId: userId,
+      courseId: courseId,
+      updatedAt: Timestamp.now(),
+    };
     
     setDoc(progressDocRef, data, { merge: true })
       .catch(async (serverError) => {
@@ -651,20 +654,21 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
   }
 
   export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
-    const courseDoc = doc(db, 'courses', courseId);
-    const updateData = { createdBy: newOwnerId };
+    // const courseDoc = doc(db, 'courses', courseId);
+    // const updateData = { createdBy: newOwnerId };
 
-    try {
-        await updateDoc(courseDoc, updateData);
-    } catch (serverError: any) {
-        const permissionError = new FirestorePermissionError({
-          path: courseDoc.path,
-          operation: 'update',
-          requestResourceData: updateData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
-    }
+    // try {
+    //     await updateDoc(courseDoc, updateData);
+    // } catch (serverError: any) {
+    //     const permissionError = new FirestorePermissionError({
+    //       path: courseDoc.path,
+    //       operation: 'update',
+    //       requestResourceData: updateData,
+    //     });
+    //     errorEmitter.emit('permission-error', permissionError);
+    //     throw serverError;
+    // }
   }
+
 
 
