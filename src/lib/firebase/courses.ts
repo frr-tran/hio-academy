@@ -404,22 +404,27 @@ import { UserProfile } from './auth';
     const progressMap = new Map<string, LessonProgress>();
     const progressCol = collection(db, 'progress');
     const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
-    
+
     try {
         const querySnapshot = await getDocs(q);
-        querySnapshot.forEach((doc) => {
-            const data = doc.data();
-            progressMap.set(doc.id, {
+        querySnapshot.forEach((d) => {
+            const data = d.data();
+            // The document ID is now `${userId}_${courseId}_${lessonId}`
+            // The key for the map on the client side should probably be just the lessonId for simplicity.
+            const lessonId = data.lessonId || (d.id.split('_').length > 2 ? d.id.split('_')[2] : d.id);
+            const clientKey = `${courseId}_${lessonId}`;
+
+            progressMap.set(clientKey, {
                 userId: data.userId,
                 courseId: data.courseId,
-                completed: data.completed,
+                completed: !!data.completed,
                 updatedAt: (data.updatedAt as Timestamp).toDate(),
                 progress: data.progress,
                 videoTimestamp: data.videoTimestamp,
             });
         });
     } catch (err: any) {
-         if (err.code === 'permission-denied') {
+        if (err.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
                 path: progressCol.path,
                 operation: 'list',
@@ -430,39 +435,50 @@ import { UserProfile } from './auth';
     }
 
     return progressMap;
-  }
-
-  export function markLessonProgress(userId: string, courseId: string, lessonId: string, status: ProgressStatus, value?: number) {
-    const progressDocRef = doc(db, 'progress', lessonId);
-    
-    const partialData: any = {};
-
-    if (status === 'complete' || status === 'incomplete') {
-      partialData.completed = (status === 'complete');
-    }
-
-    if (typeof value === 'number') {
-      partialData.videoTimestamp = value;
-    }
-
-    const data = {
-      ...partialData,
-      userId: userId,
-      courseId: courseId,
-      updatedAt: Timestamp.now(),
-    };
-    
-    setDoc(progressDocRef, data, { merge: true })
-      .catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: progressDocRef.path,
-          operation: 'update',
-          requestResourceData: data,
-        });
-        
-        errorEmitter.emit('permission-error', permissionError);
-      });
 }
+
+export function markLessonProgress(
+    userId: string,
+    courseId: string,
+    lessonIdWithCourse: string, // This is now `${courseId}_${slug}`
+    status: ProgressStatus,
+    value?: number
+) {
+    const lessonSlug = lessonIdWithCourse.replace(`${courseId}_`, '');
+    // Use a user-owned document ID to satisfy security rules and avoid collisions.
+    const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
+    const progressDocRef = doc(db, 'progress', progressDocId);
+
+    const partialData: any = {};
+    if (status === 'complete' || status === 'incomplete') {
+        partialData.completed = status === 'complete';
+    }
+    if (typeof value === 'number') {
+        partialData.videoTimestamp = value;
+    }
+
+    // Always send userId, courseId and lessonId so:
+    // - create passes (userId must == uid per rules)
+    // - future updates don't attempt to change courseId/lessonId (rules forbid changing once set)
+    const data = {
+        ...partialData,
+        userId,
+        courseId,
+        lessonId: lessonSlug, // Storing the simple slug/id here for consistency
+        updatedAt: Timestamp.now(),
+    };
+
+    return setDoc(progressDocRef, data, { merge: true }).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: progressDocRef.path,
+            operation: 'update',
+            requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    });
+}
+
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     const certRef = doc(db, 'certificates', `${userId}_${courseId}`);
@@ -669,6 +685,7 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
 
 
