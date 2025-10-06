@@ -654,21 +654,22 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
   }
 
   export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
-    // const courseDoc = doc(db, 'courses', courseId);
-    // const updateData = { createdBy: newOwnerId };
+    const courseDoc = doc(db, 'courses', courseId);
+    const updateData = { createdBy: newOwnerId };
 
-    // try {
-    //     await updateDoc(courseDoc, updateData);
-    // } catch (serverError: any) {
-    //     const permissionError = new FirestorePermissionError({
-    //       path: courseDoc.path,
-    //       operation: 'update',
-    //       requestResourceData: updateData,
-    //     });
-    //     errorEmitter.emit('permission-error', permissionError);
-    //     throw serverError;
-    // }
+    try {
+        await updateDoc(courseDoc, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+          path: courseDoc.path,
+          operation: 'update',
+          requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
   }
+
 
 
 
