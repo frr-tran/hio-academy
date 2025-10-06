@@ -20,7 +20,7 @@ export interface UserProfile {
   name: string;
   email: string;
   role: 'user' | 'admin' | 'teacher';
-  createdAt: Timestamp;
+  createdAt: Date;
 }
 
 export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin' | 'teacher') {
@@ -88,10 +88,14 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   const q = query(usersCol, orderBy('createdAt', 'desc'));
   try {
     const userSnapshot = await getDocs(q);
-    const userList = userSnapshot.docs.map(doc => ({
-      uid: doc.id,
-      ...doc.data(),
-    } as UserProfile));
+    const userList = userSnapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        uid: doc.id,
+        ...data,
+        createdAt: (data.createdAt as Timestamp).toDate(),
+      } as UserProfile;
+    });
     return userList;
   } catch (err: any) {
     if (err.code === 'permission-denied') {

@@ -401,7 +401,7 @@ import { UserProfile } from './auth';
     }).filter(user => user.uid); // Filter out any potential mismatches
   }
 
-  export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
+export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
     const progressMap = new Map<string, LessonProgress>();
     const progressCol = collection(db, 'progress');
     const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
@@ -441,13 +441,12 @@ import { UserProfile } from './auth';
 export function markLessonProgress(
     userId: string,
     courseId: string,
-    lessonIdWithCourse: string, // This is now `${courseId}_${slug}`
+    lessonId: string,
     status: ProgressStatus,
     value?: number
 ) {
-    const lessonSlug = lessonIdWithCourse.replace(`${courseId}_`, '');
     // Use a user-owned document ID to satisfy security rules and avoid collisions.
-    const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
+    const progressDocId = `${userId}_${courseId}_${lessonId}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
 
     const partialData: any = {};
@@ -465,7 +464,7 @@ export function markLessonProgress(
         ...partialData,
         userId,
         courseId,
-        lessonId: lessonSlug, // Storing the simple slug/id here for consistency
+        lessonId,
         updatedAt: Timestamp.now(),
     };
 
@@ -542,7 +541,13 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     const progressCol = collection(db, 'progress');
     const progressQuery = query(progressCol, where('userId', '==', userId));
     const progressSnapshot = await getDocs(progressQuery);
-    const allUserProgressDocs = progressSnapshot.docs.map(d => d.data() as LessonProgress);
+    const allUserProgressDocs = progressSnapshot.docs.map(d => {
+        const data = d.data();
+        return {
+            ...data,
+            updatedAt: (data.updatedAt as Timestamp).toDate(),
+        } as LessonProgress;
+    });
   
     // 3. Get all the course documents for the enrolled courses
     const coursesCol = collection(db, 'courses');
@@ -700,6 +705,7 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
 
 
