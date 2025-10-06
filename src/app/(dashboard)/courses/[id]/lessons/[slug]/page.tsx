@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -50,7 +51,7 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const currentProgress = allProgressData.get(lessonId);
+          const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
 
           if (!currentProgress) {
              await markLessonProgress(user.uid, courseId, lessonSlug, 'view');
@@ -63,7 +64,7 @@ export default function LessonDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast, lessonId]);
+  }, [user, courseId, lessonSlug, toast]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -121,7 +122,7 @@ export default function LessonDetailPage() {
         try {
             await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
 
-            updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
+            updateProgressState(`${courseId}_${lessonSlug}`, { completed: true, videoTimestamp: video.currentTime });
 
             toast({ title: "Bài học đã hoàn thành!", description: "Làm tốt lắm! Chuyển sang bài học tiếp theo." });
         } catch (e) {
@@ -134,7 +135,7 @@ export default function LessonDetailPage() {
       const duration = video.duration;
       if (!duration) return;
 
-      const savedProgress = lessonProgress?.videoTimestamp || 0;
+      const savedProgress = allProgress.get(`${courseId}_${lessonSlug}`)?.videoTimestamp || 0;
       
       if (isCompleted) {
         video.currentTime = 0;
@@ -208,7 +209,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, lessonProgress, toast, lessonId, updateProgressState]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, updateProgressState]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -326,19 +327,7 @@ export default function LessonDetailPage() {
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="mark-complete"
-                            checked={isCompleted}
-                            onCheckedChange={(checked) => handleManualToggleComplete(!!checked)}
-                        />
-                        <label
-                            htmlFor="mark-complete"
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                        >
-                            Đánh dấu là đã hoàn thành
-                        </label>
-                    </div>
+                    
                     <div className="flex justify-between">
                         {previousLessonSlug ? (
                             <Button asChild variant="outline">
@@ -364,3 +353,5 @@ export default function LessonDetailPage() {
     </div>
   )
 }
+
+    
