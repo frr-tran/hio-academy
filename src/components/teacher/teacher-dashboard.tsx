@@ -144,11 +144,11 @@ export function TeacherDashboard() {
                                     )}
                                 </div>
                                 <div className="min-w-0">
-                                    <h4 className="font-semibold truncate">{course.title}</h4>
-                                    <p className="text-sm text-muted-foreground truncate">{course.description}</p>
+                                    <h4 className="font-semibold line-clamp-1">{course.title}</h4>
+                                    <p className="text-sm text-muted-foreground line-clamp-2">{course.description}</p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-shrink-0">
                                 <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
                                 <Button asChild variant="outline" size="sm">
                                     <Link href={`/admin/courses/${course.id}/analytics`}>
