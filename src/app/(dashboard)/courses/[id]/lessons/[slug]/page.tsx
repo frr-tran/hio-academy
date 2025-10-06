@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Checkbox } from '@/components/ui/checkbox';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -72,11 +71,40 @@ export default function LessonDetailPage() {
     }
   }, [authLoading, fetchLessonData]);
 
-  const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>) => {
+  const showCompletionToast = (updatedProgress: Map<string, LessonProgress>) => {
+    if (!course) return;
+
+    const completedModulesCount = Array.from(updatedProgress.values()).filter(p => p.completed).length;
+    const totalModules = course.modules.length;
+
+    if (totalModules > 0 && completedModulesCount === totalModules) {
+        toast({
+            title: "Chúc mừng! Bạn đã hoàn thành khóa học.",
+            description: "Bạn đã đủ điều kiện để nhận chứng chỉ của mình.",
+            action: (
+              <Button asChild size="sm">
+                  <Link href={`/courses/${courseId}/certificate`}>Lấy chứng chỉ</Link>
+              </Button>
+            ),
+            duration: 10000,
+        });
+    } else {
+        toast({
+            title: "Bài học đã hoàn thành!",
+            description: "Làm tốt lắm! Chuyển sang bài học tiếp theo."
+        });
+    }
+  };
+
+
+  const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>, onUpdate?: (updatedMap: Map<string, LessonProgress>) => void) => {
     setAllProgress(prev => {
       const updated = new Map(prev);
       const current = updated.get(lessonIdentifier) || { userId: user!.uid, courseId, lessonId: lessonSlug, completed: false, updatedAt: new Date() };
       updated.set(lessonIdentifier, { ...current, ...progressUpdate, updatedAt: new Date() });
+      if (onUpdate) {
+        onUpdate(updated);
+      }
       return updated;
     });
   };
@@ -87,16 +115,14 @@ export default function LessonDetailPage() {
     
     const newStatus = completed ? 'complete' : 'incomplete';
 
-    updateProgressState(lessonId, { completed });
+    updateProgressState(lessonId, { completed }, (updatedMap) => {
+      if(completed) {
+        showCompletionToast(updatedMap);
+      }
+    });
 
     try {
         await markLessonProgress(user.uid, course.id, lessonSlug, newStatus);
-        if (completed) {
-            toast({
-                title: "Bài học đã hoàn thành!",
-                description: "Làm tốt lắm! Bạn đã hoàn thành bài học này."
-            });
-        }
     } catch(error) {
         console.error("Không thể đánh dấu bài học hoàn thành", error);
         setAllProgress(allProgress);
@@ -122,9 +148,10 @@ export default function LessonDetailPage() {
         try {
             await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
 
-            updateProgressState(`${courseId}_${lessonSlug}`, { completed: true, videoTimestamp: video.currentTime });
+            updateProgressState(`${courseId}_${lessonSlug}`, { completed: true, videoTimestamp: video.currentTime }, (updatedMap) => {
+              showCompletionToast(updatedMap);
+            });
 
-            toast({ title: "Bài học đã hoàn thành!", description: "Làm tốt lắm! Chuyển sang bài học tiếp theo." });
         } catch (e) {
             hasAutoCompleted = false; // Allow retry if API call fails
             console.error('Tự động hoàn thành thất bại:', e);
