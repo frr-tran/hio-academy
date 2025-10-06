@@ -29,8 +29,6 @@ export default function LessonDetailPage() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   
-  // Correctly define lessonId using the slug from the URL params.
-  // This ensures it's available on the first render.
   const lessonId = `${courseId}_${lessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
@@ -74,10 +72,12 @@ export default function LessonDetailPage() {
   }, [authLoading, fetchLessonData]);
 
   const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>) => {
-    const updatedProgressMap = new Map(allProgress);
-    const currentProgress = updatedProgressMap.get(lessonIdentifier) || { userId: user!.uid, courseId: courseId, lessonId: lessonSlug, completed: false, updatedAt: new Date() };
-    updatedProgressMap.set(lessonIdentifier, { ...currentProgress, ...progressUpdate, updatedAt: new Date() });
-    setAllProgress(updatedProgressMap);
+    setAllProgress(prev => {
+      const updated = new Map(prev);
+      const current = updated.get(lessonIdentifier) || { userId: user!.uid, courseId, lessonId: lessonSlug, completed: false, updatedAt: new Date() };
+      updated.set(lessonIdentifier, { ...current, ...progressUpdate, updatedAt: new Date() });
+      return updated;
+    });
   };
 
 
@@ -364,5 +364,3 @@ export default function LessonDetailPage() {
     </div>
   )
 }
-
-    

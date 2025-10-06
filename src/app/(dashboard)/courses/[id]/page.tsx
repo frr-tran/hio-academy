@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, markLessonProgress } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -118,6 +118,20 @@ export default function CourseViewerPage() {
   const totalModules = course ? course.modules.length : 0;
   const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
+  const lastViewedLessonSlug = useMemo(() => {
+    if (!progress || progress.size === 0) {
+      return course?.modules?.[0] ? slugify(course.modules[0].title) : null;
+    }
+    
+    let lastViewed: LessonProgress | null = null;
+    for (const lessonProgress of progress.values()) {
+        if (!lastViewed || lessonProgress.updatedAt > lastViewed.updatedAt) {
+            lastViewed = lessonProgress;
+        }
+    }
+    return lastViewed ? lastViewed.lessonId : (course?.modules?.[0] ? slugify(course.modules[0].title) : null);
+  }, [progress, course]);
+
 
   if (loading || authLoading) {
     return (
@@ -208,12 +222,20 @@ export default function CourseViewerPage() {
                 <CardDescription className="text-lg">{course.description}</CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="mb-6 space-y-2">
+                <div className="mb-6 space-y-4">
                     <div className="flex justify-between items-center text-sm text-muted-foreground">
                         <span>Tiến độ khóa học</span>
                         <span>{completedModules} / {totalModules} Modules</span>
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
+                    {lastViewedLessonSlug && progressPercentage < 100 && (
+                        <Button asChild size="lg" className="w-full">
+                            <Link href={`/courses/${id}/lessons/${lastViewedLessonSlug}`}>
+                                <PlayCircle className="mr-2 h-5 w-5" />
+                                Tiếp tục bài học
+                            </Link>
+                        </Button>
+                    )}
                 </div>
 
                 {progressPercentage === 100 && (
