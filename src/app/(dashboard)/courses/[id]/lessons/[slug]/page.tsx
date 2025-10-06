@@ -28,6 +28,7 @@ export default function LessonDetailPage() {
   const [loading, setLoading] = useState(true);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const prevProgressRef = useRef<Map<string, LessonProgress>>();
   
   const lessonId = `${courseId}_${lessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
@@ -48,6 +49,7 @@ export default function LessonDetailPage() {
         setCourse(fetchedCourse);
         setLesson(foundLesson);
         setAllProgress(allProgressData);
+        prevProgressRef.current = allProgressData;
         
         if (foundLesson) {
           const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
@@ -97,17 +99,31 @@ export default function LessonDetailPage() {
   };
 
 
-  const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>, onUpdate?: (updatedMap: Map<string, LessonProgress>) => void) => {
+  const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>) => {
     setAllProgress(prev => {
       const updated = new Map(prev);
       const current = updated.get(lessonIdentifier) || { userId: user!.uid, courseId, lessonId: lessonSlug, completed: false, updatedAt: new Date() };
       updated.set(lessonIdentifier, { ...current, ...progressUpdate, updatedAt: new Date() });
-      if (onUpdate) {
-        onUpdate(updated);
-      }
       return updated;
     });
   };
+
+  useEffect(() => {
+    const prevProgress = prevProgressRef.current;
+    if (!prevProgress || !course) return;
+    
+    const newlyCompletedLesson = Array.from(allProgress.keys()).find(key => {
+        const current = allProgress.get(key);
+        const prev = prevProgress.get(key);
+        return current?.completed && !prev?.completed;
+    });
+
+    if (newlyCompletedLesson) {
+        showCompletionToast(allProgress);
+    }
+    
+    prevProgressRef.current = allProgress;
+  }, [allProgress, course]);
 
 
   const handleManualToggleComplete = useCallback(async (completed: boolean) => {
@@ -115,11 +131,7 @@ export default function LessonDetailPage() {
     
     const newStatus = completed ? 'complete' : 'incomplete';
 
-    updateProgressState(lessonId, { completed }, (updatedMap) => {
-      if(completed) {
-        showCompletionToast(updatedMap);
-      }
-    });
+    updateProgressState(lessonId, { completed });
 
     try {
         await markLessonProgress(user.uid, course.id, lessonSlug, newStatus);
@@ -147,10 +159,7 @@ export default function LessonDetailPage() {
         
         try {
             await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
-
-            updateProgressState(`${courseId}_${lessonSlug}`, { completed: true, videoTimestamp: video.currentTime }, (updatedMap) => {
-              showCompletionToast(updatedMap);
-            });
+            updateProgressState(`${courseId}_${lessonSlug}`, { completed: true, videoTimestamp: video.currentTime });
 
         } catch (e) {
             hasAutoCompleted = false; // Allow retry if API call fails
@@ -162,7 +171,7 @@ export default function LessonDetailPage() {
       const duration = video.duration;
       if (!duration) return;
 
-      const savedProgress = allProgress.get(`${courseId}_${lessonSlug}`)?.videoTimestamp || 0;
+      const savedProgress = allProgress.get(lessonId)?.videoTimestamp || 0;
       
       if (isCompleted) {
         video.currentTime = 0;
@@ -236,7 +245,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, updateProgressState]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, updateProgressState, lessonId]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
