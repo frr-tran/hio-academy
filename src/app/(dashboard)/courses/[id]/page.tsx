@@ -229,12 +229,14 @@ export default function CourseViewerPage() {
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
                     {lastViewedLessonSlug && progressPercentage < 100 && (
-                        <Button asChild size="lg" className="w-full">
-                            <Link href={`/courses/${id}/lessons/${lastViewedLessonSlug}`}>
-                                <PlayCircle className="mr-2 h-5 w-5" />
-                                Tiếp tục bài học
-                            </Link>
-                        </Button>
+                        <div className="flex justify-center">
+                            <Button asChild>
+                                <Link href={`/courses/${id}/lessons/${lastViewedLessonSlug}`}>
+                                    <PlayCircle className="mr-2 h-5 w-5" />
+                                    Tiếp tục bài học
+                                </Link>
+                            </Button>
+                        </div>
                     )}
                 </div>
 
