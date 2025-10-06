@@ -19,10 +19,10 @@ const db = getFirestore(app);
 const storage = getStorage(app);
 
 if (typeof window !== 'undefined') {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY!),
-    isTokenAutoRefreshEnabled: true
-  });
+  // initializeAppCheck(app, {
+  //   provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY!),
+  //   isTokenAutoRefreshEnabled: true
+  // });
   
   setLogLevel('debug');
   console.log('[FS project]', getApp().options.projectId);
