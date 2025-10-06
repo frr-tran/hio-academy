@@ -54,6 +54,7 @@ import { UserProfile } from './auth';
   export interface LessonProgress {
     userId: string;
     courseId: string;
+    lessonId: string;
     completed: boolean;
     updatedAt: Date;
     progress?: number;
@@ -408,17 +409,17 @@ import { UserProfile } from './auth';
     try {
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
-            const data = d.data();
+            const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
             // The document ID is now `${userId}_${courseId}_${lessonId}`
             // The key for the map on the client side should probably be just the lessonId for simplicity.
-            const lessonId = data.lessonId || (d.id.split('_').length > 2 ? d.id.split('_')[2] : d.id);
-            const clientKey = `${courseId}_${lessonId}`;
+            const clientKey = `${courseId}_${data.lessonId}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
                 courseId: data.courseId,
+                lessonId: data.lessonId,
                 completed: !!data.completed,
-                updatedAt: (data.updatedAt as Timestamp).toDate(),
+                updatedAt: data.updatedAt.toDate(),
                 progress: data.progress,
                 videoTimestamp: data.videoTimestamp,
             });
@@ -524,8 +525,10 @@ export async function saveCertificate(certificateData: Omit<CertificateData, 'id
         });
 }
 
-interface CourseWithProgress extends Course {
+export interface CourseWithProgress extends Course {
     progress: number;
+    lastViewedLessonSlug?: string;
+    lastViewedAt?: Date;
 }
   
 export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
@@ -539,7 +542,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     const progressCol = collection(db, 'progress');
     const progressQuery = query(progressCol, where('userId', '==', userId));
     const progressSnapshot = await getDocs(progressQuery);
-    const allUserProgressDocs = progressSnapshot.docs.map(d => d.data() as { courseId: string; completed: boolean });
+    const allUserProgressDocs = progressSnapshot.docs.map(d => d.data() as LessonProgress);
   
     // 3. Get all the course documents for the enrolled courses
     const coursesCol = collection(db, 'courses');
@@ -551,18 +554,30 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
       ...doc.data(),
     } as Course));
   
-    // 4. Calculate progress for each course
+    // 4. Calculate progress and find last viewed lesson for each course
     const coursesWithProgress = enrolledCourses.map(course => {
-      const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
-      const completedModules = courseProgressDocs.filter(p => p.completed).length;
-      const totalModules = course.modules.length > 0 ? course.modules.length : 1; // Avoid division by zero
-  
-      const progressPercentage = (completedModules / totalModules) * 100;
-  
-      return {
-        ...course,
-        progress: progressPercentage,
-      };
+        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
+        const completedModules = courseProgressDocs.filter(p => p.completed).length;
+        const totalModules = course.modules.length > 0 ? course.modules.length : 1; // Avoid division by zero
+        const progressPercentage = (completedModules / totalModules) * 100;
+
+        let lastViewedLessonSlug: string | undefined = undefined;
+        let lastViewedAt: Date | undefined = undefined;
+
+        if (courseProgressDocs.length > 0) {
+            const mostRecentProgress = courseProgressDocs.reduce((latest, current) => {
+                return latest.updatedAt > current.updatedAt ? latest : current;
+            });
+            lastViewedLessonSlug = mostRecentProgress.lessonId;
+            lastViewedAt = mostRecentProgress.updatedAt;
+        }
+
+        return {
+            ...course,
+            progress: progressPercentage,
+            lastViewedLessonSlug,
+            lastViewedAt,
+        };
     });
   
     return coursesWithProgress;
@@ -685,6 +700,7 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
 
 

@@ -1,18 +1,19 @@
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { CourseProgressChart } from '@/components/user/charts';
-import { useState, useEffect } from 'react';
-import { Course, getEnrolledCoursesWithProgress } from '@/lib/firebase/courses';
+import { useState, useEffect, useMemo } from 'react';
+import { getEnrolledCoursesWithProgress, CourseWithProgress } from '@/lib/firebase/courses';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-
-interface CourseWithProgress extends Course {
-    progress: number;
-}
+import { Button } from '../ui/button';
+import Link from 'next/link';
+import { ArrowRight, BookOpen } from 'lucide-react';
+import { Progress } from '../ui/progress';
 
 export function UserDashboard() {
   const { user, loading: authLoading } = useAuth();
@@ -47,6 +48,12 @@ export function UserDashboard() {
         setLoading(false);
     }
   }, [user, authLoading, toast]);
+  
+  const recentCourses = useMemo(() => {
+    return [...coursesWithProgress]
+        .sort((a,b) => (b.lastViewedAt?.getTime() || 0) - (a.lastViewedAt?.getTime() || 0))
+        .slice(0,3);
+  }, [coursesWithProgress]);
 
   return (
     <div className="grid gap-6">
@@ -74,6 +81,65 @@ export function UserDashboard() {
                 </div>
             </CardContent>
         </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Khóa học gần đây</CardTitle>
+                <CardDescription>Tiếp tục từ nơi bạn đã dừng lại.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 {loading ? (
+                    <div className="space-y-4">
+                        <Skeleton className="h-20 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                    </div>
+                ) : recentCourses.length > 0 ? (
+                    <div className="space-y-4">
+                        {recentCourses.map(course => (
+                             <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
+                                <div className="flex items-center gap-4 flex-1">
+                                    <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted">
+                                        <Image src={`https://picsum.photos/seed/${course.id}/160/90`} width={160} height={90} alt={course.title} className="w-full h-full object-cover" />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-semibold">{course.title}</h4>
+                                        <p className="text-sm text-muted-foreground line-clamp-1">{course.description}</p>
+                                        <div className="mt-2 flex items-center gap-2">
+                                            <Progress value={course.progress} className="w-full max-w-xs" />
+                                            <span className="text-xs font-semibold text-muted-foreground">{course.progress.toFixed(0)}%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                 <Button asChild size="sm">
+                                    <Link href={`/courses/${course.id}/lessons/${course.lastViewedLessonSlug || slugify(course.modules[0].title)}`}>
+                                        Tiếp tục học <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-center py-10">
+                        <p className="text-muted-foreground mb-4">Bạn chưa bắt đầu khóa học nào.</p>
+                        <Button asChild>
+                            <Link href="/courses">
+                                <BookOpen className="mr-2" /> Khám phá các khóa học
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+            </CardContent>
+            {coursesWithProgress.length > 0 && (
+                <CardFooter>
+                     <Button asChild variant="secondary" className="w-full">
+                        <Link href="/courses">
+                            Xem tất cả các khóa học đã đăng ký
+                        </Link>
+                    </Button>
+                </CardFooter>
+            )}
+        </Card>
+        
         <div className="grid gap-6">
             {loading ? (
                  <Card>

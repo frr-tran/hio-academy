@@ -116,16 +116,16 @@ export function TeacherDashboard() {
         <CardContent>
             {loading ? (
                 <div className="space-y-4">
-                    <Skeleton className="h-16 w-full" />
-                    <Skeleton className="h-16 w-full" />
-                    <Skeleton className="h-16 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
                 </div>
             ) : courses.length > 0 ? (
                 <div className="space-y-4">
                     {courses.slice(0, 5).map(course => (
                         <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
                             <div className="flex items-center gap-4">
-                                <div className="aspect-video w-24 rounded-md overflow-hidden bg-muted flex items-center justify-center">
+                                <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted">
                                      {course.videoUrl ? (
                                         <video
                                             src={`${course.videoUrl}#t=0.1`}
@@ -134,7 +134,7 @@ export function TeacherDashboard() {
                                         />
                                     ) : (
                                         <Image 
-                                            src={`https://picsum.photos/seed/${course.id}/400/225`}
+                                            src={`https://picsum.photos/seed/${course.id}/160/90`}
                                             width={160}
                                             height={90}
                                             alt={course.title}
@@ -145,12 +145,12 @@ export function TeacherDashboard() {
                                 </div>
                                 <div>
                                     <h4 className="font-semibold">{course.title}</h4>
-                                    <p className="text-sm text-muted-foreground">{course.description.substring(0, 80)}...</p>
+                                    <p className="text-sm text-muted-foreground line-clamp-1">{course.description}</p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2">
                                 <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
-                                <Button asChild variant="ghost" size="sm">
+                                <Button asChild variant="outline" size="sm">
                                     <Link href={`/admin/courses/${course.id}/analytics`}>
                                         <BarChart className="mr-2 h-4 w-4" /> Phân tích
                                     </Link>
@@ -165,11 +165,11 @@ export function TeacherDashboard() {
                     ))}
                 </div>
             ) : (
-                <div className="text-center py-12">
+                <div className="text-center py-10">
                     <p className="text-muted-foreground mb-4">Bạn chưa tạo khóa học nào.</p>
                     <Button asChild>
                         <Link href="/admin/courses/new">
-                            <PlusCircle />
+                            <PlusCircle className="mr-2"/>
                             Tạo khóa học đầu tiên của bạn
                         </Link>
                     </Button>

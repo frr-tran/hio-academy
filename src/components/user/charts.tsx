@@ -1,12 +1,10 @@
+
 'use client';
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Course } from '@/lib/firebase/courses';
+import { CourseWithProgress } from '@/lib/firebase/courses';
 
-interface CourseWithProgress extends Course {
-  progress: number;
-}
 
 interface CourseProgressChartProps {
   courses: CourseWithProgress[];
@@ -15,26 +13,26 @@ interface CourseProgressChartProps {
 
 export function CourseProgressChart({ courses }: CourseProgressChartProps) {
   const chartData = courses.map(course => ({
-    course: course.title,
+    name: course.title.length > 20 ? `${course.title.substring(0, 20)}...` : course.title,
     progress: course.progress,
   }));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tiến độ khóa học</CardTitle>
-        <CardDescription>Tiến độ của bạn trong các khóa học đã đăng ký.</CardDescription>
+        <CardTitle>Tiến độ khóa học tổng thể</CardTitle>
+        <CardDescription>Tiến độ của bạn trong tất cả các khóa học đã đăng ký.</CardDescription>
       </CardHeader>
       <CardContent>
         {courses.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData} layout="vertical" margin={{ left: 20, right: 20 }}>
+            <BarChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis type="number" domain={[0, 100]} unit="%" />
-              <YAxis dataKey="course" type="category" width={120} tick={{ overflow: 'visible', textAnchor: 'end' }} />
-              <Tooltip formatter={(value: number) => [`${value.toFixed(0)}%`, "Tiến độ"]}/>
+              <XAxis dataKey="name" />
+              <YAxis unit="%" />
+              <Tooltip formatter={(value: number, name: string) => [`${value.toFixed(0)}%`, "Tiến độ"]}/>
               <Legend />
-              <Bar dataKey="progress" fill="hsl(var(--primary))" name="Tiến độ" barSize={20} />
+              <Bar dataKey="progress" fill="hsl(var(--primary))" name="Tiến độ" />
             </BarChart>
           </ResponsiveContainer>
         ) : (
