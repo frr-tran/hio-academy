@@ -85,7 +85,7 @@ export default function LessonDetailPage() {
             description: "Bạn đã đủ điều kiện để nhận chứng chỉ của mình.",
             action: (
               <Button asChild size="sm">
-                  <Link href={`/courses/${courseId}/certificate`}>Lấy chứng chỉ</Link>
+                  <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>Lấy chứng chỉ</Link>
               </Button>
             ),
             duration: 10000,
@@ -137,10 +137,10 @@ export default function LessonDetailPage() {
         await markLessonProgress(user.uid, course.id, lessonSlug, newStatus);
     } catch(error) {
         console.error("Không thể đánh dấu bài học hoàn thành", error);
-        setAllProgress(allProgress);
+        setAllProgress(prev => new Map(prev)); // Revert state on error
         toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể cập nhật tiến độ của bạn.' });
     }
-  }, [user, course, lesson, allProgress, toast, courseId, lessonId, lessonSlug]);
+  }, [user, course, lesson, toast, lessonId, lessonSlug]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -245,7 +245,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, updateProgressState, lessonId]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -389,5 +389,3 @@ export default function LessonDetailPage() {
     </div>
   )
 }
-
-    

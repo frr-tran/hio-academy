@@ -24,7 +24,7 @@ export default function CertificatePage() {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
 
-  const courseId = params.id as string;
+  const courseId = (params.id as string).replace(/\.+$/, '');
   const certificateRef = useRef<HTMLDivElement>(null);
 
 
