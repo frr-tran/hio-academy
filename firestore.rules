@@ -176,12 +176,32 @@ service cloud.firestore {
 
     
     
-    /* ---------- CERTIFICATE -----------*/
-    match /certificates/{certificateId} {
-        // Allow a user to read their own certificate, and admins/teachers to create them.
-        allow get: if request.auth != null && certificateId.split('_')[0] == request.auth.uid;
-        allow create: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'teacher'] || request.resource.data.userId == request.auth.uid;
+    /* ---------- CERTIFICATES ---------- */
+    match /certificates/{certId} {
+      // GET hoặc query đều vào đây
+      allow read: if request.auth != null && (
+        (exists(resource) && resource.data.userId == request.auth.uid)   // học viên đọc của mình
+        || isAdmin()
+        || (isTeacher() && exists(resource)
+            && resource.data.courseId != null
+            && isTeacherOf(resource.data.courseId))                      // teacher chỉ xem khóa mình
+      );
+
+      // tạo: admin/teacher hoặc học viên tự tạo cho chính mình (nếu luồng cho phép)
+      allow create: if request.auth != null && (
+        isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid
+      );
+
+      // (tuỳ chọn) cập nhật/xoá
+      allow update, delete: if request.auth != null && (
+        isAdmin() ||
+        (exists(resource) && resource.data.userId == request.auth.uid) ||
+        (isTeacher() && exists(resource)
+          && resource.data.courseId != null
+          && isTeacherOf(resource.data.courseId))
+      );
     }
+
 
     /* ---------- ADMIN collection (nếu dùng) ---------- */
     match /admin/{anyPath=**} {

@@ -1,5 +1,4 @@
 
-
 'use client';
 import {
     getFirestore,
@@ -396,6 +395,7 @@ import { UserProfile } from './auth';
       const enrolledAt = enrollmentDates.get(uid);
       return {
         ...user,
+        createdAt: (user.createdAt as unknown as Timestamp).toDate(),
         enrolledAt: enrolledAt || new Date(), // Fallback to now, though it should exist
       };
     }).filter(user => user.uid); // Filter out any potential mismatches
@@ -504,25 +504,30 @@ export async function getCertificate(userId: string, courseId: string): Promise<
     }
 }
 
-export async function saveCertificate(certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
-    const certRef = doc(db, 'certificates', `${certificateData.userId}_${certificateData.courseId}`);
-    const dataToSave = {
-        ...certificateData,
-        createdAt: Timestamp.now(),
-    };
-    
-    return setDoc(certRef, dataToSave)
-        .then(() => certRef.id)
-        .catch(async (serverError) => {
-            const permissionError = new FirestorePermissionError({
-                path: certRef.path,
-                operation: 'create',
-                requestResourceData: dataToSave,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-            throw serverError;
-        });
+export async function saveCertificate(userId: string, courseId: string, certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
+  const certId = `${userId}_${courseId}`;
+  const certRef = doc(db, 'certificates', certId);
+  
+  const dataToSave = {
+    userId: userId,
+    courseId: courseId,
+    ...certificateData,
+    createdAt: Timestamp.now(),
+  };
+
+  return setDoc(certRef, dataToSave, { merge: true })
+    .then(() => certId)
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: certRef.path,
+        operation: 'create',
+        requestResourceData: dataToSave,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    });
 }
+
 
 export interface CourseWithProgress extends Course {
     progress: number;
@@ -705,6 +710,7 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
 
 

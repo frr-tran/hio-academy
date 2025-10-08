@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -110,7 +111,7 @@ export default function CertificatePage() {
         congratulatoryMessage: result.congratulatoryMessage,
       };
 
-      await saveCertificate(newCertificateData);
+      await saveCertificate(user.uid, courseId, newCertificateData);
       
       // 6. Set state to display the new certificate
       setCertificateData({
