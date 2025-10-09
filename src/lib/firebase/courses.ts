@@ -515,17 +515,20 @@ export async function saveCertificate(userId: string, courseId: string, certific
   const certId = `${userId}_${courseId}`;
   const certRef = doc(db, 'certificates', certId);
   
-  const dataToSave = {
+  const dataToSave: any = {
     ...certificateData,
-    userId: userId, // Ensure userId is always present
-    courseId: courseId, // Ensure courseId is always present
-    updatedAt: Timestamp.now(),
+    userId: userId,
+    courseId: courseId,
   };
 
-  // Only set createdAt on initial creation
-  if (!certificateData.completionDate) {
-    (dataToSave as any).createdAt = Timestamp.now();
+  // Only set createdAt on initial creation, otherwise set updatedAt
+  const docSnap = await getDoc(certRef);
+  if (!docSnap.exists()) {
+    dataToSave.createdAt = Timestamp.now();
+  } else {
+    dataToSave.updatedAt = Timestamp.now();
   }
+
 
   return setDoc(certRef, dataToSave, { merge: true })
     .then(() => certId)
@@ -549,7 +552,13 @@ export async function uploadCertificateImage(userId: string, courseId: string, d
     const response = await fetch(dataUrl);
     const blob = await response.blob();
     
-    await uploadBytes(storageRef, blob, { contentType: 'image/png' });
+    await uploadBytes(storageRef, blob, {
+        contentType: 'image/png',
+        customMetadata: {
+          userId,
+          courseId,
+        },
+      });
     const downloadURL = await getDownloadURL(storageRef);
 
     return { downloadURL, storagePath };
