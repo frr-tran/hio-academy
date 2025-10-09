@@ -165,10 +165,12 @@ export default function CertificatePage() {
   }, [user, courseId, toast, router]);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      checkAndGenerateCertificate();
-    } else if (!authLoading && !user) {
+    if (!authLoading) {
+      if (user) {
+        checkAndGenerateCertificate();
+      } else {
         router.replace('/login');
+      }
     }
   }, [authLoading, user, checkAndGenerateCertificate, router]);
 
