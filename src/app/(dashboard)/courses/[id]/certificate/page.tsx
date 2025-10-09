@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/lib/firebase/courses';
+import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData, uploadCertificateImage } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,6 +33,40 @@ export default function CertificatePage() {
   const [loading, setLoading] = useState(true);
   const [isCompleted, setIsCompleted] = useState(false);
   const [generating, setGenerating] = useState(false);
+
+  // This effect runs after a new certificate is generated and rendered.
+  // It then captures it as an image, uploads it, and saves the public URL.
+  useEffect(() => {
+    const captureAndSaveImageUrl = async () => {
+      if (certificateData && !certificateData.certificateImageUrl && certificateRef.current && user) {
+        try {
+          const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
+          const imageUrl = await uploadCertificateImage(user.uid, courseId, dataUrl);
+          
+          // Save the new image URL back to the certificate document
+          await saveCertificate(user.uid, courseId, { certificateImageUrl: imageUrl });
+
+          // Update local state to include the new URL for immediate use
+          setCertificateData(prev => prev ? { ...prev, certificateImageUrl: imageUrl } : null);
+          
+          toast({
+            title: "Đã tạo URL chia sẻ",
+            description: "Chứng chỉ của bạn hiện đã sẵn sàng để chia sẻ công khai.",
+          });
+
+        } catch (error) {
+          console.error("Không thể tạo và lưu URL hình ảnh chứng chỉ:", error);
+          // Don't show a toast here as it might be confusing for the user
+        }
+      }
+    };
+
+    // We add a small delay to ensure the component is fully rendered before capturing
+    const timer = setTimeout(captureAndSaveImageUrl, 500);
+    return () => clearTimeout(timer);
+
+  }, [certificateData, user, courseId, toast]);
+
 
   const checkAndGenerateCertificate = useCallback(async () => {
     if (!user || !courseId) return;
@@ -101,8 +135,8 @@ export default function CertificatePage() {
       });
       const completionDate = latestCompletion ? Timestamp.fromDate(latestCompletion) : Timestamp.now();
 
-      // 5. Save the new certificate data to Firestore
-      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
+      // 5. Save the new certificate data to Firestore (without image URL yet)
+      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt' | 'certificateImageUrl'> = {
         userId: user.uid,
         courseId: courseId,
         courseTitle: fetchedCourse.title,
@@ -113,11 +147,12 @@ export default function CertificatePage() {
 
       await saveCertificate(user.uid, courseId, newCertificateData);
       
-      // 6. Set state to display the new certificate
+      // 6. Set state to display the new certificate, which will trigger the useEffect to capture the image
       setCertificateData({
         ...newCertificateData,
         id: `${user.uid}_${courseId}`,
         createdAt: Timestamp.now(),
+        certificateImageUrl: null,
       });
 
     } catch (error) {
@@ -153,39 +188,40 @@ export default function CertificatePage() {
     }
   }, [course, toast]);
 
-  const handleShare = useCallback(async (platform: 'facebook' | 'linkedin') => {
-    if (!certificateData || !certificateRef.current || !course) return;
+  const handleShare = useCallback((platform: 'facebook' | 'linkedin') => {
+    if (!certificateData || !course) return;
+    
+    const { certificateImageUrl } = certificateData;
 
-    // 1. Generate image and start download
-    try {
-        const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
-        const link = document.createElement('a');
-        link.download = `${slugify(course.title)}-certificate.png`;
-        link.href = dataUrl;
-        link.click();
+    if (!certificateImageUrl) {
         toast({
-            title: "Chứng chỉ đã được tải xuống!",
-            description: "Vui lòng đính kèm hình ảnh vào bài đăng của bạn.",
-            duration: 8000,
+            variant: "destructive",
+            title: "URL hình ảnh chưa sẵn sàng",
+            description: "Vui lòng đợi một lát để URL chia sẻ được tạo và thử lại.",
         });
-    } catch (error) {
-        console.error('Lỗi tạo ảnh chứng chỉ:', error);
-        toast({ variant: 'destructive', title: 'Lỗi chia sẻ', description: 'Không thể tạo hình ảnh chứng chỉ để chia sẻ.' });
-        return; // Stop if image generation fails
+        return;
     }
 
-    // 2. Open social media share dialog in a new tab
-    const shareText = `Tôi vừa hoàn thành khóa học "${certificateData.courseTitle}" trên HioAcademy!`;
-    const appUrl = "https://hio.academy"; // Replace with your actual app URL if needed
+    const shareText = `Tôi vừa hoàn thành khóa học "${certificateData.courseTitle}" trên HioAcademy! #HioAcademy`;
+    const appUrl = window.location.origin;
 
     let shareUrl = '';
 
     if (platform === 'facebook') {
-      // Facebook's sharer.php doesn't allow pre-filling the text body anymore, but quote still works.
-      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(appUrl)}&quote=${encodeURIComponent(shareText)}`;
+      // Facebook doesn't reliably use the 'u' parameter for the image.
+      // The best we can do is open the sharer with a quote and hope the user pastes the image URL.
+      // For a better experience, developers might use the Facebook Graph API, which requires app setup.
+      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(certificateImageUrl)}&quote=${encodeURIComponent(shareText)}`;
     } else if (platform === 'linkedin') {
-      // LinkedIn allows pre-filling text content.
-      shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(appUrl)}&title=${encodeURIComponent(`Chứng chỉ hoàn thành: ${certificateData.courseTitle}`)}&summary=${encodeURIComponent(shareText)}&source=HioAcademy`;
+      // LinkedIn has deprecated post inspector and image sharing via URL parameters.
+      // The official way is via their API. We'll open the composer with pre-filled text.
+       shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(appUrl)}&title=${encodeURIComponent(`Chứng chỉ hoàn thành: ${certificateData.courseTitle}`)}&summary=${encodeURIComponent(shareText)}&source=HioAcademy`;
+
+       toast({
+         title: "Sẵn sàng chia sẻ trên LinkedIn!",
+         description: "Sao chép link ảnh vào bài đăng của bạn: " + certificateImageUrl,
+         duration: 10000,
+       });
     }
 
     if (shareUrl) {

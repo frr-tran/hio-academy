@@ -21,7 +21,7 @@ import {
     limit,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
-  import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+  import { ref, uploadBytesResumable, getDownloadURL, uploadString } from "firebase/storage";
   import { app, storage, db } from './config';
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
@@ -73,6 +73,7 @@ import { UserProfile } from './auth';
     completionDate: Timestamp;
     congratulatoryMessage: string;
     createdAt: Timestamp;
+    certificateImageUrl: string | null;
   }
 
 
@@ -243,8 +244,8 @@ import { UserProfile } from './auth';
 
   export function uploadVideo(file: File, onProgress: (progress: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
-      console.log(`Uploading video: ${'${file.name}'}`);
-      const storageRef = ref(storage, `course-videos/${'${Date.now()}'}-${'${file.name}'}`);
+      console.log(`Uploading video: ${file.name}`);
+      const storageRef = ref(storage, `course-videos/${Date.now()}-${file.name}`);
       const uploadTask = uploadBytesResumable(storageRef, file);
 
       uploadTask.on('state_changed',
@@ -259,7 +260,7 @@ import { UserProfile } from './auth';
         },
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            console.log(`Video available at: ${'${downloadURL}'}`);
+            console.log(`Video available at: ${downloadURL}`);
             resolve(downloadURL);
           });
         }
@@ -269,8 +270,8 @@ import { UserProfile } from './auth';
 
   export function uploadModuleFile(file: File, onProgress: (progress: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
-      console.log(`Uploading module file: ${'${file.name}'}`);
-      const storageRef = ref(storage, `module-files/${'${Date.now()}'}-${'${file.name}'}`);
+      console.log(`Uploading module file: ${file.name}`);
+      const storageRef = ref(storage, `module-files/${Date.now()}-${file.name}`);
       const uploadTask = uploadBytesResumable(storageRef, file);
 
       uploadTask.on('state_changed',
@@ -284,7 +285,7 @@ import { UserProfile } from './auth';
         },
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            console.log(`File available at: ${'${downloadURL}'}`);
+            console.log(`File available at: ${downloadURL}`);
             resolve(downloadURL);
           });
         }
@@ -411,9 +412,9 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-            // The document ID is now `${'${userId}'}_${'${courseId}'}_${'${lessonId}'}`
+            // The document ID is now `${userId}_${courseId}_${lessonId}`
             // The key for the map on the client side should probably be just the lessonId for simplicity.
-            const clientKey = `${'${courseId}'}_${'${slugify(data.lessonId)}'}`;
+            const clientKey = `${courseId}_${slugify(data.lessonId)}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
@@ -447,7 +448,7 @@ export function markLessonProgress(
     value?: number
 ) {
     // Use a user-owned document ID to satisfy security rules and avoid collisions.
-    const progressDocId = `${'${userId}'}_${'${courseId}'}_${'${lessonId}'}`;
+    const progressDocId = `${userId}_${courseId}_${lessonId}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
 
     const partialData: any = {};
@@ -513,16 +514,21 @@ export async function getCertificate(userId: string, courseId: string): Promise<
     }
 }
 
-export async function saveCertificate(userId: string, courseId: string, certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
-  const certId = `${'${userId}'}_${'${courseId}'}`;
+export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
+  const certId = `${userId}_${courseId}`;
   const certRef = doc(db, 'certificates', certId);
   
   const dataToSave = {
     ...certificateData,
-    userId: userId,
-    courseId: courseId,
-    createdAt: Timestamp.now(),
+    userId: userId, // Ensure userId is always present
+    courseId: courseId, // Ensure courseId is always present
+    updatedAt: Timestamp.now(),
   };
+
+  // Only set createdAt on initial creation
+  if (!certificateData.completionDate) {
+    (dataToSave as any).createdAt = Timestamp.now();
+  }
 
   console.log('[cert payload]', dataToSave);
 
@@ -531,13 +537,24 @@ export async function saveCertificate(userId: string, courseId: string, certific
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: certRef.path,
-        operation: 'create',
+        operation: 'create', // or 'update'
         requestResourceData: dataToSave,
       });
       errorEmitter.emit('permission-error', permissionError);
       throw serverError;
     });
 }
+
+
+export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<string> {
+    const storageRef = ref(storage, `certificates/${userId}_${courseId}.png`);
+    
+    // 'data_url' is the string format from 'toPng'
+    const uploadTask = await uploadString(storageRef, dataUrl, 'data_url');
+    const downloadURL = await getDownloadURL(uploadTask.ref);
+    return downloadURL;
+}
+
 
 
 export interface CourseWithProgress extends Course {
