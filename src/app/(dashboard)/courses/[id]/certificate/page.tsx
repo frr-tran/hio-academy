@@ -41,13 +41,13 @@ export default function CertificatePage() {
       if (certificateData && !certificateData.certificateImageUrl && certificateRef.current && user) {
         try {
           const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
-          const imageUrl = await uploadCertificateImage(user.uid, courseId, dataUrl);
+          const { downloadURL, storagePath } = await uploadCertificateImage(user.uid, courseId, dataUrl);
           
           // Save the new image URL back to the certificate document
-          await saveCertificate(user.uid, courseId, { certificateImageUrl: imageUrl });
+          await saveCertificate(user.uid, courseId, { certificateImageUrl: downloadURL, storagePath });
 
           // Update local state to include the new URL for immediate use
-          setCertificateData(prev => prev ? { ...prev, certificateImageUrl: imageUrl } : null);
+          setCertificateData(prev => prev ? { ...prev, certificateImageUrl: downloadURL } : null);
           
           toast({
             title: "Đã tạo URL chia sẻ",
@@ -56,7 +56,11 @@ export default function CertificatePage() {
 
         } catch (error) {
           console.error("Không thể tạo và lưu URL hình ảnh chứng chỉ:", error);
-          // Don't show a toast here as it might be confusing for the user
+          toast({
+            variant: "destructive",
+            title: "Lỗi tạo ảnh",
+            description: "Không thể tạo ảnh chứng chỉ để chia sẻ."
+          });
         }
       }
     };

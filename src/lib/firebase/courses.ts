@@ -21,7 +21,7 @@ import {
     limit,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
-  import { ref, uploadBytesResumable, getDownloadURL, uploadString } from "firebase/storage";
+  import { ref, uploadBytesResumable, getDownloadURL, uploadString, uploadBytes } from "firebase/storage";
   import { app, storage, db } from './config';
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
@@ -74,6 +74,7 @@ import { UserProfile } from './auth';
     congratulatoryMessage: string;
     createdAt: Timestamp;
     certificateImageUrl: string | null;
+    storagePath?: string;
   }
 
 
@@ -483,17 +484,12 @@ export function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-    const certsCol = collection(db, 'certificates');
-    const q = query(certsCol, 
-        where('userId', '==', userId), 
-        where('courseId', '==', courseId),
-        limit(1)
-    );
+    const certId = `${userId}_${courseId}`;
+    const certRef = doc(db, 'certificates', certId);
 
     try {
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-            const docSnap = querySnapshot.docs[0];
+        const docSnap = await getDoc(certRef);
+        if (docSnap.exists()) {
             const data = docSnap.data();
             return {
                 id: docSnap.id,
@@ -504,15 +500,16 @@ export async function getCertificate(userId: string, courseId: string): Promise<
     } catch (err: any) {
         if (err.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
-                path: certsCol.path,
-                operation: 'list', // A query is a 'list' operation
+                path: certRef.path,
+                operation: 'get',
             });
             errorEmitter.emit('permission-error', permissionError);
-            throw err; // re-throw after emitting
+            throw err;
         }
         throw err;
     }
 }
+
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   const certId = `${userId}_${courseId}`;
@@ -530,8 +527,6 @@ export async function saveCertificate(userId: string, courseId: string, certific
     (dataToSave as any).createdAt = Timestamp.now();
   }
 
-  console.log('[cert payload]', dataToSave);
-
   return setDoc(certRef, dataToSave, { merge: true })
     .then(() => certId)
     .catch(async (serverError) => {
@@ -546,20 +541,18 @@ export async function saveCertificate(userId: string, courseId: string, certific
 }
 
 
-export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<string> {
-    const storageRef = ref(storage, `certificates/${userId}_${courseId}.png`);
-    const metadata = {
-        contentType: 'image/png',
-        customMetadata: {
-            userId: userId,
-            courseId: courseId,
-        }
-    };
+export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<{ downloadURL: string; storagePath: string }> {
+    const storagePath = `certificates/${userId}/${courseId}.png`;
+    const storageRef = ref(storage, storagePath);
+
+    // Convert data URL to Blob
+    const response = await fetch(dataUrl);
+    const blob = await response.blob();
     
-    // 'data_url' is the string format from 'toPng'
-    const uploadTask = await uploadString(storageRef, dataUrl, 'data_url', metadata);
-    const downloadURL = await getDownloadURL(uploadTask.ref);
-    return downloadURL;
+    await uploadBytes(storageRef, blob, { contentType: 'image/png' });
+    const downloadURL = await getDownloadURL(storageRef);
+
+    return { downloadURL, storagePath };
 }
 
 
