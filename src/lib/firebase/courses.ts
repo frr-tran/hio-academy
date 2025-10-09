@@ -547,6 +547,7 @@ export async function saveCertificate(userId: string, courseId: string, certific
 export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<{ downloadURL: string; storagePath: string }> {
     const response = await fetch(dataUrl);
     const blob = await response.blob();
+    const fileId = `${userId}_${courseId}`;
     
     // Upload private copy for backup/auditing
     const privateStoragePath = `certificates/${userId}/${courseId}.png`;
@@ -557,11 +558,13 @@ export async function uploadCertificateImage(userId: string, courseId: string, d
     });
 
     // Upload public copy for sharing
-    const publicFileId = `${userId}-${courseId}-${Date.now()}`;
-    const publicStoragePath = `public-certificates/${publicFileId}.png`;
+    const publicStoragePath = `public-certificates/${fileId}.png`;
     const publicStorageRef = ref(storage, publicStoragePath);
+    
+    // The write to the public folder will be allowed by the rules `allow write: if request.auth != null;`
     await uploadBytes(publicStorageRef, blob, {
         contentType: 'image/png',
+        cacheControl: 'public,max-age=31536000,immutable',
         customMetadata: { userId, courseId },
     });
 
