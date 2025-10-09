@@ -1,20 +1,25 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Files for course modules. Require auth.
-    match /module-files/{fileName} {
+
+    // Private certificates: Only the owner can read/write.
+    match /certificates/{uid}/{courseId}.png {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Public-facing certificates for sharing: Anyone can read, only auth'd users can create.
+    match /public-certificates/{fileId}.png {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    // Course and module files require authentication
+    match /course-videos/{file=**} {
       allow read, write: if request.auth != null;
     }
 
-    // Intro videos for courses. Require auth.
-    match /course-videos/{fileName} {
-       allow read, write: if request.auth != null;
-    }
-
-    // Certificates: public read for sharing, restricted write to owner.
-    match /certificates/{userId}/{courseId}.png {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+    match /module-files/{file=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }

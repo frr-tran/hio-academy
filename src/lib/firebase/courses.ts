@@ -545,23 +545,29 @@ export async function saveCertificate(userId: string, courseId: string, certific
 
 
 export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<{ downloadURL: string; storagePath: string }> {
-    const storagePath = `certificates/${userId}/${courseId}.png`;
-    const storageRef = ref(storage, storagePath);
-
-    // Convert data URL to Blob
     const response = await fetch(dataUrl);
     const blob = await response.blob();
     
-    await uploadBytes(storageRef, blob, {
+    // Upload private copy for backup/auditing
+    const privateStoragePath = `certificates/${userId}/${courseId}.png`;
+    const privateStorageRef = ref(storage, privateStoragePath);
+    await uploadBytes(privateStorageRef, blob, {
         contentType: 'image/png',
-        customMetadata: {
-          userId,
-          courseId,
-        },
-      });
-    const downloadURL = await getDownloadURL(storageRef);
+        customMetadata: { userId, courseId },
+    });
 
-    return { downloadURL, storagePath };
+    // Upload public copy for sharing
+    const publicFileId = `${userId}-${courseId}-${Date.now()}`;
+    const publicStoragePath = `public-certificates/${publicFileId}.png`;
+    const publicStorageRef = ref(storage, publicStoragePath);
+    await uploadBytes(publicStorageRef, blob, {
+        contentType: 'image/png',
+        customMetadata: { userId, courseId },
+    });
+
+    const downloadURL = await getDownloadURL(publicStorageRef);
+
+    return { downloadURL, storagePath: publicStoragePath };
 }
 
 
