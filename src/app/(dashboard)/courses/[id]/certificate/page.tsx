@@ -40,14 +40,14 @@ export default function CertificatePage() {
     const captureAndSaveImageUrl = async () => {
       if (certificateData && !certificateData.certificateImageUrl && certificateRef.current && user) {
         try {
-          const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
+          const dataUrl = await toPng(certificateRef.current, { cacheBust: true, pixelRatio: 2 });
           const { downloadURL, storagePath } = await uploadCertificateImage(user.uid, courseId, dataUrl);
           
           // Save the new image URL back to the certificate document
           await saveCertificate(user.uid, courseId, { certificateImageUrl: downloadURL, storagePath });
 
           // Update local state to include the new URL for immediate use
-          setCertificateData(prev => prev ? { ...prev, certificateImageUrl: downloadURL } : null);
+          setCertificateData(prev => prev ? { ...prev, certificateImageUrl: downloadURL, storagePath } : null);
           
           toast({
             title: "Đã tạo URL chia sẻ",
@@ -182,7 +182,7 @@ export default function CertificatePage() {
     if (!certificateRef.current || !course) return;
   
     try {
-      const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
+      const dataUrl = await toPng(certificateRef.current, { cacheBust: true, pixelRatio: 2 });
       const link = document.createElement('a');
       link.download = `${slugify(course.title)}-certificate.png`;
       link.href = dataUrl;

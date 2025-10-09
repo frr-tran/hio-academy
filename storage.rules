@@ -1,32 +1,30 @@
-
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Private certificates: only the owner can write.
+    // Private user-specific files
     match /certificates/{uid}/{courseId}.png {
-      allow write: if request.auth != null && request.auth.uid == uid;
-      // No read access via SDK, only through public URL.
+      // Only the owner can read or write their own original certificate
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Public certificates: anyone can read, but only authenticated users can write.
+    // Publicly readable files for sharing
     match /public-certificates/{fileId} {
+      // Anyone can read the public version of the certificate for sharing
       allow read: if true;
+      // Only authenticated users can write to this folder (i.e., create their public copy)
       allow write: if request.auth != null;
     }
 
-    // Course materials: only authenticated users can access.
-    match /course-videos/{file=**} {
-      allow read, write: if request.auth != null;
+    // Course content videos
+    match /course-videos/{videoId} {
+        allow read, write: if request.auth != null;
     }
 
-    match /module-files/{file=**} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Default deny all other paths
-    match /{allPaths=**} {
-       allow read, write: if false;
+    // Module files
+    match /module-files/{fileId} {
+        allow read, write: if request.auth != null;
     }
   }
 }

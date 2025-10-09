@@ -547,27 +547,33 @@ export async function saveCertificate(userId: string, courseId: string, certific
 export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<{ downloadURL: string; storagePath: string }> {
     const response = await fetch(dataUrl);
     const blob = await response.blob();
-    const fileId = `${userId}_${courseId}`;
     
-    // Upload private copy for backup/auditing
+    // 1. Upload private copy for backup/auditing (user-owned path)
     const privateStoragePath = `certificates/${userId}/${courseId}.png`;
     const privateStorageRef = ref(storage, privateStoragePath);
     await uploadBytes(privateStorageRef, blob, {
         contentType: 'image/png',
         customMetadata: { userId, courseId },
+    }).catch(err => {
+      console.error("Failed to upload private certificate copy:", err);
+      throw err;
     });
 
-    // Upload public copy for sharing
-    const publicStoragePath = `public-certificates/${fileId}.png`;
+    // 2. Upload public copy for sharing
+    const publicFileId = `${userId}_${courseId}`;
+    const publicStoragePath = `public-certificates/${publicFileId}.png`;
     const publicStorageRef = ref(storage, publicStoragePath);
     
-    // The write to the public folder will be allowed by the rules `allow write: if request.auth != null;`
     await uploadBytes(publicStorageRef, blob, {
         contentType: 'image/png',
         cacheControl: 'public,max-age=31536000,immutable',
         customMetadata: { userId, courseId },
+    }).catch(err => {
+      console.error("Failed to upload public certificate copy:", err);
+      throw err;
     });
 
+    // 3. Get the download URL from the public copy
     const downloadURL = await getDownloadURL(publicStorageRef);
 
     return { downloadURL, storagePath: publicStoragePath };
