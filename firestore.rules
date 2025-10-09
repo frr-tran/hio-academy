@@ -178,30 +178,33 @@ service cloud.firestore {
     
     /* ---------- CERTIFICATES ---------- */
     match /certificates/{certId} {
-      // Cho phép đọc nếu:
-      // - userId trong doc trùng với người đang đăng nhập
-      // - hoặc là admin
-      // - hoặc là teacher của course chứa trong doc
-      allow read: if request.auth != null && (
-        (exists(resource) && resource.data.userId == request.auth.uid)
-        || isAdmin()
-        || (isTeacher() && exists(resource)
-            && resource.data.courseId != null
-            && isTeacherOf(resource.data.courseId))
+      // GET 1 doc:
+      // - Cho phép nếu doc chưa tồn tại (để client kiểm tra & tự tạo nếu thiếu)
+      // - Nếu tồn tại: user chỉ đọc doc của mình; admin đọc tất; teacher đọc khóa mình
+      allow get: if request.auth != null && (
+          !exists(resource) ||                               // ✅ cho phép check khi doc chưa có
+          (exists(resource) && (
+              resource.data.userId == request.auth.uid ||
+              isAdmin() ||
+              (isTeacher() && resource.data.courseId != null &&
+               isTeacherOf(resource.data.courseId))
+          ))
       );
 
-      // Cho phép tạo nếu admin/teacher hoặc user tự tạo cho mình
+      // Không cho list nguyên collection
+      allow list: if false;
+
+      // Tạo: admin/teacher, hoặc học viên tự tạo cho mình
       allow create: if request.auth != null && (
         isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid
       );
 
-      // (tùy chọn) cho phép update/xóa nếu cần
+      // (tuỳ chọn) sửa/xoá
       allow update, delete: if request.auth != null && (
         isAdmin() ||
         (exists(resource) && resource.data.userId == request.auth.uid) ||
-        (isTeacher() && exists(resource)
-          && resource.data.courseId != null
-          && isTeacherOf(resource.data.courseId))
+        (isTeacher() && exists(resource) &&
+          resource.data.courseId != null && isTeacherOf(resource.data.courseId))
       );
     }
 

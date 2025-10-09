@@ -18,6 +18,7 @@ import {
     increment,
     collectionGroup,
     getCountFromServer,
+    limit,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -481,10 +482,17 @@ export function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-    const certRef = doc(db, 'certificates', `${userId}_${courseId}`);
+    const certsCol = collection(db, 'certificates');
+    const q = query(certsCol, 
+        where('userId', '==', userId), 
+        where('courseId', '==', courseId),
+        limit(1)
+    );
+
     try {
-        const docSnap = await getDoc(certRef);
-        if (docSnap.exists()) {
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+            const docSnap = querySnapshot.docs[0];
             const data = docSnap.data();
             return {
                 id: docSnap.id,
@@ -495,8 +503,8 @@ export async function getCertificate(userId: string, courseId: string): Promise<
     } catch (err: any) {
         if (err.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
-                path: certRef.path,
-                operation: 'get',
+                path: certsCol.path,
+                operation: 'list', // A query is a 'list' operation
             });
             errorEmitter.emit('permission-error', permissionError);
             throw err; // re-throw after emitting
@@ -711,6 +719,7 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
 
 
