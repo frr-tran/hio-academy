@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Award, Lock, Download } from 'lucide-react';
+import { ArrowLeft, Award, Lock, Download, Share2, Linkedin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -153,6 +153,24 @@ export default function CertificatePage() {
     }
   }, [course, toast]);
 
+  const handleShare = (platform: 'facebook' | 'linkedin') => {
+    if (!certificateData) return;
+    const certificateUrl = window.location.href;
+    const shareText = `Tôi vừa hoàn thành khóa học "${certificateData.courseTitle}" trên HioAcademy!`;
+
+    let shareUrl = '';
+
+    if (platform === 'facebook') {
+      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(certificateUrl)}&quote=${encodeURIComponent(shareText)}`;
+    } else if (platform === 'linkedin') {
+      shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(certificateUrl)}&title=${encodeURIComponent(`Chứng chỉ hoàn thành: ${certificateData.courseTitle}`)}&summary=${encodeURIComponent(shareText)}&source=HioAcademy`;
+    }
+
+    if (shareUrl) {
+      window.open(shareUrl, '_blank', 'noopener,noreferrer,width=600,height=400');
+    }
+  };
+
   if (loading || authLoading || generating) {
     return (
       <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8">
@@ -191,15 +209,25 @@ export default function CertificatePage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-        <div className="mb-4 flex justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Trở lại khóa học
             </Button>
-            <Button onClick={handleDownload}>
-                <Download className="mr-2 h-4 w-4" />
-                Tải xuống
-            </Button>
+            <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => handleShare('facebook')}>
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Facebook
+                </Button>
+                <Button variant="outline" onClick={() => handleShare('linkedin')}>
+                    <Linkedin className="mr-2 h-4 w-4" />
+                    LinkedIn
+                </Button>
+                <Button onClick={handleDownload}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Tải xuống
+                </Button>
+            </div>
         </div>
         {certificateData && (
             <Certificate 
