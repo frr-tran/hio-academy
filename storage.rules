@@ -1,10 +1,15 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Cho phép đọc công khai các chứng chỉ để chia sẻ, nhưng chỉ cho phép ghi bởi người dùng sở hữu đã xác thực.
+    // Allow public read for certificates, but only allow authenticated users to write their own.
     match /certificates/{fileName} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.token.email_verified == true && fileName.startsWith(request.auth.uid);
+    }
+
+    // Default-deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

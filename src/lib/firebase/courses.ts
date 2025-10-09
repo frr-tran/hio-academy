@@ -548,9 +548,16 @@ export async function saveCertificate(userId: string, courseId: string, certific
 
 export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<string> {
     const storageRef = ref(storage, `certificates/${userId}_${courseId}.png`);
+    const metadata = {
+        contentType: 'image/png',
+        customMetadata: {
+            userId: userId,
+            courseId: courseId,
+        }
+    };
     
     // 'data_url' is the string format from 'toPng'
-    const uploadTask = await uploadString(storageRef, dataUrl, 'data_url');
+    const uploadTask = await uploadString(storageRef, dataUrl, 'data_url', metadata);
     const downloadURL = await getDownloadURL(uploadTask.ref);
     return downloadURL;
 }
