@@ -178,21 +178,24 @@ service cloud.firestore {
     
     /* ---------- CERTIFICATES ---------- */
     match /certificates/{certId} {
-      // GET hoặc query đều vào đây
+      // Cho phép đọc nếu:
+      // - userId trong doc trùng với người đang đăng nhập
+      // - hoặc là admin
+      // - hoặc là teacher của course chứa trong doc
       allow read: if request.auth != null && (
-        (exists(resource) && resource.data.userId == request.auth.uid)   // học viên đọc của mình
+        (exists(resource) && resource.data.userId == request.auth.uid)
         || isAdmin()
         || (isTeacher() && exists(resource)
             && resource.data.courseId != null
-            && isTeacherOf(resource.data.courseId))                      // teacher chỉ xem khóa mình
+            && isTeacherOf(resource.data.courseId))
       );
 
-      // tạo: admin/teacher hoặc học viên tự tạo cho chính mình (nếu luồng cho phép)
+      // Cho phép tạo nếu admin/teacher hoặc user tự tạo cho mình
       allow create: if request.auth != null && (
         isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid
       );
 
-      // (tuỳ chọn) cập nhật/xoá
+      // (tùy chọn) cho phép update/xóa nếu cần
       allow update, delete: if request.auth != null && (
         isAdmin() ||
         (exists(resource) && resource.data.userId == request.auth.uid) ||
@@ -201,6 +204,7 @@ service cloud.firestore {
           && isTeacherOf(resource.data.courseId))
       );
     }
+
 
 
     /* ---------- ADMIN collection (nếu dùng) ---------- */

@@ -78,6 +78,7 @@ export async function getUserRole(uid: string): Promise<'user' | 'admin' | 'teac
         operation: 'get',
       });
       errorEmitter.emit('permission-error', permissionError);
+      throw err; // re-throw after emitting
     }
     throw err;
   }
@@ -104,6 +105,7 @@ export async function getAllUsers(): Promise<UserProfile[]> {
         operation: 'list',
       });
       errorEmitter.emit('permission-error', permissionError);
+      throw err; // re-throw after emitting
     }
     // Re-throw other errors
     throw err;

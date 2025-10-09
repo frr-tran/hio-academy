@@ -412,7 +412,7 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
             // The document ID is now `${userId}_${courseId}_${lessonId}`
             // The key for the map on the client side should probably be just the lessonId for simplicity.
-            const clientKey = `${courseId}_${data.lessonId}`;
+            const clientKey = `${courseId}_${slugify(data.lessonId)}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
@@ -499,6 +499,7 @@ export async function getCertificate(userId: string, courseId: string): Promise<
                 operation: 'get',
             });
             errorEmitter.emit('permission-error', permissionError);
+            throw err; // re-throw after emitting
         }
         throw err;
     }
@@ -509,9 +510,9 @@ export async function saveCertificate(userId: string, courseId: string, certific
   const certRef = doc(db, 'certificates', certId);
   
   const dataToSave = {
+    ...certificateData,
     userId: userId,
     courseId: courseId,
-    ...certificateData,
     createdAt: Timestamp.now(),
   };
 
@@ -578,7 +579,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             const mostRecentProgress = courseProgressDocs.reduce((latest, current) => {
                 return latest.updatedAt > current.updatedAt ? latest : current;
             });
-            lastViewedLessonSlug = mostRecentProgress.lessonId;
+            lastViewedLessonSlug = slugify(mostRecentProgress.lessonId);
             lastViewedAt = mostRecentProgress.updatedAt;
         }
 
@@ -710,6 +711,7 @@ export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Ma
         throw serverError;
     }
   }
+
 
 
 
