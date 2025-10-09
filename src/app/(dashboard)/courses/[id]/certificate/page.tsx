@@ -153,23 +153,45 @@ export default function CertificatePage() {
     }
   }, [course, toast]);
 
-  const handleShare = (platform: 'facebook' | 'linkedin') => {
-    if (!certificateData) return;
-    const certificateUrl = window.location.href;
+  const handleShare = useCallback(async (platform: 'facebook' | 'linkedin') => {
+    if (!certificateData || !certificateRef.current || !course) return;
+
+    // 1. Generate image and start download
+    try {
+        const dataUrl = await toPng(certificateRef.current, { cacheBust: true });
+        const link = document.createElement('a');
+        link.download = `${slugify(course.title)}-certificate.png`;
+        link.href = dataUrl;
+        link.click();
+        toast({
+            title: "Chứng chỉ đã được tải xuống!",
+            description: "Vui lòng đính kèm hình ảnh vào bài đăng của bạn.",
+            duration: 8000,
+        });
+    } catch (error) {
+        console.error('Lỗi tạo ảnh chứng chỉ:', error);
+        toast({ variant: 'destructive', title: 'Lỗi chia sẻ', description: 'Không thể tạo hình ảnh chứng chỉ để chia sẻ.' });
+        return; // Stop if image generation fails
+    }
+
+    // 2. Open social media share dialog in a new tab
     const shareText = `Tôi vừa hoàn thành khóa học "${certificateData.courseTitle}" trên HioAcademy!`;
+    const appUrl = "https://hio.academy"; // Replace with your actual app URL if needed
 
     let shareUrl = '';
 
     if (platform === 'facebook') {
-      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(certificateUrl)}&quote=${encodeURIComponent(shareText)}`;
+      // Facebook's sharer.php doesn't allow pre-filling the text body anymore, but quote still works.
+      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(appUrl)}&quote=${encodeURIComponent(shareText)}`;
     } else if (platform === 'linkedin') {
-      shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(certificateUrl)}&title=${encodeURIComponent(`Chứng chỉ hoàn thành: ${certificateData.courseTitle}`)}&summary=${encodeURIComponent(shareText)}&source=HioAcademy`;
+      // LinkedIn allows pre-filling text content.
+      shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(appUrl)}&title=${encodeURIComponent(`Chứng chỉ hoàn thành: ${certificateData.courseTitle}`)}&summary=${encodeURIComponent(shareText)}&source=HioAcademy`;
     }
 
     if (shareUrl) {
       window.open(shareUrl, '_blank', 'noopener,noreferrer,width=600,height=400');
     }
-  };
+  }, [certificateData, course, toast]);
 
   if (loading || authLoading || generating) {
     return (
