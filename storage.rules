@@ -1,11 +1,10 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow public read access for certificates for social sharing
-    // and authenticated writes for owners.
+    // Allow public read for certificate images for social sharing
     match /certificates/{path=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.resource.name.startsWith('certificates/' + request.auth.uid);
+      allow write: if request.auth != null;
     }
   }
 }
