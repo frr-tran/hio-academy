@@ -1,19 +1,20 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-
-    // Public-read ONLY for the generated certificates
-    match /certificates/{uid}/{courseId}.png {
-      // Allow public read for sharing via download token URL
-      allow read: if true;
-
-      // Only the owner can create/overwrite their own certificate
-      allow write: if request.auth != null && request.auth.uid == uid;
+    // Files for course modules. Require auth.
+    match /module-files/{fileName} {
+      allow read, write: if request.auth != null;
     }
 
-    // Default to deny all other paths
-    match /{allPaths=**} {
-      allow read, write: if false;
+    // Intro videos for courses. Require auth.
+    match /course-videos/{fileName} {
+       allow read, write: if request.auth != null;
+    }
+
+    // Certificates: public read for sharing, restricted write to owner.
+    match /certificates/{userId}/{courseId}.png {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }
