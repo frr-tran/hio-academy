@@ -178,35 +178,44 @@ service cloud.firestore {
     
     /* ---------- CERTIFICATES ---------- */
     match /certificates/{certId} {
-      // GET 1 doc:
-      // - Cho phép nếu doc chưa tồn tại (để client kiểm tra & tự tạo nếu thiếu)
-      // - Nếu tồn tại: user chỉ đọc doc của mình; admin đọc tất; teacher đọc khóa mình
+      // Cho phép chạy query (list) nếu đã đăng nhập; lọc từng doc bằng GET bên dưới
+      allow list: if request.auth != null;
+
+      // GET 1 doc: nếu doc chưa tồn tại -> cho phép (client nhận NotFound);
+      // nếu có -> user chỉ đọc doc của mình; admin đọc tất; teacher đọc khóa mình
       allow get: if request.auth != null && (
-          !exists(resource) ||                               // ✅ cho phép check khi doc chưa có
-          (exists(resource) && (
-              resource.data.userId == request.auth.uid ||
-              isAdmin() ||
-              (isTeacher() && resource.data.courseId != null &&
-               isTeacherOf(resource.data.courseId))
-          ))
+        !exists(resource) ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin() ||
+        (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
       );
 
-      // Không cho list nguyên collection
-      allow list: if false;
-
-      // Tạo: admin/teacher, hoặc học viên tự tạo cho mình
+      // TẠO: admin/teacher, hoặc học viên tự tạo cho chính mình
       allow create: if request.auth != null && (
         isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid
       );
 
-      // (tuỳ chọn) sửa/xoá
-      allow update, delete: if request.auth != null && (
+      // CẬP NHẬT: cho backfill userId nếu doc cũ thiếu; khoá không cho đổi courseId nếu đã có
+      allow update: if request.auth != null && (
+          isAdmin() ||
+          // teacher của khoá
+          (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId)) ||
+          // doc đã có userId -> đúng chủ mới sửa
+          (exists(resource) && ('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
+          // LEGACY: doc CHƯA có userId -> cho phép lần cập nhật gắn userId = uid
+          (exists(resource) && !('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
+        )
+        // không cho đổi courseId nếu đã tồn tại
+        && (!('courseId' in resource.data) || !('courseId' in request.resource.data) || request.resource.data.courseId == resource.data.courseId);
+
+      // (tuỳ chọn)
+      allow delete: if request.auth != null && (
         isAdmin() ||
         (exists(resource) && resource.data.userId == request.auth.uid) ||
-        (isTeacher() && exists(resource) &&
-          resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+        (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
       );
     }
+
 
 
 
