@@ -548,18 +548,6 @@ export async function uploadCertificateImage(userId: string, courseId: string, d
     const response = await fetch(dataUrl);
     const blob = await response.blob();
     
-    // 1. Upload private copy for backup/auditing (user-owned path)
-    const privateStoragePath = `certificates/${userId}/${courseId}.png`;
-    const privateStorageRef = ref(storage, privateStoragePath);
-    await uploadBytes(privateStorageRef, blob, {
-        contentType: 'image/png',
-        customMetadata: { userId, courseId },
-    }).catch(err => {
-      console.error("Failed to upload private certificate copy:", err);
-      throw err;
-    });
-
-    // 2. Upload public copy for sharing
     const publicFileId = `${userId}_${courseId}`;
     const publicStoragePath = `public-certificates/${publicFileId}.png`;
     const publicStorageRef = ref(storage, publicStoragePath);
@@ -573,7 +561,6 @@ export async function uploadCertificateImage(userId: string, courseId: string, d
       throw err;
     });
 
-    // 3. Get the download URL from the public copy
     const downloadURL = await getDownloadURL(publicStorageRef);
 
     return { downloadURL, storagePath: publicStoragePath };
