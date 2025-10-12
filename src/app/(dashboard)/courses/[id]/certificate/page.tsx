@@ -128,11 +128,18 @@ export default function CertificatePage() {
       await saveCertificate(user.uid, courseId, newCertificateData);
       
       // 6. Set state to display the new certificate
-      setCertificateData({
-        ...newCertificateData,
-        id: `${user.uid}_${courseId}`,
-        createdAt: Timestamp.now(),
-      });
+      const savedCert = await getCertificate(user.uid, courseId);
+      if (savedCert) {
+        setCertificateData(savedCert);
+      } else {
+        // Fallback to local data if fetching fails, though it shouldn't.
+        setCertificateData({
+            ...newCertificateData,
+            id: `${user.uid}_${courseId}`,
+            createdAt: Timestamp.now(),
+        });
+      }
+
 
     } catch (error) {
       console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);

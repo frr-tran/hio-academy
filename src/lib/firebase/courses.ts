@@ -495,15 +495,17 @@ export async function getCertificate(userId: string, courseId: string): Promise<
         }
         return null;
     } catch (err: any) {
+        console.error('[getCertificate error]', err);
+        // Instead of re-throwing, which can crash the UI, we return null.
+        // The permission error will still be emitted and shown in the dev overlay.
         if (err.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
                 path: certRef.path,
                 operation: 'get',
             });
             errorEmitter.emit('permission-error', permissionError);
-            throw err;
         }
-        throw err;
+        return null;
     }
 }
 
