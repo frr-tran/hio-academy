@@ -89,7 +89,7 @@ export function AdminDashboard() {
   }, [allUsers]);
 
   const recentUsers = useMemo(() => {
-    return [...allUsers].sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()).slice(0, 5);
+    return [...allUsers].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 5);
   }, [allUsers]);
   
   const topCourses = useMemo(() => {
@@ -230,7 +230,7 @@ export function AdminDashboard() {
                                 <p className="text-sm text-muted-foreground">{user.email}</p>
                              </div>
                              <div className="ml-auto font-medium text-sm text-muted-foreground">
-                                {formatDistanceToNow(user.createdAt.toDate(), { addSuffix: true })}
+                                {formatDistanceToNow(user.createdAt, { addSuffix: true })}
                              </div>
                          </div>
                     ))}
