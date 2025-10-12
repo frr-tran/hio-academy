@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Award, Lock, Download, Share2, Linkedin } from 'lucide-react';
+import { ArrowLeft, Award, Lock, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -41,7 +41,9 @@ export default function CertificatePage() {
       if (certificateData && !certificateData.certificateImageUrl && certificateRef.current && user) {
         try {
           const dataUrl = await toPng(certificateRef.current, { cacheBust: true, pixelRatio: 2 });
-          const { downloadURL, storagePath } = await uploadCertificateImage(user.uid, courseId, dataUrl);
+          const blob = await(await fetch(dataUrl)).blob();
+
+          const { downloadURL, storagePath } = await uploadCertificateImage(user.uid, courseId, blob);
           
           // Save the new image URL back to the certificate document
           await saveCertificate(user.uid, courseId, { certificateImageUrl: downloadURL, storagePath });
@@ -194,46 +196,6 @@ export default function CertificatePage() {
     }
   }, [course, toast]);
 
-  const handleShare = useCallback((platform: 'facebook' | 'linkedin') => {
-    if (!certificateData || !course) return;
-    
-    const { certificateImageUrl } = certificateData;
-
-    if (!certificateImageUrl) {
-        toast({
-            variant: "destructive",
-            title: "URL hình ảnh chưa sẵn sàng",
-            description: "Vui lòng đợi một lát để URL chia sẻ được tạo và thử lại.",
-        });
-        return;
-    }
-
-    const shareText = `Tôi vừa hoàn thành khóa học "${certificateData.courseTitle}" trên HioAcademy! #HioAcademy`;
-    const appUrl = window.location.origin;
-
-    let shareUrl = '';
-
-    if (platform === 'facebook') {
-      // Facebook doesn't reliably use the 'u' parameter for the image.
-      // The best we can do is open the sharer with a quote and hope the user pastes the image URL.
-      // For a better experience, developers might use the Facebook Graph API, which requires app setup.
-      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(certificateImageUrl)}&quote=${encodeURIComponent(shareText)}`;
-    } else if (platform === 'linkedin') {
-      // LinkedIn has deprecated post inspector and image sharing via URL parameters.
-      // The official way is via their API. We'll open the composer with pre-filled text.
-       shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(appUrl)}&title=${encodeURIComponent(`Chứng chỉ hoàn thành: ${certificateData.courseTitle}`)}&summary=${encodeURIComponent(shareText)}&source=HioAcademy`;
-
-       toast({
-         title: "Sẵn sàng chia sẻ trên LinkedIn!",
-         description: "Sao chép link ảnh vào bài đăng của bạn: " + certificateImageUrl,
-         duration: 10000,
-       });
-    }
-
-    if (shareUrl) {
-      window.open(shareUrl, '_blank', 'noopener,noreferrer,width=600,height=400');
-    }
-  }, [certificateData, course, toast]);
 
   if (loading || authLoading || generating) {
     return (
@@ -279,14 +241,6 @@ export default function CertificatePage() {
                 Trở lại khóa học
             </Button>
             <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => handleShare('facebook')}>
-                    <Share2 className="mr-2 h-4 w-4" />
-                    Facebook
-                </Button>
-                <Button variant="outline" onClick={() => handleShare('linkedin')}>
-                    <Linkedin className="mr-2 h-4 w-4" />
-                    LinkedIn
-                </Button>
                 <Button onClick={handleDownload}>
                     <Download className="mr-2 h-4 w-4" />
                     Tải xuống
