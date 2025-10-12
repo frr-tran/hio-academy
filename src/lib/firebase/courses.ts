@@ -548,17 +548,14 @@ export async function uploadCertificateImage(userId: string, courseId: string, d
     const response = await fetch(dataUrl);
     const blob = await response.blob();
     
-    const publicFileId = `${userId}_${courseId}`;
-    const publicStoragePath = `public-certificates/${publicFileId}.png`;
+    // Use a segmented path for finer-grained security rules
+    const publicStoragePath = `public-certificates/${userId}/${courseId}.png`;
     const publicStorageRef = ref(storage, publicStoragePath);
     
     await uploadBytes(publicStorageRef, blob, {
         contentType: 'image/png',
         cacheControl: 'public,max-age=31536000,immutable',
         customMetadata: { userId, courseId },
-    }).catch(err => {
-      console.error("Failed to upload public certificate copy:", err);
-      throw err;
     });
 
     const downloadURL = await getDownloadURL(publicStorageRef);

@@ -2,27 +2,28 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Publicly readable certificates for sharing
-    match /public-certificates/{fileId}.png {
+    // Public read for sharing, but only owner can write
+    match /public-certificates/{uid}/{file=**} {
       allow read: if true;
-      allow write: if request.auth != null; // Only authenticated users can create
+      allow write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Original private certificates (optional, but good practice)
+    // Private certificates, only owner can access
     match /certificates/{uid}/{courseId}.png {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Course-related content (videos, files)
-    match /course-videos/{allPaths=**} {
-      allow read, write: if request.auth != null;
+    // Course and module videos/files can be accessed by any authenticated user
+    match /course-videos/{file=**} {
+        allow read, write: if request.auth != null;
     }
-    match /module-files/{allPaths=**} {
-      allow read, write: if request.auth != null;
+
+    match /module-files/{file=**} {
+        allow read, write: if request.auth != null;
     }
 
     // Default deny all other paths
-    match /{path=**} {
+    match /{allPaths=**} {
       allow read, write: if false;
     }
   }
