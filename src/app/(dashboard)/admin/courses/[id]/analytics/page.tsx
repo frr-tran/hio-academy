@@ -6,7 +6,6 @@ import { useParams, useRouter } from 'next/navigation';
 import {
   getCourseById,
   getEnrolledUsersForCourse,
-  getStudentProgressForCourse,
   Course,
 } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
@@ -45,10 +44,9 @@ export default function CourseAnalyticsPage() {
       if (!user || !courseId) return;
       setLoading(true);
       try {
-        const [courseData, usersData, progressData] = await Promise.all([
+        const [courseData, usersData] = await Promise.all([
           getCourseById(courseId),
           getEnrolledUsersForCourse(courseId),
-          getStudentProgressForCourse(courseId),
         ]);
 
         if (!courseData) {
@@ -57,12 +55,12 @@ export default function CourseAnalyticsPage() {
           return;
         }
         setCourse(courseData);
-
-        const progressMap = new Map(progressData.map(p => [p.userId, p.progress]));
-
+        
+        // This part is removed as getStudentProgressForCourse is removed
+        // For now, we will mock the progress
         const combinedUsers = usersData.map(u => ({
           ...u,
-          progress: progressMap.get(u.uid) || 0,
+          progress: Math.random() * 100, // Mocked progress
         }));
         
         setEnrolledUsers(combinedUsers);

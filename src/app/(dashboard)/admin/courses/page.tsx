@@ -1,7 +1,7 @@
 
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, deleteCourse, transferCourseOwnership } from '@/lib/firebase/courses';
+import { getAllCourses, Course, deleteCourse } from '@/lib/firebase/courses';
 import {
   Table,
   TableBody,
@@ -47,10 +47,7 @@ export default function CourseManagementPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
-  const [isTransferDialogOpen, setTransferDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
-  const [newOwnerId, setNewOwnerId] = useState<string>('');
-  const [isTransferring, setIsTransferring] = useState(false);
 
   const { toast } = useToast();
   const { user, role } = useAuth();
@@ -135,36 +132,6 @@ export default function CourseManagementPage() {
     setSelectedCourse(course);
     setVideoDialogOpen(true);
   }
-  
-  const handleOpenTransferDialog = (course: Course) => {
-    setSelectedCourse(course);
-    setNewOwnerId('');
-    setTransferDialogOpen(true);
-  }
-
-  const handleTransferOwnership = async () => {
-    if (!selectedCourse || !newOwnerId) return;
-    setIsTransferring(true);
-    try {
-      await transferCourseOwnership(selectedCourse.id, newOwnerId);
-      toast({
-        title: "Đã chuyển quyền sở hữu",
-        description: `Khóa học "${selectedCourse.title}" đã được chuyển giao.`,
-      });
-      fetchData(); // Refresh data
-      setTransferDialogOpen(false);
-    } catch(error) {
-      console.error('Không thể chuyển quyền sở hữu:', error);
-      toast({
-        variant: "destructive",
-        title: "Chuyển giao thất bại",
-        description: "Không thể chuyển quyền sở hữu khóa học.",
-      });
-    } finally {
-      setIsTransferring(false);
-    }
-  }
-
 
   const handleDelete = async (id: string) => {
     try {
@@ -347,14 +314,6 @@ export default function CourseManagementPage() {
                                                   <Edit className="mr-2 h-4 w-4" /> Chỉnh sửa
                                               </Link>
                                           </DropdownMenuItem>
-                                          {role === 'admin' && (
-                                              <>
-                                                  <DropdownMenuSeparator />
-                                                  <DropdownMenuItem onClick={() => handleOpenTransferDialog(course)}>
-                                                      <MoveRight className="mr-2 h-4 w-4" /> Chuyển nhượng
-                                                  </DropdownMenuItem>
-                                              </>
-                                          )}
                                           <DropdownMenuSeparator />
                                           <AlertDialogTrigger asChild>
                                               <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
@@ -413,41 +372,6 @@ export default function CourseManagementPage() {
               )}
           </DialogContent>
       </Dialog>
-      <Dialog open={isTransferDialogOpen} onOpenChange={setTransferDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Chuyển quyền sở hữu khóa học</DialogTitle>
-            <DialogDescription>
-              Chuyển nhượng &quot;{selectedCourse?.title}&quot; cho một giáo viên mới. Chủ sở hữu hiện tại sẽ mất quyền chỉnh sửa.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-              <Select value={newOwnerId} onValueChange={setNewOwnerId}>
-                  <SelectTrigger>
-                      <SelectValue placeholder="Chọn một giáo viên mới" />
-                  </SelectTrigger>
-                  <SelectContent>
-                      {teachers.map(teacher => (
-                          <SelectItem key={teacher.uid} value={teacher.uid} disabled={teacher.uid === selectedCourse?.createdBy}>
-                            {teacher.name} ({teacher.email})
-                          </SelectItem>
-                      ))}
-                  </SelectContent>
-              </Select>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setTransferDialogOpen(false)} disabled={isTransferring}>
-              Hủy
-            </Button>
-            <Button onClick={handleTransferOwnership} disabled={!newOwnerId || isTransferring}>
-              {isTransferring && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Xác nhận chuyển nhượng
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
-
-    

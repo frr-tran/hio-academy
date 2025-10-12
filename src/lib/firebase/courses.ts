@@ -16,12 +16,9 @@ import {
     setDoc,
     writeBatch,
     increment,
-    collectionGroup,
-    getCountFromServer,
-    limit,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
-  import { ref, uploadBytesResumable, getDownloadURL, uploadString, uploadBytes } from "firebase/storage";
+  import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from "firebase/storage";
   import { app, storage, db } from './config';
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
@@ -543,28 +540,6 @@ export async function saveCertificate(userId: string, courseId: string, certific
     });
 }
 
-
-export async function uploadCertificateImage(userId: string, courseId: string, dataUrl: string): Promise<{ downloadURL: string; storagePath: string }> {
-    const response = await fetch(dataUrl);
-    const blob = await response.blob();
-    
-    // Use a segmented path for finer-grained security rules
-    const publicStoragePath = `public-certificates/${userId}/${courseId}.png`;
-    const publicStorageRef = ref(storage, publicStoragePath);
-    
-    await uploadBytes(publicStorageRef, blob, {
-        contentType: 'image/png',
-        cacheControl: 'public,max-age=31536000,immutable',
-        customMetadata: { userId, courseId },
-    });
-
-    const downloadURL = await getDownloadURL(publicStorageRef);
-
-    return { downloadURL, storagePath: publicStoragePath };
-}
-
-
-
 export interface CourseWithProgress extends Course {
     progress: number;
     lastViewedLessonSlug?: string;
@@ -670,81 +645,3 @@ export async function getStudentProgressForCourse(courseId: string): Promise<{ u
 
     return studentProgress;
 }
-
-
-export async function getTotalEnrollments(): Promise<number> {
-    try {
-        const enrollmentsColGroup = collectionGroup(db, 'enrollments');
-        const snapshot = await getCountFromServer(enrollmentsColGroup);
-        return snapshot.data().count;
-    } catch (err: any) {
-        if (err.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: 'enrollments', // This is a collection group, path is not specific
-                operation: 'list',
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        // Re-throw other errors
-        throw err;
-    }
-}
-
-export async function getCourseEnrollmentCounts(courseIds: string[]): Promise<Map<string, number>> {
-    const counts = new Map<string, number>();
-    if (courseIds.length === 0) {
-      return counts;
-    }
-  
-    // Firestore 'in' queries are limited to 30 items. We might need to batch this.
-    const MAX_IN_QUERIES = 30;
-    const promises = [];
-  
-    for (let i = 0; i < courseIds.length; i += MAX_IN_QUERIES) {
-      const batchIds = courseIds.slice(i, i + MAX_IN_QUERIES);
-      const enrollmentsColGroup = collectionGroup(db, 'enrollments');
-      const q = query(enrollmentsColGroup, where('courseId', 'in', batchIds));
-      promises.push(getDocs(q));
-    }
-  
-    try {
-      const snapshots = await Promise.all(promises);
-      snapshots.forEach(snapshot => {
-        snapshot.forEach(doc => {
-          const data = doc.data();
-          const courseId = data.courseId;
-          counts.set(courseId, (counts.get(courseId) || 0) + 1);
-        });
-      });
-    } catch (err: any) {
-      if (err.code === 'permission-denied') {
-        const permissionError = new FirestorePermissionError({
-          path: 'enrollments',
-          operation: 'list',
-        });
-        errorEmitter.emit('permission-error', permissionError);
-      }
-      throw err;
-    }
-  
-    return counts;
-  }
-
-  export async function transferCourseOwnership(courseId: string, newOwnerId: string) {
-    const courseDoc = doc(db, 'courses', courseId);
-    const updateData = { createdBy: newOwnerId };
-
-    try {
-        await updateDoc(courseDoc, updateData);
-    } catch (serverError: any) {
-        const permissionError = new FirestorePermissionError({
-          path: courseDoc.path,
-          operation: 'update',
-          requestResourceData: updateData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
-    }
-  }
-
-    

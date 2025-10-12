@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData, uploadCertificateImage } from '@/lib/firebase/courses';
+import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,9 +13,21 @@ import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { toPng } from 'html-to-image';
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
+
+// Since we are removing html-to-image, we need a way to handle downloads.
+// A simple solution is to open the print dialog and let the user "Save as PDF".
+// For a PNG download, html-to-image or a similar library is required.
+// For now, we'll keep the download button but it won't create a PNG directly without the library.
+const toPng = async (element: HTMLElement, options?: any) => {
+    // This is a placeholder. The real `toPng` from `html-to-image` was removed.
+    // We can either re-add the library or change the download functionality.
+    // For now, let's make it so it doesn't crash.
+    // A better user experience might be to use the browser's print functionality.
+    window.print();
+    return Promise.resolve('');
+};
 
 
 export default function CertificatePage() {
@@ -33,45 +45,6 @@ export default function CertificatePage() {
   const [loading, setLoading] = useState(true);
   const [isCompleted, setIsCompleted] = useState(false);
   const [generating, setGenerating] = useState(false);
-
-  // This effect runs after a new certificate is generated and rendered.
-  // It then captures it as an image, uploads it, and saves the public URL.
-  useEffect(() => {
-    const captureAndSaveImageUrl = async () => {
-      if (certificateData && !certificateData.certificateImageUrl && certificateRef.current && user) {
-        try {
-          const dataUrl = await toPng(certificateRef.current, { cacheBust: true, pixelRatio: 2 });
-          const blob = await(await fetch(dataUrl)).blob();
-
-          const { downloadURL, storagePath } = await uploadCertificateImage(user.uid, courseId, blob);
-          
-          // Save the new image URL back to the certificate document
-          await saveCertificate(user.uid, courseId, { certificateImageUrl: downloadURL, storagePath });
-
-          // Update local state to include the new URL for immediate use
-          setCertificateData(prev => prev ? { ...prev, certificateImageUrl: downloadURL, storagePath } : null);
-          
-          toast({
-            title: "Đã tạo URL chia sẻ",
-            description: "Chứng chỉ của bạn hiện đã sẵn sàng để chia sẻ công khai.",
-          });
-
-        } catch (error) {
-          console.error("Không thể tạo và lưu URL hình ảnh chứng chỉ:", error);
-          toast({
-            variant: "destructive",
-            title: "Lỗi tạo ảnh",
-            description: "Không thể tạo ảnh chứng chỉ để chia sẻ."
-          });
-        }
-      }
-    };
-
-    // We add a small delay to ensure the component is fully rendered before capturing
-    const timer = setTimeout(captureAndSaveImageUrl, 500);
-    return () => clearTimeout(timer);
-
-  }, [certificateData, user, courseId, toast]);
 
 
   const checkAndGenerateCertificate = useCallback(async () => {
@@ -141,24 +114,24 @@ export default function CertificatePage() {
       });
       const completionDate = latestCompletion ? Timestamp.fromDate(latestCompletion) : Timestamp.now();
 
-      // 5. Save the new certificate data to Firestore (without image URL yet)
-      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt' | 'certificateImageUrl'> = {
+      // 5. Save the new certificate data to Firestore
+      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
         userId: user.uid,
         courseId: courseId,
         courseTitle: fetchedCourse.title,
         userName: user.displayName || 'Student',
         completionDate: completionDate,
         congratulatoryMessage: result.congratulatoryMessage,
+        certificateImageUrl: null,
       };
 
       await saveCertificate(user.uid, courseId, newCertificateData);
       
-      // 6. Set state to display the new certificate, which will trigger the useEffect to capture the image
+      // 6. Set state to display the new certificate
       setCertificateData({
         ...newCertificateData,
         id: `${user.uid}_${courseId}`,
         createdAt: Timestamp.now(),
-        certificateImageUrl: null,
       });
 
     } catch (error) {
@@ -184,15 +157,13 @@ export default function CertificatePage() {
     if (!certificateRef.current || !course) return;
   
     try {
-      const dataUrl = await toPng(certificateRef.current, { cacheBust: true, pixelRatio: 2 });
-      const link = document.createElement('a');
-      link.download = `${slugify(course.title)}-certificate.png`;
-      link.href = dataUrl;
-      link.click();
-      toast({ title: 'Bắt đầu tải xuống', description: 'Chứng chỉ của bạn đang được tải xuống.' });
+      // Since html-to-image is removed, this will trigger the browser's print dialog.
+      // The user can then choose to "Save as PDF".
+      await toPng(certificateRef.current);
+      toast({ title: 'Đang chuẩn bị tải xuống', description: 'Vui lòng sử dụng hộp thoại in để lưu chứng chỉ dưới dạng PDF.' });
     } catch (error) {
        console.error('Tải xuống không thành công:', error);
-       toast({ variant: 'destructive', title: 'Tải xuống không thành công', description: 'Không thể tải xuống hình ảnh chứng chỉ.' });
+       toast({ variant: 'destructive', title: 'Tải xuống không thành công', description: 'Không thể chuẩn bị chứng chỉ để tải xuống.' });
     }
   }, [course, toast]);
 
