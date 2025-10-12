@@ -46,6 +46,7 @@ export async function signUpWithEmail(name: string, email: string, password:stri
           requestResourceData: userProfileData,
         });
         errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to create user profile.');
       });
     
     return {uid: user.uid, email: user.email, displayName: user.displayName};
@@ -124,7 +125,7 @@ export async function updateUserRole(uid: string, role: 'user' | 'admin' | 'teac
         requestResourceData: roleUpdate,
     });
     errorEmitter.emit('permission-error', permissionError);
-    throw serverError;
+    throw serverError || new Error('Failed to update user role.');
   }
 }
 

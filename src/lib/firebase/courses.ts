@@ -93,7 +93,7 @@ import { UserProfile } from './auth';
         });
         errorEmitter.emit('permission-error', permissionError);
         // Re-throw to allow the caller to handle the failed promise
-        throw serverError;
+        throw serverError || new Error('Failed to create course.');
       });
   }
 
@@ -224,7 +224,7 @@ import { UserProfile } from './auth';
             requestResourceData: updateData,
         });
         errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
+        throw serverError || new Error('Failed to update course.');
     }
   }
 
@@ -237,6 +237,7 @@ import { UserProfile } from './auth';
               operation: 'delete',
           });
           errorEmitter.emit('permission-error', permissionError);
+          throw serverError || new Error('Failed to delete course.');
       });
   }
 
@@ -326,7 +327,7 @@ import { UserProfile } from './auth';
         });
         errorEmitter.emit('permission-error', coursePermissionError);
         
-        throw serverError;
+        throw serverError || new Error('Failed to enroll in course.');
       });
   }
   
@@ -475,7 +476,7 @@ export function markLessonProgress(
             requestResourceData: data,
         });
         errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
+        throw serverError || new Error('Failed to mark lesson progress.');
     });
 }
 
@@ -538,7 +539,7 @@ export async function saveCertificate(userId: string, courseId: string, certific
         requestResourceData: dataToSave,
       });
       errorEmitter.emit('permission-error', permissionError);
-      throw serverError;
+      throw serverError || new Error('Failed to save certificate.');
     });
 }
 
@@ -609,8 +610,8 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
 export async function getStudentProgressForCourse(courseId: string): Promise<{ userId: string, progress: number }[]> {
     // 1. Get all enrollments for the course to find user IDs
     const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
-    const enrollmentsSnapshot = await getDocs(enrollmentsCol);
-    const studentIds = enrollmentsSnapshot.docs.map(doc => doc.id);
+    const snapshot = await getDocs(enrollmentsCol);
+    const studentIds = snapshot.docs.map(doc => doc.id);
 
     if (studentIds.length === 0) {
         return [];
