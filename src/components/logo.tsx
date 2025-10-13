@@ -26,9 +26,8 @@ export function Logo({ className }: { className?: string }) {
         />
       </svg>
 
-      <h1 className="text-2xl font-bold">
-        <span className="text-primary">Family</span>
-        <span className="text-foreground">Nest</span>
+      <h1 className="text-2xl font-bold text-foreground">
+        HioAcademy
       </h1>
     </div>
   );

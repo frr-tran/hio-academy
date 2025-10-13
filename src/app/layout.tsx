@@ -11,8 +11,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'FamilyNest',
-  description: 'Authentication app with Firebase by FamilyNest',
+  title: 'HioAcademy',
+  description: 'Authentication app with Firebase by HioAcademy',
 };
 
 export default function RootLayout({
