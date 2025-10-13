@@ -23,8 +23,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       if (user) {
         setUser(user);
-        const userRole = await getUserRole(user.uid);
-        setRole(userRole);
+        try {
+          const userRole = await getUserRole(user.uid);
+          setRole(userRole);
+        } catch (error) {
+          console.error("Failed to get user role, setting to null:", error);
+          setRole(null);
+        }
       } else {
         setUser(null);
         setRole(null);
