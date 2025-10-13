@@ -63,27 +63,25 @@ export async function signOut() {
   await firebaseSignOut(auth);
 }
 
-export async function getUserRole(uid: string): Promise<'user' | 'admin' | 'teacher' | null> {
-  const userDocRef = doc(db, 'users', uid);
+// Always resolve to 'user' | 'admin' | 'teacher' | null; never throw.
+export async function getUserRole(uid?: string) {
   try {
-    const userDocSnap = await getDoc(userDocRef);
+    if (!uid) return null;
 
-    if (userDocSnap.exists()) {
-      const userData = userDocSnap.data();
-      return userData.role;
+    const ref = doc(db, 'users', uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+
+    const role = snap.data()?.role as unknown;
+
+    if (role === 'admin' || role === 'teacher' || role === 'user') {
+      return role;
     }
-    console.warn(`User document not found for UID: ${uid}. Defaulting to null role.`);
+
+    console.warn('Invalid role value in Firestore for user:', uid, role);
     return null;
-  } catch (err: any) {
-    console.error(`Error fetching role for UID: ${uid}`, err);
-    if (err.code === 'permission-denied') {
-      const permissionError = new FirestorePermissionError({
-        path: userDocRef.path,
-        operation: 'get',
-      });
-      errorEmitter.emit('permission-error', permissionError);
-    }
-    // For any error (permission or other), return null safely without causing an unhandled rejection.
+  } catch (e) {
+    console.error('getUserRole error:', e);
     return null;
   }
 }

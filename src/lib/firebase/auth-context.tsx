@@ -1,13 +1,16 @@
 'use client';
+
 import { createContext, useState, useEffect, ReactNode } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { getUserRole } from './auth';
+import { getUserRole } from './auth'; // see implementation below
 import { auth } from './config';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
+type Role = 'user' | 'admin' | 'teacher' | null;
+
 interface AuthContextType {
   user: FirebaseUser | null;
-  role: 'user' | 'admin' | 'teacher' | null;
+  role: Role;
   loading: boolean;
 }
 
@@ -15,29 +18,52 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
-  const [role, setRole] = useState<'user' | 'admin' | 'teacher' | null>(null);
+  const [role, setRole] = useState<Role>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    let alive = true;
+
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!alive) return;
+
       setLoading(true);
-      if (user) {
-        setUser(user);
-        try {
-          const userRole = await getUserRole(user.uid);
-          setRole(userRole);
-        } catch (error) {
-          console.error("Failed to get user role, setting to null:", error);
+
+      if (!fbUser) {
+        if (alive) {
+          setUser(null);
           setRole(null);
+          setLoading(false);
         }
-      } else {
-        setUser(null);
-        setRole(null);
+        return;
       }
-      setLoading(false);
+
+      setUser(fbUser);
+
+      try {
+        const r = await getUserRole(fbUser.uid);
+        if (!alive) return;
+
+        const normalized: Role =
+          r === 'admin' || r === 'teacher' || r === 'user' ? r : null;
+
+        if (r !== normalized) {
+          console.warn('getUserRole returned unexpected value:', r);
+        }
+
+        setRole(normalized);
+      } catch (err) {
+        console.error('getUserRole failed:', err);
+        if (alive) setRole(null);
+      } finally {
+        if (alive) setLoading(false);
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
   }, []);
 
   const value = { user, role, loading };
