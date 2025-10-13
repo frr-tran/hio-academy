@@ -372,37 +372,6 @@ import { UserProfile } from './auth';
     }
   }
 
-  export async function getEnrolledUsersForCourse(courseId: string): Promise<(UserProfile & { enrolledAt: Date })[]> {
-    const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
-    const snapshot = await getDocs(enrollmentsCol);
-    const userIds = snapshot.docs.map(doc => doc.id);
-  
-    if (userIds.length === 0) {
-      return [];
-    }
-  
-    const usersCol = collection(db, 'users');
-    const usersQuery = query(usersCol, where('__name__', 'in', userIds));
-    const usersSnapshot = await getDocs(usersQuery);
-  
-    const usersData: Record<string, UserProfile> = {};
-    usersSnapshot.docs.forEach(doc => {
-      usersData[doc.id] = { uid: doc.id, ...doc.data() } as UserProfile
-    });
-
-    const enrollmentDates = new Map(snapshot.docs.map(doc => [doc.id, (doc.data().enrolledAt as Timestamp).toDate()]));
-    
-    return userIds.map(uid => {
-      const user = usersData[uid];
-      const enrolledAt = enrollmentDates.get(uid);
-      return {
-        ...user,
-        createdAt: (user.createdAt as unknown as Timestamp).toDate(),
-        enrolledAt: enrolledAt || new Date(), // Fallback to now, though it should exist
-      };
-    }).filter(user => user.uid); // Filter out any potential mismatches
-  }
-
 export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
     const progressMap = new Map<string, LessonProgress>();
     const progressCol = collection(db, 'progress');
