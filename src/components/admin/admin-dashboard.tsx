@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowRight, BookCopy, Users as UsersIcon, UserPlus, ListOrdered, CheckCircle, Edit } from 'lucide-react';
 import { getAllUsers, UserProfile } from '@/lib/firebase/auth';
-import { getAllCourses, Course } from '@/lib/firebase/courses';
+import { getAllCourses, Course, getEnrollmentCountForCourse } from '@/lib/firebase/courses';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -42,12 +42,16 @@ export function AdminDashboard() {
           getAllCourses(undefined, 'admin'),
         ]);
         
-        // Mocking enrollment data as functions were removed
-        const coursesWithEnrollments = courses.map(course => ({
-          ...course,
-          enrollmentCount: Math.floor(Math.random() * 100),
-        }));
-
+        const coursesWithEnrollments = await Promise.all(
+            courses.map(async (course) => {
+                const enrollmentCount = await getEnrollmentCountForCourse(course.id);
+                return {
+                    ...course,
+                    enrollmentCount,
+                };
+            })
+        );
+        
         setAllCourses(coursesWithEnrollments);
         setAllUsers(users);
 

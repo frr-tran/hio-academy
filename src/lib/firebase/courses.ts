@@ -16,6 +16,7 @@ import {
     setDoc,
     writeBatch,
     increment,
+    getCountFromServer,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from "firebase/storage";
@@ -608,4 +609,21 @@ export async function getEnrolledUsersForCourse(courseId: string): Promise<(User
     }).filter(user => user.uid); // Filter out any potential mismatches
   }
 
+export async function getEnrollmentCountForCourse(courseId: string): Promise<number> {
+    try {
+        const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
+        const snapshot = await getCountFromServer(enrollmentsCol);
+        return snapshot.data().count;
+    } catch(err: any) {
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: `courses/${courseId}/enrollments`,
+                operation: 'list', // getCountFromServer is like a list operation
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        console.error(`Could not get enrollment count for course ${courseId}:`, err);
+        return 0; // Return 0 if there's an error
+    }
+}
     
