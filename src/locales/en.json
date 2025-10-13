@@ -1,0 +1,20 @@
+{
+    "welcome_back": "Welcome Back!",
+    "login_to_your_account": "Login to your HioAcademy account.",
+    "dont_have_account": "Don't have an account?",
+    "signUp": "Sign Up",
+    "email": "Email",
+    "password": "Password",
+    "login": "Login",
+    "success": "Success!",
+    "login_success_description": "You have successfully logged in.",
+    "login_error_default": "An unexpected error occurred. Please try again.",
+    "login_error_invalid_credentials": "Invalid email or password. Please try again.",
+    "login_failed": "Login Failed",
+    "language": "Language",
+    "profile": "Profile",
+    "signOut": "Sign Out",
+    "signOut_success_title": "Signed Out",
+    "signOut_success_description": "You have been successfully signed out.",
+    "error": "Error"
+}

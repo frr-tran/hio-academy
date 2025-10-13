@@ -3,6 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/firebase/auth-context';
 import { Toaster } from "@/components/ui/toaster";
 import { Inter } from 'next/font/google';
+import { LanguageProvider } from '@/context/language-context';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -22,10 +23,12 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-body antialiased`}>
-        <AuthProvider>
-          {children}
-          <Toaster />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            {children}
+            <Toaster />
+          </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

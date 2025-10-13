@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { signInWithEmail } from '@/lib/firebase/auth';
 import { Loader2 } from 'lucide-react';
+import { useTranslation } from '@/hooks/use-translation';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Vui lòng nhập một email hợp lệ.' }),
@@ -29,6 +30,7 @@ export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const { t } = useTranslation();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -43,19 +45,19 @@ export function LoginForm() {
     try {
       await signInWithEmail(values.email, values.password);
       toast({
-        title: 'Thành công!',
-        description: "Bạn đã đăng nhập thành công.",
+        title: t('success'),
+        description: t('login_success_description'),
       });
       router.push('/');
     } catch (error: any) {
       console.error('Lỗi đăng nhập:', error);
-      let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
+      let errorMessage = t('login_error_default');
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        errorMessage = 'Email hoặc mật khẩu không hợp lệ. Vui lòng thử lại.';
+        errorMessage = t('login_error_invalid_credentials');
       }
       toast({
         variant: 'destructive',
-        title: 'Đăng nhập thất bại',
+        title: t('login_failed'),
         description: errorMessage,
       });
     } finally {
@@ -71,7 +73,7 @@ export function LoginForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>{t('email')}</FormLabel>
               <FormControl>
                 <Input placeholder="name@example.com" {...field} />
               </FormControl>
@@ -84,7 +86,7 @@ export function LoginForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Mật khẩu</FormLabel>
+              <FormLabel>{t('password')}</FormLabel>
               <FormControl>
                 <Input type="password" placeholder="••••••••" {...field} />
               </FormControl>
@@ -98,7 +100,7 @@ export function LoginForm() {
           disabled={isLoading}
         >
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Đăng nhập
+          {t('login')}
         </Button>
       </form>
     </Form>

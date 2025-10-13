@@ -1,0 +1,20 @@
+{
+    "welcome_back": "Chào mừng trở lại!",
+    "login_to_your_account": "Đăng nhập vào tài khoản HioAcademy của bạn.",
+    "dont_have_account": "Chưa có tài khoản?",
+    "signUp": "Đăng ký",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "login": "Đăng nhập",
+    "success": "Thành công!",
+    "login_success_description": "Bạn đã đăng nhập thành công.",
+    "login_error_default": "Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.",
+    "login_error_invalid_credentials": "Email hoặc mật khẩu không hợp lệ. Vui lòng thử lại.",
+    "login_failed": "Đăng nhập thất bại",
+    "language": "Ngôn ngữ",
+    "profile": "Hồ sơ",
+    "signOut": "Đăng xuất",
+    "signOut_success_title": "Đã đăng xuất",
+    "signOut_success_description": "Bạn đã đăng xuất thành công.",
+    "error": "Lỗi"
+}

@@ -18,12 +18,15 @@ import { LogOut, User as UserIcon, MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
+import { LanguageSwitcher } from './language-switcher';
+import { useTranslation } from '@/hooks/use-translation';
 
 export function UserButton() {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const { state } = useSidebar();
+  const { t } = useTranslation();
 
   const getInitials = (name?: string | null) => {
     if (!name) return <UserIcon className="h-5 w-5" />;
@@ -38,15 +41,15 @@ export function UserButton() {
     try {
       await signOut();
       toast({
-        title: 'Đã đăng xuất',
-        description: 'Bạn đã đăng xuất thành công.',
+        title: t('signOut_success_title'),
+        description: t('signOut_success_description'),
       });
       router.push('/login');
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
-        description: 'Không thể đăng xuất. Vui lòng thử lại.',
+        title: t('error'),
+        description: t('signOut_error_description'),
       });
     }
   };
@@ -91,16 +94,18 @@ export function UserButton() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <LanguageSwitcher />
+        <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
             <Link href="/profile">
                 <UserIcon className="mr-2 h-4 w-4" />
-                <span>Hồ sơ</span>
+                <span>{t('profile')}</span>
             </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
-          <span>Đăng xuất</span>
+          <span>{t('signOut')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
