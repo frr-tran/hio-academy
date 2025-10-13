@@ -12,12 +12,14 @@ import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as L
 import { useToast } from '@/hooks/use-toast';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
+import { useTranslation } from '@/hooks/use-translation';
 
 export default function LessonDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const courseId = params.id as string;
   const lessonSlug = params.slug as string;
@@ -61,11 +63,11 @@ export default function LessonDetailPage() {
       }
     } catch (error) {
       console.error('Không thể tìm nạp dữ liệu bài học:', error);
-      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải dữ liệu bài học.' });
+      toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải dữ liệu bài học.' });
     } finally {
       setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast]);
+  }, [user, courseId, lessonSlug, toast, t]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -81,19 +83,19 @@ export default function LessonDetailPage() {
 
     if (totalModules > 0 && completedModulesCount === totalModules) {
         toast({
-            title: "Chúc mừng! Bạn đã hoàn thành khóa học.",
-            description: "Bạn đã đủ điều kiện để nhận chứng chỉ của mình.",
+            title: t('congrats_course_complete'),
+            description: t('you_are_eligible_for_certificate'),
             action: (
               <Button asChild size="sm">
-                  <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>Lấy chứng chỉ</Link>
+                  <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>{t('get_your_certificate')}</Link>
               </Button>
             ),
             duration: 10000,
         });
     } else {
         toast({
-            title: "Bài học đã hoàn thành!",
-            description: "Làm tốt lắm! Chuyển sang bài học tiếp theo."
+            title: t('lesson_completed'),
+            description: t('well_done_move_on')
         });
     }
   };
@@ -138,9 +140,9 @@ export default function LessonDetailPage() {
     } catch(error) {
         console.error("Không thể đánh dấu bài học hoàn thành", error);
         setAllProgress(prev => new Map(prev)); // Revert state on error
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể cập nhật tiến độ của bạn.' });
+        toast({ variant: 'destructive', title: t('error'), description: 'Không thể cập nhật tiến độ của bạn.' });
     }
-  }, [user, course, lesson, toast, lessonId, lessonSlug]);
+  }, [user, course, lesson, toast, lessonId, lessonSlug, t]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -244,7 +246,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t]);
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -281,7 +283,7 @@ export default function LessonDetailPage() {
              return (
                 <div className="aspect-video">
                     <video controls ref={videoRef} src={module.fileUrl ?? undefined} className="w-full h-full rounded-lg bg-black">
-                        Trình duyệt của bạn không hỗ trợ thẻ video.
+                        {t('video_not_supported')}
                     </video>
                 </div>
             );
@@ -290,7 +292,7 @@ export default function LessonDetailPage() {
                 <Button asChild variant="outline">
                     <a href={module.fileUrl ?? undefined} target="_blank" rel="noopener noreferrer" download={module.fileName ?? undefined}>
                         <FileIcon className="mr-2 h-4 w-4" />
-                        Tải xuống {module.fileName}
+                        {t('download')} {module.fileName}
                     </a>
                 </Button>
             );
@@ -333,9 +335,9 @@ export default function LessonDetailPage() {
   if (!lesson) {
     return (
         <div className="text-center">
-          <p>Không tìm thấy bài học.</p>
+          <p>{t('lesson_not_found')}</p>
           <Button onClick={() => router.push(`/courses/${courseId}`)} className="mt-4">
-              Trở lại khóa học
+              {t('back_to_course')}
           </Button>
         </div>
       );
@@ -347,17 +349,17 @@ export default function LessonDetailPage() {
     <div className="max-w-4xl mx-auto">
         <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)} className="mb-4">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Trở lại tổng quan khóa học
+            {t('go_back_to_course_overview')}
         </Button>
 
         <Card>
             <CardHeader>
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
-                    <span>Module</span>
+                    <span>{t('module')}</span>
                 </div>
                 <CardTitle className="text-4xl font-bold font-headline">{lesson.title}</CardTitle>
-                {course && <CardDescription>Từ khóa học: {course.title}</CardDescription>}
+                {course && <CardDescription>{t('from_course')} {course.title}</CardDescription>}
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
@@ -368,14 +370,14 @@ export default function LessonDetailPage() {
                             <Button asChild variant="outline">
                                 <Link href={`/courses/${courseId}/lessons/${previousLessonSlug}`}>
                                     <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Bài học trước
+                                    {t('previous_lesson')}
                                 </Link>
                             </Button>
                         ) : <div />}
                         {nextLessonSlug && (
                             <Button asChild>
                                 <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
-                                    Bài học tiếp theo
+                                    {t('next_lesson')}
                                     <ArrowRight className="ml-2 h-4 w-4" />
                                 </Link>
 

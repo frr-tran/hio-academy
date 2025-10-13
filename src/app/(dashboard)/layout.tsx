@@ -17,11 +17,11 @@ import {
   SidebarInset,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
+import { useTranslation } from '@/hooks/use-translation';
 
 function dumpAny(v: any) {
   const base: any = {
@@ -72,6 +72,7 @@ export default function DashboardLayout({
   const { user, role, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const { t } = useTranslation();
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -88,10 +89,10 @@ export default function DashboardLayout({
   }
 
   const navItems = [
-    { href: '/dashboard', label: 'Bảng điều khiển', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },
-    { href: '/courses', label: 'Các khóa học', icon: BookOpen, roles: ['user'] },
-    { href: '/admin/users', label: 'Người dùng', icon: Users, roles: ['admin'] },
-    { href: '/admin/courses', label: 'Quản lý khóa học', icon: BookCopy, roles: ['teacher', 'admin'] },
+    { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },
+    { href: '/courses', labelKey: 'courses', icon: BookOpen, roles: ['user'] },
+    { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
+    { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
   ];
 
   return (
@@ -112,11 +113,11 @@ export default function DashboardLayout({
                     (item.href === '/dashboard' && pathname === '/dashboard') ||
                     (item.href !== '/dashboard' && pathname.startsWith(item.href))
                   }
-                  tooltip={item.label}
+                  tooltip={t(item.labelKey)}
                 >
                   <Link href={item.href}>
                     <item.icon />
-                    <span>{item.label}</span>
+                    <span>{t(item.labelKey)}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
