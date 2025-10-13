@@ -1,20 +1,12 @@
 'use client';
 
-import { createContext, useState, useEffect, ReactNode } from 'react';
+import { useState, useEffect, ReactNode } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { getUserRole } from './auth'; // see implementation below
+import { getUserRole } from './auth';
 import { auth } from './config';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
+import { AuthContext, Role } from './auth-context-type';
 
-type Role = 'user' | 'admin' | 'teacher' | null;
-
-interface AuthContextType {
-  user: FirebaseUser | null;
-  role: Role;
-  loading: boolean;
-}
-
-export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);

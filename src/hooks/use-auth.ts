@@ -1,6 +1,6 @@
 'use client';
 import { useContext } from 'react';
-import { AuthContext } from '@/lib/firebase/auth-context';
+import { AuthContext } from '@/lib/firebase/auth-context-type';
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
