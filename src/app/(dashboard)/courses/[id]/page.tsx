@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -233,7 +234,7 @@ export default function CourseViewerPage() {
                             <Button asChild>
                                 <Link href={`/courses/${id}/lessons/${lastViewedLessonSlug}`}>
                                     <PlayCircle className="mr-2 h-5 w-5" />
-                                    Tiếp tục bài học
+                                    {progressPercentage > 0 ? 'Tiếp tục bài học' : 'Bắt đầu bài học'}
                                 </Link>
                             </Button>
                         </div>
