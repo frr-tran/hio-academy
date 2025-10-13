@@ -149,11 +149,9 @@ export default function LessonDetailPage() {
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
-
-    const isFirstAttempt = !isCompleted;
     
     const markCompletedSafely = async (watchedSeconds: number) => {
-        if (!user || !courseId || !lessonSlug || !isFirstAttempt || hasAutoCompleted) return;
+        if (!user || !courseId || !lessonSlug || hasAutoCompleted) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
         
@@ -211,8 +209,8 @@ export default function LessonDetailPage() {
       const watchedSeconds = watchedSecondsSet.size;
       
       if (
+        !isCompleted &&
         !hasAutoCompleted &&
-        isFirstAttempt &&
         shouldComplete(watchedSeconds, duration)
       ) {
         markCompletedSafely(watchedSeconds);
@@ -220,10 +218,11 @@ export default function LessonDetailPage() {
     };
 
     const handleEnded = () => {
-        if (hasAutoCompleted || !isFirstAttempt) return;
-        // Mark as complete when video ends, regardless of watched percentage
-        // This handles cases where user seeks forward
-        markCompletedSafely(video.duration);
+        if (!isCompleted && !hasAutoCompleted) {
+            // Mark as complete when video ends, regardless of watched percentage
+            // This handles cases where user seeks forward
+            markCompletedSafely(video.duration);
+        }
     };
 
     const progressSaveInterval = setInterval(saveVideoTimestamp, 5000);
