@@ -59,7 +59,9 @@ export default function DashboardLayout({
       <Sidebar>
         <SidebarRail />
         <SidebarHeader>
-          <Logo />
+          <div className="aspect-video w-full">
+            <Logo />
+          </div>
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
