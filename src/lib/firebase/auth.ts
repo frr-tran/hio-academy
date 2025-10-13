@@ -71,17 +71,22 @@ export async function getUserRole(uid: string): Promise<'user' | 'admin' | 'teac
       const userData = userDocSnap.data();
       return userData.role;
     }
+    console.warn(`User document not found for UID: ${uid}. Defaulting to null role.`);
     return null;
   } catch (err: any) {
+    console.error(`Error fetching role for UID: ${uid}`, err);
     if (err.code === 'permission-denied') {
       const permissionError = new FirestorePermissionError({
         path: userDocRef.path,
         operation: 'get',
       });
       errorEmitter.emit('permission-error', permissionError);
-      throw err; // re-throw after emitting
+      // Instead of re-throwing, which can cause unhandled promise rejections,
+      // we can return null and log the error. The UI should handle the null role.
+      return null;
     }
-    throw err;
+    // For other errors, we might still want to return null and not crash the app.
+    return null;
   }
 }
 
