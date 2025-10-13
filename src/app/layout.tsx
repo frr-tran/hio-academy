@@ -12,7 +12,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: 'HioAcademy',
-  description: 'Authentication app with Firebase by HioAcademy',
+  description: 'HioAcademy: Nền tảng học tập trực tuyến',
 };
 
 export default function RootLayout({
