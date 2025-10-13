@@ -11,7 +11,6 @@ export function Logo({ className }: { className?: string }) {
         height={40}
         className="rounded-full"
       />
-      <h1 className="text-2xl font-bold text-foreground">HioAcademy</h1>
     </div>
   );
 }
