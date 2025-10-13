@@ -1,3 +1,4 @@
+'use client';
 import {
   getAuth,
   createUserWithEmailAndPassword,
@@ -81,11 +82,8 @@ export async function getUserRole(uid: string): Promise<'user' | 'admin' | 'teac
         operation: 'get',
       });
       errorEmitter.emit('permission-error', permissionError);
-      // Instead of re-throwing, which can cause unhandled promise rejections,
-      // we can return null and log the error. The UI should handle the null role.
-      return null;
     }
-    // For other errors, we might still want to return null and not crash the app.
+    // For any error (permission or other), return null safely without causing an unhandled rejection.
     return null;
   }
 }
@@ -111,7 +109,6 @@ export async function getAllUsers(): Promise<UserProfile[]> {
         operation: 'list',
       });
       errorEmitter.emit('permission-error', permissionError);
-      throw err; // re-throw after emitting
     }
     // Re-throw other errors
     throw err;

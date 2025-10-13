@@ -22,7 +22,6 @@ import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-reac
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
-import { ConsoleLogger } from '@/components/dev/ConsoleLogger';
 
 export default function DashboardLayout({
   children,
@@ -57,7 +56,6 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <ConsoleLogger />
       <Sidebar>
         <SidebarRail />
         <SidebarHeader>
