@@ -5,7 +5,6 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   updateProfile,
-  onAuthStateChanged,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -115,20 +114,20 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   }
 }
 
-export async function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
+export function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
   const userDocRef = doc(db, 'users', uid);
   const roleUpdate = { role };
-  try {
-    await updateDoc(userDocRef, roleUpdate);
-  } catch(serverError: any) {
-    const permissionError = new FirestorePermissionError({
-        path: userDocRef.path,
-        operation: 'update',
-        requestResourceData: roleUpdate,
-    });
-    errorEmitter.emit('permission-error', permissionError);
-    throw serverError || new Error('Failed to update user role.');
-  }
+  
+  return updateDoc(userDocRef, roleUpdate)
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'update',
+          requestResourceData: roleUpdate,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError || new Error('Failed to update user role.');
+  });
 }
 
 export { auth, type FirebaseUser };

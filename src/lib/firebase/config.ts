@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, setLogLevel } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 
@@ -25,12 +25,6 @@ if (typeof window !== 'undefined') {
       isTokenAutoRefreshEnabled: true
     });
   }
-  
-  setLogLevel('debug');
-  console.log('[FS project]', getApp().options.projectId);
-  onAuthStateChanged(getAuth(), u => {
-    console.log('[AUTH user]', u?.uid ?? null);
-  });
 }
 
 export { app, auth, db, storage };
