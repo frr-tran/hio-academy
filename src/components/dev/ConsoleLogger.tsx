@@ -10,6 +10,33 @@ interface LogEntry {
   timestamp: string;
 }
 
+function formatMessage(args: any[]): string {
+    return args.map(arg => {
+      if (typeof arg === 'object' && arg !== null) {
+        try {
+          // A more robust stringifier that handles cyclic objects
+          const cache = new Set();
+          return JSON.stringify(arg, (key, value) => {
+            if (typeof value === 'object' && value !== null) {
+              if (cache.has(value)) {
+                return '[Circular Reference]';
+              }
+              cache.add(value);
+            }
+            return value;
+          }, 2);
+        } catch (e) {
+          // Fallback for unserializable objects
+          if (arg instanceof Error) {
+            return `Error: ${arg.message}\n${arg.stack}`;
+          }
+          return `[Unserializable Object: ${Object.prototype.toString.call(arg)}]`;
+        }
+      }
+      return String(arg);
+    }).join(' ');
+};
+
 export function ConsoleLogger() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isVisible, setIsVisible] = useState(true);
@@ -17,27 +44,15 @@ export function ConsoleLogger() {
 
   useEffect(() => {
     const originalConsole = { ...console };
-    const newLogs: LogEntry[] = [];
-
-    const formatMessage = (args: any[]): string => {
-      return args.map(arg => {
-        if (typeof arg === 'object' && arg !== null) {
-          try {
-            return JSON.stringify(arg, null, 2);
-          } catch (e) {
-            return '[Unserializable Object]';
-          }
-        }
-        return String(arg);
-      }).join(' ');
-    };
+    
+    const addLog = (type: LogEntry['type'], message: string) => {
+        const timestamp = new Date().toLocaleTimeString();
+        const newLog = { type, message, timestamp };
+        setLogs(prevLogs => [newLog, ...prevLogs].slice(0, 100)); // Keep last 100 logs
+    }
 
     const intercept = (type: LogEntry['type']) => (...args: any[]) => {
-      const message = formatMessage(args);
-      const timestamp = new Date().toLocaleTimeString();
-      const newLog = { type, message, timestamp };
-      
-      setLogs(prevLogs => [newLog, ...prevLogs].slice(0, 100)); // Keep last 100 logs
+      addLog(type, formatMessage(args));
       originalConsole[type](...args);
     };
 
@@ -47,8 +62,21 @@ export function ConsoleLogger() {
     console.info = intercept('info');
     console.debug = intercept('debug');
 
+    const onError = (e: ErrorEvent) => {
+        addLog('error', `[window.onerror] ${e.message} @ ${e.filename}:${e.lineno}:${e.colno}`);
+    };
+
+    const onRejection = (e: PromiseRejectionEvent) => {
+        addLog('error', `[unhandledrejection] ${formatMessage([e.reason])}`);
+    };
+
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+
     return () => {
-      Object.assign(console, originalConsole);
+      Object.assign(console, originalConsole); // Restore original console functions
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
     };
   }, []);
 
@@ -105,7 +133,6 @@ export function ConsoleLogger() {
         {logs.map((log, index) => (
           <div key={index} className={cn('whitespace-pre-wrap break-words', getLogClass(log.type))}>
             <span className="text-gray-500 mr-2">{log.timestamp}</span>
-            <span>[{log.type.toUpperCase()}]</span>
             <span className="ml-2">{log.message}</span>
           </div>
         ))}

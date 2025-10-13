@@ -24,39 +24,6 @@ import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
 import { ConsoleLogger } from '@/components/dev/ConsoleLogger';
 
-function dumpAny(v: any) {
-  const base: any = {
-    typeof: typeof v,
-    toString: Object.prototype.toString.call(v),
-    constructor: v?.constructor?.name ?? null,
-  };
-  try { base.keys = Object.keys(v); } catch {}
-  try { base.json = JSON.stringify(v, null, 2); } catch {}
-  if (v instanceof Error) base.error = { name: v.name, message: v.message, stack: v.stack };
-  // thu thập các props thường gặp từ SDK
-  base.code = v?.code; base.message = v?.message; base.stack = v?.stack;
-  return base;
-}
-
-
-export function GlobalErrorTrap() {
-  useEffect(() => {
-    const onErr = (e: ErrorEvent) => {
-      console.error('[window.error]', dumpAny(e.error), `\nfilename: ${e.filename}:${e.lineno}:${e.colno}`);
-    };
-    const onRej = (e: PromiseRejectionEvent) => {
-      console.error('[unhandledrejection]', dumpAny(e.reason));
-    };
-    window.addEventListener('error', onErr);
-    window.addEventListener('unhandledrejection', onRej);
-    return () => {
-      window.removeEventListener('error', onErr);
-      window.removeEventListener('unhandledrejection', onRej);
-    };
-  }, []);
-  return null;
-}
-
 export default function DashboardLayout({
   children,
 }: {
@@ -90,7 +57,6 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <GlobalErrorTrap />
       <ConsoleLogger />
       <Sidebar>
         <SidebarRail />
