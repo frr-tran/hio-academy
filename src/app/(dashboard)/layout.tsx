@@ -22,6 +22,7 @@ import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-reac
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
+import { ConsoleLogger } from '@/components/dev/ConsoleLogger';
 
 function dumpAny(v: any) {
   const base: any = {
@@ -30,29 +31,21 @@ function dumpAny(v: any) {
     constructor: v?.constructor?.name ?? null,
   };
   try { base.keys = Object.keys(v); } catch {}
-  try { base.json = JSON.stringify(v); } catch {}
+  try { base.json = JSON.stringify(v, null, 2); } catch {}
   if (v instanceof Error) base.error = { name: v.name, message: v.message, stack: v.stack };
   // thu thập các props thường gặp từ SDK
   base.code = v?.code; base.message = v?.message; base.stack = v?.stack;
   return base;
 }
 
+
 export function GlobalErrorTrap() {
   useEffect(() => {
     const onErr = (e: ErrorEvent) => {
-      console.group('[window.error]');
-      console.log('detail:', dumpAny(e.error));
-      console.log('filename:', e.filename, 'line:', e.lineno, 'col:', e.colno);
-      console.trace('stack at window.error');
-      console.groupEnd();
+      console.error('[window.error]', dumpAny(e.error), `\nfilename: ${e.filename}:${e.lineno}:${e.colno}`);
     };
     const onRej = (e: PromiseRejectionEvent) => {
-      console.group('[unhandledrejection]');
-      console.log('reason dump:', dumpAny(e.reason));
-      console.log('raw event:', e);
-      console.trace('stack at unhandledrejection');
-      console.groupEnd();
-      // e.preventDefault(); // bật nếu overlay che log
+      console.error('[unhandledrejection]', dumpAny(e.reason));
     };
     window.addEventListener('error', onErr);
     window.addEventListener('unhandledrejection', onRej);
@@ -98,6 +91,7 @@ export default function DashboardLayout({
   return (
     <SidebarProvider>
       <GlobalErrorTrap />
+      <ConsoleLogger />
       <Sidebar>
         <SidebarRail />
         <SidebarHeader>
