@@ -272,7 +272,7 @@ export default function CourseViewerPage() {
                                         <div className="flex-1">
                                             <div className="flex items-center">
                                                 {renderModuleIcon(module.type)}
-                                                <span className={cn('font-medium', isCompleted && 'line-through text-muted-foreground')}>
+                                                <span className={cn('font-medium', isCompleted && 'text-muted-foreground')}>
                                                     {`Module ${index + 1}: ${module.title}`}
                                                 </span>
                                             </div>
