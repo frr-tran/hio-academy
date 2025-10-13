@@ -95,7 +95,9 @@ export async function getAllUsers(): Promise<UserProfile[]> {
       const data = doc.data();
       return {
         uid: doc.id,
-        ...data,
+        name: data.name,
+        email: data.email,
+        role: data.role,
         createdAt: (data.createdAt as Timestamp).toDate(),
       } as UserProfile;
     });

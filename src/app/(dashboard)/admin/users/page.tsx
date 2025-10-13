@@ -69,11 +69,13 @@ export default function UserManagementPage() {
     try {
       const serializableUsers = allUsers.map(user => ({
         ...user,
-        createdAt: user.createdAt.toDate().toISOString(),
+        createdAt: user.createdAt.toISOString(),
       }));
       const results = await adminUserSearch({ query, userProfiles: serializableUsers });
       const resultUids = new Set(results.map(u => (u as any).uid));
-      const sortedResults = allUsers
+      const restoredResults = results.map(u => ({...u, createdAt: new Date(u.createdAt)}));
+      
+      const sortedResults = restoredResults
         .filter(u => resultUids.has(u.uid))
         .sort((a, b) => results.findIndex(r => (r as any).uid === a.uid) - results.findIndex(r => (r as any).uid === b.uid));
 
@@ -225,7 +227,7 @@ export default function UserManagementPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {formatDistanceToNow(user.createdAt.toDate(), { addSuffix: true })}
+                      {formatDistanceToNow(user.createdAt, { addSuffix: true })}
                     </TableCell>
                     <TableCell className="text-right">
                         <DropdownMenu>
