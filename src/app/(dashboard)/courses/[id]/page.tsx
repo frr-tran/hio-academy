@@ -220,7 +220,7 @@ export default function CourseViewerPage() {
             <CardHeader>
                 <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit mb-2">{course.level}</Badge>
                 <CardTitle className="text-4xl font-bold font-headline">{course.title}</CardTitle>
-                <CardDescription className="text-lg" dangerouslySetInnerHTML={{ __html: course.description.replace(/\n/g, '<br />') }} />
+                <CardDescription className="text-lg prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: course.description }} />
             </CardHeader>
             <CardContent>
                 <div className="mb-6 space-y-4">

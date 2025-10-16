@@ -266,7 +266,7 @@ export default function LessonDetailPage() {
   const renderModuleContent = (module: Module) => {
     switch (module.type) {
         case 'text':
-            return <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: module.content.replace(/\n/g, '<br />') }} />;
+            return <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: module.content }} />;
         case 'videoUrl':
             return (
                 <div className="aspect-video">
