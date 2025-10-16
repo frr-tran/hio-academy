@@ -365,6 +365,24 @@ export default function LessonDetailPage() {
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
                     
+                    <Button 
+                        onClick={() => handleManualToggleComplete(!isCompleted)}
+                        variant={isCompleted ? 'secondary' : 'default'}
+                        className="w-full md:w-auto"
+                    >
+                        {isCompleted ? (
+                            <>
+                                <CheckCircle className="mr-2 h-4 w-4" />
+                                Đã hoàn thành (Đánh dấu chưa hoàn thành)
+                            </>
+                        ) : (
+                            <>
+                                <Circle className="mr-2 h-4 w-4" />
+                                Đánh dấu đã hoàn thành
+                            </>
+                        )}
+                    </Button>
+
                     <div className="flex justify-between">
                         {previousLessonSlug ? (
                             <Button asChild variant="outline">
