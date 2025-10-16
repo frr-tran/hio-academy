@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import 'quill/dist/quill.snow.css';
+import 'react-quill/dist/quill.snow.css';
 import { AuthProvider } from '@/lib/firebase/auth-context';
 import { Toaster } from "@/components/ui/toaster";
 import { Inter } from 'next/font/google';

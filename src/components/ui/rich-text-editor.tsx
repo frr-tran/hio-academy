@@ -1,76 +1,57 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { useQuill } from 'react-quilljs';
-import { cn } from '@/lib/utils';
+import React, { useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { Skeleton } from './skeleton';
+import { cn } from '@/lib/utils';
+
+// Dynamically import ReactQuill to prevent SSR issues
+const ReactQuill = dynamic(() => import('react-quill'), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[200px] w-full rounded-md" />,
+});
 
 interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  placeholder?: string;
 }
 
-const modules = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ['bold', 'italic', 'underline', 'strike', 'blockquote'],
-    [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
-    ['link', 'image'],
-    ['clean'],
-  ],
-};
-
-const formats = [
-  'header',
-  'bold', 'italic', 'underline', 'strike', 'blockquote',
-  'list', 'bullet', 'indent',
-  'link', 'image',
-];
-
 export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorProps>(
-  ({ value, onChange, className }, ref) => {
-    const { quill, quillRef } = useQuill({
-      modules,
-      formats,
-      placeholder: "Viết một cái gì đó tuyệt vời...",
-      theme: 'snow',
-    });
+  ({ value, onChange, className, placeholder = "Viết một cái gì đó tuyệt vời..." }, ref) => {
+    const modules = useMemo(() => ({
+      toolbar: [
+        [{ header: [1, 2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike', 'blockquote'],
+        [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
+        ['link', 'image'],
+        ['clean'],
+      ],
+    }), []);
 
-    useEffect(() => {
-      if (quill) {
-        // Set initial value
-        if (value && quill.root.innerHTML !== value) {
-            quill.clipboard.dangerouslyPasteHTML(value);
-        }
-
-        const handler = (delta: any, oldDelta: any, source: string) => {
-          if (source === 'user') {
-            onChange(quill.root.innerHTML);
-          }
-        };
-        
-        quill.on('text-change', handler);
-        
-        return () => {
-          quill.off('text-change', handler);
-        };
-      }
-    }, [quill, value, onChange]);
-
-    // For Skeleton loading state
-    if (!quill) {
-        return <Skeleton className="h-[200px] w-full rounded-md" />;
-    }
+    const formats = [
+      'header',
+      'bold', 'italic', 'underline', 'strike', 'blockquote',
+      'list', 'bullet', 'indent',
+      'link', 'image',
+    ];
 
     return (
       <div
         className={cn(
-          'bg-background rounded-md border border-input text-base ring-offset-background focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 [&_.ql-container]:min-h-[150px] [&_.ql-container]:text-base [&_.ql-toolbar]:rounded-t-md',
+          'bg-background rounded-md border border-input text-base ring-offset-background focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 [&_.ql-container]:min-h-[150px] [&_.ql-container]:rounded-b-md [&_.ql-container]:text-base [&_.ql-toolbar]:rounded-t-md [&_.ql-toolbar]:border-input',
           className
         )}
       >
-        <div ref={quillRef} />
+        <ReactQuill
+          theme="snow"
+          value={value}
+          onChange={onChange}
+          modules={modules}
+          formats={formats}
+          placeholder={placeholder}
+        />
       </div>
     );
   }
