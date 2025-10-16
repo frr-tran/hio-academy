@@ -12,7 +12,7 @@ import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
 import Link from 'next/link';
-import { ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen, Search } from 'lucide-react';
 import { Progress } from '../ui/progress';
 
 export function UserDashboard() {
@@ -67,6 +67,16 @@ export function UserDashboard() {
                     <div className="flex-1 space-y-4">
                         <p>Bạn đã đăng nhập thành công. Đây là nơi hành trình học tập và nội dung được cá nhân hóa của bạn sẽ bắt đầu.</p>
                         <p>Khám phá các khóa học của bạn, theo dõi tiến độ và kết nối với cộng đồng. Chúng tôi rất vui khi có bạn tham gia!</p>
+                         {coursesWithProgress.length === 0 && !loading && (
+                            <div className="pt-2">
+                                <Button asChild>
+                                    <Link href="/courses">
+                                        <Search className="mr-2 h-4 w-4" />
+                                        Tìm kiếm khóa học
+                                    </Link>
+                                </Button>
+                            </div>
+                        )}
                     </div>
                      {welcomeImage && <div className="flex-shrink-0">
                         <Image
