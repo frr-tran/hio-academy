@@ -19,6 +19,7 @@ export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorPro
     const editorRef = useRef<HTMLDivElement>(null);
     const quillRef = useRef<Quill | null>(null);
 
+    // Initialize Quill
     useEffect(() => {
       if (editorRef.current && !quillRef.current) {
         const quill = new Quill(editorRef.current, {
@@ -34,48 +35,48 @@ export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorPro
           },
           placeholder,
         });
-
         quillRef.current = quill;
 
         // Set initial value
         if (value) {
-          quill.clipboard.dangerouslyPasteHTML(value);
+          const delta = quill.clipboard.convert(value);
+          quill.setContents(delta, 'silent');
         }
 
-        // Listen for changes
+        // Listen for changes and call onChange prop
         quill.on('text-change', (delta, oldDelta, source) => {
           if (source === 'user') {
             const html = quill.root.innerHTML;
             if (onChange) {
-              // Sometimes quill returns '<p><br></p>' for an empty editor
+              // When the editor is empty, Quill might return '<p><br></p>'.
+              // We'll treat this as an empty string.
               onChange(html === '<p><br></p>' ? '' : html);
             }
           }
         });
       }
-
-      return () => {
-        if (quillRef.current) {
-          // Clean up listeners
-          quillRef.current.off('text-change');
-        }
-      };
     }, [onChange, placeholder, value]);
 
-    // Handle external value changes
+    // Handle external value changes (e.g., from react-hook-form's reset)
     useEffect(() => {
       const quill = quillRef.current;
       if (quill) {
-        // Avoid re-setting the content if it's the same, to prevent cursor jumps
-        if (quill.root.innerHTML !== value && value !== undefined) {
-          const selection = quill.getSelection();
-          quill.clipboard.dangerouslyPasteHTML(value || '');
-          if (selection) {
-            // Try to restore cursor position
-             quill.setSelection(selection.index, selection.length, 'silent');
-          }
-        } else if (value === '' && quill.root.innerHTML !== '<p><br></p>') {
-            quill.setText('');
+        // Only update if the external value is different from the editor's content
+        // to prevent cursor jumps and unnecessary re-renders.
+        const editorHtml = quill.root.innerHTML;
+        const isValueEmpty = !value || value === '<p><br></p>';
+        const isEditorEmpty = !editorHtml || editorHtml === '<p><br></p>';
+
+        if (isValueEmpty && !isEditorEmpty) {
+          quill.setText('', 'silent');
+        } else if (value !== editorHtml) {
+            // Check to avoid overwriting user's input
+            const selection = quill.getSelection();
+            quill.clipboard.dangerouslyPasteHTML(value || '');
+            if (selection) {
+                // Restore cursor position after update
+                quill.setSelection(selection.index, selection.length, 'silent');
+            }
         }
       }
     }, [value]);
