@@ -220,7 +220,7 @@ export default function CourseViewerPage() {
             <CardHeader>
                 <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit mb-2">{course.level}</Badge>
                 <CardTitle className="text-4xl font-bold font-headline">{course.title}</CardTitle>
-                <CardDescription className="text-lg">{course.description}</CardDescription>
+                <CardDescription className="text-lg" dangerouslySetInnerHTML={{ __html: course.description.replace(/\n/g, '<br />') }} />
             </CardHeader>
             <CardContent>
                 <div className="mb-6 space-y-4">
@@ -272,7 +272,7 @@ export default function CourseViewerPage() {
                                         <div className="flex-1">
                                             <div className="flex items-center">
                                                 {renderModuleIcon(module.type)}
-                                                <span className={cn('font-medium', isCompleted && 'text-muted-foreground')}>
+                                                <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
                                                     {`Module ${index + 1}: ${module.title}`}
                                                 </span>
                                             </div>
