@@ -82,3 +82,22 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer base {
+  .prose ul, .prose ol {
+    @apply list-inside;
+  }
+  .prose ul {
+    @apply list-disc;
+  }
+  .prose ol {
+    @apply list-decimal;
+  }
+  .prose ul li, .prose ol li {
+    @apply my-2;
+  }
+
+  .prose ul, .prose ol, .prose ul ul, .prose ol ol, .prose ul ol, .prose ol ul {
+    @apply pl-6;
+  }
+}
