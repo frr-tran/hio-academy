@@ -107,7 +107,7 @@ export function UserDashboard() {
                     <div className="space-y-4">
                         {recentCourses.map(course => (
                              <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
-                                <div className="flex items-center gap-4 flex-1">
+                                <div className="flex items-center gap-4 flex-1 min-w-0">
                                     <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted">
                                     {course.videoUrl ? (
                                         <video
@@ -126,9 +126,12 @@ export function UserDashboard() {
                                         />
                                     )}
                                     </div>
-                                    <div className="flex-1">
-                                        <h4 className="font-semibold">{course.title}</h4>
-                                        <p className="text-sm text-muted-foreground line-clamp-1">{course.description}</p>
+                                    <div className="flex-1 min-w-0">
+                                        <h4 className="font-semibold truncate">{course.title}</h4>
+                                        <div 
+                                            className="text-sm text-muted-foreground line-clamp-1 prose dark:prose-invert max-w-none"
+                                            dangerouslySetInnerHTML={{ __html: course.description }}
+                                        />
                                         <div className="mt-2 flex items-center gap-2">
                                             <Progress value={course.progress} className="w-full max-w-xs" />
                                             <span className="text-xs font-semibold text-muted-foreground">{course.progress.toFixed(0)}%</span>
