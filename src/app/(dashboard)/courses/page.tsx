@@ -174,7 +174,10 @@ export default function CoursesPage() {
                 <CardContent className="flex flex-col flex-1 p-4">
                   <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit mb-2">{course.level}</Badge>
                   <CardTitle className="text-lg font-semibold leading-snug transition-colors">{course.title}</CardTitle>
-                  <CardDescription className="mt-1 line-clamp-3 text-sm flex-grow">{course.description}</CardDescription>
+                  <CardDescription
+                    className="mt-1 line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none"
+                    dangerouslySetInnerHTML={{ __html: course.description }}
+                  />
                 </CardContent>
                 <CardFooter>
                     {enrolledCourseIds.has(course.id) ? (
