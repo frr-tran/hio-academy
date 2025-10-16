@@ -19,7 +19,6 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import {
     Select,
     SelectContent,
@@ -35,6 +34,7 @@ import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
+import { RichTextEditor } from '../ui/rich-text-editor';
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
@@ -230,7 +230,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         <FormItem>
                             <FormLabel>Nội dung</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Nội dung mô-đun..." {...field} disabled={isLoading} />
+                                <RichTextEditor {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -321,11 +321,7 @@ export function CourseForm({ course }: CourseFormProps) {
                             <FormItem>
                             <FormLabel>Mô tả khóa học</FormLabel>
                             <FormControl>
-                                <Textarea
-                                placeholder="Mô tả nội dung, mục tiêu và đối tượng của khóa học."
-                                rows={5}
-                                {...field}
-                                />
+                                <RichTextEditor {...field} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>
