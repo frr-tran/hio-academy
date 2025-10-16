@@ -25,6 +25,7 @@ import {
   } from "@/components/ui/alert-dialog"
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
+import { useTranslation } from '@/hooks/use-translation';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -36,6 +37,7 @@ export default function CourseViewerPage() {
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
+  const { t } = useTranslation();
 
   useEffect(() => {
     const fetchCourseData = async () => {
@@ -226,7 +228,7 @@ export default function CourseViewerPage() {
                 <div className="mb-6 space-y-4">
                     <div className="flex justify-between items-center text-sm text-muted-foreground">
                         <span>Tiến độ khóa học</span>
-                        <span>{completedModules} / {totalModules} Modules</span>
+                        <span>{completedModules} / {totalModules} {t('modules')}</span>
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
                     {lastViewedLessonSlug && progressPercentage < 100 && (
@@ -273,7 +275,7 @@ export default function CourseViewerPage() {
                                             <div className="flex items-center">
                                                 {renderModuleIcon(module.type)}
                                                 <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
-                                                    {`Module ${index + 1}: ${module.title}`}
+                                                    {`${t('module')} ${index + 1}: ${module.title}`}
                                                 </span>
                                             </div>
                                         </div>
@@ -289,3 +291,5 @@ export default function CourseViewerPage() {
     </div>
   );
 }
+
+    

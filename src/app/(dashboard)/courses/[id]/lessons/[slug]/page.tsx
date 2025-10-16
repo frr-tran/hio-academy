@@ -356,7 +356,7 @@ export default function LessonDetailPage() {
             <CardHeader>
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
-                    <span>{t('module')}</span>
+                    <span>{`${t('module')} ${course?.modules.findIndex(m => m.title === lesson.title) + 1}`}</span>
                 </div>
                 <CardTitle className="text-4xl font-bold font-headline">{lesson.title}</CardTitle>
                 {course && <CardDescription>{t('from_course')} {course.title}</CardDescription>}
@@ -390,3 +390,5 @@ export default function LessonDetailPage() {
     </div>
   )
 }
+
+    

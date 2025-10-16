@@ -1,3 +1,4 @@
+
 {
     "welcome_back": "Chào mừng trở lại!",
     "login_to_your_account": "Đăng nhập vào tài khoản HioAcademy của bạn.",
@@ -27,7 +28,8 @@
     "users": "Người dùng",
     "course_management": "Quản lý khóa học",
     "go_back_to_course_overview": "Trở lại tổng quan khóa học",
-    "module": "Module",
+    "module": "Bài",
+    "modules": "bài",
     "from_course": "Từ khóa học:",
     "previous_lesson": "Bài học trước",
     "next_lesson": "Bài học tiếp theo",
@@ -135,7 +137,6 @@
     "ci_create_new_course": "Tạo khóa học mới",
     "ci_fill_details_to_create": "Điền vào các chi tiết để tạo một khóa học mới.",
     "course_info": "Thông tin khóa học",
-    "modules": "Các mô-đun",
     "settings": "Cài đặt",
     "course_title": "Tiêu đề khóa học",
     "eg_intro_to_nextjs": "ví dụ: Giới thiệu về Next.js",
@@ -220,7 +221,7 @@
     "withdraw_failed": "Rút lui thất bại",
     "withdraw_failed_desc": "Không thể rút lui khỏi khóa học.",
     "course_progress": "Tiến độ khóa học",
-    "modules_completed": "{completed} / {total} Modules",
+    "modules_completed": "{completed} / {total} bài",
     "continue_lesson": "Tiếp tục bài học",
     "start_lesson": "Bắt đầu bài học",
     "congratulations": "Chúc mừng!",
