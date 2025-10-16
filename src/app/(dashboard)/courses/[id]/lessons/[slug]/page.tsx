@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
+import { Progress } from '@/components/ui/progress';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -321,6 +322,10 @@ export default function LessonDetailPage() {
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
+  const completedModules = course ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
+  const totalModules = course ? course.modules.length : 0;
+  const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
+
   if (loading || authLoading) {
     return (
         <div className="max-w-4xl mx-auto space-y-6">
@@ -347,10 +352,20 @@ export default function LessonDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-        <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)} className="mb-4">
+        <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)} className="mb-2">
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t('go_back_to_course_overview')}
         </Button>
+        
+        {course && (
+            <div className="mb-4 space-y-2">
+                <div className="flex justify-between items-center text-sm text-muted-foreground">
+                    <span>{t('course_progress')}</span>
+                    <span>{`${completedModules} / ${totalModules} ${t('modules')}`}</span>
+                </div>
+                <Progress value={courseProgressPercentage} />
+            </div>
+        )}
 
         <Card>
             <CardHeader>
@@ -364,24 +379,6 @@ export default function LessonDetailPage() {
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
                 <div className="space-y-6 pt-6 border-t">
-                    
-                    <Button 
-                        onClick={() => handleManualToggleComplete(!isCompleted)}
-                        variant={isCompleted ? 'secondary' : 'default'}
-                        className="w-full md:w-auto"
-                    >
-                        {isCompleted ? (
-                            <>
-                                <CheckCircle className="mr-2 h-4 w-4" />
-                                Đã hoàn thành (Đánh dấu chưa hoàn thành)
-                            </>
-                        ) : (
-                            <>
-                                <Circle className="mr-2 h-4 w-4" />
-                                Đánh dấu đã hoàn thành
-                            </>
-                        )}
-                    </Button>
 
                     <div className="flex justify-between">
                         {previousLessonSlug ? (
@@ -408,5 +405,3 @@ export default function LessonDetailPage() {
     </div>
   )
 }
-
-    
