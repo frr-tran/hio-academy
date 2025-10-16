@@ -38,7 +38,7 @@ export async function signUpWithEmail(name: string, email: string, password:stri
     
     const userDocRef = doc(db, 'users', user.uid);
 
-    setDoc(userDocRef, userProfileData)
+    await setDoc(userDocRef, userProfileData)
       .catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
           path: userDocRef.path,
