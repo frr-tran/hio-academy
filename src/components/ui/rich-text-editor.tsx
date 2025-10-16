@@ -1,39 +1,84 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import dynamic from 'next/dynamic';
-import { Skeleton } from './skeleton';
+import React, { useEffect, useRef } from 'react';
+import Quill from 'quill';
+import 'quill/dist/quill.snow.css';
 import { cn } from '@/lib/utils';
-import type { ReactQuillProps } from 'react-quill';
 
-// Dynamically import ReactQuill to prevent SSR issues
-const ReactQuill = dynamic(() => import('react-quill'), {
-  ssr: false,
-  loading: () => <Skeleton className="h-[200px] w-full rounded-md" />,
-});
-
-interface RichTextEditorProps extends ReactQuillProps {
-  // We can add any custom props here if needed
+// Define the props for the RichTextEditor component
+interface RichTextEditorProps {
+  value?: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  [key: string]: any; // Allow other props
 }
 
 export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorProps>(
-  ({ value, onChange, className, placeholder = "Viết một cái gì đó tuyệt vời...", ...props }, ref) => {
-    const modules = useMemo(() => ({
-      toolbar: [
-        [{ header: [1, 2, 3, false] }],
-        ['bold', 'italic', 'underline', 'strike', 'blockquote'],
-        [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
-        ['link', 'image'],
-        ['clean'],
-      ],
-    }), []);
+  ({ value, onChange, placeholder = "Viết một cái gì đó tuyệt vời...", className, ...props }, ref) => {
+    const editorRef = useRef<HTMLDivElement>(null);
+    const quillRef = useRef<Quill | null>(null);
 
-    const formats = [
-      'header',
-      'bold', 'italic', 'underline', 'strike', 'blockquote',
-      'list', 'bullet', 'indent',
-      'link', 'image',
-    ];
+    useEffect(() => {
+      if (editorRef.current && !quillRef.current) {
+        const quill = new Quill(editorRef.current, {
+          theme: 'snow',
+          modules: {
+            toolbar: [
+              [{ header: [1, 2, 3, false] }],
+              ['bold', 'italic', 'underline', 'strike', 'blockquote'],
+              [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
+              ['link', 'image'],
+              ['clean'],
+            ],
+          },
+          placeholder,
+        });
+
+        quillRef.current = quill;
+
+        // Set initial value
+        if (value) {
+          quill.clipboard.dangerouslyPasteHTML(value);
+        }
+
+        // Listen for changes
+        quill.on('text-change', (delta, oldDelta, source) => {
+          if (source === 'user') {
+            const html = quill.root.innerHTML;
+            if (onChange) {
+              // Sometimes quill returns '<p><br></p>' for an empty editor
+              onChange(html === '<p><br></p>' ? '' : html);
+            }
+          }
+        });
+      }
+
+      return () => {
+        if (quillRef.current) {
+          // Clean up listeners
+          quillRef.current.off('text-change');
+        }
+      };
+    }, [onChange, placeholder, value]);
+
+    // Handle external value changes
+    useEffect(() => {
+      const quill = quillRef.current;
+      if (quill) {
+        // Avoid re-setting the content if it's the same, to prevent cursor jumps
+        if (quill.root.innerHTML !== value && value !== undefined) {
+          const selection = quill.getSelection();
+          quill.clipboard.dangerouslyPasteHTML(value || '');
+          if (selection) {
+            // Try to restore cursor position
+             quill.setSelection(selection.index, selection.length, 'silent');
+          }
+        } else if (value === '' && quill.root.innerHTML !== '<p><br></p>') {
+            quill.setText('');
+        }
+      }
+    }, [value]);
 
     return (
       <div
@@ -42,15 +87,7 @@ export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorPro
           className
         )}
       >
-        <ReactQuill
-          theme="snow"
-          value={value}
-          onChange={onChange}
-          modules={modules}
-          formats={formats}
-          placeholder={placeholder}
-          {...props}
-        />
+        <div ref={editorRef} {...props} />
       </div>
     );
   }
