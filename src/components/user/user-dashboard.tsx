@@ -127,7 +127,9 @@ export function UserDashboard() {
                                     )}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <h4 className="font-semibold truncate">{course.title}</h4>
+                                        <Link href={`/courses/${course.id}`}>
+                                            <h4 className="font-semibold truncate hover:underline">{course.title}</h4>
+                                        </Link>
                                         <div 
                                             className="text-sm text-muted-foreground line-clamp-1 prose dark:prose-invert max-w-none"
                                             dangerouslySetInnerHTML={{ __html: course.description }}
