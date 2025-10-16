@@ -72,7 +72,7 @@ export function UserDashboard() {
                                 <Button asChild>
                                     <Link href="/courses">
                                         <Search className="mr-2 h-4 w-4" />
-                                        Tìm kiếm khóa học
+                                        Khám phá các khóa học
                                     </Link>
                                 </Button>
                             </div>
