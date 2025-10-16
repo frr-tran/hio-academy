@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { Skeleton } from './skeleton';
 import { cn } from '@/lib/utils';
+import type { ReactQuillProps } from 'react-quill';
 
 // Dynamically import ReactQuill to prevent SSR issues
 const ReactQuill = dynamic(() => import('react-quill'), {
@@ -11,15 +12,12 @@ const ReactQuill = dynamic(() => import('react-quill'), {
   loading: () => <Skeleton className="h-[200px] w-full rounded-md" />,
 });
 
-interface RichTextEditorProps {
-  value: string;
-  onChange: (value: string) => void;
-  className?: string;
-  placeholder?: string;
+interface RichTextEditorProps extends ReactQuillProps {
+  // We can add any custom props here if needed
 }
 
 export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorProps>(
-  ({ value, onChange, className, placeholder = "Viết một cái gì đó tuyệt vời..." }, ref) => {
+  ({ value, onChange, className, placeholder = "Viết một cái gì đó tuyệt vời...", ...props }, ref) => {
     const modules = useMemo(() => ({
       toolbar: [
         [{ header: [1, 2, 3, false] }],
@@ -51,6 +49,7 @@ export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorPro
           modules={modules}
           formats={formats}
           placeholder={placeholder}
+          {...props}
         />
       </div>
     );
