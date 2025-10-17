@@ -662,7 +662,6 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
     
 export async function rateCourse(userId: string, courseId: string, rating: number): Promise<void> {
     const ratingRef = doc(db, 'courses', courseId, 'ratings', userId);
-    const courseRef = doc(db, 'courses', courseId);
     
     const newRatingData = {
       userId,
@@ -670,16 +669,16 @@ export async function rateCourse(userId: string, courseId: string, rating: numbe
       createdAt: Timestamp.now(),
     };
   
-    // return setDoc(ratingRef, newRatingData, { merge: true })
-    //   .catch(async (serverError) => {
-    //     const permissionError = new FirestorePermissionError({
-    //         path: ratingRef.path,
-    //         operation: 'create', // Or 'update'
-    //         requestResourceData: newRatingData,
-    //     });
-    //     errorEmitter.emit('permission-error', permissionError);
-    //     throw serverError || new Error('Failed to submit rating.');
-    // });
+    return setDoc(ratingRef, newRatingData, { merge: true })
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: ratingRef.path,
+            operation: 'create', // Or 'update'
+            requestResourceData: newRatingData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to submit rating.');
+    });
 }
 
 export async function getUserRatingForCourse(userId: string, courseId: string): Promise<number | null> {
