@@ -1,76 +1,78 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isSignedIn() {
       return request.auth != null;
     }
-    
+
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
-
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
     
+    function isAdmin() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
     function isTeacher() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
     }
 
     function isTeacherOf(courseId) {
-        return isSignedIn() && get(/databases/$(database)/documents/courses/$(courseId)).data.createdBy == request.auth.uid;
-    }
-    
-    function isEnrolledIn(courseId) {
-        return exists(/databases/$(database)/documents/users/$(request.auth.uid)/enrollments/$(courseId));
+      let course = get(/databases/$(database)/documents/courses/$(courseId)).data;
+      return isTeacher() && course.createdBy == request.auth.uid;
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create: if true; // Anyone can create a user profile during signup
+      allow create: if !isSignedIn() || isOwner(userId) || isAdmin();
       allow update: if isOwner(userId) || isAdmin();
-      allow delete: if isAdmin();
-      
-      match /enrollments/{courseId} {
-        allow read, create, delete: if isOwner(userId);
-      }
     }
     
     match /courses/{courseId} {
-      allow read: if isSignedIn() && (get(/databases/$(database)/documents/courses/$(courseId)).data.status == 'published' || isAdmin() || isTeacherOf(courseId));
-      allow create: if isSignedIn() && (isTeacher() || isAdmin());
-      allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
-      
-       match /enrollments/{userId} {
-        allow read, create: if isOwner(userId);
-        allow delete: if isOwner(userId) || isAdmin() || isTeacherOf(courseId);
-       }
-       
-       match /ratings/{userId} {
-            allow read: if true;
-            allow create, update: if isSignedIn() 
-                                    && isOwner(userId) 
-                                    && isEnrolledIn(courseId)
-                                    && request.resource.data.rating is number
-                                    && request.resource.data.rating >= 1
-                                    && request.resource.data.rating <= 5
-                                    && request.resource.data.userId == request.auth.uid;
-            allow delete: if isOwner(userId);
-       }
+        allow read: if resource.data.status == 'published' && resource.data.isPublic == true || 
+                   (isSignedIn() && isOwner(request.auth.uid)) ||
+                   isAdmin() || isTeacherOf(courseId) ||
+                   exists(/databases/$(database)/documents/users/$(request.auth.uid)/enrollments/$(courseId));
+        
+        allow create: if isTeacher() || isAdmin();
+        
+        allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+    }
+    
+    match /courses/{courseId}/enrollments/{userId} {
+        allow read: if isOwner(userId) || isAdmin() || isTeacherOf(courseId);
+        allow create: if isOwner(userId);
+        allow delete: if isOwner(userId);
+    }
+    
+    match /users/{userId}/enrollments/{courseId} {
+        allow read, write: if isOwner(userId);
     }
 
     match /progress/{progressId} {
-      // The progressId is formatted as `${userId}_${courseId}_${lessonId}`
-      // This allows us to check ownership from the document ID itself.
-      allow read, write: if isSignedIn() && request.auth.uid == progressId.split('_')[0];
+        allow read: if isSignedIn() && request.auth.uid == resource.data.userId;
+        allow create, update: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+    }
+
+    match /certificates/{certId} {
+        // certId is `${userId}_${courseId}`
+        allow read: if isSignedIn() && request.auth.uid == certId.split('_')[0];
+        allow create, update: if isSignedIn() && request.auth.uid == request.resource.data.userId;
     }
     
-    match /certificates/{certificateId} {
-        // The certificateId is formatted as `${userId}_${courseId}`
-        allow read: if isSignedIn() && (request.auth.uid == certificateId.split('_')[0] || isAdmin());
-        allow write: if isSignedIn() && request.auth.uid == certificateId.split('_')[0];
+    match /courses/{courseId}/ratings/{userId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() 
+                          && isOwner(userId)
+                          && exists(/databases/$(database)/documents/users/$(request.auth.uid)/enrollments/$(courseId))
+                          && request.resource.data.rating is int
+                          && request.resource.data.rating >= 1
+                          && request.resource.data.rating <= 5
+                          && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && isOwner(userId);
     }
   }
 }
+
+    
