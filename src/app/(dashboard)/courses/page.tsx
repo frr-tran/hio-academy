@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -14,12 +15,12 @@ import Image from 'next/image';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
 export default function CoursesPage() {
   const [allCourses, setAllCourses] = useState<CourseWithRating[]>([]);
-  const [filteredCourses, setFilteredCourses] = useState<CourseWithRating[]>([]);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -44,7 +45,6 @@ export default function CoursesPage() {
         })
       );
       setAllCourses(coursesWithRatings);
-      setFilteredCourses(coursesWithRatings);
     } catch (error) {
       console.error('Không thể tìm nạp khóa học:', error);
       toast({
@@ -83,15 +83,19 @@ export default function CoursesPage() {
     }
   }, [authLoading, fetchEnrollments]);
 
-  useEffect(() => {
+  const filteredCourses = useMemo(() => {
     const lowercasedQuery = searchTerm.toLowerCase();
-    const results = allCourses.filter(course =>
+    return allCourses.filter(course =>
       course.title.toLowerCase().includes(lowercasedQuery) ||
       course.description.toLowerCase().includes(lowercasedQuery) ||
       course.level.toLowerCase().includes(lowercasedQuery)
     );
-    setFilteredCourses(results);
   }, [searchTerm, allCourses]);
+
+  const myCourses = useMemo(() => {
+    return filteredCourses.filter(course => enrolledCourseIds.has(course.id));
+  }, [filteredCourses, enrolledCourseIds]);
+
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
@@ -120,48 +124,43 @@ export default function CoursesPage() {
       default: return 'outline';
     }
   };
+  
+  const CourseGrid = ({ courses }: { courses: CourseWithRating[] }) => {
+    if (loading || authLoading) {
+       return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 3 }).map((_, i) => (
+                <Card key={i}>
+                <CardHeader>
+                    <Skeleton className="h-40 w-full rounded-lg" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-5/6" />
+                </CardContent>
+                <CardFooter>
+                    <Skeleton className="h-10 w-full" />
+                </CardFooter>
+                </Card>
+            ))}
+            </div>
+       );
+    }
 
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-3xl font-headline">Khám phá các khóa học của chúng tôi</CardTitle>
-          <CardDescription>Duyệt qua danh mục các khóa học chất lượng cao của chúng tôi để mở rộng kiến thức của bạn.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="relative mb-4 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Tìm kiếm khóa học..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 w-full"
-            />
-          </div>
-        </CardContent>
-      </Card>
-      
-      {loading || authLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <Skeleton className="h-40 w-full rounded-lg" />
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Skeleton className="h-5 w-3/4" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-5/6" />
-              </CardContent>
-              <CardFooter>
-                 <Skeleton className="h-10 w-full" />
-              </CardFooter>
+    if (courses.length === 0) {
+        return (
+             <Card>
+                <CardContent className="h-48 flex items-center justify-center text-center">
+                    <p className="text-muted-foreground">Không tìm thấy khóa học nào phù hợp.</p>
+                </CardContent>
             </Card>
-          ))}
-        </div>
-      ) : filteredCourses.length > 0 ? (
+        )
+    }
+
+    return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCourses.map((course) => (
+        {courses.map((course) => (
             <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
                 <CardHeader className="p-0">
                   <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center">
@@ -215,13 +214,41 @@ export default function CoursesPage() {
             </Card>
           ))}
         </div>
-      ) : (
-        <Card>
-          <CardContent className="h-48 flex items-center justify-center text-center">
-            <p className="text-muted-foreground">Không tìm thấy khóa học nào phù hợp với tìm kiếm của bạn. <br /> Quay lại sau để xem nội dung mới!</p>
-          </CardContent>
-        </Card>
-      )}
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-3xl font-headline">Khám phá các khóa học của chúng tôi</CardTitle>
+          <CardDescription>Duyệt qua danh mục các khóa học chất lượng cao của chúng tôi để mở rộng kiến thức của bạn.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="relative mb-4 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Tìm kiếm khóa học..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 w-full"
+            />
+          </div>
+        </CardContent>
+      </Card>
+      
+        <Tabs defaultValue="all">
+            <TabsList className="grid w-full grid-cols-2 max-w-md">
+                <TabsTrigger value="all">Tất cả khóa học</TabsTrigger>
+                <TabsTrigger value="my-courses">Khóa học của tôi</TabsTrigger>
+            </TabsList>
+            <TabsContent value="all" className="mt-6">
+                <CourseGrid courses={filteredCourses} />
+            </TabsContent>
+            <TabsContent value="my-courses" className="mt-6">
+                 <CourseGrid courses={myCourses} />
+            </TabsContent>
+        </Tabs>
     </div>
   );
 }
