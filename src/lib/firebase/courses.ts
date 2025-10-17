@@ -17,6 +17,7 @@ import {
     writeBatch,
     increment,
     getCountFromServer,
+    runTransaction,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from "firebase/storage";
@@ -47,8 +48,16 @@ import { UserProfile } from './auth';
     status: 'draft' | 'published';
     isPublic: boolean;
     createdBy: string;
+    averageRating?: number;
+    ratingCount?: number;
   }
   
+  export interface Rating {
+      userId: string;
+      rating: number;
+      createdAt: Timestamp;
+  }
+
   export interface LessonProgress {
     userId: string;
     courseId: string;
@@ -83,6 +92,8 @@ import { UserProfile } from './auth';
       videoUrl: courseData.videoUrl || null,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
+      averageRating: 0,
+      ratingCount: 0,
     };
 
     return addDoc(coursesCol, newCourseData)
@@ -627,3 +638,59 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
     }
 }
     
+export async function rateCourse(userId: string, courseId: string, rating: number): Promise<void> {
+  const courseRef = doc(db, "courses", courseId);
+  const ratingRef = doc(db, "courses", courseId, "ratings", userId);
+
+  try {
+    await runTransaction(db, async (transaction) => {
+      const courseDoc = await transaction.get(courseRef);
+      if (!courseDoc.exists()) {
+        throw "Course does not exist!";
+      }
+
+      const oldRatingDoc = await transaction.get(ratingRef);
+      const oldRating = oldRatingDoc.exists() ? oldRatingDoc.data().rating : 0;
+      
+      // The new rating data
+      const newRatingData = { userId, rating, createdAt: Timestamp.now() };
+      transaction.set(ratingRef, newRatingData);
+      
+      // Update aggregate
+      const courseData = courseDoc.data();
+      const currentRatingCount = courseData.ratingCount || 0;
+      const currentAverageRating = courseData.averageRating || 0;
+      
+      const newRatingCount = oldRatingDoc.exists() ? currentRatingCount : currentRatingCount + 1;
+      const newSumOfRatings = (currentAverageRating * currentRatingCount) - oldRating + rating;
+      const newAverageRating = newSumOfRatings / newRatingCount;
+
+      transaction.update(courseRef, { 
+        ratingCount: newRatingCount,
+        averageRating: newAverageRating,
+      });
+    });
+  } catch (e: any) {
+    console.error("Transaction failure:", e);
+    // Error handling will be tricky here for permissions.
+    // For simplicity, we'll just throw the original error.
+    throw e;
+  }
+}
+
+export async function getUserRatingForCourse(userId: string, courseId: string): Promise<number | null> {
+    const ratingRef = doc(db, "courses", courseId, "ratings", userId);
+    try {
+        const docSnap = await getDoc(ratingRef);
+        if (docSnap.exists()) {
+            return docSnap.data().rating as number;
+        }
+        return null;
+    } catch (err: any) {
+        // Don't throw permission error overlay if user just hasn't rated yet
+        if (err.code !== 'permission-denied') {
+             console.error("Could not get user rating:", err);
+        }
+        return null;
+    }
+}

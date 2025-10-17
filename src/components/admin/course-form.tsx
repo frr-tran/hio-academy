@@ -193,7 +193,9 @@ export function CourseForm({ course }: CourseFormProps) {
             status, 
             videoUrl: videoUrl ?? undefined,
             modules: processedModules, 
-            createdBy: user.uid 
+            createdBy: user.uid,
+            averageRating: 0,
+            ratingCount: 0,
         };
         await createCourse(courseData);
         toast({

@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
+import { Loader2, Search, CheckCircle, ArrowRight, Star } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -172,7 +172,14 @@ export default function CoursesPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-col flex-1 p-4">
-                  <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit mb-2">{course.level}</Badge>
+                    <div className="flex items-center justify-between mb-2">
+                        <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                            <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                            <span className="font-semibold">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                            <span>({course.ratingCount ?? 0})</span>
+                        </div>
+                    </div>
                   <CardTitle className="text-lg font-semibold leading-snug transition-colors">{course.title}</CardTitle>
                   <CardDescription
                     className="mt-1 line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none"

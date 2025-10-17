@@ -1,14 +1,15 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, markLessonProgress } from '@/lib/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -37,6 +38,9 @@ export default function CourseViewerPage() {
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
+  const [userRating, setUserRating] = useState<number | null>(null);
+  const [isRating, setIsRating] = useState(false);
+  const [hoverRating, setHoverRating] = useState(0);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -49,14 +53,16 @@ export default function CourseViewerPage() {
         setIsEnrolled(enrolled);
 
         if (enrolled) {
-            const [fetchedCourse, lessonProgress] = await Promise.all([
+            const [fetchedCourse, lessonProgress, rating] = await Promise.all([
               getCourseById(id),
-              getLessonProgressForCourse(user.uid, id)
+              getLessonProgressForCourse(user.uid, id),
+              getUserRatingForCourse(user.uid, id),
             ]);
             
             if (fetchedCourse) {
               setCourse(fetchedCourse);
               setProgress(lessonProgress);
+              setUserRating(rating);
             } else {
                 router.replace('/courses');
             }
@@ -73,22 +79,47 @@ export default function CourseViewerPage() {
     }
   }, [id, user, authLoading, router]);
 
+  const handleRating = async (rating: number) => {
+    if (!user || !course) return;
+    setIsRating(true);
+    try {
+        await rateCourse(user.uid, course.id, rating);
+        setUserRating(rating);
+        // Optimistically update the course rating locally
+        const oldRating = userRating || 0;
+        const oldCount = course.ratingCount || 0;
+        const oldAvg = course.averageRating || 0;
+        const newCount = oldRating ? oldCount : oldCount + 1;
+        const newSum = (oldAvg * oldCount) - oldRating + rating;
+        const newAvg = newSum / newCount;
+
+        setCourse(prev => prev ? ({...prev, averageRating: newAvg, ratingCount: newCount}) : undefined);
+
+        toast({ title: "Cảm ơn bạn đã đánh giá!", description: `Bạn đã đánh giá khóa học này ${rating} sao.`});
+    } catch(error) {
+        console.error("Rating failed:", error);
+        toast({ variant: "destructive", title: "Đánh giá thất bại", description: "Không thể gửi đánh giá của bạn." });
+    } finally {
+        setIsRating(false);
+    }
+  }
+
 
   const handleWithdraw = async () => {
     if (!user) return;
     try {
         await withdrawFromCourse(user.uid, id);
         toast({
-            title: "Đã rút lui",
-            description: "Bạn đã rút lui khỏi khóa học thành công.",
+            title: "Đã hủy đăng ký",
+            description: "Bạn đã hủy đăng ký khỏi khóa học thành công.",
         });
         router.push('/courses');
     } catch (error) {
         console.error("Rút lui thất bại:", error);
         toast({
             variant: "destructive",
-            title: "Rút lui thất bại",
-            description: "Không thể rút lui khỏi khóa học.",
+            title: "Hủy đăng ký thất bại",
+            description: "Không thể hủy đăng ký khỏi khóa học.",
         });
     }
   };
@@ -220,7 +251,15 @@ export default function CourseViewerPage() {
                 </div>
             )}
             <CardHeader>
-                <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit mb-2">{course.level}</Badge>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2">
+                    <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
+                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                        <span className="font-semibold">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        <span>({course.ratingCount ?? 0} đánh giá)</span>
+                    </div>
+                </div>
+
                 <CardTitle className="text-4xl font-bold font-headline">{course.title}</CardTitle>
                 <CardDescription className="text-lg prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: course.description }} />
             </CardHeader>
@@ -260,6 +299,26 @@ export default function CourseViewerPage() {
                         </Button>
                     </div>
                 )}
+                
+                <div className="my-6 p-4 bg-muted/50 rounded-lg">
+                    <h4 className="font-semibold text-center mb-2">Đánh giá khóa học này</h4>
+                    <div className="flex justify-center items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
+                        {[1,2,3,4,5].map(star => (
+                            <button key={star} onClick={() => handleRating(star)} disabled={isRating}>
+                                <Star className={cn("w-8 h-8 transition-colors", 
+                                    (hoverRating >= star || (userRating ?? 0) >= star) 
+                                    ? "text-yellow-500 fill-yellow-500" 
+                                    : "text-muted-foreground"
+                                )}
+                                onMouseEnter={() => setHoverRating(star)}
+                                />
+                            </button>
+                        ))}
+                    </div>
+                    <p className="text-center text-xs text-muted-foreground mt-2">
+                        {userRating ? `Bạn đã đánh giá khóa học này ${userRating} sao.` : 'Chia sẻ ý kiến của bạn với những người học khác.'}
+                    </p>
+                </div>
                 
                 <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Nội dung khóa học</h3>
                 <div className="border rounded-md">
