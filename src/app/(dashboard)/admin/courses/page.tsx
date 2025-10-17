@@ -42,9 +42,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { UserProfile, getAllUsers } from '@/lib/firebase/auth';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FirebaseStorageImage } from '@/components/firebase-storage-image';
-import { getDownloadURL, ref } from 'firebase/storage';
-import { storage } from '@/lib/firebase/config';
+import Image from 'next/image';
 
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -134,16 +132,10 @@ export default function CourseManagementPage() {
   }, [courses, searchTerm, statusFilter, levelFilter, sortBy]);
 
   const handleViewVideo = async (course: Course) => {
-    if (!course.videoPath) return;
-    try {
-        const url = await getDownloadURL(ref(storage, course.videoPath));
-        setVideoUrl(url);
-        setSelectedCourse(course);
-        setVideoDialogOpen(true);
-    } catch (error) {
-        console.error("Error getting video URL: ", error);
-        toast({variant: 'destructive', title: "Lỗi", description: "Không thể tải video."})
-    }
+    if (!course.videoUrl) return;
+    setVideoUrl(course.videoUrl);
+    setSelectedCourse(course);
+    setVideoDialogOpen(true);
   }
 
   const handleDelete = async (id: string) => {
@@ -280,12 +272,12 @@ export default function CourseManagementPage() {
                               <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
-                              {course.videoPath ? (
+                              {course.videoUrl ? (
                                   <button
                                     onClick={() => handleViewVideo(course)}
-                                    className="w-24 h-16 rounded-md overflow-hidden"
+                                    className="w-24 h-16 rounded-md overflow-hidden relative"
                                     >
-                                    <FirebaseStorageImage storagePath={course.thumbnailPath || ''} fallback={`https://picsum.photos/seed/${course.id}/160/90`} alt={course.title} className="w-full h-full object-cover" />
+                                    <Image src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/160/90`} alt={course.title} layout="fill" objectFit="cover" />
                                   </button>
                               ) : (
                                   <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">

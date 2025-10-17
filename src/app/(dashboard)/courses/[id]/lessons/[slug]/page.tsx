@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -14,8 +15,6 @@ import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { Progress } from '@/components/ui/progress';
-import { getDownloadURL, ref } from 'firebase/storage';
-import { storage } from '@/lib/firebase/config';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -31,7 +30,6 @@ export default function LessonDetailPage() {
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   
@@ -54,11 +52,6 @@ export default function LessonDetailPage() {
         setCourse(fetchedCourse);
         setLesson(foundLesson);
         setAllProgress(allProgressData);
-
-        if (foundLesson?.filePath) {
-            const url = await getDownloadURL(ref(storage, foundLesson.filePath));
-            setFileUrl(url);
-        }
         
         if (foundLesson) {
           const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
@@ -119,12 +112,11 @@ export default function LessonDetailPage() {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl') || !fileUrl) return;
+    if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
-    video.src = fileUrl; // Set the source now that we have it
     
     const markCompletedSafely = async () => {
         if (!user || !courseId || !lessonSlug || hasAutoCompleted || isCompleted) return;
@@ -213,7 +205,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t, course, fileUrl]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t, course]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
@@ -236,21 +228,10 @@ export default function LessonDetailPage() {
         case 'text':
             return <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: module.content }} />;
         case 'videoUrl':
-            return (
-                <div className="aspect-video">
-                    <iframe
-                        src={module.content}
-                        className="w-full h-full rounded-lg"
-                        title={module.title}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen>
-                    </iframe>
-                </div>
-            );
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video controls ref={videoRef} className="w-full h-full rounded-lg bg-black">
+                    <video controls ref={videoRef} src={module.fileUrl || ''} className="w-full h-full rounded-lg bg-black">
                         {t('video_not_supported')}
                     </video>
                 </div>
@@ -258,7 +239,7 @@ export default function LessonDetailPage() {
         case 'file':
             return (
                 <Button asChild variant="outline">
-                    <a href={fileUrl ?? undefined} target="_blank" rel="noopener noreferrer" download={module.fileName ?? undefined}>
+                    <a href={module.fileUrl || undefined} target="_blank" rel="noopener noreferrer" download={module.fileName ?? undefined}>
                         <FileIcon className="mr-2 h-4 w-4" />
                         {t('download')} {module.fileName}
                     </a>

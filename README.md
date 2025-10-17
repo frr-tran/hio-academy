@@ -241,12 +241,6 @@ service cloud.firestore {
       allow delete: if isSignedIn() && userId == uid();
     }
     
-    
-    match /course-thumbnails/{file} {
-      allow read: if true;                 // hoặc request.auth != null nếu chỉ cho user đăng nhập
-      allow write: if request.auth != null; // hạn chế ghi
-    }
-  
 
 
     /* ---------- ADMIN collection (nếu dùng) ---------- */

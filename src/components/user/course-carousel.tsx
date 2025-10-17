@@ -21,7 +21,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { enrollInCourse } from "@/lib/firebase/courses";
-import { FirebaseStorageImage } from '@/components/firebase-storage-image';
+import Image from 'next/image';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -99,10 +99,11 @@ function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block group">
                     <div className="relative aspect-video w-full">
-                         <FirebaseStorageImage
-                            storagePath={course.thumbnailPath || ''}
+                         <Image
+                            src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
-                            fallback={`https://picsum.photos/seed/${course.id}/400/225`}
+                            layout="fill"
+                            objectFit="cover"
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
@@ -133,10 +134,11 @@ function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: Course
             <CardContent className="p-0 flex flex-col flex-grow">
                  <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
                     <div className="relative aspect-video w-full">
-                        <FirebaseStorageImage
-                            storagePath={course.thumbnailPath || ''}
+                        <Image
+                            src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
-                            fallback={`https://picsum.photos/seed/${course.id}/400/225`}
+                            layout="fill"
+                            objectFit="cover"
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />

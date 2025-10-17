@@ -39,9 +39,9 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
-    content: z.string().optional(),
+    content: z.string().optional(), // For 'text' type
+    fileUrl: z.string().optional(), // For 'videoUrl', 'videoUpload', 'file' types
     file: z.any().optional(),
-    filePath: z.string().optional(),
     fileName: z.string().optional(),
 });
 
@@ -152,22 +152,22 @@ export function CourseForm({ course }: CourseFormProps) {
     setModuleUploadProgress({});
 
     try {
-      let videoPath = course?.videoPath;
-      let thumbnailPath = course?.thumbnailPath;
+      let videoUrl = course?.videoUrl;
+      let thumbnailUrl = course?.thumbnailUrl;
 
       // The logic for progress can be simplified if uploads are sequential
       let currentProgress = 0;
       const progressIncrement = 50 / (videoFile && thumbnailFile ? 2 : 1);
       
       if (videoFile) {
-        videoPath = await uploadVideo(videoFile, (p) => {
+        videoUrl = await uploadVideo(videoFile, (p) => {
             setUploadProgress(currentProgress + (p * 0.5));
         });
         currentProgress += 50;
       }
 
       if (thumbnailFile) {
-        thumbnailPath = await uploadThumbnail(thumbnailFile, (p) => {
+        thumbnailUrl = await uploadThumbnail(thumbnailFile, (p) => {
             setUploadProgress(currentProgress + (p * 0.5));
         });
       }
@@ -175,10 +175,10 @@ export function CourseForm({ course }: CourseFormProps) {
       const processedModules: Module[] = [];
       for(let i=0; i < values.modules.length; i++) {
         const module = values.modules[i];
-        let filePath = module.filePath;
+        let fileUrl = module.fileUrl;
         
         if ( (module.type === 'videoUpload' || module.type === 'file') && module.file) {
-          filePath = await uploadModuleFile(module.file, (progress) => {
+          fileUrl = await uploadModuleFile(module.file, (progress) => {
             setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
           });
         }
@@ -186,8 +186,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const newModule: Module = {
           title: module.title,
           type: module.type,
-          content: module.content || '',
-          filePath: filePath ?? null,
+          content: module.type === 'text' ? (module.content || '') : '',
+          fileUrl: module.type !== 'text' ? (fileUrl || module.content || '') : null,
           fileName: module.fileName ?? null,
         };
 
@@ -200,8 +200,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = { 
             ...values,
             status,
-            videoPath: videoPath ?? null,
-            thumbnailPath: thumbnailPath ?? null,
+            videoUrl: videoUrl ?? null,
+            thumbnailUrl: thumbnailUrl ?? null,
             modules: processedModules,
         };
         
@@ -214,8 +214,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = { 
             ...values, 
             status, 
-            videoPath: videoPath ?? undefined,
-            thumbnailPath: thumbnailPath ?? undefined,
+            videoUrl: videoUrl ?? undefined,
+            thumbnailUrl: thumbnailUrl ?? undefined,
             modules: processedModules, 
             createdBy: user.uid,
             averageRating: 0,
@@ -272,7 +272,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         <FormItem>
                             <FormLabel>URL Video</FormLabel>
                             <FormControl>
-                                <Input placeholder="https://example.com/video.mp4" {...field} disabled={isLoading} />
+                                <Input placeholder="https://example.com/video.mp4" {...field} value={field.value || ''} disabled={isLoading} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -305,7 +305,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         {currentModule.fileName ? 'Thay đổi tệp' : 'Tải tệp lên'}
                     </Button>
                     {(currentModule.fileName) && <FormDescription>Tệp đã chọn: {currentModule.fileName}</FormDescription>}
-                    {currentModule.filePath && !currentModule.file && <FormDescription>Tệp hiện tại đã được tải lên. Tải lên tệp mới để thay thế.</FormDescription>}
+                    {currentModule.fileUrl && !currentModule.file && <FormDescription>Tệp hiện tại đã được tải lên. Tải lên tệp mới để thay thế.</FormDescription>}
                     {moduleUploadProgress[index] > 0 && <Progress value={moduleUploadProgress[index]} className="w-full mt-2" />}
                     <FormMessage>{form.formState.errors.modules?.[index]?.file?.message as string}</FormMessage>
                 </FormItem>
@@ -398,7 +398,7 @@ export function CourseForm({ course }: CourseFormProps) {
                             disabled={isLoading}
                         />
                         {thumbnailFile && <FormDescription>Tệp đã chọn: {thumbnailFile.name}</FormDescription>}
-                        {course?.thumbnailPath && !thumbnailFile && <FormDescription>Thumbnail hiện tại đã được tải lên. Tải lên ảnh mới để thay thế.</FormDescription>}
+                        {course?.thumbnailUrl && !thumbnailFile && <FormDescription>Thumbnail hiện tại đã được tải lên. Tải lên ảnh mới để thay thế.</FormDescription>}
                     </FormItem>
                      <FormItem>
                         <FormLabel>Video giới thiệu khóa học</FormLabel>
@@ -423,7 +423,7 @@ export function CourseForm({ course }: CourseFormProps) {
                             disabled={isLoading}
                         />
                         {videoFile && <FormDescription>Tệp đã chọn: {videoFile.name}</FormDescription>}
-                        {course?.videoPath && !videoFile && <FormDescription>Video hiện tại đã được tải lên. Tải lên video mới để thay thế.</FormDescription>}
+                        {course?.videoUrl && !videoFile && <FormDescription>Video hiện tại đã được tải lên. Tải lên video mới để thay thế.</FormDescription>}
                         {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full mt-2" />}
                     </FormItem>
                 </div>

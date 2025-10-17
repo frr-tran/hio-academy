@@ -21,7 +21,7 @@ import {
     runTransaction,
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
-  import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from "firebase/storage";
+  import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
   import { app, storage, db } from './config';
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
@@ -31,8 +31,8 @@ import { UserProfile } from './auth';
   export interface Module {
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
-    content: string; // For 'text' and 'videoUrl'
-    filePath: string | null; // For 'videoUpload' and 'file'
+    content: string; // For 'text'
+    fileUrl: string | null; // For 'videoUrl', 'videoUpload', and 'file'
     fileName: string | null; // To display the name of the uploaded file
   }
 
@@ -41,8 +41,8 @@ import { UserProfile } from './auth';
     title:string;
     description: string;
     level: 'beginner' | 'intermediate' | 'advanced';
-    videoPath?: string | null;
-    thumbnailPath?: string | null;
+    videoUrl?: string | null;
+    thumbnailUrl?: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
     modules: Module[];
@@ -90,8 +90,8 @@ import { UserProfile } from './auth';
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
       ...courseData,
-      videoPath: courseData.videoPath || null,
-      thumbnailPath: courseData.thumbnailPath || null,
+      videoUrl: courseData.videoUrl || null,
+      thumbnailUrl: courseData.thumbnailUrl || null,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
       averageRating: 0,
@@ -277,8 +277,9 @@ import { UserProfile } from './auth';
           console.error("Upload failed:", error);
           reject(error);
         },
-        () => {
-          resolve(uploadTask.snapshot.ref.fullPath); // Return storage path
+        async () => {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          resolve(downloadURL); 
         }
       );
     });
@@ -299,8 +300,9 @@ import { UserProfile } from './auth';
           console.error("Thumbnail upload failed:", error);
           reject(error);
         },
-        () => {
-          resolve(uploadTask.snapshot.ref.fullPath); // Return storage path
+        async () => {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          resolve(downloadURL);
         }
       );
     });
@@ -321,8 +323,9 @@ import { UserProfile } from './auth';
           console.error("Upload failed:", error);
           reject(error);
         },
-        () => {
-          resolve(uploadTask.snapshot.ref.fullPath); // Return storage path
+        async () => {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          resolve(downloadURL);
         }
       );
     });
