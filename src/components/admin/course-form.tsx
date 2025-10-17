@@ -29,8 +29,8 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module } from '@/lib/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type } from 'lucide-react';
+import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/lib/firebase/courses';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
@@ -67,9 +67,11 @@ export function CourseForm({ course }: CourseFormProps) {
   const { user, role } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [moduleUploadProgress, setModuleUploadProgress] = useState<Record<number, number>>({});
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const defaultModule: z.infer<typeof moduleSchema> = { 
     title: '', 
@@ -112,6 +114,7 @@ export function CourseForm({ course }: CourseFormProps) {
         });
     }
     setVideoFile(null);
+    setThumbnailFile(null);
     setUploadProgress(0);
     setModuleUploadProgress({});
   }, [course, form]);
@@ -120,6 +123,13 @@ export function CourseForm({ course }: CourseFormProps) {
     const file = event.target.files?.[0];
     if (file) {
       setVideoFile(file);
+    }
+  };
+  
+  const handleThumbnailSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+        setThumbnailFile(file);
     }
   };
 
@@ -143,8 +153,14 @@ export function CourseForm({ course }: CourseFormProps) {
 
     try {
       let videoUrl = course?.videoUrl;
+      let thumbnailUrl = course?.thumbnailUrl;
+
       if (videoFile) {
-        videoUrl = await uploadVideo(videoFile, setUploadProgress);
+        // We will show a single progress bar for both uploads for simplicity
+        videoUrl = await uploadVideo(videoFile, (p) => setUploadProgress(p * 0.5));
+      }
+      if (thumbnailFile) {
+        thumbnailUrl = await uploadThumbnail(thumbnailFile, (p) => setUploadProgress(50 + (p * 0.5)));
       }
       
       const processedModules: Module[] = [];
@@ -176,6 +192,7 @@ export function CourseForm({ course }: CourseFormProps) {
             ...values,
             status,
             videoUrl: videoUrl ?? null,
+            thumbnailUrl: thumbnailUrl ?? null,
             modules: processedModules,
         };
         if (role !== 'admin') {
@@ -192,6 +209,7 @@ export function CourseForm({ course }: CourseFormProps) {
             ...values, 
             status, 
             videoUrl: videoUrl ?? undefined,
+            thumbnailUrl: thumbnailUrl ?? undefined,
             modules: processedModules, 
             createdBy: user.uid,
             averageRating: 0,
@@ -352,7 +370,32 @@ export function CourseForm({ course }: CourseFormProps) {
                         )}
                     />
                     <FormItem>
-                        <FormLabel>Video khóa học</FormLabel>
+                        <FormLabel>Ảnh thumbnail khóa học</FormLabel>
+                        <FormControl>
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                className="w-full" 
+                                onClick={() => thumbnailInputRef.current?.click()}
+                                disabled={isLoading}
+                            >
+                                <ImageIcon className="mr-2 h-4 w-4" />
+                                {thumbnailFile ? 'Thay đổi ảnh thumbnail' : 'Tải ảnh thumbnail lên'}
+                            </Button>
+                        </FormControl>
+                        <Input 
+                            type="file" 
+                            ref={thumbnailInputRef}
+                            className="hidden"
+                            accept="image/*"
+                            onChange={handleThumbnailSelect}
+                            disabled={isLoading}
+                        />
+                        {thumbnailFile && <FormDescription>Tệp đã chọn: {thumbnailFile.name}</FormDescription>}
+                        {course?.thumbnailUrl && !thumbnailFile && <FormDescription>Thumbnail hiện tại đã được tải lên. Tải lên ảnh mới để thay thế.</FormDescription>}
+                    </FormItem>
+                     <FormItem>
+                        <FormLabel>Video giới thiệu khóa học</FormLabel>
                         <FormControl>
                             <Button 
                                 type="button" 

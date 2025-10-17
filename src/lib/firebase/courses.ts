@@ -41,8 +41,8 @@ import { UserProfile } from './auth';
     title:string;
     description: string;
     level: 'beginner' | 'intermediate' | 'advanced';
-    videoUrl?: string;
-    thumbnailUrl?: string;
+    videoUrl?: string | null;
+    thumbnailUrl?: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
     modules: Module[];
@@ -91,6 +91,7 @@ import { UserProfile } from './auth';
     const newCourseData = {
       ...courseData,
       videoUrl: courseData.videoUrl || null,
+      thumbnailUrl: courseData.thumbnailUrl || null,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
       averageRating: 0,
@@ -274,6 +275,31 @@ import { UserProfile } from './auth';
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
             console.log(`Video available at: ${downloadURL}`);
+            resolve(downloadURL);
+          });
+        }
+      );
+    });
+  }
+
+  export function uploadThumbnail(file: File, onProgress: (progress: number) => void): Promise<string> {
+    return new Promise((resolve, reject) => {
+      console.log(`Uploading thumbnail: ${file.name}`);
+      const storageRef = ref(storage, `course-thumbnails/${Date.now()}-${file.name}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
+  
+      uploadTask.on('state_changed',
+        (snapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          onProgress(progress);
+        },
+        (error) => {
+          console.error("Thumbnail upload failed:", error);
+          reject(error);
+        },
+        () => {
+          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+            console.log(`Thumbnail available at: ${downloadURL}`);
             resolve(downloadURL);
           });
         }
