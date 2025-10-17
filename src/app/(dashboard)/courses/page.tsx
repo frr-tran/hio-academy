@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses } from '@/lib/firebase/courses';
+import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, Search, CheckCircle, ArrowRight, Star } from 'lucide-react';
@@ -15,9 +15,11 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 
+type CourseWithRating = Course & { averageRating: number; ratingCount: number };
+
 export default function CoursesPage() {
-  const [allCourses, setAllCourses] = useState<Course[]>([]);
-  const [filteredCourses, setFilteredCourses] = useState<Course[]>([]);
+  const [allCourses, setAllCourses] = useState<CourseWithRating[]>([]);
+  const [filteredCourses, setFilteredCourses] = useState<CourseWithRating[]>([]);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -31,8 +33,18 @@ export default function CoursesPage() {
     setLoading(true);
     try {
       const fetchedCourses = await getAllCourses();
-      setAllCourses(fetchedCourses);
-      setFilteredCourses(fetchedCourses);
+      const coursesWithRatings = await Promise.all(
+        fetchedCourses.map(async (course) => {
+            const ratingDetails = await getCourseRatingDetails(course.id);
+            return {
+                ...course,
+                averageRating: ratingDetails.averageRating,
+                ratingCount: ratingDetails.ratingCount
+            };
+        })
+      );
+      setAllCourses(coursesWithRatings);
+      setFilteredCourses(coursesWithRatings);
     } catch (error) {
       console.error('Không thể tìm nạp khóa học:', error);
       toast({

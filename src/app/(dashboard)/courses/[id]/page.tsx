@@ -2,9 +2,9 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse } from '@/lib/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse, getCourseRatingDetails } from '@/lib/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -39,45 +39,59 @@ export default function CourseViewerPage() {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [userRating, setUserRating] = useState<number | null>(null);
+  const [ratingDetails, setRatingDetails] = useState({ averageRating: 0, ratingCount: 0});
   const [isRating, setIsRating] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
   const { t } = useTranslation();
+  
+  const fetchCourseData = useCallback(async () => {
+    if (!user || !id) return;
+
+    setLoading(true);
+    try {
+      const enrolled = await checkEnrollment(user.uid, id);
+      setIsEnrolled(enrolled);
+
+      if (enrolled) {
+          const [fetchedCourse, lessonProgress, rating, details] = await Promise.all([
+            getCourseById(id),
+            getLessonProgressForCourse(user.uid, id),
+            getUserRatingForCourse(user.uid, id),
+            getCourseRatingDetails(id),
+          ]);
+          
+          if (fetchedCourse) {
+            setCourse(fetchedCourse);
+            setProgress(lessonProgress);
+            setUserRating(rating);
+            setRatingDetails(details);
+          } else {
+              router.replace('/courses');
+          }
+      } else {
+        const [fetchedCourse, details] = await Promise.all([
+            getCourseById(id),
+            getCourseRatingDetails(id),
+        ]);
+        if (fetchedCourse) {
+            setCourse(fetchedCourse);
+            setRatingDetails(details);
+        } else {
+            router.replace('/courses');
+        }
+      }
+    } catch (error) {
+      console.error('Không thể tìm nạp khóa học hoặc trạng thái đăng ký:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, user, router]);
 
   useEffect(() => {
-    const fetchCourseData = async () => {
-      if (!user || !id) return;
-
-      setLoading(true);
-      try {
-        const enrolled = await checkEnrollment(user.uid, id);
-        setIsEnrolled(enrolled);
-
-        if (enrolled) {
-            const [fetchedCourse, lessonProgress, rating] = await Promise.all([
-              getCourseById(id),
-              getLessonProgressForCourse(user.uid, id),
-              getUserRatingForCourse(user.uid, id),
-            ]);
-            
-            if (fetchedCourse) {
-              setCourse(fetchedCourse);
-              setProgress(lessonProgress);
-              setUserRating(rating);
-            } else {
-                router.replace('/courses');
-            }
-        }
-      } catch (error) {
-        console.error('Không thể tìm nạp khóa học hoặc trạng thái đăng ký:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
     if (!authLoading) {
         fetchCourseData();
     }
-  }, [id, user, authLoading, router]);
+  }, [authLoading, fetchCourseData]);
 
   const handleRating = async (rating: number) => {
     if (!user || !course) return;
@@ -85,15 +99,9 @@ export default function CourseViewerPage() {
     try {
         await rateCourse(user.uid, course.id, rating);
         setUserRating(rating);
-        // Optimistically update the course rating locally
-        const oldRating = userRating || 0;
-        const oldCount = course.ratingCount || 0;
-        const oldAvg = course.averageRating || 0;
-        const newCount = oldRating ? oldCount : oldCount + 1;
-        const newSum = (oldAvg * oldCount) - oldRating + rating;
-        const newAvg = newSum / newCount;
-
-        setCourse(prev => prev ? ({...prev, averageRating: newAvg, ratingCount: newCount}) : undefined);
+        // After rating, refetch details to update average
+        const details = await getCourseRatingDetails(course.id);
+        setRatingDetails(details);
 
         toast({ title: "Cảm ơn bạn đã đánh giá!", description: `Bạn đã đánh giá khóa học này ${rating} sao.`});
     } catch(error) {
@@ -255,8 +263,8 @@ export default function CourseViewerPage() {
                     <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
                     <div className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                        <span className="font-semibold">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
-                        <span>({course.ratingCount ?? 0} đánh giá)</span>
+                        <span className="font-semibold">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        <span>({ratingDetails.ratingCount ?? 0} đánh giá)</span>
                     </div>
                 </div>
 
@@ -350,5 +358,3 @@ export default function CourseViewerPage() {
     </div>
   );
 }
-
-    

@@ -640,56 +640,23 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
 }
     
 export async function rateCourse(userId: string, courseId: string, rating: number): Promise<void> {
-  const courseRef = doc(db, "courses", courseId);
   const ratingRef = doc(db, "courses", courseId, "ratings", userId);
-  let newRatingData: any;
-  let updateCourseData: any;
+  
+  const newRatingData = {
+    userId,
+    rating,
+    createdAt: Timestamp.now(),
+  };
 
-
-  return runTransaction(db, async (transaction) => {
-    const courseDoc = await transaction.get(courseRef);
-    if (!courseDoc.exists()) {
-      throw "Course does not exist!";
-    }
-
-    const oldRatingDoc = await transaction.get(ratingRef);
-    const oldRating = oldRatingDoc.exists() ? oldRatingDoc.data().rating : 0;
-    
-    newRatingData = { userId, rating, createdAt: Timestamp.now() };
-    transaction.set(ratingRef, newRatingData);
-    
-    const courseData = courseDoc.data();
-    const currentRatingCount = courseData.ratingCount || 0;
-    const currentAverageRating = courseData.averageRating || 0;
-    
-    const newRatingCount = oldRatingDoc.exists() ? currentRatingCount : currentRatingCount + 1;
-    const newSumOfRatings = (currentAverageRating * currentRatingCount) - oldRating + rating;
-    const newAverageRating = newSumOfRatings / newRatingCount;
-
-    updateCourseData = { 
-      ratingCount: newRatingCount,
-      averageRating: newAverageRating,
-    };
-    transaction.update(courseRef, updateCourseData);
-  }).catch((serverError) => {
-      // The transaction failed, which is very likely a permissions issue.
-      // We can't know for sure which operation failed (set or update),
-      // so we emit errors for both possibilities. The listener will catch them.
-      const ratingPermissionError = new FirestorePermissionError({
+  return setDoc(ratingRef, newRatingData, { merge: true })
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
           path: ratingRef.path,
-          operation: 'create', // Or 'update' if overwriting
+          operation: 'create', // Or 'update'
           requestResourceData: newRatingData,
       });
-      errorEmitter.emit('permission-error', ratingPermissionError);
-
-      const courseUpdatePermissionError = new FirestorePermissionError({
-          path: courseRef.path,
-          operation: 'update',
-          requestResourceData: updateCourseData,
-      });
-      errorEmitter.emit('permission-error', courseUpdatePermissionError);
-      
-      throw serverError || new Error('Failed to rate course due to a transaction failure.');
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError || new Error('Failed to submit rating.');
   });
 }
 
@@ -707,5 +674,41 @@ export async function getUserRatingForCourse(userId: string, courseId: string): 
              console.error("Could not get user rating:", err);
         }
         return null;
+    }
+}
+
+// New function to get all ratings for a course and calculate the average
+export async function getCourseRatingDetails(courseId: string): Promise<{ averageRating: number; ratingCount: number }> {
+    const ratingsCol = collection(db, 'courses', courseId, 'ratings');
+    try {
+        const snapshot = await getDocs(ratingsCol);
+        if (snapshot.empty) {
+            return { averageRating: 0, ratingCount: 0 };
+        }
+        
+        let sum = 0;
+        let count = 0;
+        snapshot.forEach(doc => {
+            const data = doc.data() as Rating;
+            if (typeof data.rating === 'number') {
+                sum += data.rating;
+                count++;
+            }
+        });
+
+        return {
+            averageRating: count > 0 ? sum / count : 0,
+            ratingCount: count
+        };
+    } catch (err: any) {
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: ratingsCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        console.error(`Could not get ratings for course ${courseId}:`, err);
+        return { averageRating: 0, ratingCount: 0 }; // Return 0 on error
     }
 }
