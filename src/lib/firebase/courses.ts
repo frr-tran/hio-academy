@@ -668,7 +668,7 @@ export async function rateCourse(userId: string, courseId: string, value: number
       updatedAt: Timestamp.now(),
     };
   
-    // console.log('[rate] writing', { path: `courses/${courseId}/ratings/${userId}`, data });
+    console.log('[rate] writing', { path: `courses/${courseId}/ratings/${userId}`, data });
   
     await setDoc(ratingRef, data, { merge: true }).catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
@@ -733,4 +733,3 @@ export async function getCourseRatingDetails(courseId: string): Promise<{ averag
         return { averageRating: 0, ratingCount: 0 }; // Return 0 on error
     }
 }
-
