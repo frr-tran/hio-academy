@@ -1,4 +1,5 @@
 
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
@@ -130,7 +131,7 @@ export function UserDashboard() {
                                         <Link href={`/courses/${course.id}`}>
                                             <h4 className="font-semibold truncate hover:underline">{course.title}</h4>
                                         </Link>
-                                        <div 
+                                        <div
                                             className="text-sm text-muted-foreground line-clamp-1 prose dark:prose-invert max-w-none"
                                             dangerouslySetInnerHTML={{ __html: course.description }}
                                         />

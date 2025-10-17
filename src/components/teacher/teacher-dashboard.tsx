@@ -1,4 +1,5 @@
 
+
 'use client';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
@@ -145,7 +146,10 @@ export function TeacherDashboard() {
                                 </div>
                                 <div className="min-w-0">
                                     <h4 className="font-semibold line-clamp-1">{course.title}</h4>
-                                    <p className="text-sm text-muted-foreground line-clamp-2">{course.description}</p>
+                                    <div
+                                        className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
+                                        dangerouslySetInnerHTML={{ __html: course.description }}
+                                    />
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0">

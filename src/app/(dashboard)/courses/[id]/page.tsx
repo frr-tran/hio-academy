@@ -300,7 +300,10 @@ export default function CourseViewerPage() {
                 </div>
 
                 <CardTitle className="text-4xl font-bold font-headline">{course.title}</CardTitle>
-                <CardDescription className="text-lg prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: course.description }} />
+                <CardDescription
+                    className="text-lg prose dark:prose-invert max-w-none"
+                    dangerouslySetInnerHTML={{ __html: course.description }}
+                  />
             </CardHeader>
             <CardContent>
                 <div className="mb-6 space-y-4">
@@ -314,7 +317,7 @@ export default function CourseViewerPage() {
                             <Button asChild>
                                 <Link href={`/courses/${id}/lessons/${nextLessonData.slug}`}>
                                     <PlayCircle className="mr-2 h-5 w-5" />
-                                    {progressPercentage > 0 ? 'Tiếp tục bài học' : 'Bắt đầu bài học'}
+                                    {progressPercentage > 0 ? t('continue_lesson') : t('start_lesson')}
                                 </Link>
                             </Button>
                         </div>

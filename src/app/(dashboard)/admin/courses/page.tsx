@@ -1,4 +1,5 @@
 
+
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getAllCourses, Course, deleteCourse } from '@/lib/firebase/courses';
@@ -258,7 +259,10 @@ export default function CourseManagementPage() {
                               <div className="font-medium">
                                   {course.title}
                               </div>
-                              <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
+                              <div
+                                className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
+                                dangerouslySetInnerHTML={{ __html: course.description }}
+                              />
                               </TableCell>
                               <TableCell>
                               <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
