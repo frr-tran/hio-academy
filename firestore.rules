@@ -106,8 +106,9 @@ service cloud.firestore {
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
 
       // ✅ Admin luôn được phép update / delete khoá
-      allow update, delete: if isSignedIn() && isAdmin()
-                          || isTeacherOf(courseId);
+      allow update: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+      allow delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+
 
       match /lessons/{lessonId} {
         allow read:  if true;
@@ -240,7 +241,7 @@ service cloud.firestore {
       // (tùy chọn) cho xóa
       allow delete: if isSignedIn() && userId == uid();
     }
-  
+    
 
 
     /* ---------- ADMIN collection (nếu dùng) ---------- */

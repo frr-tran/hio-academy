@@ -272,12 +272,12 @@ export default function CourseManagementPage() {
                               <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
-                              {course.videoUrl ? (
+                              {course.thumbnailUrl ? (
                                   <button
                                     onClick={() => handleViewVideo(course)}
                                     className="w-24 h-16 rounded-md overflow-hidden relative"
                                     >
-                                    <Image src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/160/90`} alt={course.title} layout="fill" objectFit="cover" />
+                                    <Image src={course.thumbnailUrl} alt={course.title} layout="fill" objectFit="cover" />
                                   </button>
                               ) : (
                                   <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
@@ -379,3 +379,6 @@ export default function CourseManagementPage() {
     </div>
   );
 }
+
+
+    

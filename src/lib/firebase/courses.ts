@@ -763,3 +763,5 @@ export async function getCourseRatingDetails(courseId: string): Promise<{ averag
 }
 
     
+
+    
