@@ -127,22 +127,14 @@ export function TeacherDashboard() {
                         <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
                             <div className="flex items-center gap-4 min-w-0">
                                 <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted flex-shrink-0">
-                                     {course.videoUrl ? (
-                                        <video
-                                            src={`${course.videoUrl}#t=0.1`}
-                                            preload="metadata"
-                                            className="w-full h-full object-cover"
-                                        />
-                                    ) : (
-                                        <Image 
-                                            src={`https://picsum.photos/seed/${course.id}/160/90`}
-                                            width={160}
-                                            height={90}
-                                            alt={course.title}
-                                            className="w-full h-full object-cover"
-                                            data-ai-hint="online course"
-                                        />
-                                    )}
+                                     <Image 
+                                        src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/160/90`}
+                                        width={160}
+                                        height={90}
+                                        alt={course.title}
+                                        className="w-full h-full object-cover"
+                                        data-ai-hint="online course"
+                                    />
                                 </div>
                                 <div className="min-w-0">
                                     <h4 className="font-semibold line-clamp-1">{course.title}</h4>

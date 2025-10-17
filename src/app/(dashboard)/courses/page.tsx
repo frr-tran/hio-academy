@@ -164,22 +164,14 @@ export default function CoursesPage() {
             <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
                 <CardHeader className="p-0">
                   <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center">
-                    {course.videoUrl ? (
-                         <video
-                            src={`${course.videoUrl}#t=0.1`}
-                            preload="metadata"
-                            className="w-full h-full object-cover"
-                          />
-                    ) : (
-                        <Image 
-                            src={`https://picsum.photos/seed/${course.id}/400/225`}
-                            width={400}
-                            height={225}
-                            alt={course.title}
-                            className="w-full h-full object-cover"
-                            data-ai-hint="online course"
-                        />
-                    )}
+                    <Image 
+                        src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
+                        width={400}
+                        height={225}
+                        alt={course.title}
+                        className="w-full h-full object-cover"
+                        data-ai-hint="online course"
+                    />
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-col flex-1 p-4">
