@@ -142,7 +142,7 @@ export function UserDashboard() {
                                 </div>
                                  <Button asChild size="sm">
                                     <Link href={`/courses/${course.id}/lessons/${course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '')}`}>
-                                        Tiếp tục học <ArrowRight className="ml-2 h-4 w-4" />
+                                        {course.progress > 0 ? 'Tiếp tục học' : 'Bắt đầu học'} <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
                                 </Button>
                             </div>

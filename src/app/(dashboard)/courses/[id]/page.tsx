@@ -97,7 +97,7 @@ export default function CourseViewerPage() {
     if (!user || !course) return;
     setIsRating(true);
     try {
-        await rateCourse(user.uid, course.id, rating);
+        await rateCourse(course.id, rating, user.uid);
         setUserRating(rating);
         // After rating, refetch details to update average
         const details = await getCourseRatingDetails(course.id);
