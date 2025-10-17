@@ -378,25 +378,6 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
-
-                <div className="flex justify-center pt-6 border-t">
-                    <Button
-                        variant={isCompleted ? 'secondary' : 'default'}
-                        onClick={() => handleManualToggleComplete(!isCompleted)}
-                    >
-                        {isCompleted ? (
-                            <>
-                                <CheckCircle className="mr-2 h-4 w-4" />
-                                Đã hoàn thành (Đánh dấu chưa hoàn thành)
-                            </>
-                        ) : (
-                            <>
-                                <Circle className="mr-2 h-4 w-4" />
-                                Đánh dấu đã hoàn thành
-                            </>
-                        )}
-                    </Button>
-                </div>
                 
                 <div className="space-y-6 pt-6 border-t">
 
