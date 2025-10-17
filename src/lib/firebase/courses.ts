@@ -55,8 +55,8 @@ import { UserProfile } from './auth';
   
   export interface Rating {
       userId: string;
-      rating: number;
-      createdAt: Timestamp;
+      value: number;
+      updatedAt: Timestamp;
   }
 
   export interface LessonProgress {
@@ -660,33 +660,33 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
     }
 }
     
-export async function rateCourse(userId: string, courseId: string, rating: number): Promise<void> {
+export async function rateCourse(userId: string, courseId: string, value: number) {
     const ratingRef = doc(db, 'courses', courseId, 'ratings', userId);
-    
-    const newRatingData = {
-      userId,
-      rating,
-      createdAt: Timestamp.now(),
+    const data = {
+      userId: userId,
+      value: Number(value),
+      updatedAt: Timestamp.now(),
     };
   
-    return setDoc(ratingRef, newRatingData, { merge: true })
-      .catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-            path: ratingRef.path,
-            operation: 'create', // Or 'update'
-            requestResourceData: newRatingData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError || new Error('Failed to submit rating.');
+    // console.log('[rate] writing', { path: `courses/${courseId}/ratings/${userId}`, data });
+  
+    await setDoc(ratingRef, data, { merge: true }).catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: ratingRef.path,
+        operation: 'create', // or update
+        requestResourceData: data,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError || new Error('Failed to submit rating.');
     });
-}
+  }
 
 export async function getUserRatingForCourse(userId: string, courseId: string): Promise<number | null> {
     const ratingRef = doc(db, "courses", courseId, "ratings", userId);
     try {
         const docSnap = await getDoc(ratingRef);
         if (docSnap.exists()) {
-            return docSnap.data().rating as number;
+            return docSnap.data().value as number;
         }
         return null;
     } catch (err: any) {
@@ -711,8 +711,8 @@ export async function getCourseRatingDetails(courseId: string): Promise<{ averag
         let count = 0;
         snapshot.forEach(doc => {
             const data = doc.data() as Rating;
-            if (typeof data.rating === 'number') {
-                sum += data.rating;
+            if (typeof data.value === 'number') {
+                sum += data.value;
                 count++;
             }
         });

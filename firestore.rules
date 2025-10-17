@@ -41,7 +41,10 @@ service cloud.firestore {
         (c.owner != null && c.owner.uid == uid())
       );
     }
-
+    
+    function isEnrolledIn(courseId) {
+      return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
+    }
 
 
 
@@ -217,23 +220,30 @@ service cloud.firestore {
     }
 
 
-		match /courses/{courseId}/ratings/{userId} {
-      // ai cũng đọc được đánh giá (tuỳ bạn)
+    // Rating dưới mỗi course
+    match /courses/{courseId}/ratings/{userId} {
       allow read: if true;
 
-      // chỉ chủ doc (user đang đăng nhập, docId = uid) mới được tạo/cập nhật rating của chính họ
-      allow create, update: if isSignedIn()
-                            && userId == uid()
-                            && isEnrolledIn(courseId)   // <-- bỏ dòng này nếu muốn ai đăng nhập cũng được rating
-                            // validate dữ liệu rating 1..5
-                            && request.resource.data.value is int
-                            && request.resource.data.value >= 1
-                            && request.resource.data.value <= 5
-                            // ghim userId để không đổi chủ
-                            && request.resource.data.userId == uid();
+      // Tạo mới: đúng chủ, có userId, value là number 1..5
+      allow create: if isSignedIn()
+                    && userId == uid()
+                    && request.resource.data.userId == uid()
+                    && request.resource.data.value is number
+                    && request.resource.data.value >= 1
+                    && request.resource.data.value <= 5;
 
+      // Update: chỉ chủ được sửa; vẫn giữ ràng buộc value
+      allow update: if isSignedIn()
+                    && userId == uid()
+                    && (('userId' in resource.data) ? resource.data.userId == uid() : true)
+                    && request.resource.data.value is number
+                    && request.resource.data.value >= 1
+                    && request.resource.data.value <= 5;
+
+      // (tùy chọn) cho xóa
       allow delete: if isSignedIn() && userId == uid();
     }
+  
 
 
     /* ---------- ADMIN collection (nếu dùng) ---------- */
