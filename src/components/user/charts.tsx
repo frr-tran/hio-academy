@@ -28,7 +28,7 @@ export function CourseProgressChart({ courses }: CourseProgressChartProps) {
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
+              <XAxis dataKey="name" tick={{ fontSize: 12 }} interval={0} angle={-45} textAnchor="end" height={80} />
               <YAxis unit="%" />
               <Tooltip formatter={(value: number, name: string) => [`${value.toFixed(0)}%`, "Tiến độ"]}/>
               <Legend />

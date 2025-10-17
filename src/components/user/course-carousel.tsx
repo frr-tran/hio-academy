@@ -1,0 +1,161 @@
+
+'use client';
+
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel"
+import { Card, CardContent } from "@/components/ui/card"
+import { CourseWithProgress, Course } from "@/lib/firebase/courses"
+import Image from 'next/image';
+import { Progress } from "../ui/progress";
+import Link from "next/link";
+import { slugify } from "@/lib/utils";
+import { Button } from "../ui/button";
+import { ArrowRight, Star } from "lucide-react";
+import { useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
+import { enrollInCourse } from "@/lib/firebase/courses";
+
+type CourseWithRating = Course & { averageRating: number; ratingCount: number };
+
+interface CourseCarouselProps {
+    title: string;
+    courses: (CourseWithProgress | CourseWithRating)[];
+    type: 'enrolled' | 'discovery';
+}
+
+export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
+    const { user } = useAuth();
+    const { toast } = useToast();
+    const router = useRouter();
+    const [enrolling, setEnrolling] = useState<string | null>(null);
+
+    const handleEnroll = async (courseId: string) => {
+        if (!user) {
+            toast({ variant: "destructive", title: "Chưa đăng nhập", description: "Bạn phải đăng nhập để đăng ký." });
+            return;
+        }
+        setEnrolling(courseId);
+        try {
+            await enrollInCourse(user.uid, courseId);
+            toast({ title: "Đã đăng ký!", description: "Bạn đã đăng ký thành công vào khóa học." });
+            router.push(`/courses/${courseId}`);
+        } catch (error) {
+            console.error("Đăng ký không thành công:", error);
+            toast({ variant: "destructive", title: "Đăng ký không thành công", description: "Không thể đăng ký vào khóa học." });
+        } finally {
+            setEnrolling(null);
+        }
+    }
+
+
+    if (courses.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="space-y-4">
+            <h2 className="text-2xl font-bold">{title}</h2>
+            <Carousel
+                opts={{
+                    align: "start",
+                    slidesToScroll: 1,
+                }}
+                className="w-full"
+            >
+                <CarouselContent>
+                    {courses.map((course) => (
+                        <CarouselItem key={course.id} className="md:basis-1/2 lg:basis-1/3 xl:basis-1/4">
+                             <div className="p-1 h-full">
+                                {type === 'enrolled' ? (
+                                    <EnrolledCourseCard course={course as CourseWithProgress} />
+                                ) : (
+                                    <DiscoveryCourseCard course={course as CourseWithRating} onEnroll={handleEnroll} isEnrolling={enrolling === course.id} />
+                                )}
+                            </div>
+                        </CarouselItem>
+                    ))}
+                </CarouselContent>
+                <CarouselPrevious className="hidden sm:flex" />
+                <CarouselNext className="hidden sm:flex" />
+            </Carousel>
+        </div>
+    )
+}
+
+
+function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
+    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
+
+    return (
+         <Card className="h-full overflow-hidden bg-gray-800 text-white border-transparent flex flex-col">
+            <CardContent className="p-0 flex flex-col flex-grow">
+                <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block group">
+                    <div className="relative aspect-video w-full">
+                         <Image
+                            src={course.videoUrl ? `${course.videoUrl}#t=0.1` : `https://picsum.photos/seed/${course.id}/400/225`}
+                            alt={course.title}
+                            fill
+                            className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            data-ai-hint="online course"
+                        />
+                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                            <div className="w-16 h-16 rounded-full bg-white/30 backdrop-blur-sm flex items-center justify-center">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="white" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M8 5V19L19 12L8 5Z" fill="white"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                     <div className="p-4 space-y-2 flex-grow">
+                        <h3 className="font-bold truncate group-hover:text-primary">{course.title}</h3>
+                        <p className="text-xs text-gray-400">Bạn đã hoàn thành {course.progress.toFixed(0)}%</p>
+                    </div>
+                </Link>
+                <div className="px-4 pb-4">
+                    <Progress value={course.progress} className="h-2 [&>div]:bg-primary" />
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
+    return (
+        <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg hover:border-primary">
+            <CardContent className="p-0 flex flex-col flex-grow">
+                 <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
+                    <div className="relative aspect-video w-full">
+                        <Image
+                            src={course.videoUrl ? `${course.videoUrl}#t=0.1` : `https://picsum.photos/seed/${course.id}/400/225`}
+                            alt={course.title}
+                            fill
+                            className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            data-ai-hint="online course"
+                        />
+                    </div>
+                    <div className="p-4 space-y-1 flex-grow">
+                        <h3 className="font-bold truncate group-hover:text-primary leading-tight">{course.title}</h3>
+                        <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: course.description }} />
+                    </div>
+                    <div className="px-4 flex items-center gap-1 text-sm">
+                        <span className="font-bold text-yellow-600">{course.averageRating.toFixed(1)}</span>
+                        <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                        <span className="text-xs text-muted-foreground">({course.ratingCount})</span>
+                    </div>
+                 </Link>
+            </CardContent>
+             <div className="p-4">
+                <Button className="w-full" size="sm" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
+                    {isEnrolling ? "Đang đăng ký..." : "Đăng ký khóa học"}
+                </Button>
+            </div>
+        </Card>
+    )
+}
