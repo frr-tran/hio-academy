@@ -200,8 +200,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = { 
             ...values,
             status,
-            videoUrl: videoUrl ?? null,
-            thumbnailUrl: thumbnailUrl ?? null,
+            videoUrl: videoUrl,
+            thumbnailUrl: thumbnailUrl,
             modules: processedModules,
         };
         
@@ -214,8 +214,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = { 
             ...values, 
             status, 
-            videoUrl: videoUrl ?? undefined,
-            thumbnailUrl: thumbnailUrl ?? undefined,
+            videoUrl: videoUrl,
+            thumbnailUrl: thumbnailUrl,
             modules: processedModules, 
             createdBy: user.uid,
             averageRating: 0,
@@ -551,5 +551,8 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+    
+
 
     
