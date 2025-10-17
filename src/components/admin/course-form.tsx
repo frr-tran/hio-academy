@@ -204,10 +204,7 @@ export function CourseForm({ course }: CourseFormProps) {
             thumbnailPath: thumbnailPath ?? null,
             modules: processedModules,
         };
-        if (role !== 'admin') {
-            (courseData as Partial<Course>).createdBy = course.createdBy;
-        }
-
+        
         await updateCourse(course.id, courseData);
         toast({
           title: 'Đã cập nhật khóa học!',

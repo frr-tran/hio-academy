@@ -230,8 +230,8 @@ import { UserProfile } from './auth';
         updatedAt: Timestamp.now(),
     };
     
-    // Make sure createdBy is not part of the update payload unless it's a new course
-    if(courseData.createdBy) {
+    // Ensure createdBy is not part of the update payload
+    if ('createdBy' in updateData) {
       delete updateData.createdBy;
     }
 
@@ -278,8 +278,7 @@ import { UserProfile } from './auth';
           reject(error);
         },
         () => {
-          console.log(`Video uploaded to: ${uploadTask.snapshot.ref.fullPath}`);
-          resolve(uploadTask.snapshot.ref.fullPath); // Return path instead of URL
+          resolve(uploadTask.snapshot.ref.fullPath); // Return storage path
         }
       );
     });
@@ -301,8 +300,7 @@ import { UserProfile } from './auth';
           reject(error);
         },
         () => {
-          console.log(`Thumbnail uploaded to: ${uploadTask.snapshot.ref.fullPath}`);
-          resolve(uploadTask.snapshot.ref.fullPath); // Return path instead of URL
+          resolve(uploadTask.snapshot.ref.fullPath); // Return storage path
         }
       );
     });
@@ -324,8 +322,7 @@ import { UserProfile } from './auth';
           reject(error);
         },
         () => {
-          console.log(`File uploaded to: ${uploadTask.snapshot.ref.fullPath}`);
-          resolve(uploadTask.snapshot.ref.fullPath); // Return path instead of URL
+          resolve(uploadTask.snapshot.ref.fullPath); // Return storage path
         }
       );
     });
@@ -697,8 +694,6 @@ export async function rateCourse(userId: string, courseId: string, value: number
       value: Number(value),
       updatedAt: Timestamp.now(),
     };
-  
-    console.log('[rate] writing', { path: `courses/${courseId}/ratings/${userId}`, data });
   
     return setDoc(ratingRef, data, { merge: true }).catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
