@@ -31,7 +31,6 @@ export default function LessonDetailPage() {
   const [loading, setLoading] = useState(true);
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const prevProgressRef = useRef<Map<string, LessonProgress>>();
   
   const lessonId = `${courseId}_${lessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
@@ -52,7 +51,6 @@ export default function LessonDetailPage() {
         setCourse(fetchedCourse);
         setLesson(foundLesson);
         setAllProgress(allProgressData);
-        prevProgressRef.current = new Map(allProgressData);
         
         if (foundLesson) {
           const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
@@ -76,12 +74,12 @@ export default function LessonDetailPage() {
     }
   }, [authLoading, fetchLessonData]);
 
-  const showCompletionToast = (updatedProgress: Map<string, LessonProgress>) => {
+  const showCompletionToast = () => {
     if (!course) return;
 
-    const completedModulesCount = Array.from(updatedProgress.values()).filter(p => p.completed).length;
+    const completedModulesCount = Array.from(allProgress.values()).filter(p => p.completed).length + 1; // +1 for the current one being completed
     const totalModules = course.modules.length;
-
+    
     if (totalModules > 0 && completedModulesCount === totalModules) {
         toast({
             title: t('congrats_course_complete'),
@@ -112,40 +110,6 @@ export default function LessonDetailPage() {
   };
 
   useEffect(() => {
-    const prevProgress = prevProgressRef.current;
-    if (!prevProgress || !course) return;
-    
-    const newlyCompletedLesson = Array.from(allProgress.keys()).find(key => {
-        const current = allProgress.get(key);
-        const prev = prevProgress.get(key);
-        return current?.completed && !prev?.completed;
-    });
-
-    if (newlyCompletedLesson) {
-        showCompletionToast(allProgress);
-    }
-    
-    prevProgressRef.current = new Map(allProgress);
-  }, [allProgress, course]);
-
-
-  const handleManualToggleComplete = useCallback(async (completed: boolean) => {
-    if (!user || !course || !lesson) return;
-    
-    const newStatus = completed ? 'complete' : 'incomplete';
-
-    updateProgressState(lessonId, { completed });
-
-    try {
-        await markLessonProgress(user.uid, course.id, lessonSlug, newStatus);
-    } catch(error) {
-        console.error("Không thể đánh dấu bài học hoàn thành", error);
-        setAllProgress(prev => new Map(prev)); // Revert state on error
-        toast({ variant: 'destructive', title: t('error'), description: 'Không thể cập nhật tiến độ của bạn.' });
-    }
-  }, [user, course, lesson, toast, lessonId, lessonSlug, t]);
-
-  useEffect(() => {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
@@ -153,14 +117,15 @@ export default function LessonDetailPage() {
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
     
-    const markCompletedSafely = async (watchedSeconds: number) => {
-        if (!user || !courseId || !lessonSlug || hasAutoCompleted) return;
+    const markCompletedSafely = async () => {
+        if (!user || !courseId || !lessonSlug || hasAutoCompleted || isCompleted) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
         
         try {
             await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
-            updateProgressState(`${courseId}_${lessonSlug}`, { completed: true, videoTimestamp: video.currentTime });
+            updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
+            showCompletionToast();
 
         } catch (e) {
             hasAutoCompleted = false; // Allow retry if API call fails
@@ -179,7 +144,6 @@ export default function LessonDetailPage() {
         return;
       }
 
-      // Resume from saved progress if it exists and is valid
       if (savedProgress > 0 && savedProgress < duration) {
         video.currentTime = savedProgress;
       }
@@ -194,37 +158,30 @@ export default function LessonDetailPage() {
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
-        const threshold = duration < 30 ? 1 : 0.8;
+        const threshold = 0.8;
         return duration > 0 && (watchedSeconds / duration) >= threshold;
     }
 
     const handleTimeUpdate = () => {
-      if (!isPlaying) return;
+      if (!isPlaying || !video.duration) return;
       
-      const duration = video.duration;
-      if (!duration) return;
-
       const roundedTime = Math.floor(video.currentTime);
-      if (roundedTime >= 0 && roundedTime < duration) {
+      if (roundedTime >= 0) {
         watchedSecondsSet.add(roundedTime);
       }
-      
-      const watchedSeconds = watchedSecondsSet.size;
       
       if (
         !isCompleted &&
         !hasAutoCompleted &&
-        shouldComplete(watchedSeconds, duration)
+        shouldComplete(watchedSecondsSet.size, video.duration)
       ) {
-        markCompletedSafely(watchedSeconds);
+        markCompletedSafely();
       }
     };
 
     const handleEnded = () => {
         if (!isCompleted && !hasAutoCompleted) {
-            // Mark as complete when video ends, regardless of watched percentage
-            // This handles cases where user seeks forward
-            markCompletedSafely(video.duration);
+            markCompletedSafely();
         }
     };
 
@@ -239,7 +196,7 @@ export default function LessonDetailPage() {
     return () => {
       clearInterval(progressSaveInterval);
       if (videoRef.current) {
-        saveVideoTimestamp(); // Save final position
+        saveVideoTimestamp(); 
       }
       video.removeEventListener('loadedmetadata', handleMetadata);
       video.removeEventListener('play', handlePlay);
@@ -247,7 +204,8 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t]);
+  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t, course]);
+
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -348,7 +306,6 @@ export default function LessonDetailPage() {
       );
   }
   
-  const isVideoLesson = lesson.type === 'videoUpload' || lesson.type === 'videoUrl';
 
   return (
     <div className="max-w-4xl mx-auto">
