@@ -188,12 +188,12 @@ export default function CourseViewerPage() {
             <AlertDialog>
                 <AlertDialogTrigger asChild>
                     <Button variant="destructive">
-                        <LogOut className="mr-2 h-4 w-4" /> Rút lui
+                        <LogOut className="mr-2 h-4 w-4" /> Hủy đăng ký
                     </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                    <AlertDialogTitle>Bạn có chắc chắn muốn rút lui?</AlertDialogTitle>
+                    <AlertDialogTitle>Bạn có chắc chắn muốn hủy đăng ký?</AlertDialogTitle>
                     <AlertDialogDescription>
                         Bạn sẽ mất quyền truy cập vào nội dung khóa học này. Bạn có thể đăng ký lại sau nếu muốn.
                     </AlertDialogDescription>
@@ -204,7 +204,7 @@ export default function CourseViewerPage() {
                         onClick={handleWithdraw}
                         className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                     >
-                        Rút lui
+                        Xác nhận
                     </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
