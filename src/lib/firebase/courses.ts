@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
     getFirestore,
@@ -641,41 +642,55 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
 export async function rateCourse(userId: string, courseId: string, rating: number): Promise<void> {
   const courseRef = doc(db, "courses", courseId);
   const ratingRef = doc(db, "courses", courseId, "ratings", userId);
+  let newRatingData: any;
+  let updateCourseData: any;
 
-  try {
-    await runTransaction(db, async (transaction) => {
-      const courseDoc = await transaction.get(courseRef);
-      if (!courseDoc.exists()) {
-        throw "Course does not exist!";
-      }
 
-      const oldRatingDoc = await transaction.get(ratingRef);
-      const oldRating = oldRatingDoc.exists() ? oldRatingDoc.data().rating : 0;
-      
-      // The new rating data
-      const newRatingData = { userId, rating, createdAt: Timestamp.now() };
-      transaction.set(ratingRef, newRatingData);
-      
-      // Update aggregate
-      const courseData = courseDoc.data();
-      const currentRatingCount = courseData.ratingCount || 0;
-      const currentAverageRating = courseData.averageRating || 0;
-      
-      const newRatingCount = oldRatingDoc.exists() ? currentRatingCount : currentRatingCount + 1;
-      const newSumOfRatings = (currentAverageRating * currentRatingCount) - oldRating + rating;
-      const newAverageRating = newSumOfRatings / newRatingCount;
+  return runTransaction(db, async (transaction) => {
+    const courseDoc = await transaction.get(courseRef);
+    if (!courseDoc.exists()) {
+      throw "Course does not exist!";
+    }
 
-      transaction.update(courseRef, { 
-        ratingCount: newRatingCount,
-        averageRating: newAverageRating,
+    const oldRatingDoc = await transaction.get(ratingRef);
+    const oldRating = oldRatingDoc.exists() ? oldRatingDoc.data().rating : 0;
+    
+    newRatingData = { userId, rating, createdAt: Timestamp.now() };
+    transaction.set(ratingRef, newRatingData);
+    
+    const courseData = courseDoc.data();
+    const currentRatingCount = courseData.ratingCount || 0;
+    const currentAverageRating = courseData.averageRating || 0;
+    
+    const newRatingCount = oldRatingDoc.exists() ? currentRatingCount : currentRatingCount + 1;
+    const newSumOfRatings = (currentAverageRating * currentRatingCount) - oldRating + rating;
+    const newAverageRating = newSumOfRatings / newRatingCount;
+
+    updateCourseData = { 
+      ratingCount: newRatingCount,
+      averageRating: newAverageRating,
+    };
+    transaction.update(courseRef, updateCourseData);
+  }).catch((serverError) => {
+      // The transaction failed, which is very likely a permissions issue.
+      // We can't know for sure which operation failed (set or update),
+      // so we emit errors for both possibilities. The listener will catch them.
+      const ratingPermissionError = new FirestorePermissionError({
+          path: ratingRef.path,
+          operation: 'create', // Or 'update' if overwriting
+          requestResourceData: newRatingData,
       });
-    });
-  } catch (e: any) {
-    console.error("Transaction failure:", e);
-    // Error handling will be tricky here for permissions.
-    // For simplicity, we'll just throw the original error.
-    throw e;
-  }
+      errorEmitter.emit('permission-error', ratingPermissionError);
+
+      const courseUpdatePermissionError = new FirestorePermissionError({
+          path: courseRef.path,
+          operation: 'update',
+          requestResourceData: updateCourseData,
+      });
+      errorEmitter.emit('permission-error', courseUpdatePermissionError);
+      
+      throw serverError || new Error('Failed to rate course due to a transaction failure.');
+  });
 }
 
 export async function getUserRatingForCourse(userId: string, courseId: string): Promise<number | null> {
