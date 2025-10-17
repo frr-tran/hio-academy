@@ -41,10 +41,7 @@ service cloud.firestore {
         (c.owner != null && c.owner.uid == uid())
       );
     }
-    
-    function isEnrolledIn(courseId) {
-      return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
-    }
+
 
 
 
@@ -220,7 +217,7 @@ service cloud.firestore {
     }
 
 
-    // Rating dưới mỗi course
+		// Rating dưới mỗi course
     match /courses/{courseId}/ratings/{userId} {
       allow read: if true;
 
@@ -252,3 +249,5 @@ service cloud.firestore {
     }
   }
 }
+
+    

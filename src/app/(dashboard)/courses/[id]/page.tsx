@@ -27,6 +27,8 @@ import {
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
+import { getDownloadURL, ref } from 'firebase/storage';
+import { storage } from '@/lib/firebase/config';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -35,6 +37,7 @@ export default function CourseViewerPage() {
   const { toast } = useToast();
   const id = params.id as string;
   const [course, setCourse] = useState<Course | undefined>(undefined);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
@@ -62,6 +65,10 @@ export default function CourseViewerPage() {
           
           if (fetchedCourse) {
             setCourse(fetchedCourse);
+            if (fetchedCourse.videoPath) {
+                const url = await getDownloadURL(ref(storage, fetchedCourse.videoPath));
+                setVideoUrl(url);
+            }
             setProgress(lessonProgress);
             setUserRating(rating);
             setRatingDetails(details);
@@ -75,6 +82,10 @@ export default function CourseViewerPage() {
         ]);
         if (fetchedCourse) {
             setCourse(fetchedCourse);
+            if (fetchedCourse.videoPath) {
+                const url = await getDownloadURL(ref(storage, fetchedCourse.videoPath));
+                setVideoUrl(url);
+            }
             setRatingDetails(details);
         } else {
             router.replace('/courses');
@@ -282,9 +293,9 @@ export default function CourseViewerPage() {
         </div>
 
         <Card className="overflow-hidden">
-            {course.videoUrl && (
+            {videoUrl && (
                 <div className="aspect-video w-full bg-black">
-                    <video controls src={course.videoUrl} className="w-full h-full object-contain">
+                    <video controls src={videoUrl} className="w-full h-full object-contain">
                         Trình duyệt của bạn không hỗ trợ thẻ video.
                     </video>
                 </div>
@@ -392,3 +403,5 @@ export default function CourseViewerPage() {
     </div>
   );
 }
+
+    

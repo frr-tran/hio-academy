@@ -13,6 +13,7 @@ import { PlusCircle, BookCopy, ArrowRight, BarChart, Users, CheckCircle } from '
 import { Badge } from '../ui/badge';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { FirebaseStorageImage } from '@/components/firebase-storage-image';
 
 export function TeacherDashboard() {
   const { user, loading: authLoading } = useAuth();
@@ -127,13 +128,11 @@ export function TeacherDashboard() {
                         <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
                             <div className="flex items-center gap-4 min-w-0">
                                 <div className="hidden sm:block aspect-video w-24 rounded-md overflow-hidden bg-muted flex-shrink-0">
-                                     <Image 
-                                        src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/160/90`}
-                                        width={160}
-                                        height={90}
+                                     <FirebaseStorageImage 
+                                        storagePath={course.thumbnailPath || ''}
                                         alt={course.title}
+                                        fallback={`https://picsum.photos/seed/${course.id}/160/90`}
                                         className="w-full h-full object-cover"
-                                        data-ai-hint="online course"
                                     />
                                 </div>
                                 <div className="min-w-0">
@@ -176,3 +175,5 @@ export function TeacherDashboard() {
     </div>
   );
 }
+
+    

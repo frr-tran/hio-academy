@@ -2,30 +2,27 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow public read access to course thumbnails and videos for display in the app.
-    // Allow write access only for authenticated users (teachers/admins uploading content).
+    // General rule: By default, deny all reads and writes
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Allow writes for authenticated users on specific paths
+    match /course-videos/{allPaths=**} {
+        allow read: if true;
+        allow write: if request.auth != null;
+    }
+
     match /course-thumbnails/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
+        allow read: if true;
+        allow write: if request.auth != null;
     }
     
-    match /course-videos/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-
     match /module-files/{allPaths=**} {
-      // For module files, we might want stricter rules, e.g., only enrolled users can read.
-      // For now, let's keep it consistent and allow writes for authenticated users.
-      // Read access should be handled by secure URLs if content is sensitive.
-      // Or, add rules like: allow read: if isEnrolled(courseId);
-      allow read: if true; // Assuming files are not sensitive or access is controlled via app logic
-      allow write: if request.auth != null;
+        allow read: if true;
+        allow write: if request.auth != null;
     }
-
-    // Default deny all other paths
-    // match /{allPaths=**} {
-    //   allow read, write: if false;
-    // }
   }
 }
+
+    

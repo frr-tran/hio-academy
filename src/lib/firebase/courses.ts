@@ -32,7 +32,7 @@ import { UserProfile } from './auth';
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text' and 'videoUrl'
-    fileUrl: string | null; // For 'videoUpload' and 'file'
+    filePath: string | null; // For 'videoUpload' and 'file'
     fileName: string | null; // To display the name of the uploaded file
   }
 
@@ -41,8 +41,8 @@ import { UserProfile } from './auth';
     title:string;
     description: string;
     level: 'beginner' | 'intermediate' | 'advanced';
-    videoUrl?: string | null;
-    thumbnailUrl?: string | null;
+    videoPath?: string | null;
+    thumbnailPath?: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
     modules: Module[];
@@ -90,8 +90,8 @@ import { UserProfile } from './auth';
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
       ...courseData,
-      videoUrl: courseData.videoUrl || null,
-      thumbnailUrl: courseData.thumbnailUrl || null,
+      videoPath: courseData.videoPath || null,
+      thumbnailPath: courseData.thumbnailPath || null,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
       averageRating: 0,
@@ -258,14 +258,13 @@ import { UserProfile } from './auth';
 
   export function uploadVideo(file: File, onProgress: (progress: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
-      console.log(`Uploading video: ${file.name}`);
-      const storageRef = ref(storage, `course-videos/${Date.now()}-${file.name}`);
+      const storagePath = `course-videos/${Date.now()}-${file.name}`;
+      const storageRef = ref(storage, storagePath);
       const uploadTask = uploadBytesResumable(storageRef, file);
 
       uploadTask.on('state_changed',
         (snapshot) => {
           const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          console.log('Upload is ' + progress + '% done');
           onProgress(progress);
         },
         (error) => {
@@ -273,10 +272,8 @@ import { UserProfile } from './auth';
           reject(error);
         },
         () => {
-          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            console.log(`Video available at: ${downloadURL}`);
-            resolve(downloadURL);
-          });
+          console.log(`Video uploaded to: ${uploadTask.snapshot.ref.fullPath}`);
+          resolve(uploadTask.snapshot.ref.fullPath); // Return path instead of URL
         }
       );
     });
@@ -284,8 +281,8 @@ import { UserProfile } from './auth';
 
   export function uploadThumbnail(file: File, onProgress: (progress: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
-      console.log(`Uploading thumbnail: ${file.name}`);
-      const storageRef = ref(storage, `course-thumbnails/${Date.now()}-${file.name}`);
+      const storagePath = `course-thumbnails/${Date.now()}-${file.name}`;
+      const storageRef = ref(storage, storagePath);
       const uploadTask = uploadBytesResumable(storageRef, file);
   
       uploadTask.on('state_changed',
@@ -298,10 +295,8 @@ import { UserProfile } from './auth';
           reject(error);
         },
         () => {
-          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            console.log(`Thumbnail available at: ${downloadURL}`);
-            resolve(downloadURL);
-          });
+          console.log(`Thumbnail uploaded to: ${uploadTask.snapshot.ref.fullPath}`);
+          resolve(uploadTask.snapshot.ref.fullPath); // Return path instead of URL
         }
       );
     });
@@ -309,8 +304,8 @@ import { UserProfile } from './auth';
 
   export function uploadModuleFile(file: File, onProgress: (progress: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
-      console.log(`Uploading module file: ${file.name}`);
-      const storageRef = ref(storage, `module-files/${Date.now()}-${file.name}`);
+      const storagePath = `module-files/${Date.now()}-${file.name}`;
+      const storageRef = ref(storage, storagePath);
       const uploadTask = uploadBytesResumable(storageRef, file);
 
       uploadTask.on('state_changed',
@@ -323,10 +318,8 @@ import { UserProfile } from './auth';
           reject(error);
         },
         () => {
-          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            console.log(`File available at: ${downloadURL}`);
-            resolve(downloadURL);
-          });
+          console.log(`File uploaded to: ${uploadTask.snapshot.ref.fullPath}`);
+          resolve(uploadTask.snapshot.ref.fullPath); // Return path instead of URL
         }
       );
     });
@@ -759,3 +752,5 @@ export async function getCourseRatingDetails(courseId: string): Promise<{ averag
         return { averageRating: 0, ratingCount: 0 }; // Return 0 on error
     }
 }
+
+    

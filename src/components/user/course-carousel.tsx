@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -10,7 +11,6 @@ import {
 } from "@/components/ui/carousel"
 import { Card, CardContent } from "@/components/ui/card"
 import { CourseWithProgress, Course } from "@/lib/firebase/courses"
-import Image from 'next/image';
 import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
@@ -21,6 +21,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { enrollInCourse } from "@/lib/firebase/courses";
+import { FirebaseStorageImage } from '@/components/firebase-storage-image';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -98,11 +99,11 @@ function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block group">
                     <div className="relative aspect-video w-full">
-                         <Image
-                            src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
+                         <FirebaseStorageImage
+                            storagePath={course.thumbnailPath || ''}
                             alt={course.title}
-                            fill
-                            className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            fallback={`https://picsum.photos/seed/${course.id}/400/225`}
+                            className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -132,11 +133,11 @@ function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: Course
             <CardContent className="p-0 flex flex-col flex-grow">
                  <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
                     <div className="relative aspect-video w-full">
-                        <Image
-                            src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
+                        <FirebaseStorageImage
+                            storagePath={course.thumbnailPath || ''}
                             alt={course.title}
-                            fill
-                            className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            fallback={`https://picsum.photos/seed/${course.id}/400/225`}
+                            className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
                     </div>
@@ -159,3 +160,5 @@ function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: Course
         </Card>
     )
 }
+
+    

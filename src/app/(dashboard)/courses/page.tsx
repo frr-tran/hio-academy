@@ -11,11 +11,11 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FirebaseStorageImage } from '@/components/firebase-storage-image';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -164,10 +164,8 @@ export default function CoursesPage() {
             <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
                 <CardHeader className="p-0">
                   <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center">
-                    <Image 
-                        src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
-                        width={400}
-                        height={225}
+                    <FirebaseStorageImage
+                        storagePath={course.thumbnailPath || `https://picsum.photos/seed/${course.id}/400/225`}
                         alt={course.title}
                         className="w-full h-full object-cover"
                         data-ai-hint="online course"
@@ -244,3 +242,5 @@ export default function CoursesPage() {
     </div>
   );
 }
+
+    

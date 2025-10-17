@@ -41,7 +41,7 @@ const moduleSchema = z.object({
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
     content: z.string().optional(),
     file: z.any().optional(),
-    fileUrl: z.string().optional(),
+    filePath: z.string().optional(),
     fileName: z.string().optional(),
 });
 
@@ -152,24 +152,33 @@ export function CourseForm({ course }: CourseFormProps) {
     setModuleUploadProgress({});
 
     try {
-      let videoUrl = course?.videoUrl;
-      let thumbnailUrl = course?.thumbnailUrl;
+      let videoPath = course?.videoPath;
+      let thumbnailPath = course?.thumbnailPath;
 
+      // The logic for progress can be simplified if uploads are sequential
+      let currentProgress = 0;
+      const progressIncrement = 50 / (videoFile && thumbnailFile ? 2 : 1);
+      
       if (videoFile) {
-        // We will show a single progress bar for both uploads for simplicity
-        videoUrl = await uploadVideo(videoFile, (p) => setUploadProgress(p * 0.5));
+        videoPath = await uploadVideo(videoFile, (p) => {
+            setUploadProgress(currentProgress + (p * 0.5));
+        });
+        currentProgress += 50;
       }
+
       if (thumbnailFile) {
-        thumbnailUrl = await uploadThumbnail(thumbnailFile, (p) => setUploadProgress(50 + (p * 0.5)));
+        thumbnailPath = await uploadThumbnail(thumbnailFile, (p) => {
+            setUploadProgress(currentProgress + (p * 0.5));
+        });
       }
       
       const processedModules: Module[] = [];
       for(let i=0; i < values.modules.length; i++) {
         const module = values.modules[i];
-        let fileUrl = module.fileUrl;
+        let filePath = module.filePath;
         
         if ( (module.type === 'videoUpload' || module.type === 'file') && module.file) {
-          fileUrl = await uploadModuleFile(module.file, (progress) => {
+          filePath = await uploadModuleFile(module.file, (progress) => {
             setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
           });
         }
@@ -178,7 +187,7 @@ export function CourseForm({ course }: CourseFormProps) {
           title: module.title,
           type: module.type,
           content: module.content || '',
-          fileUrl: fileUrl ?? null,
+          filePath: filePath ?? null,
           fileName: module.fileName ?? null,
         };
 
@@ -191,8 +200,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = { 
             ...values,
             status,
-            videoUrl: videoUrl ?? null,
-            thumbnailUrl: thumbnailUrl ?? null,
+            videoPath: videoPath ?? null,
+            thumbnailPath: thumbnailPath ?? null,
             modules: processedModules,
         };
         if (role !== 'admin') {
@@ -208,8 +217,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = { 
             ...values, 
             status, 
-            videoUrl: videoUrl ?? undefined,
-            thumbnailUrl: thumbnailUrl ?? undefined,
+            videoPath: videoPath ?? undefined,
+            thumbnailPath: thumbnailPath ?? undefined,
             modules: processedModules, 
             createdBy: user.uid,
             averageRating: 0,
@@ -299,7 +308,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         {currentModule.fileName ? 'Thay đổi tệp' : 'Tải tệp lên'}
                     </Button>
                     {(currentModule.fileName) && <FormDescription>Tệp đã chọn: {currentModule.fileName}</FormDescription>}
-                    {currentModule.fileUrl && !currentModule.file && <FormDescription>Tệp hiện tại đã được tải lên. Tải lên tệp mới để thay thế.</FormDescription>}
+                    {currentModule.filePath && !currentModule.file && <FormDescription>Tệp hiện tại đã được tải lên. Tải lên tệp mới để thay thế.</FormDescription>}
                     {moduleUploadProgress[index] > 0 && <Progress value={moduleUploadProgress[index]} className="w-full mt-2" />}
                     <FormMessage>{form.formState.errors.modules?.[index]?.file?.message as string}</FormMessage>
                 </FormItem>
@@ -392,7 +401,7 @@ export function CourseForm({ course }: CourseFormProps) {
                             disabled={isLoading}
                         />
                         {thumbnailFile && <FormDescription>Tệp đã chọn: {thumbnailFile.name}</FormDescription>}
-                        {course?.thumbnailUrl && !thumbnailFile && <FormDescription>Thumbnail hiện tại đã được tải lên. Tải lên ảnh mới để thay thế.</FormDescription>}
+                        {course?.thumbnailPath && !thumbnailFile && <FormDescription>Thumbnail hiện tại đã được tải lên. Tải lên ảnh mới để thay thế.</FormDescription>}
                     </FormItem>
                      <FormItem>
                         <FormLabel>Video giới thiệu khóa học</FormLabel>
@@ -417,7 +426,7 @@ export function CourseForm({ course }: CourseFormProps) {
                             disabled={isLoading}
                         />
                         {videoFile && <FormDescription>Tệp đã chọn: {videoFile.name}</FormDescription>}
-                        {course?.videoUrl && !videoFile && <FormDescription>Video hiện tại đã được tải lên. Tải lên video mới để thay thế.</FormDescription>}
+                        {course?.videoPath && !videoFile && <FormDescription>Video hiện tại đã được tải lên. Tải lên video mới để thay thế.</FormDescription>}
                         {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full mt-2" />}
                     </FormItem>
                 </div>
@@ -545,3 +554,5 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+    
