@@ -160,18 +160,49 @@ export default function CourseViewerPage() {
   const totalModules = course ? course.modules.length : 0;
   const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
-  const lastViewedLessonSlug = useMemo(() => {
-    if (!progress || progress.size === 0) {
-      return course?.modules?.[0] ? slugify(course.modules[0].title) : null;
+  const nextLessonData = useMemo(() => {
+    if (!course || !course.modules || course.modules.length === 0) {
+      return { slug: null, isCompleted: false };
     }
+  
+    // Find the last viewed lesson
+    let lastViewedProgress: LessonProgress | null = null;
+    if (progress.size > 0) {
+      lastViewedProgress = Array.from(progress.values()).reduce((latest, current) => {
+        return !latest || current.updatedAt > latest.updatedAt ? current : latest;
+      });
+    }
+  
+    if (!lastViewedProgress) {
+      // User hasn't started yet, so the "next" is the first lesson
+      return { slug: slugify(course.modules[0].title), isCompleted: false };
+    }
+  
+    const lastViewedLessonId = lastViewedProgress.lessonId;
+    const lastViewedLesson = course.modules.find(m => slugify(m.title) === lastViewedLessonId);
     
-    let lastViewed: LessonProgress | null = null;
-    for (const lessonProgress of progress.values()) {
-        if (!lastViewed || lessonProgress.updatedAt > lastViewed.updatedAt) {
-            lastViewed = lessonProgress;
-        }
+    if (!lastViewedLesson) {
+        // Fallback to first lesson if something is weird
+        return { slug: slugify(course.modules[0].title), isCompleted: false };
     }
-    return lastViewed ? lastViewed.lessonId : (course?.modules?.[0] ? slugify(course.modules[0].title) : null);
+
+    const isLastViewedCompleted = progress.get(`${course.id}_${lastViewedLessonId}`)?.completed || false;
+  
+    if (isLastViewedCompleted) {
+      const currentIndex = course.modules.findIndex(m => m.title === lastViewedLesson.title);
+      const nextIndex = currentIndex + 1;
+      if (nextIndex < course.modules.length) {
+        // If the last viewed was completed, move to the next one
+        return { slug: slugify(course.modules[nextIndex].title), isCompleted: false };
+      } else {
+        // They completed the last lesson of the course
+        return { slug: slugify(lastViewedLesson.title), isCompleted: true };
+      }
+    } else {
+      // If the last viewed was not completed, stay on it
+      return { slug: slugify(lastViewedLesson.title), isCompleted: false };
+    }
+  
   }, [progress, course]);
 
 
@@ -278,10 +309,10 @@ export default function CourseViewerPage() {
                         <span>{completedModules} / {totalModules} {t('modules')}</span>
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
-                    {lastViewedLessonSlug && progressPercentage < 100 && (
+                    {nextLessonData.slug && progressPercentage < 100 && (
                         <div className="flex justify-center">
                             <Button asChild>
-                                <Link href={`/courses/${id}/lessons/${lastViewedLessonSlug}`}>
+                                <Link href={`/courses/${id}/lessons/${nextLessonData.slug}`}>
                                     <PlayCircle className="mr-2 h-5 w-5" />
                                     {progressPercentage > 0 ? 'Tiếp tục bài học' : 'Bắt đầu bài học'}
                                 </Link>
