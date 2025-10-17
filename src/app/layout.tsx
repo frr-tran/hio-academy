@@ -5,6 +5,7 @@ import { AuthProvider } from '@/lib/firebase/auth-context';
 import { Toaster } from "@/components/ui/toaster";
 import { Inter } from 'next/font/google';
 import { LanguageProvider } from '@/context/language-context';
+import '@/lib/firebase/app-check.client'; // Initialize Firebase App Check
 
 const inter = Inter({
   subsets: ['latin'],
