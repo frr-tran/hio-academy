@@ -2,27 +2,30 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // General rule: By default, deny all reads and writes
+    // Helper function to check if the user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Public read for course thumbnails and videos
+    match /course-thumbnails/{file} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
+    match /course-videos/{file} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+    
+    // Module files should only be accessible to authenticated users
+    match /module-files/{file} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Default deny all other paths
     match /{allPaths=**} {
       allow read, write: if false;
     }
-
-    // Allow writes for authenticated users on specific paths
-    match /course-videos/{allPaths=**} {
-        allow read: if true;
-        allow write: if request.auth != null;
-    }
-
-    match /course-thumbnails/{allPaths=**} {
-        allow read: if true;
-        allow write: if request.auth != null;
-    }
-    
-    match /module-files/{allPaths=**} {
-        allow read: if true;
-        allow write: if request.auth != null;
-    }
   }
 }
-
-    

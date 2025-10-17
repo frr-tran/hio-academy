@@ -142,6 +142,8 @@ import { UserProfile } from './auth';
             return {
                 id: doc.id,
                 ...data,
+                createdAt: data.createdAt as Timestamp,
+                updatedAt: data.updatedAt as Timestamp,
                 level: data.level || 'beginner',
                 modules: data.modules || [],
                 status: data.status || 'draft',
@@ -173,6 +175,8 @@ import { UserProfile } from './auth';
         return {
           id: doc.id,
           ...data,
+          createdAt: data.createdAt as Timestamp,
+          updatedAt: data.updatedAt as Timestamp,
         } as Course;
       });
     } catch (err: any) {
@@ -197,6 +201,8 @@ import { UserProfile } from './auth';
         return {
           id: docSnap.id,
           ...data,
+          createdAt: data.createdAt as Timestamp,
+          updatedAt: data.updatedAt as Timestamp,
           level: data.level || 'beginner',
           modules: data.modules || [],
           status: data.status || 'draft',
@@ -614,6 +620,11 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             });
             lastViewedLessonSlug = slugify(mostRecentProgress.lessonId);
             lastViewedAt = mostRecentProgress.updatedAt;
+        } else {
+            // If no progress, but enrolled, default to the first lesson
+            if(course.modules.length > 0) {
+                lastViewedLessonSlug = slugify(course.modules[0].title);
+            }
         }
 
         return {
@@ -689,7 +700,7 @@ export async function rateCourse(userId: string, courseId: string, value: number
   
     console.log('[rate] writing', { path: `courses/${courseId}/ratings/${userId}`, data });
   
-    await setDoc(ratingRef, data, { merge: true }).catch(async (serverError) => {
+    return setDoc(ratingRef, data, { merge: true }).catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: ratingRef.path,
         operation: 'create', // or update

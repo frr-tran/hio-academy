@@ -42,11 +42,15 @@ import { useAuth } from '@/hooks/use-auth';
 import { UserProfile, getAllUsers } from '@/lib/firebase/auth';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { FirebaseStorageImage } from '@/components/firebase-storage-image';
+import { getDownloadURL, ref } from 'firebase/storage';
+import { storage } from '@/lib/firebase/config';
 
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
 
@@ -129,9 +133,17 @@ export default function CourseManagementPage() {
     return filtered;
   }, [courses, searchTerm, statusFilter, levelFilter, sortBy]);
 
-  const handleViewVideo = (course: Course) => {
-    setSelectedCourse(course);
-    setVideoDialogOpen(true);
+  const handleViewVideo = async (course: Course) => {
+    if (!course.videoPath) return;
+    try {
+        const url = await getDownloadURL(ref(storage, course.videoPath));
+        setVideoUrl(url);
+        setSelectedCourse(course);
+        setVideoDialogOpen(true);
+    } catch (error) {
+        console.error("Error getting video URL: ", error);
+        toast({variant: 'destructive', title: "Lỗi", description: "Không thể tải video."})
+    }
   }
 
   const handleDelete = async (id: string) => {
@@ -268,17 +280,13 @@ export default function CourseManagementPage() {
                               <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
-                              {course.videoUrl ? (
-                                  <div
-                                  className="w-24 h-16 rounded-md overflow-hidden cursor-pointer"
-                                  onClick={() => handleViewVideo(course)}
-                                  >
-                                  <video
-                                      src={`${course.videoUrl}#t=0.1`}
-                                      preload="metadata"
-                                      className="w-full h-full object-cover"
-                                  />
-                                  </div>
+                              {course.videoPath ? (
+                                  <button
+                                    onClick={() => handleViewVideo(course)}
+                                    className="w-24 h-16 rounded-md overflow-hidden"
+                                    >
+                                    <FirebaseStorageImage storagePath={course.thumbnailPath || ''} fallback={`https://picsum.photos/seed/${course.id}/160/90`} alt={course.title} className="w-full h-full object-cover" />
+                                  </button>
                               ) : (
                                   <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
                                   <Video className="h-6 w-6 text-muted-foreground" />
@@ -367,9 +375,9 @@ export default function CourseManagementPage() {
                   <DialogTitle>{selectedCourse?.title}</DialogTitle>
                   <DialogDescription>Video khóa học</DialogDescription>
               </DialogHeader>
-              {selectedCourse?.videoUrl && (
+              {videoUrl && (
                   <div className="aspect-video w-full">
-                      <video controls src={selectedCourse.videoUrl} className="w-full h-full rounded-lg bg-black">
+                      <video controls src={videoUrl} className="w-full h-full rounded-lg bg-black">
                           Trình duyệt của bạn không hỗ trợ thẻ video.
                       </video>
                   </div>
