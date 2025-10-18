@@ -98,7 +98,7 @@ function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
          <Card className="h-full overflow-hidden bg-gray-800 text-white border-transparent flex flex-col">
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block group">
-                    <div className="relative aspect-video w-full">
+                    <div className="relative aspect-video w-full overflow-hidden">
                          <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
@@ -132,7 +132,7 @@ function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: Course
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg hover:border-primary">
             <CardContent className="p-0 flex flex-col flex-grow">
                  <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
-                    <div className="relative aspect-video w-full">
+                    <div className="relative aspect-video w-full overflow-hidden">
                         <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
