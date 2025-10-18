@@ -104,7 +104,17 @@ export function UserDashboard() {
   return (
     <div className="space-y-8">
         <div className="relative w-full p-8 overflow-hidden flex items-center rounded-[10px] bg-[#9BA0FC] shadow-[0_4px_10px_0_rgba(37,73,150,0.10)]">
-            
+            <div 
+              className="absolute top-[-50px] left-[-50px]"
+              style={{
+                width: '200px',
+                height: '200px',
+                borderRadius: '50%',
+                background: '#FFF',
+                opacity: 0.7,
+                filter: 'blur(25px)',
+              }}
+            />
             <div className="flex-1 space-y-4 z-10">
                 <h1 className="text-4xl font-bold font-headline text-white">Chào mừng, {user?.displayName || user?.email}!</h1>
                 <p className="text-white/80 max-w-2xl">
