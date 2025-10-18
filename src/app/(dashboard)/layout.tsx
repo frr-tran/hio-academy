@@ -98,7 +98,6 @@ export default function DashboardLayout({
           </div>
         </header>
         <main className="relative flex-1 p-4 sm:p-6">
-          <ShapeDeco />
           {children}
         </main>
       </SidebarInset>

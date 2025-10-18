@@ -13,6 +13,7 @@ import { ArrowRight, Star } from 'lucide-react';
 import { Course, enrollInCourse } from '@/firebase/courses';
 import { EnrolledCourseCard, DiscoveryCourseCard } from './course-carousel';
 import { useRouter } from 'next/navigation';
+import { ShapeDeco } from '../shape-deco';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -103,6 +104,7 @@ export function UserDashboard() {
   return (
     <div className="space-y-8">
         <div className="relative w-full bg-yellow-100 dark:bg-yellow-900/30 p-8 rounded-lg overflow-hidden flex items-center">
+            <ShapeDeco />
             <div className="flex-1 space-y-4 z-10">
                 <h1 className="text-4xl font-bold font-headline text-yellow-900 dark:text-yellow-100">Chào mừng, {user?.displayName || user?.email}!</h1>
                 <p className="text-yellow-800 dark:text-yellow-200 max-w-2xl">
