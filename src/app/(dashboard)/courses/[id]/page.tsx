@@ -294,7 +294,7 @@ export default function CourseViewerPage() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2">
                     <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
                     <div className="flex items-center gap-1">
-                        <StarIcon className="w-4 h-4 text-[#FFC700]" />
+                        <StarIcon className="text-[#FFC700]" />
                         <span className="font-bold text-[10px] leading-[170%] text-foreground">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         <span className="text-xs text-muted-foreground">({ratingDetails.ratingCount ?? 0} đánh giá)</span>
                     </div>

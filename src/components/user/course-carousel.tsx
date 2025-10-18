@@ -61,7 +61,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
                         </div>
                         <div className="flex items-center gap-1">
-                            <StarIcon className="w-4 h-4 text-[#FFC700]" />
+                            <StarIcon className="text-[#FFC700]" />
                             <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         </div>
                     </div>
@@ -91,7 +91,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: course.description }} />
                     </div>
                     <div className="px-4 flex items-center gap-1">
-                        <StarIcon className="w-4 h-4 text-[#FFC700]" />
+                        <StarIcon className="text-[#FFC700]" />
                         <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating.toFixed(1)}</span>
                         <span className="text-xs text-muted-foreground">({course.ratingCount})</span>
                     </div>
