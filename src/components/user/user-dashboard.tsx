@@ -130,7 +130,7 @@ export function UserDashboard() {
               }}
             />
             <div className="flex-1 space-y-4 z-10">
-                <h1 className="text-4xl font-bold font-headline text-white">Chào mừng, {user?.displayName || user?.email}!</h1>
+                <h1 className="text-xl font-semibold capitalize leading-snug text-white">Chào mừng, {user?.displayName || user?.email}!</h1>
                 <p className="text-white/80 max-w-2xl">
                     Học tập là một hành trình khám phá. Hãy tiếp tục xây dựng các kỹ năng để biến ngày mai của bạn trở nên tốt đẹp hơn.
                 </p>
