@@ -183,7 +183,7 @@ export default function CoursesPage() {
                             <span className="text-xs text-muted-foreground">({course.ratingCount ?? 0})</span>
                         </div>
                     </div>
-                  <CardTitle className="text-sm font-normal leading-snug transition-colors line-clamp-2">{course.title}</CardTitle>
+                  <h3 className="font-normal text-sm leading-snug transition-colors line-clamp-2 mb-2">{course.title}</h3>
                   <div
                     className="mt-1 line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none text-muted-foreground"
                     dangerouslySetInnerHTML={{ __html: course.description }}
