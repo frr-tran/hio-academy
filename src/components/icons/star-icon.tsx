@@ -6,7 +6,7 @@ export function StarIcon({ className }: { className?: string }) {
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       fill="currentColor"
-      className={cn("w-[10px] h-[10px]", className)}
+      className={cn("w-[10px] h-[10px] text-[#FFC700]", className)}
     >
       <path
         fillRule="evenodd"

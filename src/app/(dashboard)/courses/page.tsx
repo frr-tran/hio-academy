@@ -178,7 +178,7 @@ export default function CoursesPage() {
                     <div className="flex items-center justify-between mb-2">
                         <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
                         <div className="flex items-center gap-1">
-                            <StarIcon className="text-[#FFC700]" />
+                            <StarIcon />
                             <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                             <span className="text-xs text-muted-foreground">({course.ratingCount ?? 0})</span>
                         </div>
