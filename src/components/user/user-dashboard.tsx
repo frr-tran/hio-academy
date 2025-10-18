@@ -104,7 +104,7 @@ export function UserDashboard() {
   return (
     <div className="space-y-8">
         <div className="relative w-full p-8 overflow-hidden flex items-center rounded-[10px] bg-[#9BA0FC] shadow-[0_4px_10px_0_rgba(37,73,150,0.10)]">
-            <div 
+            <div
               className="absolute"
               style={{
                 width: '119px',
@@ -117,7 +117,7 @@ export function UserDashboard() {
                 filter: 'blur(25px)',
               }}
             />
-             <div 
+             <div
               className="absolute"
               style={{
                 width: '125px',
@@ -154,7 +154,7 @@ export function UserDashboard() {
            </div>
        ) : recentCourses.length > 0 ? (
         <div className="space-y-4">
-            <h2 className="text-2xl font-bold">Hãy bắt đầu học nào</h2>
+            <h2 className="text-xl font-semibold">Hãy bắt đầu học nào</h2>
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {recentCourses.map(course => (
                     <EnrolledCourseCard key={course.id} course={course} />
@@ -175,7 +175,7 @@ export function UserDashboard() {
             </div>
        ) : recommendedCourses.length > 0 ? (
             <div className="space-y-4">
-                <h2 className="text-2xl font-bold">Những gì cần học tiếp theo</h2>
+                <h2 className="text-xl font-semibold">Những gì cần học tiếp theo</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {recommendedCourses.map(course => (
                         <DiscoveryCourseCard 
