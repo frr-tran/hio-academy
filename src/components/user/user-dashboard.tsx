@@ -117,6 +117,19 @@ export function UserDashboard() {
                 filter: 'blur(25px)',
               }}
             />
+             <div 
+              className="absolute"
+              style={{
+                width: '125px',
+                height: '125px',
+                bottom: '-50px',
+                right: '-50px',
+                borderRadius: '50%',
+                background: '#FFF',
+                opacity: 0.7,
+                filter: 'blur(25px)',
+              }}
+            />
             <div className="flex-1 space-y-4 z-10">
                 <h1 className="text-4xl font-bold font-headline text-white">Chào mừng, {user?.displayName || user?.email}!</h1>
                 <p className="text-white/80 max-w-2xl">
