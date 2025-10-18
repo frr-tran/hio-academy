@@ -19,7 +19,6 @@ type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 export function UserDashboard() {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
-  const welcomeImage = PlaceHolderImages.find(p => p.id === 'user-dashboard-welcome');
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,16 +104,6 @@ export function UserDashboard() {
                     </Link>
                 </Button>
             </div>
-            {welcomeImage && <div className="hidden md:block absolute right-0 bottom-0 h-full w-1/3">
-                <Image
-                    src={"https://picsum.photos/seed/udemy-astro/600/400"}
-                    alt={"Astronaut illustration"}
-                    fill
-                    style={{ objectFit: 'contain' }}
-                    className="opacity-80"
-                    data-ai-hint="astronaut illustration"
-                />
-            </div>}
         </div>
 
        {loading ? (
