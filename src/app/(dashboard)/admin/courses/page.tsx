@@ -260,7 +260,7 @@ export default function CourseManagementPage() {
                       return (
                           <TableRow key={course.id}>
                               <TableCell>
-                              <div className="font-medium">
+                              <div className="font-normal text-sm leading-snug">
                                   {course.title}
                               </div>
                               <div
