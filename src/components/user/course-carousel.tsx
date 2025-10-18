@@ -46,9 +46,10 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                             data-ai-hint="online course"
                         />
                         <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                            <div className="w-16 h-16 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center transition-transform group-hover:scale-110">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="black" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M8 5V19L19 12L8 5Z" fill="black"/>
+                            <div className="w-[50px] h-[50px] rounded-full bg-white/30 backdrop-blur-sm flex items-center justify-center transition-transform group-hover:scale-110">
+                                <svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M25 49C38.2548 49 49 38.2548 49 25C49 11.7452 38.2548 1 25 1C11.7452 1 1 11.7452 1 25C1 38.2548 11.7452 49 25 49Z" stroke="white" strokeWidth="2"/>
+                                    <path d="M21 16V34L34 25L21 16Z" fill="white"/>
                                 </svg>
                             </div>
                         </div>
@@ -60,11 +61,11 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                         <div className="flex items-end justify-between">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
                             <div className="flex items-center gap-1">
-                                <StarIcon className="text-[#FFC700]" />
+                                <StarIcon />
                                 <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                             </div>
                         </div>
-                        <Progress value={course.progress} className="mt-1 w-full" />
+                         <Progress value={course.progress} className="mt-1 w-full" />
                     </div>
                 </div>
             </CardContent>
@@ -91,7 +92,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: course.description }} />
                     </div>
                     <div className="px-4 pb-4 flex items-center gap-1">
-                        <StarIcon className="text-[#FFC700]" />
+                        <StarIcon />
                         <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating.toFixed(1)}</span>
                         <span className="text-xs text-muted-foreground">({course.ratingCount})</span>
                     </div>
