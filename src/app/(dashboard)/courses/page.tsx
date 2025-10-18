@@ -159,7 +159,7 @@ export default function CoursesPage() {
     }
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses.map((course) => (
             <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
                 <CardHeader className="p-0">

@@ -72,7 +72,7 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
             >
                 <CarouselContent>
                     {courses.map((course) => (
-                        <CarouselItem key={course.id} className="md:basis-1/2 lg:basis-1/3 xl:basis-1/4">
+                        <CarouselItem key={course.id} className="basis-full md:basis-1/2 lg:basis-1/3 xl:basis-1/4">
                              <div className="p-1 h-full">
                                 {type === 'enrolled' ? (
                                     <EnrolledCourseCard course={course as CourseWithProgress} />
