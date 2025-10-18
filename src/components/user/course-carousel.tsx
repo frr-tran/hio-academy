@@ -55,13 +55,13 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                     </div>
                 </Link>
                 <div className="p-4 flex flex-col flex-grow">
-                    <h3 className="font-normal truncate text-sm leading-snug mb-2 group-hover:text-primary">{course.title}</h3>
+                    <h3 className="font-normal text-sm leading-snug mb-2 group-hover:text-primary line-clamp-2">{course.title}</h3>
                     <div className="flex items-end justify-between mt-auto">
                         <div className="flex-1 pr-4">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
                         </div>
                         <div className="flex items-center gap-1">
-                            <StarIcon />
+                            <StarIcon className="text-[#FFC700]" />
                             <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         </div>
                     </div>
@@ -87,11 +87,11 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         />
                     </div>
                     <div className="p-4 space-y-1 flex-grow">
-                        <h3 className="font-normal truncate text-sm leading-snug group-hover:text-primary">{course.title}</h3>
+                        <h3 className="font-normal text-sm leading-snug group-hover:text-primary line-clamp-2">{course.title}</h3>
                         <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: course.description }} />
                     </div>
                     <div className="px-4 flex items-center gap-1">
-                        <StarIcon />
+                        <StarIcon className="text-[#FFC700]" />
                         <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating.toFixed(1)}</span>
                         <span className="text-xs text-muted-foreground">({course.ratingCount})</span>
                     </div>
