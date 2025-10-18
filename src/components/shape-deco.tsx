@@ -2,8 +2,8 @@ export function ShapeDeco() {
     return (
         <>
             <div 
-                className="absolute -z-10"
-                style={{ top: '2vh', left: '-5vw' }}
+                className="absolute"
+                style={{ top: '2vh', left: '-5vw', zIndex: 0 }}
                 aria-hidden="true"
             >
                 <div 
@@ -17,8 +17,8 @@ export function ShapeDeco() {
                 />
             </div>
             <div 
-                className="absolute -z-10"
-                style={{ top: '-10vh', right: '-5vw' }}
+                className="absolute"
+                style={{ top: '-10vh', right: '-5vw', zIndex: 0 }}
                 aria-hidden="true"
             >
                 <div 

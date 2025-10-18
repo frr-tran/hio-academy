@@ -97,7 +97,7 @@ export default function DashboardLayout({
             <UserButton />
           </div>
         </header>
-        <main className="relative flex-1 p-4 sm:p-6 overflow-hidden">
+        <main className="relative flex-1 p-4 sm:p-6 overflow-hidden" style={{ zIndex: 1 }}>
           <ShapeDeco />
           {children}
         </main>
