@@ -1,4 +1,3 @@
-
 'use client';
 import {
   getAuth,
@@ -6,24 +5,38 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   updateProfile,
+  Auth,
 } from 'firebase/auth';
-import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { app, db } from './index';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { initializeFirebase } from './index';
+import { errorEmitter } from './error-emitter';
+import { FirestorePermissionError } from './errors';
 
-const auth = getAuth(app);
+let auth: Auth;
+let db: Firestore;
+
+// Call this to initialize the services
+function ensureFirebaseInitialized() {
+  if (!auth || !db) {
+    const services = initializeFirebase();
+    auth = services.auth;
+    db = services.firestore;
+  }
+}
+
+export type Role = 'user' | 'admin' | 'teacher';
 
 export interface UserProfile {
   uid: string;
   name: string;
   email: string;
-  role: 'user' | 'admin' | 'teacher';
+  role: Role;
   createdAt: Date;
 }
 
-export async function signUpWithEmail(name: string, email: string, password:string, role: 'user' | 'admin' | 'teacher') {
+export async function signUpWithEmail(name: string, email: string, password: string, role: Role) {
+    ensureFirebaseInitialized();
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
 
@@ -54,16 +67,19 @@ export async function signUpWithEmail(name: string, email: string, password:stri
 
 
 export async function signInWithEmail(email: string, password: string) {
+  ensureFirebaseInitialized();
   const userCredential = await signInWithEmailAndPassword(auth, email, password);
   return userCredential.user;
 }
 
 export async function signOut() {
+  ensureFirebaseInitialized();
   await firebaseSignOut(auth);
 }
 
 // Always resolve to 'user' | 'admin' | 'teacher' | null; never throw.
-export async function getUserRole(uid?: string) {
+export async function getUserRole(uid?: string): Promise<Role | null> {
+  ensureFirebaseInitialized();
   try {
     if (!uid) return null;
 
@@ -86,6 +102,7 @@ export async function getUserRole(uid?: string) {
 }
 
 export async function getAllUsers(): Promise<UserProfile[]> {
+  ensureFirebaseInitialized();
   const usersCol = collection(db, 'users');
   const q = query(usersCol, orderBy('createdAt', 'desc'));
   try {
@@ -114,7 +131,8 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   }
 }
 
-export function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') {
+export function updateUserRole(uid: string, role: Role) {
+  ensureFirebaseInitialized();
   const userDocRef = doc(db, 'users', uid);
   const roleUpdate = { role };
   
@@ -130,4 +148,4 @@ export function updateUserRole(uid: string, role: 'user' | 'admin' | 'teacher') 
   });
 }
 
-export { auth, type FirebaseUser };
+export { type FirebaseUser };

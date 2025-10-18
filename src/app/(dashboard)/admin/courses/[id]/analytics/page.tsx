@@ -7,9 +7,9 @@ import {
   getCourseById,
   getEnrolledUsersForCourse,
   Course,
-} from '@/lib/firebase/courses';
+} from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
-import { UserProfile } from '@/lib/firebase/auth';
+import { UserProfile } from '@/firebase/auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';

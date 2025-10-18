@@ -3,7 +3,7 @@
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { CourseWithProgress } from '@/lib/firebase/courses';
+import { CourseWithProgress } from '@/firebase/courses';
 
 
 interface CourseProgressChartProps {

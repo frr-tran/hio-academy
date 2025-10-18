@@ -2,7 +2,7 @@
 
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, deleteCourse } from '@/lib/firebase/courses';
+import { getAllCourses, Course, deleteCourse } from '@/firebase/courses';
 import {
   Table,
   TableBody,
@@ -39,7 +39,7 @@ import {
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
 import { useAuth } from '@/hooks/use-auth';
-import { UserProfile, getAllUsers } from '@/lib/firebase/auth';
+import { UserProfile, getAllUsers } from '@/firebase/auth';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import Image from 'next/image';
@@ -49,8 +49,8 @@ export default function CourseManagementPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | undefined>(undefined);
+  const [isVideoDialogOpen, setVideoDialogOpen] = useState(false);
 
   const { toast } = useToast();
   const { user, role } = useAuth();
@@ -277,7 +277,7 @@ export default function CourseManagementPage() {
                                     onClick={() => handleViewVideo(course)}
                                     className="w-24 h-16 rounded-md overflow-hidden relative"
                                     >
-                                    <Image src={course.thumbnailUrl} alt={course.title} layout="fill" objectFit="cover" />
+                                    <Image src={course.thumbnailUrl} alt={course.title} fill className="object-cover" />
                                   </button>
                               ) : (
                                   <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
@@ -379,8 +379,3 @@ export default function CourseManagementPage() {
     </div>
   );
 }
-
-
-    
-
-    

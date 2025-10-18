@@ -4,14 +4,14 @@ import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useState, useEffect, useMemo } from 'react';
-import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails } from '@/lib/firebase/courses';
+import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails } from '@/firebase/courses';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { CourseCarousel } from './course-carousel';
-import { Course } from '@/lib/firebase/courses';
+import { Course } from '@/firebase/courses';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 

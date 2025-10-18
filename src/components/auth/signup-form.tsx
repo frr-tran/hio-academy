@@ -18,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
-import { signUpWithEmail } from '@/lib/firebase/auth';
+import { signUpWithEmail } from '@/firebase/auth';
 import { Loader2 } from 'lucide-react';
 
 const formSchema = z.object({

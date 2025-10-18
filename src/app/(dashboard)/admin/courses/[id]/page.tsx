@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import { getCourseById, Course } from '@/lib/firebase/courses';
+import { getCourseById, Course } from '@/firebase/courses';
 import { CourseForm } from '@/components/admin/course-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';

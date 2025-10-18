@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminUserSearch } from '@/ai/flows/admin-user-search';
-import { getAllUsers, UserProfile, updateUserRole } from '@/lib/firebase/auth';
+import { getAllUsers, UserProfile, updateUserRole } from '@/firebase/auth';
 import {
   Table,
   TableBody,

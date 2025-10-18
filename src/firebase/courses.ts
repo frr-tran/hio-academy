@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -18,14 +17,25 @@ import {
     increment,
     getCountFromServer,
     runTransaction,
+    Firestore,
   } from 'firebase/firestore';
-  import { getFunctions, httpsCallable } from "firebase/functions";
-  import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-  import { app, db, storage } from './index';
-  import { slugify } from '../utils';
-  import { errorEmitter } from '@/firebase/error-emitter';
-  import { FirestorePermissionError } from '@/firebase/errors';
+  import { getStorage, ref, uploadBytesResumable, getDownloadURL, Storage } from "firebase/storage";
+  import { initializeFirebase } from '@/firebase';
+  import { slugify } from '@/lib/utils';
+  import { errorEmitter } from './error-emitter';
+  import { FirestorePermissionError } from './errors';
 import { UserProfile } from './auth';
+
+let db: Firestore;
+let storage: Storage;
+
+function ensureFirebaseInitialized() {
+  if (!db || !storage) {
+    const services = initializeFirebase();
+    db = services.firestore;
+    storage = services.storage;
+  }
+}
 
   export interface Module {
     title: string;
@@ -86,6 +96,7 @@ import { UserProfile } from './auth';
 
 
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) {
+    ensureFirebaseInitialized();
     const coursesCol = collection(db, 'courses');
     const newCourseData = {
       ...courseData,
@@ -112,6 +123,7 @@ import { UserProfile } from './auth';
   }
 
   export async function getAllCourses(userId?: string, role?: string | null): Promise<Course[]> {
+    ensureFirebaseInitialized();
     const coursesCol = collection(db, 'courses');
     let q;
     try {
@@ -165,6 +177,7 @@ import { UserProfile } from './auth';
   }
 
   export async function getTeacherCourses(teacherId: string): Promise<Course[]> {
+    ensureFirebaseInitialized();
     const coursesCol = collection(db, 'courses');
     const q = query(coursesCol, where('createdBy', '==', teacherId), orderBy('updatedAt', 'desc'));
     try {
@@ -191,6 +204,7 @@ import { UserProfile } from './auth';
   }
 
   export async function getCourseById(id: string): Promise<Course | undefined> {
+    ensureFirebaseInitialized();
     const courseDocRef = doc(db, 'courses', id);
     try {
       const docSnap = await getDoc(courseDocRef);
@@ -223,6 +237,7 @@ import { UserProfile } from './auth';
   }
 
   export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
+    ensureFirebaseInitialized();
     const courseDoc = doc(db, 'courses', id);
     const updateData: any = {
         ...courseData,
@@ -249,6 +264,7 @@ import { UserProfile } from './auth';
   }
 
   export function deleteCourse(id: string) {
+    ensureFirebaseInitialized();
     const courseDoc = doc(db, 'courses', id);
     deleteDoc(courseDoc)
       .catch(async (serverError) => {
@@ -262,6 +278,7 @@ import { UserProfile } from './auth';
   }
 
   export function uploadVideo(file: File, onProgress: (progress: number) => void): Promise<string> {
+    ensureFirebaseInitialized();
     return new Promise((resolve, reject) => {
       const storagePath = `course-videos/${Date.now()}-${file.name}`;
       const storageRef = ref(storage, storagePath);
@@ -285,6 +302,7 @@ import { UserProfile } from './auth';
   }
 
   export function uploadThumbnail(file: File, onProgress: (progress: number) => void): Promise<string> {
+    ensureFirebaseInitialized();
     return new Promise((resolve, reject) => {
       const storagePath = `course-thumbnails/${Date.now()}-${file.name}`;
       const storageRef = ref(storage, storagePath);
@@ -308,6 +326,7 @@ import { UserProfile } from './auth';
   }
 
   export function uploadModuleFile(file: File, onProgress: (progress: number) => void): Promise<string> {
+    ensureFirebaseInitialized();
     return new Promise((resolve, reject) => {
       const storagePath = `module-files/${Date.now()}-${file.name}`;
       const storageRef = ref(storage, storagePath);
@@ -331,6 +350,7 @@ import { UserProfile } from './auth';
   }
 
   export async function enrollInCourse(userId: string, courseId: string): Promise<void> {
+    ensureFirebaseInitialized();
     const batch = writeBatch(db);
   
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
@@ -370,6 +390,7 @@ import { UserProfile } from './auth';
   }
   
   export async function withdrawFromCourse(userId: string, courseId: string): Promise<void> {
+    ensureFirebaseInitialized();
     const batch = writeBatch(db);
   
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
@@ -397,6 +418,7 @@ import { UserProfile } from './auth';
   }
   
   export async function checkEnrollment(userId: string, courseId: string): Promise<boolean> {
+    ensureFirebaseInitialized();
     const enrollmentRef = doc(db, 'users', userId, 'enrollments', courseId);
     try {
         const docSnap = await getDoc(enrollmentRef);
@@ -414,6 +436,7 @@ import { UserProfile } from './auth';
   }
   
   export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
+    ensureFirebaseInitialized();
     const enrollmentsCol = collection(db, 'users', userId, 'enrollments');
     try {
         const snapshot = await getDocs(enrollmentsCol);
@@ -431,6 +454,7 @@ import { UserProfile } from './auth';
   }
 
 export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
+    ensureFirebaseInitialized();
     const progressMap = new Map<string, LessonProgress>();
     const progressCol = collection(db, 'progress');
     const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
@@ -474,6 +498,7 @@ export function markLessonProgress(
     status: ProgressStatus,
     value?: number
 ) {
+    ensureFirebaseInitialized();
     // Use a user-owned document ID to satisfy security rules and avoid collisions.
     const progressDocId = `${userId}_${courseId}_${lessonId}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
@@ -510,6 +535,7 @@ export function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
+    ensureFirebaseInitialized();
     const certId = `${userId}_${courseId}`;
     const certRef = doc(db, 'certificates', certId);
 
@@ -537,6 +563,7 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
+  ensureFirebaseInitialized();
   const certId = `${userId}_${courseId}`;
   const certRef = doc(db, 'certificates', certId);
   
@@ -575,6 +602,7 @@ export interface CourseWithProgress extends Course {
 }
   
 export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
+    ensureFirebaseInitialized();
     // 1. Get all course IDs the user is enrolled in
     const enrolledCourseIds = await getUserEnrolledCourses(userId);
     if (enrolledCourseIds.length === 0) {
@@ -638,6 +666,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
   }
   
 export async function getEnrolledUsersForCourse(courseId: string): Promise<(UserProfile & { enrolledAt: Date, progress: number })[]> {
+    ensureFirebaseInitialized();
     // This is a simplified version because getStudentProgressForCourse was removed.
     // We will get users and mock their progress.
     const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
@@ -672,6 +701,7 @@ export async function getEnrolledUsersForCourse(courseId: string): Promise<(User
   }
 
 export async function getEnrollmentCountForCourse(courseId: string): Promise<number> {
+    ensureFirebaseInitialized();
     try {
         const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
         const snapshot = await getCountFromServer(enrollmentsCol);
@@ -690,6 +720,7 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
 }
     
 export async function rateCourse(userId: string, courseId: string, value: number) {
+    ensureFirebaseInitialized();
     const ratingRef = doc(db, 'courses', courseId, 'ratings', userId);
     const data = {
       userId: userId,
@@ -709,6 +740,7 @@ export async function rateCourse(userId: string, courseId: string, value: number
   }
 
 export async function getUserRatingForCourse(userId: string, courseId: string): Promise<number | null> {
+    ensureFirebaseInitialized();
     const ratingRef = doc(db, "courses", courseId, "ratings", userId);
     try {
         const docSnap = await getDoc(ratingRef);
@@ -727,6 +759,7 @@ export async function getUserRatingForCourse(userId: string, courseId: string): 
 
 // New function to get all ratings for a course and calculate the average
 export async function getCourseRatingDetails(courseId: string): Promise<{ averageRating: number; ratingCount: number }> {
+    ensureFirebaseInitialized();
     const ratingsCol = collection(db, 'courses', courseId, 'ratings');
     try {
         const snapshot = await getDocs(ratingsCol);

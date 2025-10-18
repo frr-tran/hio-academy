@@ -3,7 +3,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails } from '@/lib/firebase/courses';
+import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, Search, CheckCircle, ArrowRight, Star } from 'lucide-react';
@@ -167,8 +167,8 @@ export default function CoursesPage() {
                     <Image
                         src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                         alt={course.title}
-                        layout="fill"
-                        objectFit="cover"
+                        fill
+                        className="object-cover"
                         data-ai-hint="online course"
                     />
                   </div>
@@ -243,5 +243,3 @@ export default function CoursesPage() {
     </div>
   );
 }
-
-    

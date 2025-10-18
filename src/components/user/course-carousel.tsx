@@ -10,7 +10,7 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel"
 import { Card, CardContent } from "@/components/ui/card"
-import { CourseWithProgress, Course } from "@/lib/firebase/courses"
+import { CourseWithProgress, Course } from "@/firebase/courses"
 import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
@@ -20,7 +20,7 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { enrollInCourse } from "@/lib/firebase/courses";
+import { enrollInCourse } from "@/firebase/courses";
 import Image from 'next/image';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
@@ -102,8 +102,7 @@ function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                          <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
-                            layout="fill"
-                            objectFit="cover"
+                            fill
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
@@ -137,8 +136,7 @@ function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: Course
                         <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
-                            layout="fill"
-                            objectFit="cover"
+                            fill
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
@@ -162,5 +160,3 @@ function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: Course
         </Card>
     )
 }
-
-    

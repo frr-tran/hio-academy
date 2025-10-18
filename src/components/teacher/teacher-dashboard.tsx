@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { getTeacherCourses, Course } from '@/lib/firebase/courses';
+import { getTeacherCourses, Course } from '@/firebase/courses';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '../ui/skeleton';
 import Link from 'next/link';
@@ -130,8 +130,8 @@ export function TeacherDashboard() {
                                     <Image 
                                         src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/160/90`}
                                         alt={course.title}
-                                        layout="fill"
-                                        objectFit="cover"
+                                        fill
+                                        className="object-cover"
                                     />
                                 </div>
                                 <div className="min-w-0">
@@ -174,5 +174,3 @@ export function TeacherDashboard() {
     </div>
   );
 }
-
-    

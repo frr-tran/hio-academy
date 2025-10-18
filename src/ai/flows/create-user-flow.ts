@@ -6,7 +6,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { signUpWithEmail } from '@/lib/firebase/auth';
+import { signUpWithEmail } from '@/firebase/auth';
 import { CreateUserInput, CreateUserInputSchema, CreateUserOutput, CreateUserOutputSchema } from './create-user';
 
 

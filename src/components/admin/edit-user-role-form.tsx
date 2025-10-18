@@ -15,7 +15,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserProfile, updateUserRole } from '@/lib/firebase/auth';
+import { UserProfile, updateUserRole } from '@/firebase/auth';
 import { Loader2 } from 'lucide-react';
 
 const FormSchema = z.object({

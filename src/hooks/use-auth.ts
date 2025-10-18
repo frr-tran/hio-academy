@@ -1,19 +1,19 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useUser } from '@/firebase';
-import { getUserRole } from '@/lib/firebase/auth';
-import type { Role } from '@/lib/firebase/auth-context-type';
+import { getUserRole } from '@/firebase/auth';
+import type { Role } from '@/firebase/auth';
 import type { User } from 'firebase/auth';
 
 interface AuthState {
   user: User | null;
-  role: Role;
+  role: Role | null;
   loading: boolean;
 }
 
 export const useAuth = (): AuthState => {
   const { user: firebaseUser, isUserLoading } = useUser();
-  const [role, setRole] = useState<Role>(null);
+  const [role, setRole] = useState<Role | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
