@@ -1,5 +1,4 @@
 
-
 'use client';
 import {
     getFirestore,
@@ -22,10 +21,10 @@ import {
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-  import { app, storage, db } from '@/firebase/config';
+  import { app, db, storage } from './index';
   import { slugify } from '../utils';
-  import { errorEmitter } from './error-emitter';
-  import { FirestorePermissionError } from './errors';
+  import { errorEmitter } from '@/firebase/error-emitter';
+  import { FirestorePermissionError } from '@/firebase/errors';
 import { UserProfile } from './auth';
 
   export interface Module {
@@ -761,9 +760,3 @@ export async function getCourseRatingDetails(courseId: string): Promise<{ averag
         return { averageRating: 0, ratingCount: 0 }; // Return 0 on error
     }
 }
-
-    
-
-    
-
-    

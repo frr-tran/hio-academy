@@ -1,7 +1,8 @@
+
 'use client';
 
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { app } from '@/firebase/config';
+import { app } from './index';
 
 // This file must be imported in a root client component (e.g., layout.tsx)
 // to ensure App Check is initialized on app load.

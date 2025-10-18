@@ -1,3 +1,4 @@
+
 'use client';
 import {
   getAuth,
@@ -8,12 +9,11 @@ import {
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { app } from './config';
-import { errorEmitter } from './error-emitter';
-import { FirestorePermissionError } from './errors';
+import { app, db } from './index';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const auth = getAuth(app);
-const db = getFirestore(app);
 
 export interface UserProfile {
   uid: string;

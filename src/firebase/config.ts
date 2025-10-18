@@ -1,6 +1,5 @@
-import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+
+import { initializeApp, getApps, getApp } from 'firebase/app';
 
 export const firebaseConfig = {
   "projectId": "studio-5325256781-a97f2",
@@ -12,6 +11,4 @@ export const firebaseConfig = {
 };
 
 // Initialize Firebase
-export const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
