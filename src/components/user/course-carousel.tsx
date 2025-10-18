@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -79,7 +78,7 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                                 className="
                                 pl-4                  /* gutter that pairs with -ml-4 above   */
                                 basis-full           /* 1 item per row on mobile              */
-                                md:basis-1/2         /* 2 cols on tablet                      */
+                                sm:basis-1/2         /* 2 cols on small screens               */
                                 lg:basis-1/3         /* 3 cols on large                       */
                                 xl:basis-1/4         /* 4 cols on xl                          */
                                 shrink-0             /* don't let flex try to grow past 100%  */
@@ -96,8 +95,8 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                             </CarouselItem>
                         ))}
                     </CarouselContent>
-                    <CarouselPrevious className="hidden lg:flex" />
-                    <CarouselNext className="hidden lg:flex" />
+                    <CarouselPrevious className="hidden sm:flex" />
+                    <CarouselNext className="hidden sm:flex" />
                 </Carousel>
             </div>
         </div>
@@ -131,14 +130,16 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                 </Link>
                 <div className="p-4 flex flex-col flex-grow">
                     <h3 className="font-bold truncate text-lg mb-2 group-hover:text-primary">{course.title}</h3>
-                    <div className="flex items-center justify-between text-sm mt-auto">
-                        <p className="font-semibold text-primary">{course.progress.toFixed(0)}%</p>
+                    <div className="flex items-end justify-between mt-auto">
+                        <div className="flex-1 pr-4">
+                            <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
+                            <Progress value={course.progress} className="h-[3px] mt-1" />
+                        </div>
                         <div className="flex items-center gap-1 text-yellow-500">
                             <Star className="w-4 h-4 fill-current" />
                             <span className="font-bold text-sm text-muted-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         </div>
                     </div>
-                    <Progress value={course.progress} className="h-1.5 mt-1" />
                 </div>
             </CardContent>
         </Card>
