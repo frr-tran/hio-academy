@@ -14,6 +14,7 @@ import { Course, enrollInCourse } from '@/firebase/courses';
 import { EnrolledCourseCard, DiscoveryCourseCard } from './course-carousel';
 import { useRouter } from 'next/navigation';
 import { ShapeDeco } from '../shape-deco';
+import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -22,6 +23,7 @@ export function UserDashboard() {
   const { toast } = useToast();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
+  const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const router = useRouter();
@@ -57,7 +59,32 @@ export function UserDashboard() {
             setEnrolledCourses(enrolledDataWithRatings);
 
             const enrolledIds = new Set(enrolledData.map(c => c.id));
-            setRecommendedCourses(coursesWithRatings.filter(c => !enrolledIds.has(c.id)));
+            const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
+            setRecommendedCourses(availableForRecommendation);
+
+            if (enrolledData.length > 0 && availableForRecommendation.length > 0) {
+              const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+              const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+              
+              try {
+                const aiResults = await recommendCourses({
+                  enrolledCourses: enrolledForAI,
+                  allCourses: allForAI,
+                  count: 4,
+                });
+
+                const aiResultIds = new Set(aiResults.map(r => r.id));
+                const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
+                setAiRecommendedCourses(fullAiCourses);
+
+              } catch(aiError) {
+                  console.error("AI recommendation failed:", aiError);
+                  // Fallback to simple recommendation if AI fails
+                  setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
+              }
+
+            }
+
 
         } catch (error) {
             console.error("Không thể tìm nạp dữ liệu khóa học:", error);
@@ -158,6 +185,32 @@ export function UserDashboard() {
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {recentCourses.map(course => (
                     <EnrolledCourseCard key={course.id} course={course} />
+                ))}
+            </div>
+        </div>
+       ) : null}
+
+       {loading ? (
+           <div className="space-y-4">
+               <Skeleton className="h-8 w-64" />
+               <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+               </div>
+           </div>
+       ) : aiRecommendedCourses.length > 0 ? (
+        <div className="space-y-4">
+            <h2 className="text-xl font-semibold">Những kỹ năng hàng đầu dành cho những người như bạn</h2>
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {aiRecommendedCourses.map(course => (
+                    <DiscoveryCourseCard 
+                        key={course.id} 
+                        course={course} 
+                        onEnroll={handleEnroll} 
+                        isEnrolling={enrolling === course.id} 
+                    />
                 ))}
             </div>
         </div>
