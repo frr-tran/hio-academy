@@ -1,11 +1,36 @@
 'use client';
-import { useContext } from 'react';
-import { AuthContext } from '@/lib/firebase/auth-context-type';
+import { useState, useEffect } from 'react';
+import { useUser } from '@/firebase';
+import { getUserRole } from '@/lib/firebase/auth';
+import type { Role } from '@/lib/firebase/auth-context-type';
+import type { User } from 'firebase/auth';
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
+interface AuthState {
+  user: User | null;
+  role: Role;
+  loading: boolean;
+}
+
+export const useAuth = (): AuthState => {
+  const { user: firebaseUser, isUserLoading } = useUser();
+  const [role, setRole] = useState<Role>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchRole() {
+      if (firebaseUser) {
+        const userRole = await getUserRole(firebaseUser.uid);
+        setRole(userRole);
+      } else {
+        setRole(null);
+      }
+      setLoading(false);
+    }
+    
+    if (!isUserLoading) {
+        fetchRole();
+    }
+  }, [firebaseUser, isUserLoading]);
+
+  return { user: firebaseUser, role, loading: isUserLoading || loading };
 };

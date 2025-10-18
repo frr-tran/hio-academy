@@ -1,18 +1,18 @@
 'use client';
 
 import React from 'react';
-import { AuthProvider } from '@/lib/firebase/auth-context';
 import { Toaster } from "@/components/ui/toaster";
 import { LanguageProvider } from '@/context/language-context';
 import '@/lib/firebase/app-check.client'; // Initialize Firebase App Check
+import { FirebaseClientProvider } from '@/firebase';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <LanguageProvider>
-      <AuthProvider>
+      <FirebaseClientProvider>
         {children}
         <Toaster />
-      </AuthProvider>
+      </FirebaseClientProvider>
     </LanguageProvider>
   );
 }
