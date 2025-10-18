@@ -43,7 +43,17 @@ export function UserDashboard() {
               })
             );
 
-            setEnrolledCourses(enrolledData);
+            // Add rating details to enrolled courses as well
+            const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
+                const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
+                return {
+                    ...enrolledCourse,
+                    averageRating: ratingInfo?.averageRating ?? 0,
+                    ratingCount: ratingInfo?.ratingCount ?? 0,
+                };
+            });
+
+            setEnrolledCourses(enrolledDataWithRatings);
 
             const enrolledIds = new Set(enrolledData.map(c => c.id));
             setRecommendedCourses(coursesWithRatings.filter(c => !enrolledIds.has(c.id)));

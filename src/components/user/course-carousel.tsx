@@ -96,8 +96,8 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                             </CarouselItem>
                         ))}
                     </CarouselContent>
-                    <CarouselPrevious className="hidden sm:flex" />
-                    <CarouselNext className="hidden sm:flex" />
+                    <CarouselPrevious className="hidden lg:flex" />
+                    <CarouselNext className="hidden lg:flex" />
                 </Carousel>
             </div>
         </div>
@@ -109,36 +109,40 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
 
     return (
-         <Card className="h-full overflow-hidden bg-gray-800 text-white border-transparent flex flex-col">
+        <Card className="h-full overflow-hidden flex flex-col group">
             <CardContent className="p-0 flex flex-col flex-grow">
-                <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block group">
+                <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block">
                     <div className="relative aspect-video w-full overflow-hidden">
-                         <Image
+                        <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={course.title}
                             fill
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
-                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                            <div className="w-16 h-16 rounded-full bg-white/30 backdrop-blur-sm flex items-center justify-center">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="white" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M8 5V19L19 12L8 5Z" fill="white"/>
+                        <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                            <div className="w-16 h-16 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center transition-transform group-hover:scale-110">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="black" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M8 5V19L19 12L8 5Z" fill="black"/>
                                 </svg>
                             </div>
                         </div>
                     </div>
-                     <div className="p-4 space-y-2 flex-grow">
-                        <h3 className="font-bold truncate group-hover:text-primary">{course.title}</h3>
-                        <p className="text-xs text-gray-400">Bạn đã hoàn thành {course.progress.toFixed(0)}%</p>
-                    </div>
                 </Link>
-                <div className="px-4 pb-4">
-                    <Progress value={course.progress} className="h-2 [&>div]:bg-primary" />
+                <div className="p-4 flex flex-col flex-grow">
+                    <h3 className="font-bold truncate text-lg mb-2 group-hover:text-primary">{course.title}</h3>
+                    <div className="flex items-center justify-between text-sm mt-auto">
+                        <p className="font-semibold text-primary">{course.progress.toFixed(0)}%</p>
+                        <div className="flex items-center gap-1 text-yellow-500">
+                            <Star className="w-4 h-4 fill-current" />
+                            <span className="font-bold text-sm text-muted-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        </div>
+                    </div>
+                    <Progress value={course.progress} className="h-1.5 mt-1" />
                 </div>
             </CardContent>
         </Card>
-    )
+    );
 }
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
