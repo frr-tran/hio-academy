@@ -60,9 +60,9 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                         <div className="flex-1 pr-4">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
                         </div>
-                        <div className="flex items-center gap-1 text-[#FFC700]">
-                            <StarIcon className="w-4 h-4" />
-                            <span className="font-bold text-sm text-muted-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        <div className="flex items-center gap-1">
+                            <StarIcon className="w-4 h-4 text-[#FFC700]" />
+                            <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         </div>
                     </div>
                     <Progress value={course.progress} className="h-[3px] mt-1 w-full" />
@@ -90,9 +90,9 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         <h3 className="font-bold truncate group-hover:text-primary leading-tight">{course.title}</h3>
                         <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: course.description }} />
                     </div>
-                    <div className="px-4 flex items-center gap-1 text-sm">
-                        <span className="font-bold text-yellow-600">{course.averageRating.toFixed(1)}</span>
+                    <div className="px-4 flex items-center gap-1">
                         <StarIcon className="w-4 h-4 text-[#FFC700]" />
+                        <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating.toFixed(1)}</span>
                         <span className="text-xs text-muted-foreground">({course.ratingCount})</span>
                     </div>
                  </Link>
