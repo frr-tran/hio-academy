@@ -22,6 +22,7 @@ import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-reac
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
+import { ShapeDeco } from '@/components/shape-deco';
 
 export default function DashboardLayout({
   children,
@@ -96,7 +97,10 @@ export default function DashboardLayout({
             <UserButton />
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="relative flex-1 p-4 sm:p-6">
+          <ShapeDeco />
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );
