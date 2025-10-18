@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import {
@@ -63,29 +62,31 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
     return (
         <div className="space-y-4">
             <h2 className="text-2xl font-bold">{title}</h2>
-            <Carousel
-                opts={{
-                    align: "start",
-                    slidesToScroll: 1,
-                }}
-                className="w-full"
-            >
-                <CarouselContent>
-                    {courses.map((course) => (
-                        <CarouselItem key={course.id} className="basis-full md:basis-1/2 lg:basis-1/3 xl:basis-1/4">
-                             <div className="h-full">
-                                {type === 'enrolled' ? (
-                                    <EnrolledCourseCard course={course as CourseWithProgress} />
-                                ) : (
-                                    <DiscoveryCourseCard course={course as CourseWithRating} onEnroll={handleEnroll} isEnrolling={enrolling === course.id} />
-                                )}
-                            </div>
-                        </CarouselItem>
-                    ))}
-                </CarouselContent>
-                <CarouselPrevious className="hidden lg:flex" />
-                <CarouselNext className="hidden lg:flex" />
-            </Carousel>
+            <div className="relative w-full max-w-full overflow-hidden">
+                <Carousel
+                    opts={{
+                        align: "start",
+                        slidesToScroll: 1,
+                    }}
+                    className="w-full"
+                >
+                    <CarouselContent className="-ml-4">
+                        {courses.map((course) => (
+                            <CarouselItem key={course.id} className="pl-4 basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4 shrink-0 min-w-0">
+                                <div className="h-full">
+                                    {type === 'enrolled' ? (
+                                        <EnrolledCourseCard course={course as CourseWithProgress} />
+                                    ) : (
+                                        <DiscoveryCourseCard course={course as CourseWithRating} onEnroll={handleEnroll} isEnrolling={enrolling === course.id} />
+                                    )}
+                                </div>
+                            </CarouselItem>
+                        ))}
+                    </CarouselContent>
+                    <CarouselPrevious className="hidden sm:flex" />
+                    <CarouselNext className="hidden sm:flex" />
+                </Carousel>
+            </div>
         </div>
     )
 }
