@@ -121,12 +121,11 @@ export function UserDashboard() {
               className="absolute"
               style={{
                 width: '125px',
-                height: '125px',
-                bottom: '-50px',
-                right: '-50px',
+                height: '114px',
+                top: '-66px',
+                left: '17px',
                 borderRadius: '50%',
-                background: '#FFF',
-                opacity: 0.7,
+                background: '#FF87CF',
                 filter: 'blur(25px)',
               }}
             />
