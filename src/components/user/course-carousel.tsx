@@ -56,15 +56,15 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                 </Link>
                 <div className="p-4 flex flex-col flex-grow">
                     <h3 className="font-normal text-sm leading-snug mb-2 group-hover:text-primary line-clamp-2">{course.title}</h3>
-                    <div className="flex items-end justify-between mt-auto">
-                        <div className="flex-1 pr-4">
+                    <div className="mt-auto">
+                        <div className="flex items-end justify-between">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
-                            <Progress value={course.progress} className="mt-1 w-full" />
+                            <div className="flex items-center gap-1">
+                                <StarIcon className="text-[#FFC700]" />
+                                <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                            <StarIcon className="text-[#FFC700]" />
-                            <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
-                        </div>
+                        <Progress value={course.progress} className="mt-1 w-full" />
                     </div>
                 </div>
             </CardContent>
