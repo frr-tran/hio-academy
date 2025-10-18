@@ -97,10 +97,12 @@ export default function DashboardLayout({
             <UserButton />
           </div>
         </header>
-        <main className="relative flex-1 p-4 sm:p-6 overflow-hidden" style={{ zIndex: 1 }}>
-          <ShapeDeco />
-          {children}
-        </main>
+        <div className="relative flex-1 overflow-hidden">
+            <ShapeDeco />
+            <main className="relative flex-1 p-4 sm:p-6 h-full overflow-auto" style={{ zIndex: 1 }}>
+                {children}
+            </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
