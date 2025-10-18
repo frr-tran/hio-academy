@@ -3,29 +3,10 @@
  * @fileOverview A flow for recommending courses to users based on their enrolled courses.
  *
  * - recommendCourses - Recommends courses based on user's enrollment history.
- * - RecommendCoursesInput - The input type for the recommendCourses function.
- * - RecommendCoursesOutput - The return type for the recommendCourses function.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
-
-const CourseSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  description: z.string(),
-  level: z.enum(['beginner', 'intermediate', 'advanced']),
-});
-
-export const RecommendCoursesInputSchema = z.object({
-  enrolledCourses: z.array(CourseSchema).describe('List of courses the user is currently enrolled in.'),
-  allCourses: z.array(CourseSchema).describe('List of all available courses to recommend from, excluding enrolled ones.'),
-  count: z.number().optional().default(4).describe('The number of courses to recommend.'),
-});
-export type RecommendCoursesInput = z.infer<typeof RecommendCoursesInputSchema>;
-
-export const RecommendCoursesOutputSchema = z.array(CourseSchema);
-export type RecommendCoursesOutput = z.infer<typeof RecommendCoursesOutputSchema>;
+import { RecommendCoursesInput, RecommendCoursesInputSchema, RecommendCoursesOutput, RecommendCoursesOutputSchema } from './recommend-courses';
 
 export async function recommendCourses(input: RecommendCoursesInput): Promise<RecommendCoursesOutput> {
   return recommendCoursesFlow(input);
