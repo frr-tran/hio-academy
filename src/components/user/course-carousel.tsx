@@ -78,7 +78,7 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                                 className="
                                 pl-4                  /* gutter that pairs with -ml-4 above   */
                                 basis-full           /* 1 item per row on mobile              */
-                                sm:basis-1/2         /* 2 cols on small screens               */
+                                md:basis-1/2         /* 2 cols on small screens               */
                                 lg:basis-1/3         /* 3 cols on large                       */
                                 xl:basis-1/4         /* 4 cols on xl                          */
                                 shrink-0             /* don't let flex try to grow past 100%  */
@@ -95,8 +95,8 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                             </CarouselItem>
                         ))}
                     </CarouselContent>
-                    <CarouselPrevious className="hidden sm:flex" />
-                    <CarouselNext className="hidden sm:flex" />
+                    <CarouselPrevious className="hidden lg:flex" />
+                    <CarouselNext className="hidden lg:flex" />
                 </Carousel>
             </div>
         </div>
@@ -108,7 +108,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
 
     return (
-        <Card className="h-full overflow-hidden flex flex-col group bg-[rgba(255,255,255,0.8)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
+        <Card className="h-full overflow-hidden flex flex-col group bg-card border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)] dark:bg-gray-900/80">
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block">
                     <div className="relative aspect-video w-full overflow-hidden">
@@ -131,15 +131,15 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                 <div className="p-4 flex flex-col flex-grow">
                     <h3 className="font-bold truncate text-lg mb-2 group-hover:text-primary">{course.title}</h3>
                     <div className="flex items-end justify-between mt-auto">
-                        <div className="flex-1 pr-4">
+                        <div className="flex-1">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
-                            <Progress value={course.progress} className="h-[3px] mt-1" />
                         </div>
                         <div className="flex items-center gap-1 text-yellow-500">
                             <Star className="w-4 h-4 fill-current" />
                             <span className="font-bold text-sm text-muted-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         </div>
                     </div>
+                    <Progress value={course.progress} className="h-[3px] mt-1 w-full" />
                 </div>
             </CardContent>
         </Card>
