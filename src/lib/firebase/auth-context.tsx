@@ -3,10 +3,11 @@
 import { useState, useEffect, ReactNode } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { getUserRole } from './auth';
-import { auth } from '@/firebase';
+import { initializeFirebase } from '@/firebase';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 import { AuthContext, Role } from './auth-context-type';
 
+const { auth } = initializeFirebase();
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);

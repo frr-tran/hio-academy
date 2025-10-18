@@ -22,7 +22,7 @@ import {
   } from 'firebase/firestore';
   import { getFunctions, httpsCallable } from "firebase/functions";
   import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-  import { app, storage, db } from './config';
+  import { app, storage, db } from '@/firebase/config';
   import { slugify } from '../utils';
   import { errorEmitter } from './error-emitter';
   import { FirestorePermissionError } from './errors';
