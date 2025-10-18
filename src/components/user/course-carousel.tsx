@@ -79,7 +79,7 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                                 className="
                                 pl-4                  /* gutter that pairs with -ml-4 above   */
                                 basis-full           /* 1 item per row on mobile              */
-                                sm:basis-1/2         /* 2 cols on small screens               */
+                                md:basis-1/2         /* 2 cols on tablet                      */
                                 lg:basis-1/3         /* 3 cols on large                       */
                                 xl:basis-1/4         /* 4 cols on xl                          */
                                 shrink-0             /* don't let flex try to grow past 100%  */
@@ -109,7 +109,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
 
     return (
-        <Card className="h-full overflow-hidden flex flex-col group">
+        <Card className="h-full overflow-hidden flex flex-col group bg-[rgba(255,255,255,0.8)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block">
                     <div className="relative aspect-video w-full overflow-hidden">
@@ -147,7 +147,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
     return (
-        <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg hover:border-primary">
+        <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-[rgba(255,255,255,0.8)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
             <CardContent className="p-0 flex flex-col flex-grow">
                  <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
                     <div className="relative aspect-video w-full overflow-hidden">
