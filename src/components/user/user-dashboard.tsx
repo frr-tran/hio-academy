@@ -103,11 +103,11 @@ export function UserDashboard() {
 
   return (
     <div className="space-y-8">
-        <div className="relative w-full bg-yellow-100 dark:bg-yellow-900/30 p-8 rounded-lg overflow-hidden flex items-center">
+        <div className="relative w-full p-8 overflow-hidden flex items-center rounded-[10px] bg-[#9BA0FC] shadow-[0_4px_10px_0_rgba(37,73,150,0.10)]">
             
             <div className="flex-1 space-y-4 z-10">
-                <h1 className="text-4xl font-bold font-headline text-yellow-900 dark:text-yellow-100">Chào mừng, {user?.displayName || user?.email}!</h1>
-                <p className="text-yellow-800 dark:text-yellow-200 max-w-2xl">
+                <h1 className="text-4xl font-bold font-headline text-white">Chào mừng, {user?.displayName || user?.email}!</h1>
+                <p className="text-white/80 max-w-2xl">
                     Học tập là một hành trình khám phá. Hãy tiếp tục xây dựng các kỹ năng để biến ngày mai của bạn trở nên tốt đẹp hơn.
                 </p>
                  <Button asChild className="bg-white text-black hover:bg-gray-200">
