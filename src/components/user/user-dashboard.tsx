@@ -9,9 +9,10 @@ import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { CourseCarousel } from './course-carousel';
-import { Course } from '@/firebase/courses';
+import { ArrowRight, Star } from 'lucide-react';
+import { Course, enrollInCourse } from '@/firebase/courses';
+import { EnrolledCourseCard, DiscoveryCourseCard } from './course-carousel';
+import { useRouter } from 'next/navigation';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -22,6 +23,8 @@ export function UserDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [loading, setLoading] = useState(true);
+  const [enrolling, setEnrolling] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     async function fetchCourseData() {
@@ -65,6 +68,24 @@ export function UserDashboard() {
     }
   }, [user, authLoading, toast]);
   
+  const handleEnroll = async (courseId: string) => {
+    if (!user) {
+        toast({ variant: "destructive", title: "Chưa đăng nhập", description: "Bạn phải đăng nhập để đăng ký." });
+        return;
+    }
+    setEnrolling(courseId);
+    try {
+        await enrollInCourse(user.uid, courseId);
+        toast({ title: "Đã đăng ký!", description: "Bạn đã đăng ký thành công vào khóa học." });
+        router.push(`/courses/${courseId}`);
+    } catch (error) {
+        console.error("Đăng ký không thành công:", error);
+        toast({ variant: "destructive", title: "Đăng ký không thành công", description: "Không thể đăng ký vào khóa học." });
+    } finally {
+        setEnrolling(null);
+    }
+}
+  
   const recentCourses = useMemo(() => {
     return [...enrolledCourses]
         .sort((a,b) => (b.lastViewedAt?.getTime() || 0) - (a.lastViewedAt?.getTime() || 0));
@@ -99,35 +120,48 @@ export function UserDashboard() {
        {loading ? (
            <div className="space-y-4">
                <Skeleton className="h-8 w-64" />
-               <div className="flex space-x-4">
-                    <Skeleton className="h-64 w-72" />
-                    <Skeleton className="h-64 w-72" />
-                    <Skeleton className="h-64 w-72" />
+               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
                </div>
            </div>
        ) : recentCourses.length > 0 ? (
-            <CourseCarousel 
-                title="Hãy bắt đầu học nào"
-                courses={recentCourses}
-                type="enrolled"
-            />
+        <div className="space-y-4">
+            <h2 className="text-2xl font-bold">Hãy bắt đầu học nào</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {recentCourses.map(course => (
+                    <EnrolledCourseCard key={course.id} course={course} />
+                ))}
+            </div>
+        </div>
        ) : null}
         
        {loading ? (
-           <div className="space-y-4">
-               <Skeleton className="h-8 w-64" />
-               <div className="flex space-x-4">
-                    <Skeleton className="h-64 w-72" />
-                    <Skeleton className="h-64 w-72" />
-                    <Skeleton className="h-64 w-72" />
-               </div>
-           </div>
+            <div className="space-y-4">
+                <Skeleton className="h-8 w-64" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                     <Skeleton className="h-72 w-full" />
+                     <Skeleton className="h-72 w-full" />
+                     <Skeleton className="h-72 w-full" />
+                     <Skeleton className="h-72 w-full" />
+                </div>
+            </div>
        ) : recommendedCourses.length > 0 ? (
-            <CourseCarousel
-                title="Những gì cần học tiếp theo"
-                courses={recommendedCourses}
-                type="discovery"
-            />
+            <div className="space-y-4">
+                <h2 className="text-2xl font-bold">Những gì cần học tiếp theo</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {recommendedCourses.map(course => (
+                        <DiscoveryCourseCard 
+                            key={course.id} 
+                            course={course} 
+                            onEnroll={handleEnroll} 
+                            isEnrolling={enrolling === course.id} 
+                        />
+                    ))}
+                </div>
+            </div>
        ) : null}
     </div>
   );

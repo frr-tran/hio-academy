@@ -62,7 +62,8 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
     return (
         <div className="space-y-4">
             <h2 className="text-2xl font-bold">{title}</h2>
-            <div className="relative w-full max-w-full overflow-hidden">
+              {/* IMPORTANT: contain any accidental width growth */}
+              <div className="relative w-full max-w-full overflow-hidden">
                 <Carousel
                     opts={{
                         align: "start",
@@ -70,9 +71,21 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
                     }}
                     className="w-full"
                 >
+                     {/* Use the padding pattern (-ml on the row, pl on each item) */}
                     <CarouselContent className="-ml-4">
                         {courses.map((course) => (
-                            <CarouselItem key={course.id} className="pl-4 basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4 shrink-0 min-w-0">
+                            <CarouselItem 
+                                key={course.id} 
+                                className="
+                                pl-4                  /* gutter that pairs with -ml-4 above   */
+                                basis-full           /* 1 item per row on mobile              */
+                                sm:basis-1/2         /* 2 cols on small screens               */
+                                lg:basis-1/3         /* 3 cols on large                       */
+                                xl:basis-1/4         /* 4 cols on xl                          */
+                                shrink-0             /* don't let flex try to grow past 100%  */
+                                min-w-0              /* prevent content from forcing overflow */
+                                "
+                            >
                                 <div className="h-full">
                                     {type === 'enrolled' ? (
                                         <EnrolledCourseCard course={course as CourseWithProgress} />
@@ -92,7 +105,7 @@ export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
 }
 
 
-function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
+export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
 
     return (
@@ -128,7 +141,7 @@ function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     )
 }
 
-function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
+export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
     return (
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg hover:border-primary">
             <CardContent className="p-0 flex flex-col flex-grow">
