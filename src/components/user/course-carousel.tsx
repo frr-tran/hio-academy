@@ -13,13 +13,14 @@ import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
 import { Button } from "../ui/button";
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { enrollInCourse } from "@/firebase/courses";
 import Image from 'next/image';
+import { StarIcon } from "../icons/star-icon";
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -29,86 +30,11 @@ interface CourseCarouselProps {
     type: 'enrolled' | 'discovery';
 }
 
-export function CourseCarousel({ title, courses, type }: CourseCarouselProps) {
-    const { user } = useAuth();
-    const { toast } = useToast();
-    const router = useRouter();
-    const [enrolling, setEnrolling] = useState<string | null>(null);
-
-    const handleEnroll = async (courseId: string) => {
-        if (!user) {
-            toast({ variant: "destructive", title: "Chưa đăng nhập", description: "Bạn phải đăng nhập để đăng ký." });
-            return;
-        }
-        setEnrolling(courseId);
-        try {
-            await enrollInCourse(user.uid, courseId);
-            toast({ title: "Đã đăng ký!", description: "Bạn đã đăng ký thành công vào khóa học." });
-            router.push(`/courses/${courseId}`);
-        } catch (error) {
-            console.error("Đăng ký không thành công:", error);
-            toast({ variant: "destructive", title: "Đăng ký không thành công", description: "Không thể đăng ký vào khóa học." });
-        } finally {
-            setEnrolling(null);
-        }
-    }
-
-
-    if (courses.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="space-y-4">
-            <h2 className="text-2xl font-bold">{title}</h2>
-              {/* IMPORTANT: contain any accidental width growth */}
-              <div className="relative w-full max-w-full overflow-hidden">
-                <Carousel
-                    opts={{
-                        align: "start",
-                        slidesToScroll: 1,
-                    }}
-                    className="w-full"
-                >
-                     {/* Use the padding pattern (-ml on the row, pl on each item) */}
-                    <CarouselContent className="-ml-4">
-                        {courses.map((course) => (
-                            <CarouselItem 
-                                key={course.id} 
-                                className="
-                                pl-4                  /* gutter that pairs with -ml-4 above   */
-                                basis-full           /* 1 item per row on mobile              */
-                                md:basis-1/2         /* 2 cols on small screens               */
-                                lg:basis-1/3         /* 3 cols on large                       */
-                                xl:basis-1/4         /* 4 cols on xl                          */
-                                shrink-0             /* don't let flex try to grow past 100%  */
-                                min-w-0              /* prevent content from forcing overflow */
-                                "
-                            >
-                                <div className="h-full">
-                                    {type === 'enrolled' ? (
-                                        <EnrolledCourseCard course={course as CourseWithProgress} />
-                                    ) : (
-                                        <DiscoveryCourseCard course={course as CourseWithRating} onEnroll={handleEnroll} isEnrolling={enrolling === course.id} />
-                                    )}
-                                </div>
-                            </CarouselItem>
-                        ))}
-                    </CarouselContent>
-                    <CarouselPrevious className="hidden lg:flex" />
-                    <CarouselNext className="hidden lg:flex" />
-                </Carousel>
-            </div>
-        </div>
-    )
-}
-
-
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
 
     return (
-        <Card className="h-full overflow-hidden flex flex-col group bg-card border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)] dark:bg-gray-900/80">
+        <Card className="h-full overflow-hidden flex flex-col group bg-[rgba(255,255,255,0.8)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block">
                     <div className="relative aspect-video w-full overflow-hidden">
@@ -131,11 +57,11 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                 <div className="p-4 flex flex-col flex-grow">
                     <h3 className="font-bold truncate text-lg mb-2 group-hover:text-primary">{course.title}</h3>
                     <div className="flex items-end justify-between mt-auto">
-                        <div className="flex-1">
+                        <div className="flex-1 pr-4">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
                         </div>
-                        <div className="flex items-center gap-1 text-yellow-500">
-                            <Star className="w-4 h-4 fill-current" />
+                        <div className="flex items-center gap-1 text-[#FFC700]">
+                            <StarIcon className="w-4 h-4" />
                             <span className="font-bold text-sm text-muted-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         </div>
                     </div>
@@ -166,7 +92,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                     </div>
                     <div className="px-4 flex items-center gap-1 text-sm">
                         <span className="font-bold text-yellow-600">{course.averageRating.toFixed(1)}</span>
-                        <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                        <StarIcon className="w-4 h-4 text-[#FFC700]" />
                         <span className="text-xs text-muted-foreground">({course.ratingCount})</span>
                     </div>
                  </Link>

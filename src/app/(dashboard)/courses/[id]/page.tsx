@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Star } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -27,6 +27,7 @@ import {
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
+import { StarIcon } from '@/components/icons/star-icon';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -293,7 +294,7 @@ export default function CourseViewerPage() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2">
                     <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
                     <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                        <StarIcon className="w-4 h-4 text-[#FFC700]" />
                         <span className="font-semibold">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         <span>({ratingDetails.ratingCount ?? 0} đánh giá)</span>
                     </div>
@@ -347,10 +348,9 @@ export default function CourseViewerPage() {
                     <div className="flex justify-center items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
                         {[1,2,3,4,5].map(star => (
                             <button key={star} onClick={() => handleRating(star)} disabled={isRating}>
-                                <Star className={cn("w-8 h-8 transition-colors", 
+                                <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
                                     (hoverRating >= star || (userRating ?? 0) >= star) 
-                                    ? "text-yellow-500 fill-yellow-500" 
-                                    : "text-muted-foreground"
+                                    && "text-[#FFC700]"
                                 )}
                                 onMouseEnter={() => setHoverRating(star)}
                                 />

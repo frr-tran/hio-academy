@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, Search, CheckCircle, ArrowRight, Star } from 'lucide-react';
+import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
+import { StarIcon } from '@/components/icons/star-icon';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -177,7 +178,7 @@ export default function CoursesPage() {
                     <div className="flex items-center justify-between mb-2">
                         <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
                         <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                            <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                            <StarIcon className="w-4 h-4 text-[#FFC700]" />
                             <span className="font-semibold">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                             <span>({course.ratingCount ?? 0})</span>
                         </div>
