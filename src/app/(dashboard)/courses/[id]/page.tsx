@@ -28,6 +28,8 @@ import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { StarIcon } from '@/components/icons/star-icon';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -45,6 +47,10 @@ export default function CourseViewerPage() {
   const [hoverRating, setHoverRating] = useState(0);
   const { t } = useTranslation();
   
+  const [isRatingDialogOpen, setRatingDialogOpen] = useState(false);
+  const [pendingRating, setPendingRating] = useState<number | null>(null);
+  const [ratingComment, setRatingComment] = useState('');
+
   const fetchCourseData = useCallback(async () => {
     if (!user || !id) return;
 
@@ -64,7 +70,8 @@ export default function CourseViewerPage() {
           if (fetchedCourse) {
             setCourse(fetchedCourse);
             setProgress(lessonProgress);
-            setUserRating(rating);
+            setUserRating(rating?.value ?? null);
+            setRatingComment(rating?.comment ?? '');
             setRatingDetails(details);
           } else {
               router.replace('/courses');
@@ -94,24 +101,33 @@ export default function CourseViewerPage() {
     }
   }, [authLoading, fetchCourseData]);
 
-  const handleRating = async (rating: number) => {
-    if (!user || !course) return;
+  const handleOpenRatingDialog = (rating: number) => {
+    setPendingRating(rating);
+    setRatingDialogOpen(true);
+  };
+  
+  const handleConfirmRating = async () => {
+    if (!user || !course || pendingRating === null) return;
     setIsRating(true);
-    try {
-        await rateCourse(user.uid, course.id, rating);
-        setUserRating(rating);
-        // After rating, refetch details to update average
-        const details = await getCourseRatingDetails(course.id);
-        setRatingDetails(details);
+    setRatingDialogOpen(false);
 
-        toast({ title: "Cảm ơn bạn đã đánh giá!", description: `Bạn đã đánh giá khóa học này ${rating} sao.`});
-    } catch(error) {
-        console.error("Rating failed:", error);
-        toast({ variant: "destructive", title: "Đánh giá thất bại", description: "Không thể gửi đánh giá của bạn." });
+    try {
+      await rateCourse(user.uid, course.id, pendingRating, ratingComment);
+      setUserRating(pendingRating);
+      // After rating, refetch details to update average
+      const details = await getCourseRatingDetails(course.id);
+      setRatingDetails(details);
+
+      toast({ title: "Cảm ơn bạn đã đánh giá!", description: `Bạn đã đánh giá khóa học này ${pendingRating} sao.` });
+    } catch (error) {
+      console.error("Rating failed:", error);
+      toast({ variant: "destructive", title: "Đánh giá thất bại", description: "Không thể gửi đánh giá của bạn." });
     } finally {
-        setIsRating(false);
+      setIsRating(false);
+      setPendingRating(null);
+      // Do not clear comment so user can edit it if they re-rate
     }
-  }
+  };
 
 
   const handleWithdraw = async () => {
@@ -249,6 +265,7 @@ export default function CourseViewerPage() {
   }
 
   return (
+    <>
     <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-4">
             <Button variant="ghost" onClick={() => router.push('/courses')}>
@@ -347,7 +364,7 @@ export default function CourseViewerPage() {
                     <h4 className="font-semibold text-center mb-2">Đánh giá khóa học này</h4>
                     <div className="flex justify-center items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
                         {[1,2,3,4,5].map(star => (
-                            <button key={star} onClick={() => handleRating(star)} disabled={isRating}>
+                            <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
                                 <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
                                     (hoverRating >= star || (userRating ?? 0) >= star) 
                                     && "text-[#FFC700]"
@@ -390,5 +407,30 @@ export default function CourseViewerPage() {
             </CardContent>
         </Card>
     </div>
+    <AlertDialog open={isRatingDialogOpen} onOpenChange={setRatingDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Để lại bình luận</AlertDialogTitle>
+            <AlertDialogDescription>
+              Cảm ơn bạn đã đánh giá {pendingRating} sao. Vui lòng để lại bình luận chi tiết để giúp chúng tôi cải thiện.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="grid w-full gap-1.5">
+            <Label htmlFor="rating-comment">Bình luận của bạn</Label>
+            <Textarea
+              id="rating-comment"
+              placeholder="Suy nghĩ của bạn về khóa học này là gì?"
+              value={ratingComment}
+              onChange={(e) => setRatingComment(e.target.value)}
+              className="min-h-[100px]"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Bỏ qua</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmRating}>Gửi đánh giá</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

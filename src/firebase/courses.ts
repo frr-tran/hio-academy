@@ -65,6 +65,7 @@ function ensureFirebaseInitialized() {
   export interface Rating {
       userId: string;
       value: number;
+      comment?: string;
       updatedAt: Timestamp;
   }
 
@@ -719,14 +720,18 @@ export async function getEnrollmentCountForCourse(courseId: string): Promise<num
     }
 }
     
-export async function rateCourse(userId: string, courseId: string, value: number) {
+export async function rateCourse(userId: string, courseId: string, value: number, comment?: string) {
     ensureFirebaseInitialized();
     const ratingRef = doc(db, 'courses', courseId, 'ratings', userId);
-    const data = {
+    const data: Omit<Rating, 'updatedAt'> & { updatedAt: Timestamp } = {
       userId: userId,
       value: Number(value),
       updatedAt: Timestamp.now(),
     };
+
+    if (comment) {
+      data.comment = comment;
+    }
   
     return setDoc(ratingRef, data, { merge: true }).catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
@@ -739,13 +744,17 @@ export async function rateCourse(userId: string, courseId: string, value: number
     });
   }
 
-export async function getUserRatingForCourse(userId: string, courseId: string): Promise<number | null> {
+export async function getUserRatingForCourse(userId: string, courseId: string): Promise<Omit<Rating, 'userId' | 'updatedAt'> | null> {
     ensureFirebaseInitialized();
     const ratingRef = doc(db, "courses", courseId, "ratings", userId);
     try {
         const docSnap = await getDoc(ratingRef);
         if (docSnap.exists()) {
-            return docSnap.data().value as number;
+            const data = docSnap.data();
+            return {
+                value: data.value as number,
+                comment: data.comment as string | undefined,
+            };
         }
         return null;
     } catch (err: any) {
