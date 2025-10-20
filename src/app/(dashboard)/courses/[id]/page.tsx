@@ -4,7 +4,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse, getCourseRatingDetails } from '@/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse, getCourseRatingDetails, getAllRatingsForCourse, RatingWithUser } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +30,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { StarIcon } from '@/components/icons/star-icon';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { CourseRatingsDialog } from '@/components/course/course-ratings';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -42,12 +43,14 @@ export default function CourseViewerPage() {
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [userRating, setUserRating] = useState<number | null>(null);
+  const [allRatings, setAllRatings] = useState<RatingWithUser[]>([]);
   const [ratingDetails, setRatingDetails] = useState({ averageRating: 0, ratingCount: 0});
   const [isRating, setIsRating] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
   const { t } = useTranslation();
   
   const [isRatingDialogOpen, setRatingDialogOpen] = useState(false);
+  const [isRatingsListOpen, setRatingsListOpen] = useState(false);
   const [pendingRating, setPendingRating] = useState<number | null>(null);
   const [ratingComment, setRatingComment] = useState('');
 
@@ -59,12 +62,17 @@ export default function CourseViewerPage() {
       const enrolled = await checkEnrollment(user.uid, id);
       setIsEnrolled(enrolled);
 
+      const [fetchedCourse, details, ratings] = await Promise.all([
+          getCourseById(id),
+          getCourseRatingDetails(id),
+          getAllRatingsForCourse(id)
+      ]);
+      setAllRatings(ratings);
+
       if (enrolled) {
-          const [fetchedCourse, lessonProgress, rating, details] = await Promise.all([
-            getCourseById(id),
+          const [lessonProgress, rating] = await Promise.all([
             getLessonProgressForCourse(user.uid, id),
             getUserRatingForCourse(user.uid, id),
-            getCourseRatingDetails(id),
           ]);
           
           if (fetchedCourse) {
@@ -77,10 +85,6 @@ export default function CourseViewerPage() {
               router.replace('/courses');
           }
       } else {
-        const [fetchedCourse, details] = await Promise.all([
-            getCourseById(id),
-            getCourseRatingDetails(id),
-        ]);
         if (fetchedCourse) {
             setCourse(fetchedCourse);
             setRatingDetails(details);
@@ -114,9 +118,13 @@ export default function CourseViewerPage() {
     try {
       await rateCourse(user.uid, course.id, pendingRating, ratingComment);
       setUserRating(pendingRating);
-      // After rating, refetch details to update average
-      const details = await getCourseRatingDetails(course.id);
+      // After rating, refetch details and all ratings to update UI
+      const [details, ratings] = await Promise.all([
+        getCourseRatingDetails(course.id),
+        getAllRatingsForCourse(course.id)
+      ]);
       setRatingDetails(details);
+      setAllRatings(ratings);
 
       toast({ title: "Cảm ơn bạn đã đánh giá!", description: `Bạn đã đánh giá khóa học này ${pendingRating} sao.` });
     } catch (error) {
@@ -310,11 +318,11 @@ export default function CourseViewerPage() {
             <CardHeader>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2">
                     <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
-                    <div className="flex items-center gap-1">
+                    <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1 hover:opacity-80 transition-opacity">
                         <StarIcon />
                         <span className="font-bold text-[10px] leading-[170%] text-foreground">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
-                        <span className="text-xs text-muted-foreground">({ratingDetails.ratingCount ?? 0} đánh giá)</span>
-                    </div>
+                        <span className="text-xs text-muted-foreground underline">({ratingDetails.ratingCount ?? 0} đánh giá)</span>
+                    </button>
                 </div>
 
                 <CardTitle className="text-4xl font-bold font-headline">{course.title}</CardTitle>
@@ -407,6 +415,12 @@ export default function CourseViewerPage() {
             </CardContent>
         </Card>
     </div>
+    <CourseRatingsDialog
+        isOpen={isRatingsListOpen}
+        onOpenChange={setRatingsListOpen}
+        ratings={allRatings}
+        courseTitle={course.title}
+      />
     <AlertDialog open={isRatingDialogOpen} onOpenChange={setRatingDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -434,3 +448,4 @@ export default function CourseViewerPage() {
     </>
   );
 }
+

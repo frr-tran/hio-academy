@@ -69,6 +69,11 @@ function ensureFirebaseInitialized() {
       updatedAt: Timestamp;
   }
 
+  export interface RatingWithUser extends Rating {
+    userName: string;
+    userAvatar: string;
+  }
+
   export interface LessonProgress {
     userId: string;
     courseId: string;
@@ -802,3 +807,60 @@ export async function getCourseRatingDetails(courseId: string): Promise<{ averag
         return { averageRating: 0, ratingCount: 0 }; // Return 0 on error
     }
 }
+
+
+export async function getAllRatingsForCourse(courseId: string): Promise<RatingWithUser[]> {
+    ensureFirebaseInitialized();
+    const ratingsCol = collection(db, 'courses', courseId, 'ratings');
+    const q = query(ratingsCol, orderBy('updatedAt', 'desc'));
+  
+    try {
+      const ratingSnapshot = await getDocs(q);
+      if (ratingSnapshot.empty) {
+        return [];
+      }
+  
+      const ratings = ratingSnapshot.docs.map(doc => doc.data() as Rating);
+      const userIds = [...new Set(ratings.map(r => r.userId))];
+  
+      // Fetch user profiles
+      const users: Record<string, { name: string; avatar: string }> = {};
+      
+      // Firestore 'in' queries are limited to 30 elements.
+      // We need to batch the requests if there are more than 30 unique users.
+      const userChunks: string[][] = [];
+      for (let i = 0; i < userIds.length; i += 30) {
+          userChunks.push(userIds.slice(i, i + 30));
+      }
+
+      for (const chunk of userChunks) {
+          if (chunk.length === 0) continue;
+          const usersQuery = query(collection(db, 'users'), where('__name__', 'in', chunk));
+          const userSnapshot = await getDocs(usersQuery);
+          userSnapshot.forEach(doc => {
+            const userData = doc.data();
+            users[doc.id] = {
+              name: userData.name || 'Anonymous',
+              avatar: `https://picsum.photos/seed/${doc.id}/40/40`, // Placeholder avatar
+            };
+          });
+      }
+      
+      return ratings.map(rating => ({
+        ...rating,
+        userName: users[rating.userId]?.name || 'Anonymous User',
+        userAvatar: users[rating.userId]?.avatar || 'https://picsum.photos/seed/placeholder/40/40',
+      }));
+  
+    } catch (err: any) {
+      if (err.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: ratingsCol.path,
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      }
+      console.error(`Could not get all ratings for course ${courseId}:`, err);
+      return [];
+    }
+  }
