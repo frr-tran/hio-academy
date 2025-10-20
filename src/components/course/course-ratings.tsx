@@ -39,7 +39,7 @@ export function CourseRatingsDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl bg-white dark:bg-card">
         <DialogHeader>
           <DialogTitle>Đánh giá cho {courseTitle}</DialogTitle>
           <DialogDescription>
