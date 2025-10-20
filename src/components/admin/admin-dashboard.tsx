@@ -13,9 +13,11 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
+import { vi, enUS } from 'date-fns/locale';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { useTranslation } from '@/hooks/use-translation';
 
 interface CourseWithEnrollment extends Course {
     enrollmentCount: number;
@@ -32,6 +34,8 @@ export function AdminDashboard() {
   });
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [allCourses, setAllCourses] = useState<CourseWithEnrollment[]>([]);
+  const { language } = useTranslation();
+  const locale = language === 'vi' ? vi : enUS;
 
   useEffect(() => {
     async function fetchData() {
@@ -234,7 +238,7 @@ export function AdminDashboard() {
                                 <p className="text-sm text-muted-foreground">{user.email}</p>
                              </div>
                              <div className="ml-auto font-medium text-sm text-muted-foreground">
-                                {formatDistanceToNow(user.createdAt, { addSuffix: true })}
+                                {formatDistanceToNow(user.createdAt, { addSuffix: true, locale })}
                              </div>
                          </div>
                     ))}

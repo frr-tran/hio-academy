@@ -13,6 +13,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { StarIcon } from '../icons/star-icon';
 import { formatDistanceToNow } from 'date-fns';
+import { useTranslation } from '@/hooks/use-translation';
+import { vi, enUS } from 'date-fns/locale';
 
 interface CourseRatingsDialogProps {
   isOpen: boolean;
@@ -27,6 +29,8 @@ export function CourseRatingsDialog({
   ratings,
   courseTitle,
 }: CourseRatingsDialogProps) {
+  const { language } = useTranslation();
+  const locale = language === 'vi' ? vi : enUS;
 
   const renderStars = (value: number) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -59,7 +63,7 @@ export function CourseRatingsDialog({
                     <div className="flex items-center justify-between">
                         <h4 className="font-semibold">{rating.userName}</h4>
                         <span className="text-xs text-muted-foreground">
-                            {formatDistanceToNow(rating.updatedAt.toDate(), { addSuffix: true })}
+                            {formatDistanceToNow(rating.updatedAt.toDate(), { addSuffix: true, locale })}
                         </span>
                     </div>
                     <div className="flex items-center gap-1 my-1">

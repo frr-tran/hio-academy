@@ -14,6 +14,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video, EyeOff, Eye, Search, ArrowDownUp, BarChart, MoveRight } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { vi, enUS } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ import { UserProfile, getAllUsers } from '@/firebase/auth';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import Image from 'next/image';
+import { useTranslation } from '@/hooks/use-translation';
 
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -54,6 +56,8 @@ export default function CourseManagementPage() {
 
   const { toast } = useToast();
   const { user, role } = useAuth();
+  const { language } = useTranslation();
+  const locale = language === 'vi' ? vi : enUS;
   
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
@@ -295,7 +299,7 @@ export default function CourseManagementPage() {
                                   </div>
                               </TableCell>
                               <TableCell className="hidden sm:table-cell">
-                                  {formatDistanceToNow(course.updatedAt.toDate(), { addSuffix: true })}
+                                  {formatDistanceToNow(course.updatedAt.toDate(), { addSuffix: true, locale })}
                               </TableCell>
                               <TableCell>
                               {canManage ? (

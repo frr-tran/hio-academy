@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Loader2, Search, User, PlusCircle, MoreHorizontal, Edit } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { vi, enUS } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,7 @@ import { getInitials } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EditUserRoleForm } from '@/components/admin/edit-user-role-form';
 import { useAuth } from '@/hooks/use-auth';
+import { useTranslation } from '@/hooks/use-translation';
 
 export default function UserManagementPage() {
   const { user: currentUser } = useAuth();
@@ -36,6 +38,8 @@ export default function UserManagementPage() {
   const [isCreateUserOpen, setCreateUserOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const { toast } = useToast();
+  const { language } = useTranslation();
+  const locale = language === 'vi' ? vi : enUS;
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -227,7 +231,7 @@ export default function UserManagementPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {formatDistanceToNow(user.createdAt, { addSuffix: true })}
+                      {formatDistanceToNow(user.createdAt, { addSuffix: true, locale })}
                     </TableCell>
                     <TableCell className="text-right">
                         <DropdownMenu>
