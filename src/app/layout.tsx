@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import 'quill/dist/quill.snow.css';
-import { Lato } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { Providers } from '@/components/providers';
 
-const lato = Lato({
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-lato',
-  weight: ['400', '700'],
+  variable: '--font-inter',
+  weight: ['400', '600', '700'],
 });
 
 export const metadata: Metadata = {
@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning>
-      <body className={`${lato.variable} font-body antialiased`}>
+      <body className={`${inter.variable} font-body antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>
