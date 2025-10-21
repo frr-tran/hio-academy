@@ -40,7 +40,7 @@ export default function DashboardLayout({
       router.replace('/login');
       return;
     }
-    if(!loading && user && pathname !== '/onboarding') {
+    if(!loading && user && role === 'user' && pathname !== '/onboarding') {
       getUserOnboardingStatus(user.uid).then(completed => {
         if(!completed) {
           router.replace('/onboarding');
@@ -48,7 +48,7 @@ export default function DashboardLayout({
       })
     }
 
-  }, [user, loading, router, pathname]);
+  }, [user, loading, role, router, pathname]);
 
   if (loading || !user) {
     return (
