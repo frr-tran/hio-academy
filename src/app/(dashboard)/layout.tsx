@@ -23,6 +23,7 @@ import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
 import { ShapeDeco } from '@/components/shape-deco';
+import { getUserOnboardingStatus } from '@/firebase/auth';
 
 export default function DashboardLayout({
   children,
@@ -37,8 +38,17 @@ export default function DashboardLayout({
   React.useEffect(() => {
     if (!loading && !user) {
       router.replace('/login');
+      return;
     }
-  }, [user, loading, router]);
+    if(!loading && user && pathname !== '/onboarding') {
+      getUserOnboardingStatus(user.uid).then(completed => {
+        if(!completed) {
+          router.replace('/onboarding');
+        }
+      })
+    }
+
+  }, [user, loading, router, pathname]);
 
   if (loading || !user) {
     return (
@@ -47,6 +57,18 @@ export default function DashboardLayout({
       </div>
     );
   }
+
+  // Do not render sidebar for onboarding page
+  if (pathname === '/onboarding') {
+    return (
+        <main className="flex min-h-screen w-full items-center justify-center bg-background p-4">
+            <div className="w-full max-w-md space-y-6">
+                {children}
+            </div>
+        </main>
+    );
+  }
+
 
   const navItems = [
     { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },

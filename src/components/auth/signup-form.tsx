@@ -53,7 +53,7 @@ export function SignupForm() {
         title: 'Tài khoản đã được tạo!',
         description: 'Bạn đã đăng ký thành công.',
       });
-      router.push('/');
+      router.push('/onboarding');
     } catch (error: any) {
       console.error('Lỗi đăng ký:', error);
       let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';

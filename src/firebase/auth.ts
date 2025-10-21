@@ -33,6 +33,10 @@ export interface UserProfile {
   email: string;
   role: Role;
   createdAt: Date;
+  onboardingCompleted?: boolean;
+  ageRange?: 'under-25' | '25-35' | 'over-35';
+  experience?: 'under-1' | '1-2' | '3' | 'over-3';
+  profession?: 'nursing' | 'companion' | 'nanny' | 'doctor' | 'other';
 }
 
 export async function signUpWithEmail(name: string, email: string, password: string, role: Role) {
@@ -47,6 +51,7 @@ export async function signUpWithEmail(name: string, email: string, password: str
         email: user.email!,
         role,
         createdAt: Timestamp.now(),
+        onboardingCompleted: false, // Add onboardingCompleted field
     };
     
     const userDocRef = doc(db, 'users', user.uid);
@@ -147,5 +152,46 @@ export function updateUserRole(uid: string, role: Role) {
       throw serverError || new Error('Failed to update user role.');
   });
 }
+
+export async function getUserOnboardingStatus(uid: string): Promise<boolean> {
+    ensureFirebaseInitialized();
+    const userDocRef = doc(db, 'users', uid);
+    try {
+        const docSnap = await getDoc(userDocRef);
+        if (docSnap.exists()) {
+            return docSnap.data()?.onboardingCompleted || false;
+        }
+        return false;
+    } catch(err) {
+        console.error("Error getting user onboarding status:", err);
+        return false;
+    }
+}
+
+export interface OnboardingData {
+    ageRange: 'under-25' | '25-35' | 'over-35';
+    experience: 'under-1' | '1-2' | '3' | 'over-3';
+    profession: 'nursing' | 'companion' | 'nanny' | 'doctor' | 'other';
+}
+
+export function updateUserOnboarding(uid: string, data: OnboardingData) {
+    ensureFirebaseInitialized();
+    const userDocRef = doc(db, 'users', uid);
+    const onboardingUpdate = {
+        ...data,
+        onboardingCompleted: true,
+    };
+    return updateDoc(userDocRef, onboardingUpdate)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'update',
+                requestResourceData: onboardingUpdate,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            throw serverError || new Error('Failed to update onboarding data.');
+        });
+}
+
 
 export { type FirebaseUser };

@@ -18,6 +18,25 @@
         "role": {
           "type": "string",
           "description": "User's role within the application (e.g., 'admin', 'user')."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Indicates if the user has completed the onboarding process."
+        },
+        "ageRange": {
+          "type": "string",
+          "description": "User's age range.",
+          "enum": ["under-25", "25-35", "over-35"]
+        },
+        "experience": {
+          "type": "string",
+          "description": "User's years of work experience.",
+          "enum": ["under-1", "1-2", "3", "over-3"]
+        },
+        "profession": {
+          "type": "string",
+          "description": "User's profession.",
+          "enum": ["nursing", "companion", "nanny", "doctor", "other"]
         }
       },
       "required": [
