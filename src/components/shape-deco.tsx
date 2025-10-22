@@ -32,6 +32,23 @@ export function ShapeDeco() {
                     }}
                 />
             </div>
+            <div
+                className="absolute"
+                style={{ top: '206px', left: '111px', zIndex: 0 }}
+                aria-hidden="true"
+            >
+                <div
+                    style={{
+                        width: '206.604px',
+                        height: '528.809px',
+                        transform: 'rotate(18.165deg)',
+                        borderRadius: '528.809px',
+                        opacity: 0.6,
+                        background: '#BDEBFF',
+                        filter: 'blur(50px)',
+                    }}
+                />
+            </div>
         </>
     );
 }
