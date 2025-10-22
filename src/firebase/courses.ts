@@ -671,40 +671,78 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     return coursesWithProgress;
   }
   
-export async function getEnrolledUsersForCourse(courseId: string): Promise<(UserProfile & { enrolledAt: Date, progress: number })[]> {
+  export async function getStudentProgressForCourse(courseId: string, studentId: string): Promise<number> {
     ensureFirebaseInitialized();
-    // This is a simplified version because getStudentProgressForCourse was removed.
-    // We will get users and mock their progress.
-    const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
-    const snapshot = await getDocs(enrollmentsCol);
-    const userIds = snapshot.docs.map(doc => doc.id);
-  
-    if (userIds.length === 0) {
-      return [];
+    try {
+      const course = await getCourseById(courseId);
+      if (!course || course.modules.length === 0) {
+        return 0;
+      }
+      const progressMap = await getLessonProgressForCourse(studentId, courseId);
+      const completedCount = Array.from(progressMap.values()).filter(p => p.completed).length;
+      return (completedCount / course.modules.length) * 100;
+    } catch (error) {
+      console.error(`Error getting progress for student ${studentId} in course ${courseId}:`, error);
+      return 0;
     }
-  
-    const usersCol = collection(db, 'users');
-    const usersQuery = query(usersCol, where('__name__', 'in', userIds));
-    const usersSnapshot = await getDocs(usersQuery);
-  
-    const usersData: Record<string, UserProfile> = {};
-    usersSnapshot.docs.forEach(doc => {
-      usersData[doc.id] = { uid: doc.id, ...doc.data() } as UserProfile
-    });
-
-    const enrollmentDates = new Map(snapshot.docs.map(doc => [doc.id, (doc.data().enrolledAt as Timestamp).toDate()]));
-    
-    return userIds.map(uid => {
-      const user = usersData[uid];
-      const enrolledAt = enrollmentDates.get(uid);
-      return {
-        ...user,
-        createdAt: (user.createdAt as unknown as Timestamp).toDate(),
-        enrolledAt: enrolledAt || new Date(), // Fallback to now, though it should exist
-        progress: Math.floor(Math.random() * 101) // Mock progress
-      };
-    }).filter(user => user.uid); // Filter out any potential mismatches
   }
+
+  export async function getEnrolledUsersForCourse(courseId: string): Promise<(UserProfile & { enrolledAt: Date, progress: number })[]> {
+      ensureFirebaseInitialized();
+      const enrollmentsCol = collection(db, 'courses', courseId, 'enrollments');
+      const snapshot = await getDocs(enrollmentsCol);
+      const userIds = snapshot.docs.map(doc => doc.id);
+    
+      if (userIds.length === 0) {
+        return [];
+      }
+    
+      // Get all user profiles
+      const usersCol = collection(db, 'users');
+      const usersQuery = query(usersCol, where('__name__', 'in', userIds));
+      const usersSnapshot = await getDocs(usersQuery);
+      const usersData: Record<string, UserProfile> = {};
+      usersSnapshot.docs.forEach(doc => {
+        usersData[doc.id] = { uid: doc.id, ...doc.data() } as UserProfile
+      });
+  
+      // Get all progress data for this course
+      const progressCol = collection(db, 'progress');
+      const progressQuery = query(progressCol, where('courseId', '==', courseId));
+      const progressSnapshot = await getDocs(progressQuery);
+      const progressData: Map<string, LessonProgress[]> = new Map();
+      progressSnapshot.docs.forEach(doc => {
+          const p = doc.data() as LessonProgress;
+          if (!progressData.has(p.userId)) {
+              progressData.set(p.userId, []);
+          }
+          progressData.get(p.userId)!.push(p);
+      });
+  
+      const course = await getCourseById(courseId);
+      const totalModules = course?.modules.length ?? 0;
+  
+      const enrollmentDates = new Map(snapshot.docs.map(doc => [doc.id, (doc.data().enrolledAt as Timestamp).toDate()]));
+      
+      return userIds.map(uid => {
+        const user = usersData[uid];
+        const enrolledAt = enrollmentDates.get(uid);
+        
+        let userProgress = 0;
+        if (totalModules > 0) {
+            const userProgressDocs = progressData.get(uid) || [];
+            const completedCount = userProgressDocs.filter(p => p.completed).length;
+            userProgress = (completedCount / totalModules) * 100;
+        }
+  
+        return {
+          ...user,
+          createdAt: (user.createdAt as unknown as Timestamp).toDate(),
+          enrolledAt: enrolledAt || new Date(),
+          progress: userProgress,
+        };
+      }).filter(user => user.uid); // Filter out any potential mismatches
+    }
 
 export async function getEnrollmentCountForCourse(courseId: string): Promise<number> {
     ensureFirebaseInitialized();

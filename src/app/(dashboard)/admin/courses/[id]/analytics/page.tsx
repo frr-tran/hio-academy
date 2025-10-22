@@ -7,6 +7,7 @@ import {
   getCourseById,
   getEnrolledUsersForCourse,
   Course,
+  getStudentProgressForCourse,
 } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { UserProfile } from '@/firebase/auth';
@@ -55,15 +56,7 @@ export default function CourseAnalyticsPage() {
           return;
         }
         setCourse(courseData);
-        
-        // This part is removed as getStudentProgressForCourse is removed
-        // For now, we will mock the progress
-        const combinedUsers = usersData.map(u => ({
-          ...u,
-          progress: Math.random() * 100, // Mocked progress
-        }));
-        
-        setEnrolledUsers(combinedUsers);
+        setEnrolledUsers(usersData);
 
       } catch (error) {
         console.error('Không thể tìm nạp dữ liệu phân tích:', error);
@@ -81,7 +74,7 @@ export default function CourseAnalyticsPage() {
     if (enrolledUsers.length === 0) {
       return { totalEnrollments: 0, completedCount: 0, averageProgress: 0 };
     }
-    const completed = enrolledUsers.filter(u => u.progress === 100).length;
+    const completed = enrolledUsers.filter(u => u.progress >= 100).length;
     const totalProgress = enrolledUsers.reduce((acc, u) => acc + u.progress, 0);
     const avg = totalProgress / enrolledUsers.length;
     return {
@@ -198,7 +191,7 @@ export default function CourseAnalyticsPage() {
         <CardHeader>
           <CardTitle>Học viên đã đăng ký</CardTitle>
            <CardDescription>
-                Hiển thị {enrolledUsers.length} học viên đã đăng ký.
+                Hiển thị {enrolledUsers.length} học viên đã đăng ký, sắp xếp theo tiến độ.
            </CardDescription>
         </CardHeader>
         <CardContent>
