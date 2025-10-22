@@ -6,6 +6,8 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
   Auth,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -75,6 +77,41 @@ export async function signInWithEmail(email: string, password: string) {
   ensureFirebaseInitialized();
   const userCredential = await signInWithEmailAndPassword(auth, email, password);
   return userCredential.user;
+}
+
+export async function signInWithGoogle() {
+  ensureFirebaseInitialized();
+  const provider = new GoogleAuthProvider();
+  const result = await signInWithPopup(auth, provider);
+  const user = result.user;
+
+  // Check if user exists in Firestore
+  const userDocRef = doc(db, 'users', user.uid);
+  const docSnap = await getDoc(userDocRef);
+
+  if (!docSnap.exists()) {
+    // New user, create a profile
+    const userProfileData = {
+      name: user.displayName!,
+      email: user.email!,
+      role: 'user', // Default role for Google sign-in
+      createdAt: Timestamp.now(),
+      onboardingCompleted: false,
+    };
+    
+    await setDoc(userDocRef, userProfileData)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'create',
+          requestResourceData: userProfileData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to create user profile via Google.');
+      });
+  }
+  
+  return user;
 }
 
 export async function signOut() {
