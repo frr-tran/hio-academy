@@ -34,7 +34,7 @@ export function ShapeDeco() {
             </div>
             <div
                 className="absolute"
-                style={{ top: '30vh', left: '111px', zIndex: 0 }}
+                style={{ top: '30vh', left: '-111px', zIndex: 0 }}
                 aria-hidden="true"
             >
                 <div
