@@ -49,6 +49,22 @@ export function ShapeDeco() {
                     }}
                 />
             </div>
+            <div
+                className="absolute"
+                style={{ top: '35vh', right: '-200px', zIndex: 0 }}
+                aria-hidden="true"
+            >
+                <div
+                    style={{
+                        width: '400px',
+                        height: '400px',
+                        borderRadius: '400px',
+                        opacity: 0.4,
+                        background: '#FF2DAB',
+                        filter: 'blur(150px)',
+                    }}
+                />
+            </div>
         </>
     );
 }
