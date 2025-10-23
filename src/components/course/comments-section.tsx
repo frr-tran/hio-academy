@@ -11,9 +11,10 @@ import { MessageSquare } from 'lucide-react';
 
 interface CommentsSectionProps {
   courseId: string;
+  lessonId?: string;
 }
 
-export function CommentsSection({ courseId }: CommentsSectionProps) {
+export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [comments, setComments] = useState<CommentWithUserAndReplies[]>([]);
@@ -22,7 +23,7 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
   const fetchComments = useCallback(async () => {
     setLoading(true);
     try {
-      const fetchedComments = await getCourseComments(courseId);
+      const fetchedComments = await getCourseComments(courseId, lessonId);
       setComments(fetchedComments);
     } catch (error) {
       console.error('Không thể tải bình luận:', error);
@@ -34,7 +35,7 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
     } finally {
       setLoading(false);
     }
-  }, [courseId, toast]);
+  }, [courseId, lessonId, toast]);
 
   useEffect(() => {
     if (user) {
@@ -81,6 +82,7 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
       
       <CommentForm
         courseId={courseId}
+        lessonId={lessonId}
         onSubmitSuccess={handleCommentSuccess}
       />
 

@@ -107,6 +107,7 @@ function ensureFirebaseInitialized() {
     userId: string;
     userName: string;
     courseId: string;
+    lessonId: string | null;
     parentId: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -925,7 +926,8 @@ export async function addCourseComment(
     userId: string,
     userName: string,
     content: string,
-    parentId: string | null = null
+    parentId: string | null = null,
+    lessonId: string | null = null,
 ) {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
@@ -935,6 +937,7 @@ export async function addCourseComment(
         userName,
         content,
         parentId,
+        lessonId,
         createdAt: now,
         updatedAt: now,
     };
@@ -949,10 +952,18 @@ export async function addCourseComment(
     });
 }
 
-export async function getCourseComments(courseId: string): Promise<CommentWithUserAndReplies[]> {
+export async function getCourseComments(courseId: string, lessonId?: string): Promise<CommentWithUserAndReplies[]> {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
-    const q = query(commentsCol, orderBy('createdAt', 'asc'));
+    
+    const constraints = [orderBy('createdAt', 'asc')];
+    if (lessonId) {
+        constraints.push(where('lessonId', '==', lessonId));
+    } else {
+        constraints.push(where('lessonId', '==', null));
+    }
+
+    const q = query(commentsCol, ...constraints);
 
     try {
         const snapshot = await getDocs(q);

@@ -15,6 +15,7 @@ import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { Progress } from '@/components/ui/progress';
+import { CommentsSection } from '@/components/course/comments-section';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -350,6 +351,10 @@ export default function LessonDetailPage() {
                 </div>
             </CardContent>
         </Card>
+
+        <div className="mt-8">
+            <CommentsSection courseId={courseId} lessonId={lessonSlug} />
+        </div>
     </div>
   )
 }
