@@ -64,7 +64,7 @@ export default function CourseViewerPage() {
         if (el) {
           setTimeout(() => {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('animate_pulse-once'); // You may need to define this class in your CSS for a highlight effect
+            el.classList.add('animate-pulse-once'); // You may need to define this class in your CSS for a highlight effect
           }, 500);
         }
       }

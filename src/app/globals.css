@@ -101,3 +101,9 @@
     @apply pl-6;
   }
 }
+
+@layer utilities {
+  .animate-pulse-once {
+    animation: pulse-once 1.5s ease-out;
+  }
+}
