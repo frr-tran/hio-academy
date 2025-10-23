@@ -58,10 +58,6 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
     }
   };
 
-  const topLevelComments = useMemo(() => {
-    return comments.filter(comment => !comment.parentId);
-  }, [comments]);
-
 
   if (loading) {
     return (
@@ -87,13 +83,14 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
       />
 
       <div className="space-y-6">
-        {topLevelComments.length > 0 ? (
-          topLevelComments.map((comment) => (
+        {comments.length > 0 ? (
+          comments.map((comment) => (
             <CommentItem
               key={comment.id}
               comment={comment}
               onDelete={handleDeleteComment}
               courseId={courseId}
+              lessonId={lessonId}
               onReplySuccess={handleCommentSuccess}
             />
           ))
