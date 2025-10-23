@@ -31,6 +31,7 @@ import { StarIcon } from '@/components/icons/star-icon';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { CourseRatingsDialog } from '@/components/course/course-ratings';
+import { CommentsSection } from '@/components/course/comments-section';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -331,7 +332,7 @@ export default function CourseViewerPage() {
                     dangerouslySetInnerHTML={{ __html: course.description }}
                   />
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-8">
                 <div className="mb-6 space-y-4">
                     <div className="flex justify-between items-center text-sm text-muted-foreground">
                         <span>Tiến độ khóa học</span>
@@ -387,30 +388,36 @@ export default function CourseViewerPage() {
                     </p>
                 </div>
                 
-                <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Nội dung khóa học</h3>
-                <div className="border rounded-md">
-                    <ul className="divide-y">
-                        {course.modules.map((module, index) => {
-                            const lessonId = `${course.id}_${slugify(module.title)}`;
-                            const isCompleted = progress.get(lessonId)?.completed || false;
-                            return (
-                                <li key={index} className="transition-colors hover:bg-muted/50">
-                                    <Link href={`/courses/${course.id}/lessons/${slugify(module.title)}`} className="flex items-center p-4">
-                                        {isCompleted ? <CheckCircle className="h-5 w-5 mr-4 text-green-500" /> : <Circle className="h-5 w-5 mr-4 text-muted-foreground" />}
-                                        <div className="flex-1">
-                                            <div className="flex items-center">
-                                                {renderModuleIcon(module.type)}
-                                                <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
-                                                    {`${t('module')} ${index + 1}: ${module.title}`}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                    </Link>
-                                </li>
-                            )
-                        })}
-                    </ul>
+                <div>
+                  <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Nội dung khóa học</h3>
+                  <div className="border rounded-md">
+                      <ul className="divide-y">
+                          {course.modules.map((module, index) => {
+                              const lessonId = `${course.id}_${slugify(module.title)}`;
+                              const isCompleted = progress.get(lessonId)?.completed || false;
+                              return (
+                                  <li key={index} className="transition-colors hover:bg-muted/50">
+                                      <Link href={`/courses/${course.id}/lessons/${slugify(module.title)}`} className="flex items-center p-4">
+                                          {isCompleted ? <CheckCircle className="h-5 w-5 mr-4 text-green-500" /> : <Circle className="h-5 w-5 mr-4 text-muted-foreground" />}
+                                          <div className="flex-1">
+                                              <div className="flex items-center">
+                                                  {renderModuleIcon(module.type)}
+                                                  <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
+                                                      {`${t('module')} ${index + 1}: ${module.title}`}
+                                                  </span>
+                                              </div>
+                                          </div>
+                                          <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                      </Link>
+                                  </li>
+                              )
+                          })}
+                      </ul>
+                  </div>
+                </div>
+
+                <div className="border-t pt-8">
+                  <CommentsSection courseId={id} />
                 </div>
             </CardContent>
         </Card>
@@ -448,4 +455,3 @@ export default function CourseViewerPage() {
     </>
   );
 }
-

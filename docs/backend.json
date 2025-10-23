@@ -73,6 +73,40 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "courseIds", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Comment",
+      "type": "object",
+      "description": "Represents a comment on a course.",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content of the comment."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who posted the comment."
+        },
+        "userName": {
+          "type": "string",
+          "description": "The display name of the user."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "The ID of the course this comment belongs to."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The ID of the parent comment if this is a reply."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the comment was created."
+        }
+      },
+      "required": ["text", "userId", "userName", "courseId", "createdAt"]
     }
   },
   "auth": {
@@ -122,6 +156,16 @@
           "entityName": "LearningPath",
           "schema": { "$ref": "#/backend/entities/LearningPath" },
           "description": "Stores curated learning paths for different user segments."
+        }
+      },
+      {
+        "path": "/courses/{courseId}/comments/{commentId}",
+        "definition": {
+          "entityName": "Comment",
+          "schema": {
+            "$ref": "#/backend/entities/Comment"
+          },
+          "description": "Stores comments for a specific course. Only enrolled users can read and write comments."
         }
       }
     ],
