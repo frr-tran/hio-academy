@@ -18,6 +18,7 @@ import {
     getCountFromServer,
     runTransaction,
     Firestore,
+    serverTimestamp,
   } from 'firebase/firestore';
   import { getStorage, ref, uploadBytesResumable, getDownloadURL, Storage } from "firebase/storage";
   import { initializeFirebase } from '@/firebase';
@@ -102,12 +103,13 @@ function ensureFirebaseInitialized() {
 
   export interface Comment {
     id: string;
-    text: string;
+    content: string;
     userId: string;
     userName: string;
     courseId: string;
     parentId: string | null;
     createdAt: Timestamp;
+    updatedAt: Timestamp;
   }
   
   export interface CommentWithUserAndReplies extends Comment {
@@ -918,18 +920,23 @@ export async function getAllRatingsForCourse(courseId: string): Promise<RatingWi
   }
 
 
-export async function addCourseComment(data: {
-    courseId: string;
-    text: string;
-    userId: string;
-    userName: string;
-    parentId: string | null;
-}) {
+export async function addCourseComment(
+    courseId: string,
+    userId: string,
+    userName: string,
+    content: string,
+    parentId: string | null = null
+) {
     ensureFirebaseInitialized();
-    const commentsCol = collection(db, 'courses', data.courseId, 'comments');
+    const commentsCol = collection(db, 'courses', courseId, 'comments');
+    const now = serverTimestamp();
     const newCommentData = {
-        ...data,
-        createdAt: Timestamp.now(),
+        userId,
+        userName,
+        content,
+        parentId,
+        createdAt: now,
+        updatedAt: now,
     };
     return addDoc(commentsCol, newCommentData).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
@@ -945,7 +952,7 @@ export async function addCourseComment(data: {
 export async function getCourseComments(courseId: string): Promise<CommentWithUserAndReplies[]> {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
-    const q = query(commentsCol, orderBy('createdAt', 'desc'));
+    const q = query(commentsCol, orderBy('createdAt', 'asc'));
 
     try {
         const snapshot = await getDocs(q);
@@ -964,8 +971,11 @@ export async function getCourseComments(courseId: string): Promise<CommentWithUs
                 nestedComments.push(commentMap.get(comment.id)!);
             }
         });
+        
+        // Reverse top-level comments to show newest first
+        nestedComments.reverse();
 
-        // Sort replies by creation date as well
+        // Sort replies by creation date (oldest first) within each comment
         nestedComments.forEach(comment => {
             comment.replies.sort((a,b) => a.createdAt.toMillis() - b.createdAt.toMillis());
         });
@@ -984,6 +994,27 @@ export async function getCourseComments(courseId: string): Promise<CommentWithUs
     }
 }
 
+export async function updateCourseComment(courseId: string, commentId: string, content: string): Promise<void> {
+    ensureFirebaseInitialized();
+    const commentRef = doc(db, 'courses', courseId, 'comments', commentId);
+    const updateData = {
+        content,
+        updatedAt: serverTimestamp(),
+    };
+    try {
+        await updateDoc(commentRef, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: commentRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to update comment.');
+    }
+}
+
+
 export async function deleteCourseComment(courseId: string, commentId: string): Promise<void> {
     ensureFirebaseInitialized();
     const commentRef = doc(db, 'courses', courseId, 'comments', commentId);
@@ -996,5 +1027,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    

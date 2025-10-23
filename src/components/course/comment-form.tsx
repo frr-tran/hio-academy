@@ -16,9 +16,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Send } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
+import { addCourseComment } from '@/firebase/courses';
 
 const commentSchema = z.object({
-  text: z.string().min(1, 'Bình luận không được để trống').max(1000, 'Bình luận quá dài'),
+  content: z.string().min(1, 'Bình luận không được để trống').max(1000, 'Bình luận quá dài'),
 });
 
 type CommentFormValues = z.infer<typeof commentSchema>;
@@ -27,20 +28,12 @@ interface CommentFormProps {
   courseId: string;
   parentId?: string | null;
   onSubmitSuccess: () => void;
-  submitAction: (data: {
-    courseId: string;
-    text: string;
-    userId: string;
-    userName: string;
-    parentId: string | null;
-  }) => Promise<any>;
 }
 
 export function CommentForm({
   courseId,
   parentId = null,
   onSubmitSuccess,
-  submitAction,
 }: CommentFormProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -49,7 +42,7 @@ export function CommentForm({
   const form = useForm<CommentFormValues>({
     resolver: zodResolver(commentSchema),
     defaultValues: {
-      text: '',
+      content: '',
     },
   });
 
@@ -65,13 +58,13 @@ export function CommentForm({
 
     setIsLoading(true);
     try {
-      await submitAction({
+      await addCourseComment(
         courseId,
-        text: values.text,
-        userId: user.uid,
-        userName: user.displayName || 'Anonymous',
+        user.uid,
+        user.displayName || 'Anonymous',
+        values.content,
         parentId,
-      });
+      );
       form.reset();
       onSubmitSuccess();
     } catch (error) {
@@ -91,7 +84,7 @@ export function CommentForm({
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-start gap-4">
         <FormField
           control={form.control}
-          name="text"
+          name="content"
           render={({ field }) => (
             <FormItem className="flex-1">
               <FormControl>

@@ -317,6 +317,55 @@ service cloud.firestore {
           && newD.ownerId == oldD.ownerId      // không cho đổi owner
           && newD.updatedAt == request.time;
     }
+    
+    
+    /* ---------- COMMENTS ---------- */
+    // Helpers cục bộ
+    function courseIsPublic(courseId) {
+      let c = courseData(courseId);
+      return c != null && (c.isPublic == true) && (c.status == 'published');
+    }
+    function isEnrolledIn(courseId) {
+      // dựa trên doc enrollments đã có: courses/{courseId}/enrollments/{uid}
+      return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
+    }
+    function canReadComments(courseId) {
+      return isSignedIn() && (
+        isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId)
+      );
+    }
+    function isAuthor() {
+      return exists(resource) && ('userId' in resource.data) && resource.data.userId == uid();
+    }
+
+    match /comments/{commentId} {
+      // Đọc danh sách & từng doc (list/get)
+      allow read: if canReadComments(courseId);
+
+      // Tạo comment: user đăng nhập và (đã ghi danh || teacherOf || admin)
+      // - Bắt buộc gửi userId = uid, content là string (không rỗng)
+      // - Không bắt buộc createdAt == request.time vì client dùng serverTimestamp()
+      allow create: if isSignedIn()
+                    && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId))
+                    && request.resource.data.userId == uid()
+                    && (request.resource.data.content is string)
+                    && (request.resource.data.content.size() > 0)
+                    // Không cho client tự set/chỉnh courseId trong doc comment (nếu có)
+                    && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId);
+
+      // Sửa: tác giả hoặc admin/teacherOf
+      // - Chỉ cho phép cập nhật content/updatedAt, không đổi userId/courseId
+      allow update: if isSignedIn()
+                    && (isAuthor() || isAdmin() || isTeacherOf(courseId))
+                    && (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId)
+                    && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId)
+                    // Chỉ cho phép thay đổi các field cho phép
+                    && request.resource.data.diff(resource.data).changedKeys().hasOnly(['content','updatedAt']);
+
+      // Xoá: tác giả hoặc admin/teacherOf
+      allow delete: if isSignedIn() && (isAuthor() || isAdmin() || isTeacherOf(courseId));
+    }
+
 
 
 

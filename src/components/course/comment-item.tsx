@@ -25,18 +25,12 @@ import {
 
 interface CommentItemProps {
   comment: CommentWithUserAndReplies;
-  onReply: (data: {
-    courseId: string;
-    text: string;
-    userId: string;
-    userName: string;
-    parentId: string | null;
-  }) => Promise<any>;
   onDelete: (commentId: string) => Promise<any>;
   courseId: string;
+  onReplySuccess: () => void;
 }
 
-export function CommentItem({ comment, onReply, onDelete, courseId }: CommentItemProps) {
+export function CommentItem({ comment, onDelete, courseId, onReplySuccess }: CommentItemProps) {
   const { user, role } = useAuth();
   const [isReplying, setIsReplying] = useState(false);
   const { language } = useTranslation();
@@ -81,7 +75,7 @@ export function CommentItem({ comment, onReply, onDelete, courseId }: CommentIte
                         </AlertDialog>
                     )}
                 </div>
-                <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{comment.text}</p>
+                <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{comment.content}</p>
                 <div className="mt-2">
                     <Button variant="ghost" size="sm" onClick={() => setIsReplying(!isReplying)}>
                         <MessageSquare className="mr-2 h-4 w-4" />
@@ -96,9 +90,9 @@ export function CommentItem({ comment, onReply, onDelete, courseId }: CommentIte
                 <CommentForm
                     courseId={courseId}
                     parentId={comment.id}
-                    submitAction={onReply}
                     onSubmitSuccess={() => {
                         setIsReplying(false);
+                        onReplySuccess();
                     }}
                 />
             </div>
@@ -110,9 +104,9 @@ export function CommentItem({ comment, onReply, onDelete, courseId }: CommentIte
                     <CommentItem
                         key={reply.id}
                         comment={reply}
-                        onReply={onReply}
                         onDelete={onDelete}
                         courseId={courseId}
+                        onReplySuccess={onReplySuccess}
                     />
                 ))}
             </div>

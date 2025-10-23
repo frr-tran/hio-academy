@@ -42,8 +42,8 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
     }
   }, [user, fetchComments]);
   
-  const handleReplySuccess = () => {
-    fetchComments(); // Re-fetch all comments to show the new reply
+  const handleCommentSuccess = () => {
+    fetchComments(); // Re-fetch all comments to show the new comment/reply
   };
 
   const handleDeleteComment = async (commentId: string) => {
@@ -81,8 +81,7 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
       
       <CommentForm
         courseId={courseId}
-        submitAction={addCourseComment}
-        onSubmitSuccess={fetchComments}
+        onSubmitSuccess={handleCommentSuccess}
       />
 
       <div className="space-y-6">
@@ -91,9 +90,9 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
             <CommentItem
               key={comment.id}
               comment={comment}
-              onReply={addCourseComment}
               onDelete={handleDeleteComment}
               courseId={courseId}
+              onReplySuccess={handleCommentSuccess}
             />
           ))
         ) : (
@@ -103,5 +102,3 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
     </div>
   );
 }
-
-    
