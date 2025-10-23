@@ -107,6 +107,21 @@
         }
       },
       "required": ["text", "userId", "userName", "courseId", "createdAt"]
+    },
+    "Notification": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Notification",
+        "type": "object",
+        "description": "Represents a notification for a user.",
+        "properties": {
+            "userId": { "type": "string", "description": "The UID of the user this notification is for." },
+            "title": { "type": "string", "description": "The title of the notification." },
+            "message": { "type": "string", "description": "The main content of the notification." },
+            "link": { "type": "string", "description": "URL to navigate to when the notification is clicked.", "format": "uri-reference" },
+            "isRead": { "type": "boolean", "description": "Whether the notification has been read.", "default": false },
+            "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation." }
+        },
+        "required": ["userId", "title", "message", "isRead", "createdAt"]
     }
   },
   "auth": {
@@ -166,6 +181,14 @@
             "$ref": "#/backend/entities/Comment"
           },
           "description": "Stores comments for a specific course. Only enrolled users can read and write comments."
+        }
+      },
+      {
+        "path": "/users/{userId}/notifications/{notificationId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": { "$ref": "#/backend/entities/Notification" },
+          "description": "Stores notifications for a specific user. Only the user can access their own notifications."
         }
       }
     ],
