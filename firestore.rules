@@ -249,64 +249,75 @@ service cloud.firestore {
     // ===== Learning Paths =====
     match /learning-paths/{lpId} {
 
-      // Cho phép đọc: public hoặc chủ sở hữu/giáo viên/quản trị
       allow read: if resource.data.isPublic == true
                   || (isSignedIn() && (
                         resource.data.ownerId == request.auth.uid
                         || isTeacherOrAdmin()
-                      ));
+                     ));
 
-      // Tạo: teacher/admin và ownerId phải là chính họ
       allow create: if isTeacherOrAdmin()
                     && request.resource.data.ownerId == request.auth.uid
-                    && validateLearningPathCreate();
+                    && lpCreateValid(request.resource.data);
 
-      // Sửa: owner (teacher) hoặc admin
       allow update: if (isAdmin()
                         || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid))
-                    && validateLearningPathUpdate();
+                    && lpUpdateValid(request.resource.data, resource.data);
 
-      // Xoá: admin hoặc owner (teacher)
       allow delete: if isAdmin()
                     || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid);
     }
 
-    // ===== Validators =====
-    function baseKeys() {
-      return ['title','description','goals','targetAudience','courseIds','isPublic','ownerId','createdAt','updatedAt'];
+    /* --- LP Validators --- */
+    function lpAllowedKeys() {
+      // Cho phép cả field "mới" và "cũ"
+      return [
+        'title','description','courseIds',
+        'isPublic','ownerId','createdAt','updatedAt',
+        // optional/legacy
+        'goals','targetAudience',
+        // schema mới
+        'targetCriteria','createdBy'
+      ];
     }
 
-    function hasOnlyBaseKeys(data) {
-      return data.keys().hasOnly(baseKeys());
+    function hasOnlyAllowedKeys(d) {
+      return d.keys().hasOnly(lpAllowedKeys());
     }
 
-    function baseFieldTypesValid(data) {
-      return data.title is string
-          && data.description is string
-          && (data.goals is list || data.goals == null)
-          && (data.targetAudience is string || data.targetAudience == null)
-          && data.courseIds is list
-          && (data.isPublic is bool)
-          && data.ownerId is string;
+    function isTargetCriteriaValid(tc) {
+      // Cho phép map có 0..n key; mỗi key nếu có phải là list
+      return tc is map
+        && (!('ageRanges' in tc)    || tc.ageRanges is list)
+        && (!('experiences' in tc)  || tc.experiences is list)
+        && (!('professions' in tc)  || tc.professions is list);
     }
 
-    function validateLearningPathCreate() {
-      return hasOnlyBaseKeys(request.resource.data)
-          && baseFieldTypesValid(request.resource.data)
-          // tạo mới phải set createdAt = request.time
-          && request.resource.data.createdAt == request.time
-          && request.resource.data.updatedAt == request.time;
+    function lpCommonTypesValid(d) {
+      return d.title is string
+          && d.description is string
+          && d.courseIds is list
+          && (!('isPublic' in d) || d.isPublic is bool)
+          && d.ownerId is string
+          // nếu có targetCriteria thì phải hợp lệ
+          && (!('targetCriteria' in d) || isTargetCriteriaValid(d))
+          // nếu có createdBy thì phải khớp ownerId
+          && (!('createdBy' in d) || d.createdBy == d.ownerId);
     }
 
-    function validateLearningPathUpdate() {
-      return hasOnlyBaseKeys(request.resource.data)
-          && baseFieldTypesValid(request.resource.data)
-          // không cho đổi ownerId
-          && request.resource.data.ownerId == resource.data.ownerId
-          // cập nhật updatedAt = request.time
-          && request.resource.data.updatedAt == request.time;
+    function lpCreateValid(d) {
+      return hasOnlyAllowedKeys(d)
+          && lpCommonTypesValid(d)
+          && d.createdAt == request.time
+          && d.updatedAt == request.time;
     }
-    
+
+    function lpUpdateValid(newD, oldD) {
+      return hasOnlyAllowedKeys(newD)
+          && lpCommonTypesValid(newD)
+          && newD.ownerId == oldD.ownerId      // không cho đổi owner
+          && newD.updatedAt == request.time;
+    }
+
 
 
     /* ---------- ADMIN collection (nếu dùng) ---------- */
