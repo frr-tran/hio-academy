@@ -27,11 +27,11 @@ interface CommentItemProps {
   comment: CommentWithUserAndReplies;
   onDelete: (commentId: string) => Promise<any>;
   courseId: string;
-  lessonId?: string;
+  lessonSlug?: string;
   onReplySuccess: () => void;
 }
 
-export function CommentItem({ comment, onDelete, courseId, lessonId, onReplySuccess }: CommentItemProps) {
+export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySuccess }: CommentItemProps) {
   const { user, role } = useAuth();
   const [isReplying, setIsReplying] = useState(false);
   const { language } = useTranslation();
@@ -90,7 +90,7 @@ export function CommentItem({ comment, onDelete, courseId, lessonId, onReplySucc
             <div className="ml-14">
                 <CommentForm
                     courseId={courseId}
-                    lessonId={lessonId}
+                    lessonSlug={lessonSlug}
                     parentId={comment.id}
                     onSubmitSuccess={() => {
                         setIsReplying(false);
@@ -108,7 +108,7 @@ export function CommentItem({ comment, onDelete, courseId, lessonId, onReplySucc
                         comment={reply}
                         onDelete={onDelete}
                         courseId={courseId}
-                        lessonId={lessonId}
+                        lessonSlug={lessonSlug}
                         onReplySuccess={onReplySuccess}
                     />
                 ))}

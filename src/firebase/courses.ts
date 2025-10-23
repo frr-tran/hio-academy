@@ -921,15 +921,23 @@ export async function getAllRatingsForCourse(courseId: string): Promise<RatingWi
     }
   }
 
+interface AddCommentParams {
+    courseId: string;
+    userId: string;
+    userName: string;
+    content: string;
+    parentId?: string | null;
+    lessonSlug?: string | null;
+}
 
-export async function addCourseComment(
-    courseId: string,
-    userId: string,
-    userName: string,
-    content: string,
-    parentId: string | null = null,
-    lessonId: string | null = null,
-) {
+export async function addCourseComment({
+    courseId,
+    userId,
+    userName,
+    content,
+    parentId = null,
+    lessonSlug = null,
+}: AddCommentParams) {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
     const now = serverTimestamp();
@@ -938,7 +946,7 @@ export async function addCourseComment(
         userName,
         content,
         parentId,
-        lessonId,
+        lessonId: lessonSlug,
         createdAt: now,
         updatedAt: now,
     };
@@ -949,8 +957,8 @@ export async function addCourseComment(
         const course = await getCourseById(courseId);
         if (!course) return;
 
-        const link = lessonId 
-            ? `/courses/${courseId}/lessons/${lessonId}#comment-${docRef.id}`
+        const link = lessonSlug 
+            ? `/courses/${courseId}/lessons/${lessonSlug}#comment-${docRef.id}`
             : `/courses/${courseId}#comment-${docRef.id}`;
 
         // Notify course owner (teacher/admin)
@@ -998,31 +1006,32 @@ export async function getCourseComments(courseId: string, lessonId?: string): Pr
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
     
-    // Fetch ALL comments for the course, we'll filter client-side if needed for replies
     const q = query(commentsCol, orderBy('createdAt', 'asc'));
 
     try {
         const snapshot = await getDocs(q);
-        const allComments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Comment));
-
+        const allCommentsData = snapshot.docs.map(doc => ({ 
+            id: doc.id,
+            ...doc.data(),
+            createdAt: (doc.data().createdAt as Timestamp),
+            updatedAt: (doc.data().updatedAt as Timestamp),
+        } as Comment));
+        
         const commentMap = new Map<string, CommentWithUserAndReplies>();
-        allComments.forEach(comment => {
+        allCommentsData.forEach(comment => {
             commentMap.set(comment.id, { ...comment, replies: [] });
         });
 
         const rootComments: CommentWithUserAndReplies[] = [];
-        allComments.forEach(comment => {
+        allCommentsData.forEach(comment => {
             if (comment.parentId && commentMap.has(comment.parentId)) {
                 commentMap.get(comment.parentId)!.replies.push(commentMap.get(comment.id)!);
             } else {
-                // This is a root comment
-                // If a lessonId is provided, only include root comments for that lesson
-                if (lessonId) {
+                if (lessonId) { // If on a lesson page
                     if (comment.lessonId === lessonId) {
-                        rootComments.push(commentMap.get(comment.id)!);
+                         rootComments.push(commentMap.get(comment.id)!);
                     }
-                } else {
-                    // If no lessonId, include all root comments (for course-level discussion)
+                } else { // If on the main course page
                     if (!comment.lessonId) {
                         rootComments.push(commentMap.get(comment.id)!);
                     }

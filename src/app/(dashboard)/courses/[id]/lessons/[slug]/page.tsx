@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -373,10 +371,8 @@ export default function LessonDetailPage() {
         </Card>
 
         <div className="mt-8">
-            <CommentsSection courseId={courseId} lessonId={lessonSlug} />
+            <CommentsSection courseId={courseId} lessonSlug={lessonSlug} />
         </div>
     </div>
   )
 }
-
-    

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { getCourseComments, addCourseComment, deleteCourseComment, CommentWithUserAndReplies } from '@/firebase/courses';
+import { getCourseComments, deleteCourseComment, CommentWithUserAndReplies } from '@/firebase/courses';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CommentForm } from './comment-form';
 import { CommentItem } from './comment-item';
@@ -11,10 +11,10 @@ import { MessageSquare } from 'lucide-react';
 
 interface CommentsSectionProps {
   courseId: string;
-  lessonId?: string;
+  lessonSlug?: string;
 }
 
-export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
+export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [comments, setComments] = useState<CommentWithUserAndReplies[]>([]);
@@ -23,7 +23,7 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
   const fetchComments = useCallback(async () => {
     setLoading(true);
     try {
-      const fetchedComments = await getCourseComments(courseId, lessonId);
+      const fetchedComments = await getCourseComments(courseId, lessonSlug);
       setComments(fetchedComments);
     } catch (error) {
       console.error('Không thể tải bình luận:', error);
@@ -35,7 +35,7 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
     } finally {
       setLoading(false);
     }
-  }, [courseId, lessonId, toast]);
+  }, [courseId, lessonSlug, toast]);
 
   useEffect(() => {
     if (user) {
@@ -88,7 +88,7 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
       
       <CommentForm
         courseId={courseId}
-        lessonId={lessonId}
+        lessonSlug={lessonSlug}
         onSubmitSuccess={handleCommentSuccess}
       />
 
@@ -100,7 +100,7 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
               comment={comment}
               onDelete={handleDeleteComment}
               courseId={courseId}
-              lessonId={lessonId}
+              lessonSlug={lessonSlug}
               onReplySuccess={handleCommentSuccess}
             />
           ))
