@@ -18,12 +18,13 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen, Route } from 'lucide-react';
+import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen, Route, Bell } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
 import { ShapeDeco } from '@/components/shape-deco';
 import { getUserOnboardingStatus } from '@/firebase/auth';
+import { NotificationBell } from '@/components/dashboard/notification-bell';
 
 export default function DashboardLayout({
   children,
@@ -104,6 +105,9 @@ export default function DashboardLayout({
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
+             <SidebarMenuItem>
+                <NotificationBell />
+             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>

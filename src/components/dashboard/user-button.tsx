@@ -20,7 +20,6 @@ import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './language-switcher';
 import { useTranslation } from '@/hooks/use-translation';
-import { NotificationBell } from './notification-bell';
 
 export function UserButton() {
   const { user } = useAuth();
@@ -94,10 +93,6 @@ export function UserButton() {
             <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
           </div>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-            <NotificationBell />
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <LanguageSwitcher />
         <DropdownMenuSeparator />

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
 import { Bell } from 'lucide-react';
 import {
   Popover,
@@ -12,6 +11,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { getUserNotifications, Notification } from '@/firebase/notifications';
 import { NotificationsPopoverContent } from './notifications-popover';
 import { Skeleton } from '../ui/skeleton';
+import { SidebarMenuButton } from '../ui/sidebar';
 
 export function NotificationBell() {
   const { user } = useAuth();
@@ -41,8 +41,7 @@ export function NotificationBell() {
 
     fetchNotifications();
 
-    // Simple polling for real-time updates for now
-    const interval = setInterval(fetchNotifications, 60000); // Poll every 60 seconds
+    const interval = setInterval(fetchNotifications, 60000); 
 
     return () => clearInterval(interval);
   }, [user]);
@@ -57,16 +56,15 @@ export function NotificationBell() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <div className="relative flex items-center w-full cursor-pointer">
-          <Bell className="mr-2 h-4 w-4" />
-          <span>Thông báo</span>
+        <SidebarMenuButton tooltip="Thông báo" className="relative justify-start w-full">
+           <Bell />
+           <span>Thông báo</span>
           {unreadCount > 0 && (
-            <span className="absolute right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-100 transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full">
+            <span className="ml-auto inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-100 bg-red-600 rounded-full">
               {unreadCount}
             </span>
           )}
-          <span className="sr-only">Mở thông báo</span>
-        </div>
+        </SidebarMenuButton>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
         {loading ? (
