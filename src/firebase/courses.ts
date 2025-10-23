@@ -100,6 +100,20 @@ function ensureFirebaseInitialized() {
     storagePath?: string;
   }
 
+  export interface Comment {
+    id: string;
+    text: string;
+    userId: string;
+    userName: string;
+    courseId: string;
+    parentId: string | null;
+    createdAt: Timestamp;
+  }
+  
+  export interface CommentWithUserAndReplies extends Comment {
+    replies: CommentWithUserAndReplies[];
+  }
+
 
   export async function createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>) {
     ensureFirebaseInitialized();
@@ -902,3 +916,85 @@ export async function getAllRatingsForCourse(courseId: string): Promise<RatingWi
       return [];
     }
   }
+
+
+export async function addCourseComment(data: {
+    courseId: string;
+    text: string;
+    userId: string;
+    userName: string;
+    parentId: string | null;
+}) {
+    ensureFirebaseInitialized();
+    const commentsCol = collection(db, 'courses', data.courseId, 'comments');
+    const newCommentData = {
+        ...data,
+        createdAt: Timestamp.now(),
+    };
+    return addDoc(commentsCol, newCommentData).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: commentsCol.path,
+            operation: 'create',
+            requestResourceData: newCommentData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to post comment.');
+    });
+}
+
+export async function getCourseComments(courseId: string): Promise<CommentWithUserAndReplies[]> {
+    ensureFirebaseInitialized();
+    const commentsCol = collection(db, 'courses', courseId, 'comments');
+    const q = query(commentsCol, orderBy('createdAt', 'desc'));
+
+    try {
+        const snapshot = await getDocs(q);
+        const allComments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Comment));
+
+        const commentMap = new Map<string, CommentWithUserAndReplies>();
+        allComments.forEach(comment => {
+            commentMap.set(comment.id, { ...comment, replies: [] });
+        });
+
+        const nestedComments: CommentWithUserAndReplies[] = [];
+        allComments.forEach(comment => {
+            if (comment.parentId && commentMap.has(comment.parentId)) {
+                commentMap.get(comment.parentId)!.replies.push(commentMap.get(comment.id)!);
+            } else {
+                nestedComments.push(commentMap.get(comment.id)!);
+            }
+        });
+
+        // Sort replies by creation date as well
+        nestedComments.forEach(comment => {
+            comment.replies.sort((a,b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+        });
+
+        return nestedComments;
+
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: commentsCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
+    }
+}
+
+export async function deleteCourseComment(courseId: string, commentId: string): Promise<void> {
+    ensureFirebaseInitialized();
+    const commentRef = doc(db, 'courses', courseId, 'comments', commentId);
+    return deleteDoc(commentRef).catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: commentRef.path,
+            operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to delete comment.');
+    });
+}
+
+    

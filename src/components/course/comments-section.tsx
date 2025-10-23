@@ -42,6 +42,10 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
     }
   }, [user, fetchComments]);
   
+  const handleReplySuccess = () => {
+    fetchComments(); // Re-fetch all comments to show the new reply
+  };
+
   const handleDeleteComment = async (commentId: string) => {
     try {
         await deleteCourseComment(courseId, commentId);
@@ -99,3 +103,5 @@ export function CommentsSection({ courseId }: CommentsSectionProps) {
     </div>
   );
 }
+
+    
