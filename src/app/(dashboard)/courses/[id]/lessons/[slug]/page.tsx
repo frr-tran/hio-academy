@@ -3,7 +3,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, Module, markLessonProgress, getLessonProgressForCourse, LessonProgress } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,6 +20,9 @@ import { CommentsSection } from '@/components/course/comments-section';
 export default function LessonDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -53,7 +56,8 @@ export default function LessonDetailPage() {
         }
       }
     }
-  }, [lessonSlug]); // Rerun when slug changes, which happens on navigation
+  }, [pathname, searchParams]); // Rerun when path or search params change, including hash
+
 
   const fetchLessonData = useCallback(async () => {
     if (!user || !courseId || !lessonSlug) return;
@@ -374,3 +378,5 @@ export default function LessonDetailPage() {
     </div>
   )
 }
+
+    

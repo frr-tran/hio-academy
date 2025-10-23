@@ -3,7 +3,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse, getCourseRatingDetails, getAllRatingsForCourse, RatingWithUser } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +36,9 @@ import { CommentsSection } from '@/components/course/comments-section';
 export default function CourseViewerPage() {
   const params = useParams();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const id = params.id as string;
@@ -69,7 +72,7 @@ export default function CourseViewerPage() {
         }
       }
     }
-  }, [id]); // Rerun when page id changes
+  }, [pathname, searchParams]); // Rerun when page path or search params changes
 
   const fetchCourseData = useCallback(async () => {
     if (!user || !id) return;
@@ -471,3 +474,5 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
