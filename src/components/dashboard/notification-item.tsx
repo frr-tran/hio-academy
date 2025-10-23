@@ -18,25 +18,24 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
   const locale = language === 'vi' ? vi : enUS;
 
   return (
-    <Link href={notification.link || '#'} passHref>
-      <a
-        onClick={onClick}
-        className={cn(
-          'block p-4 transition-colors hover:bg-muted/50',
-          !notification.isRead && 'bg-blue-50 dark:bg-blue-900/20'
-        )}
-      >
-        <div className="flex items-start gap-3">
-          {!notification.isRead && <Circle className="h-2 w-2 mt-1.5 fill-current text-blue-500" />}
-          <div className={cn("flex-1", notification.isRead && 'pl-5')}>
-            <p className="font-semibold">{notification.title}</p>
-            <p className="text-sm text-muted-foreground">{notification.message}</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true, locale })}
-            </p>
-          </div>
+    <Link
+      href={notification.link || '#'}
+      onClick={onClick}
+      className={cn(
+        'block p-4 transition-colors hover:bg-muted/50',
+        !notification.isRead && 'bg-blue-50 dark:bg-blue-900/20'
+      )}
+    >
+      <div className="flex items-start gap-3">
+        {!notification.isRead && <Circle className="h-2 w-2 mt-1.5 fill-current text-blue-500" />}
+        <div className={cn("flex-1", notification.isRead && 'pl-5')}>
+          <p className="font-semibold">{notification.title}</p>
+          <p className="text-sm text-muted-foreground">{notification.message}</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            {formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true, locale })}
+          </p>
         </div>
-      </a>
+      </div>
     </Link>
   );
 }
