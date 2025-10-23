@@ -61,19 +61,16 @@ export async function createNotification(data: CreateNotificationData): Promise<
         createdAt: serverTimestamp(),
     };
 
-    try {
-        await addDoc(notificationsCol, notificationData);
-    } catch (serverError: any) {
+    return addDoc(notificationsCol, notificationData).then(() => {}).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
             path: notificationsCol.path,
             operation: 'create',
             requestResourceData: notificationData,
         });
         errorEmitter.emit('permission-error', permissionError);
-        // We don't re-throw here because notification creation is often a
-        // "fire-and-forget" action that shouldn't block the primary user flow.
-        console.error("Failed to create notification:", serverError);
-    }
+        // Re-throw the error so the calling function knows the notification failed.
+        throw serverError || new Error('Failed to create notification.');
+    });
 }
 
 export async function getUserNotifications(userId: string, count: number = 10): Promise<Notification[]> {
