@@ -27,7 +27,7 @@ interface CommentItemProps {
   comment: CommentWithUserAndReplies;
   onDelete: (commentId: string) => Promise<any>;
   courseId: string;
-  lessonSlug?: string;
+  lessonSlug?: string | null;
   onReplySuccess: () => void;
 }
 
@@ -90,7 +90,7 @@ export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySu
             <div className="ml-14">
                 <CommentForm
                     courseId={courseId}
-                    lessonSlug={lessonSlug}
+                    lessonSlug={comment.lessonSlug} // Pass the slug of the parent comment
                     parentId={comment.id}
                     onSubmitSuccess={() => {
                         setIsReplying(false);
@@ -108,7 +108,7 @@ export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySu
                         comment={reply}
                         onDelete={onDelete}
                         courseId={courseId}
-                        lessonSlug={lessonSlug}
+                        lessonSlug={reply.lessonSlug} // Pass the slug of the reply itself
                         onReplySuccess={onReplySuccess}
                     />
                 ))}

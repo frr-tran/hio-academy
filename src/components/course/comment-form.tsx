@@ -26,7 +26,7 @@ type CommentFormValues = z.infer<typeof commentSchema>;
 
 interface CommentFormProps {
   courseId: string;
-  lessonSlug?: string;
+  lessonSlug?: string | null; // Allow null
   parentId?: string | null;
   onSubmitSuccess: () => void;
 }

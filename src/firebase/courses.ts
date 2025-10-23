@@ -940,16 +940,16 @@ export async function addCourseComment({
 }: AddCommentParams) {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
-    const now = serverTimestamp();
+    
     const newCommentData = {
         userId,
         userName,
         content,
         parentId,
-        lessonSlug,
-        courseId, // Ensure courseId is stored
-        createdAt: now,
-        updatedAt: now,
+        lessonSlug, // Can be null for course-level comments
+        courseId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
     };
     
     try {
@@ -1013,34 +1013,41 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
     try {
         const snapshot = await getDocs(q);
         const allCommentsData = snapshot.docs.map(doc => ({ 
-            id: doc.id,
             ...doc.data(),
+            id: doc.id, // Ensure ID is part of the object
             createdAt: (doc.data().createdAt as Timestamp),
             updatedAt: (doc.data().updatedAt as Timestamp),
         } as Comment));
         
-        // Filter in client
-        const filteredBySlug = allCommentsData.filter(comment => {
+        // Filter in client to include comments for the specific lesson
+        // OR comments that are course-wide (where lessonSlug is not set or null)
+        const filteredByContext = allCommentsData.filter(comment => {
             if (lessonSlug) {
-                // For a specific lesson page, include comments for that lesson
-                // AND old course-level comments (where lessonSlug is not set)
-                return comment.lessonSlug === lessonSlug || !comment.hasOwnProperty('lessonSlug');
+                // On a lesson page, show comments for this lesson
+                return comment.lessonSlug === lessonSlug;
             } else {
-                // For the main course page, only include comments where lessonSlug is not set
+                // On the main course page, only show comments where lessonSlug is null/undefined
                 return !comment.lessonSlug;
             }
         });
 
         const commentMap = new Map<string, CommentWithUserAndReplies>();
-        filteredBySlug.forEach(comment => {
-            commentMap.set(comment.id, { ...comment, replies: [] });
+        filteredByContext.forEach(comment => {
+            if (comment.id) { // Ensure comment has an ID
+                commentMap.set(comment.id, { ...comment, replies: [] });
+            }
         });
 
         const rootComments: CommentWithUserAndReplies[] = [];
-        filteredBySlug.forEach(comment => {
+        filteredByContext.forEach(comment => {
             if (comment.parentId && commentMap.has(comment.parentId)) {
-                commentMap.get(comment.parentId)!.replies.push(commentMap.get(comment.id)!);
+                // This is a reply, find its parent and add it to the replies array
+                const parent = commentMap.get(comment.parentId);
+                if (parent) {
+                    parent.replies.push(commentMap.get(comment.id)!);
+                }
             } else {
+                // This is a root comment
                  rootComments.push(commentMap.get(comment.id)!);
             }
         });
