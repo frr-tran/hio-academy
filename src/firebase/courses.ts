@@ -950,8 +950,8 @@ export async function addCourseComment(
         if (!course) return;
 
         const link = lessonId 
-            ? `/courses/${courseId}/lessons/${lessonId}`
-            : `/courses/${courseId}`;
+            ? `/courses/${courseId}/lessons/${lessonId}#comment-${docRef.id}`
+            : `/courses/${courseId}#comment-${docRef.id}`;
 
         // Notify course owner (teacher/admin)
         if (course.createdBy !== userId) {

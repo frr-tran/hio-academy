@@ -40,7 +40,7 @@ export function CommentItem({ comment, onDelete, courseId, lessonId, onReplySucc
   const canDelete = user?.uid === comment.userId || role === 'admin' || role === 'teacher';
 
   return (
-    <div className="flex flex-col gap-4">
+    <div id={`comment-${comment.id}`} className="flex flex-col gap-4 scroll-mt-20">
         <div className="flex gap-4">
             <Avatar className="h-10 w-10">
                 <AvatarImage src={`https://picsum.photos/seed/${comment.userId}/100/100`} />

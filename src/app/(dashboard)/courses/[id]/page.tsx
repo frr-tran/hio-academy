@@ -55,6 +55,22 @@ export default function CourseViewerPage() {
   const [pendingRating, setPendingRating] = useState<number | null>(null);
   const [ratingComment, setRatingComment] = useState('');
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash;
+      if (hash.startsWith('#comment-')) {
+        const commentId = hash.substring(1); // Remove #
+        const el = document.getElementById(commentId);
+        if (el) {
+          setTimeout(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('animate_pulse-once'); // You may need to define this class in your CSS for a highlight effect
+          }, 500);
+        }
+      }
+    }
+  }, [id]); // Rerun when page id changes
+
   const fetchCourseData = useCallback(async () => {
     if (!user || !id) return;
 

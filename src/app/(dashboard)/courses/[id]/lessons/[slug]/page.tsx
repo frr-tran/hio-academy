@@ -38,6 +38,22 @@ export default function LessonDetailPage() {
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash;
+      if (hash.startsWith('#comment-')) {
+        const commentId = hash.substring(1); // Remove #
+        const el = document.getElementById(commentId);
+        if (el) {
+          // Use timeout to make sure the element is rendered and painted
+          setTimeout(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('animate-pulse-once');
+          }, 500); // Adjust delay if necessary
+        }
+      }
+    }
+  }, [lessonSlug]); // Rerun when slug changes, which happens on navigation
 
   const fetchLessonData = useCallback(async () => {
     if (!user || !courseId || !lessonSlug) return;
