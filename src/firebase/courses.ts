@@ -944,23 +944,45 @@ export async function addCourseComment(
     };
     
     try {
-        await addDoc(commentsCol, newCommentData);
+        const docRef = await addDoc(commentsCol, newCommentData);
         
-        // After successfully adding the comment, create a notification
         const course = await getCourseById(courseId);
-        if (course && course.createdBy !== userId) { // Don't notify if the owner comments on their own course
-            const link = lessonId 
-                ? `/courses/${courseId}/lessons/${slugify(course.modules.find(m => slugify(m.title) === lessonId)?.title || '')}`
-                : `/courses/${courseId}`;
+        if (!course) return;
 
+        const link = lessonId 
+            ? `/courses/${courseId}/lessons/${lessonId}`
+            : `/courses/${courseId}`;
+
+        // Notify course owner (teacher/admin)
+        if (course.createdBy !== userId) {
             await createNotification({
-                userId: course.createdBy, // Recipient
-                senderId: userId, // Sender
+                userId: course.createdBy,
+                senderId: userId,
                 title: "Bình luận mới trong khóa học của bạn",
                 message: `${userName} đã bình luận về "${course.title}".`,
                 link: link,
             });
         }
+        
+        // Notify original commenter if this is a reply
+        if (parentId) {
+            const parentCommentRef = doc(db, 'courses', courseId, 'comments', parentId);
+            const parentCommentSnap = await getDoc(parentCommentRef);
+            if (parentCommentSnap.exists()) {
+                const parentCommentData = parentCommentSnap.data();
+                // Avoid self-notification
+                if (parentCommentData.userId !== userId) {
+                    await createNotification({
+                        userId: parentCommentData.userId,
+                        senderId: userId,
+                        title: "Có người đã trả lời bình luận của bạn",
+                        message: `${userName} đã trả lời bình luận của bạn trong khóa học "${course.title}".`,
+                        link: link,
+                    });
+                }
+            }
+        }
+
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
             path: commentsCol.path,
@@ -976,14 +998,8 @@ export async function getCourseComments(courseId: string, lessonId?: string): Pr
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
     
-    const constraints = [orderBy('createdAt', 'asc')];
-    if (lessonId) {
-        constraints.push(where('lessonId', '==', lessonId));
-    } else {
-        constraints.push(where('lessonId', '==', null));
-    }
-
-    const q = query(commentsCol, ...constraints);
+    // Fetch ALL comments for the course, we'll filter client-side if needed for replies
+    const q = query(commentsCol, orderBy('createdAt', 'asc'));
 
     try {
         const snapshot = await getDocs(q);
@@ -994,24 +1010,30 @@ export async function getCourseComments(courseId: string, lessonId?: string): Pr
             commentMap.set(comment.id, { ...comment, replies: [] });
         });
 
-        const nestedComments: CommentWithUserAndReplies[] = [];
+        const rootComments: CommentWithUserAndReplies[] = [];
         allComments.forEach(comment => {
             if (comment.parentId && commentMap.has(comment.parentId)) {
                 commentMap.get(comment.parentId)!.replies.push(commentMap.get(comment.id)!);
             } else {
-                nestedComments.push(commentMap.get(comment.id)!);
+                // This is a root comment
+                // If a lessonId is provided, only include root comments for that lesson
+                if (lessonId) {
+                    if (comment.lessonId === lessonId) {
+                        rootComments.push(commentMap.get(comment.id)!);
+                    }
+                } else {
+                    // If no lessonId, include all root comments (for course-level discussion)
+                    if (!comment.lessonId) {
+                        rootComments.push(commentMap.get(comment.id)!);
+                    }
+                }
             }
         });
         
         // Reverse top-level comments to show newest first
-        nestedComments.reverse();
+        rootComments.reverse();
 
-        // Sort replies by creation date (oldest first) within each comment
-        nestedComments.forEach(comment => {
-            comment.replies.sort((a,b) => a.createdAt.toMillis() - b.createdAt.toMillis());
-        });
-
-        return nestedComments;
+        return rootComments;
 
     } catch (serverError: any) {
         if (serverError.code === 'permission-denied') {

@@ -58,6 +58,16 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
     }
   };
 
+  const commentCount = useMemo(() => {
+    let count = 0;
+    const countReplies = (comment: CommentWithUserAndReplies) => {
+        count++;
+        comment.replies.forEach(countReplies);
+    };
+    comments.forEach(countReplies);
+    return count;
+  }, [comments]);
+
 
   if (loading) {
     return (
@@ -73,7 +83,7 @@ export function CommentsSection({ courseId, lessonId }: CommentsSectionProps) {
     <div className="space-y-6">
       <h3 className="text-2xl font-semibold flex items-center gap-2">
         <MessageSquare />
-        Thảo luận ({comments.length})
+        Thảo luận ({commentCount})
       </h3>
       
       <CommentForm
