@@ -39,12 +39,12 @@ export default function CourseViewerPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const { user, loading: authLoading } = useAuth();
+  const { user, role, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const id = params.id as string;
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [loading, setLoading] = useState(true);
-  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [hasAccess, setHasAccess] = useState(false);
   const [progress, setProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [userRating, setUserRating] = useState<number | null>(null);
   const [allRatings, setAllRatings] = useState<RatingWithUser[]>([]);
@@ -79,45 +79,41 @@ export default function CourseViewerPage() {
 
     setLoading(true);
     try {
-      const enrolled = await checkEnrollment(user.uid, id);
-      setIsEnrolled(enrolled);
+        const [fetchedCourse, enrolled, details, ratings] = await Promise.all([
+            getCourseById(id),
+            checkEnrollment(user.uid, id),
+            getCourseRatingDetails(id),
+            getAllRatingsForCourse(id),
+        ]);
 
-      const [fetchedCourse, details, ratings] = await Promise.all([
-          getCourseById(id),
-          getCourseRatingDetails(id),
-          getAllRatingsForCourse(id)
-      ]);
-      setAllRatings(ratings);
+        if (!fetchedCourse) {
+            router.replace('/courses');
+            return;
+        }
 
-      if (enrolled) {
-          const [lessonProgress, rating] = await Promise.all([
-            getLessonProgressForCourse(user.uid, id),
-            getUserRatingForCourse(user.uid, id),
-          ]);
-          
-          if (fetchedCourse) {
-            setCourse(fetchedCourse);
+        setCourse(fetchedCourse);
+        setAllRatings(ratings);
+        setRatingDetails(details);
+
+        const canAccess = enrolled || role === 'admin' || (role === 'teacher' && fetchedCourse.createdBy === user.uid);
+        setHasAccess(canAccess);
+
+        if (canAccess) {
+            const [lessonProgress, rating] = await Promise.all([
+                getLessonProgressForCourse(user.uid, id),
+                getUserRatingForCourse(user.uid, id),
+            ]);
             setProgress(lessonProgress);
             setUserRating(rating?.value ?? null);
             setRatingComment(rating?.comment ?? '');
-            setRatingDetails(details);
-          } else {
-              router.replace('/courses');
-          }
-      } else {
-        if (fetchedCourse) {
-            setCourse(fetchedCourse);
-            setRatingDetails(details);
-        } else {
-            router.replace('/courses');
         }
-      }
     } catch (error) {
-      console.error('Không thể tìm nạp khóa học hoặc trạng thái đăng ký:', error);
+        console.error('Không thể tìm nạp khóa học hoặc trạng thái đăng ký:', error);
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải dữ liệu khóa học.' });
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  }, [id, user, router]);
+}, [id, user, role, router, toast]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -265,7 +261,7 @@ export default function CourseViewerPage() {
     );
   }
 
-  if (!isEnrolled) {
+  if (!hasAccess) {
     return (
       <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
@@ -300,31 +296,33 @@ export default function CourseViewerPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Trở lại tất cả các khóa học
             </Button>
-
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive">
-                        <LogOut className="mr-2 h-4 w-4" /> Hủy đăng ký
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                    <AlertDialogTitle>Bạn có chắc chắn muốn hủy đăng ký?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Bạn sẽ mất quyền truy cập vào nội dung khóa học này. Bạn có thể đăng ký lại sau nếu muốn.
-                    </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                    <AlertDialogCancel>Hủy</AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={handleWithdraw}
-                        className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
-                    >
-                        Xác nhận
-                    </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            
+            {hasAccess && role ==='user' && (
+              <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                      <Button variant="destructive">
+                          <LogOut className="mr-2 h-4 w-4" /> Hủy đăng ký
+                      </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                      <AlertDialogHeader>
+                      <AlertDialogTitle>Bạn có chắc chắn muốn hủy đăng ký?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                          Bạn sẽ mất quyền truy cập vào nội dung khóa học này. Bạn có thể đăng ký lại sau nếu muốn.
+                      </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                      <AlertDialogCancel>Hủy</AlertDialogCancel>
+                      <AlertDialogAction
+                          onClick={handleWithdraw}
+                          className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                      >
+                          Xác nhận
+                      </AlertDialogAction>
+                      </AlertDialogFooter>
+                  </AlertDialogContent>
+              </AlertDialog>
+            )}
         </div>
 
         <Card className="overflow-hidden">
@@ -474,5 +472,7 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
 
     
