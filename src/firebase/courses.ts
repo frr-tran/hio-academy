@@ -1019,15 +1019,14 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
             updatedAt: (doc.data().updatedAt as Timestamp),
         } as Comment));
         
-        // Filter in client to include comments for the specific lesson
-        // OR comments that are course-wide (where lessonSlug is not set or null)
+        // Filter comments based on the context (lesson page vs course page)
         const filteredByContext = allCommentsData.filter(comment => {
             if (lessonSlug) {
                 // On a lesson page, show comments for this lesson
                 return comment.lessonSlug === lessonSlug;
             } else {
-                // On the main course page, only show comments where lessonSlug is null/undefined
-                return !comment.lessonSlug;
+                // On the main course page, only show comments where lessonSlug is null or undefined
+                return comment.lessonSlug === null || comment.lessonSlug === undefined;
             }
         });
 
