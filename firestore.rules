@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* ---------- Helpers ---------- */
+    /* ---------- Helpers (TOP-LEVEL) ---------- */
     function isSignedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
     function userRef(u) { return /databases/$(database)/documents/users/$(u); }
@@ -16,10 +16,7 @@ service cloud.firestore {
 
     function isAdmin()   { return myRole() == 'admin'; }
     function isTeacher() { return myRole() == 'teacher'; }
-    
-    function isTeacherOrAdmin() {
-      return isSignedIn() && (myRole() == 'teacher' || myRole() == 'admin');
-    }
+    function isTeacherOrAdmin() { return isSignedIn() && (isTeacher() || isAdmin()); }
 
     function courseData(courseId) {
       return exists(/databases/$(database)/documents/courses/$(courseId))
@@ -27,15 +24,13 @@ service cloud.firestore {
         : null;
     }
 
-    // Helpers thêm tiện ích: kiểm UID trong list/map an toàn kiểu
     function hasUid(v) {
       return (v != null) && (
-        (v is list  && uid() in v) ||
-        (v is map   && (uid() in v))    // map kiểu {uid: true}
+        (v is list && uid() in v) ||
+        (v is map  && (uid() in v))
       );
     }
 
-    // Giáo viên sở hữu khóa (bao phủ các cách gán phổ biến)
     function isTeacherOf(courseId) {
       let c = courseData(courseId);
       return isTeacher() && c != null && (
@@ -47,32 +42,54 @@ service cloud.firestore {
       );
     }
 
-
-
-
-    /* ---------- Collection-group READ mở cho UI ---------- */
-
-    /* Bất kỳ subcollection tên 'enrollments' → CHỈ READ cho user đã đăng nhập
-       (UI hay list enrollments để hiển thị trạng thái/đếm). */
-    match /{any=**}/enrollments/{enrollmentId} {
-      allow read: if isSignedIn();
-      // create/update/delete: dùng các rule cụ thể bên dưới (không mở ở đây).
+    /* ===== Helpers cho COMMENTS (TOP-LEVEL) ===== */
+    function courseIsPublic(courseId) {
+      let c = courseData(courseId);
+      return c != null && (c.isPublic == true) && (c.status == 'published');
+    }
+    function isEnrolledIn(courseId) {
+      return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
+    }
+    function canReadComments(courseId) {
+      return isSignedIn() && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId));
+    }
+    function isAuthor() {
+      return exists(resource) && ('userId' in resource.data) && resource.data.userId == uid();
     }
 
-    /* Bất kỳ subcollection tên 'progress' → READ có điều kiện:
-       - chủ doc (userId == uid hoặc docId = uid)
-       - admin đọc tất cả
-       - teacher đọc doc có courseId thuộc khoá của mình */
+    /* ===== Helpers cho NOTIFICATIONS (TOP-LEVEL) ===== */
+    function notifAllowedKeys() {
+      return [
+        'title','message','link','isRead','createdAt',
+        'senderId','userId','type','courseId'
+      ];
+    }
+    function notifCreateValid(d, ownerId) {
+      return d.keys().hasOnly(notifAllowedKeys())
+        && (d.title is string)
+        && (d.message is string)
+        && (d.isRead is bool)
+        && d.createdAt == request.time
+        && (!('userId' in d) || d.userId == ownerId)
+        && (!('type' in d) || d.type is string);
+    }
+    function notifUpdateValid(newD, oldD) {
+      return newD.diff(oldD).changedKeys().hasOnly(['isRead'])
+        && (newD.isRead is bool);
+    }
+
+    /* ---------- Collection-group READ mở cho UI ---------- */
+    match /{any=**}/enrollments/{enrollmentId} {
+      allow read: if isSignedIn();
+    }
+
     match /{any=**}/progress/{progressId} {
       allow read: if isSignedIn() && (
         isAdmin() ||
         progressId == uid() ||
         (exists(resource) && resource.data.userId == uid()) ||
-        (isTeacher() && exists(resource) &&
-         resource.data.courseId != null &&
-         isTeacherOf(resource.data.courseId))
+        (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
       );
-      // write vẫn theo rule cụ thể bên dưới
     }
 
     /* ---------- USERS ---------- */
@@ -81,16 +98,13 @@ service cloud.firestore {
       allow write: if isSignedIn() && (uid() == userId || isAdmin());
 
       match /enrollments/{courseId} {
-        allow read:  if isSignedIn() && (
-          uid() == userId || isAdmin() || isTeacherOf(courseId)
-        );
+        allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
         allow write: if isSignedIn() && (uid() == userId || isAdmin());
       }
 
       match /progress/{lessonId} {
         allow read: if isSignedIn() && (
-          uid() == userId ||
-          isAdmin() ||
+          uid() == userId || isAdmin() ||
           (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
         );
         allow create: if isSignedIn() && request.resource.data.userId == uid();
@@ -101,321 +115,190 @@ service cloud.firestore {
         allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
         allow write: if isSignedIn() && uid() == userId;
       }
-      
-      // ===== Notifications =====
+
+      /* ===== Notifications (SỬA ĐÚNG ĐƯỜNG DẪN) ===== */
       match /notifications/{notifId} {
-        // --- READ ---
-        // Người dùng chỉ đọc thông báo của chính họ, admin có thể đọc mọi thông báo
+        // Read: owner hoặc admin
         allow read: if isSignedIn() && (uid() == userId || isAdmin());
 
-        // --- CREATE ---
-        // Admin có thể gửi thông báo đến bất kỳ ai
-        // Hoặc user/teacher có thể tạo cho chính họ (ví dụ thông báo hệ thống tự động)
+        // Create: admin || owner || người khác có senderId == uid()
         allow create: if isSignedIn() && (
-          isAdmin() ||
-          uid() == userId
-        )
-        // Bắt buộc dữ liệu cơ bản hợp lệ
-        && request.resource.data.keys().hasOnly([
-          'title', 'message', 'type', 'isRead', 'createdAt', 'link', 'senderId'
-        ])
-        && (request.resource.data.title is string)
-        && (request.resource.data.message is string)
-        && (request.resource.data.type is string)
-        && (request.resource.data.isRead is bool)
-        && (request.resource.data.createdAt == request.time)
-        && (!('senderId' in request.resource.data) || request.resource.data.senderId == uid());
+            isAdmin() ||
+            uid() == userId ||
+            (('senderId' in request.resource.data) && request.resource.data.senderId == uid())
+          )
+          && notifCreateValid(request.resource.data, userId);
 
-        // --- UPDATE ---
-        // User chỉ được đánh dấu isRead của thông báo của chính mình
-        allow update: if isSignedIn()
-          && uid() == userId
-          && resource.data.userId == uid()
-          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead'])
-          && (request.resource.data.isRead is bool);
+        // Update: chỉ đổi isRead
+        allow update: if isSignedIn() && (uid() == userId || isAdmin())
+          && notifUpdateValid(request.resource.data, resource.data);
 
-        // --- DELETE ---
-        // Admin hoặc chính user được phép xoá thông báo
-        allow delete: if isSignedIn() && (isAdmin() || uid() == userId);
+        // Delete: owner hoặc admin
+        allow delete: if isSignedIn() && (uid() == userId || isAdmin());
       }
     }
-    
 
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
       allow read: if true;
-
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
-
-      // ✅ Admin luôn được phép update / delete khoá
-      allow update, delete: if isSignedIn() && isAdmin()
-                          || isTeacherOf(courseId);
+      allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
 
       match /lessons/{lessonId} {
         allow read:  if true;
-        // ✅ Admin luôn được phép write lesson
         allow write: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
       }
 
       match /enrollments/{enrollmentId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() && (
-          enrollmentId == uid() || request.resource.data.userId == uid()
-        );
+        allow create: if isSignedIn() && (enrollmentId == uid() || request.resource.data.userId == uid());
         allow update, delete: if isSignedIn() && (
           isAdmin() || isTeacherOf(courseId) ||
           (exists(resource) && resource.data.userId == uid()) ||
           enrollmentId == uid()
         );
       }
-      
-      /* ---------- COMMENTS ---------- */
-      // Helpers cục bộ
-      function courseIsPublic(courseId) {
-        let c = courseData(courseId);
-        return c != null && (c.isPublic == true) && (c.status == 'published');
-      }
-      function isEnrolledIn(courseId) {
-        // dựa trên doc enrollments đã có: courses/{courseId}/enrollments/{uid}
-        return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
-      }
-      function canReadComments(courseId) {
-        return isSignedIn() && (
-          isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId)
-        );
-      }
-      function isAuthor() {
-        return exists(resource) && ('userId' in resource.data) && resource.data.userId == uid();
-      }
-      
+
+      /* ===== COMMENTS (không định nghĩa hàm trong match) ===== */
       match /comments/{commentId} {
-        // Đọc list/get: học viên đã ghi danh, teacher của khoá, admin, hoặc khoá public+published
-        allow read: if isSignedIn() && (
-          isAdmin() ||
-          isTeacherOf(courseId) ||
-          exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid())) ||
-          (courseData(courseId) != null &&
-           courseData(courseId).isPublic == true &&
-           courseData(courseId).status == 'published')
-        );
+        // list/get
+        allow read: if canReadComments(courseId);
 
-        // Tạo: đăng nhập + (đã ghi danh || teacherOf || admin) + userId đúng + content string không rỗng
+        // create
         allow create: if isSignedIn()
-                      && (isAdmin() || isTeacherOf(courseId)
-                          || exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid())))
-                      && request.resource.data.userId == uid()
-                      && (request.resource.data.content is string)
-                      && (request.resource.data.content.size() > 0)
-                      // Không cho tự set courseId sai (nếu có)
-                      && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId);
+          && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId))
+          && request.resource.data.userId == uid()
+          && (request.resource.data.content is string)
+          && (request.resource.data.content.size() > 0)
+          && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId);
 
-        // Update: tác giả hoặc admin/teacherOf; chỉ đổi content/updatedAt
+        // update: chỉ đổi content/updatedAt
         allow update: if isSignedIn()
-                      && (
-                        (exists(resource) && ('userId' in resource.data) && resource.data.userId == uid())
-                        || isAdmin()
-                        || isTeacherOf(courseId)
-                      )
-                      && (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId)
-                      && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId)
-                      && request.resource.data.diff(resource.data).changedKeys().hasOnly(['content','updatedAt']);
+          && (isAuthor() || isAdmin() || isTeacherOf(courseId))
+          && (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId)
+          && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId)
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['content','updatedAt']);
 
-        // Xoá: tác giả hoặc admin/teacherOf
-        allow delete: if isSignedIn() && (
-          (exists(resource) && ('userId' in resource.data) && resource.data.userId == uid())
-          || isAdmin()
-          || isTeacherOf(courseId)
-        );
+        // delete
+        allow delete: if isSignedIn() && (isAuthor() || isAdmin() || isTeacherOf(courseId));
       }
     }
 
-    
     /* ===== 1) progress dưới users/{userId}/courses/{courseId}/lessons/{lessonId} ===== */
     match /users/{userId}/courses/{courseId}/lessons/{lessonId}/progress/{progressId} {
-      // READ: chủ user, admin, hoặc giáo viên sở hữu khóa
-      allow read: if request.auth != null && (
-        request.auth.uid == userId || isAdmin() || isTeacherOf(courseId)
-      );
-      // WRITE: chỉ chủ user (nếu app có ghi ở nhánh này)
-      allow create, update: if request.auth != null && request.auth.uid == userId;
-      // delete tuỳ bạn, mặc định không mở
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin() || isTeacherOf(courseId));
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
     }
 
     /* ===== 2) progress dưới courses/{courseId}/lessons/{lessonId} ===== */
     match /courses/{courseId}/lessons/{lessonId}/progress/{progressId} {
-      // READ: admin/giáo viên; học viên chỉ đọc doc của chính mình (nếu doc có userId)
-      allow read: if request.auth != null && (
+      allow read: if isSignedIn() && (
         isAdmin() || isTeacherOf(courseId) ||
         (exists(resource) && resource.data.userId == request.auth.uid) ||
-        progressId == request.auth.uid   // nếu docId chính là uid
+        progressId == request.auth.uid
       );
-      // WRITE: chỉ chủ doc (nếu app có ghi ở nhánh này)
-      allow create, update: if request.auth != null && (
+      allow create, update: if isSignedIn() && (
         request.resource.data.userId == request.auth.uid || progressId == request.auth.uid
       );
     }
 
-
-    /* ---------- PROGRESS top-level (nếu app dùng) ---------- */
+    /* ---------- PROGRESS top-level ---------- */
     match /progress/{progressId} {
-      allow read: if request.auth != null;
-
-      allow create: if request.auth != null
-                    && request.resource.data.userId == request.auth.uid;
-
-      allow update: if request.auth != null
-        && (
-            // nếu doc chưa có userId -> cho phép user hiện tại set userId = uid
-            (!('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
-            // nếu doc có userId = uid -> cho phép update
-            || (('userId' in resource.data) && resource.data.userId == request.auth.uid)
-          )
-        // KHÓA courseId & lessonId: không cho đổi nếu đã tồn tại
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && ((!('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
+            || (('userId' in resource.data) && resource.data.userId == request.auth.uid))
         && (!('courseId' in resource.data) || request.resource.data.courseId == resource.data.courseId)
         && (!('lessonId' in resource.data) || request.resource.data.lessonId == resource.data.lessonId);
     }
 
-    
-    
     /* ---------- CERTIFICATES ---------- */
     match /certificates/{certId} {
-      // Cho phép chạy query (list) nếu đã đăng nhập; lọc từng doc bằng GET bên dưới
-      allow list: if request.auth != null;
-
-      // GET 1 doc: nếu doc chưa tồn tại -> cho phép (client nhận NotFound);
-      // nếu có -> user chỉ đọc doc của mình; admin đọc tất; teacher đọc khóa mình
-      allow get: if request.auth != null && (
-        !exists(resource) ||
-        resource.data.userId == request.auth.uid ||
-        isAdmin() ||
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && (
+        !exists(resource) || resource.data.userId == request.auth.uid || isAdmin() ||
         (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
       );
-
-      // TẠO: admin/teacher, hoặc học viên tự tạo cho chính mình
-      allow create: if request.auth != null && (
-        isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid
-      );
-
-      // CẬP NHẬT: cho backfill userId nếu doc cũ thiếu; khoá không cho đổi courseId nếu đã có
-      allow update: if request.auth != null && (
-          isAdmin() ||
-          // teacher của khoá
-          (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId)) ||
-          // doc đã có userId -> đúng chủ mới sửa
-          (exists(resource) && ('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
-          // LEGACY: doc CHƯA có userId -> cho phép lần cập nhật gắn userId = uid
-          (exists(resource) && !('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
+      allow create: if isSignedIn() && (isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid);
+      allow update: if isSignedIn() && (
+          isAdmin()
+          || (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+          || (exists(resource) && ('userId' in resource.data) && resource.data.userId == request.auth.uid)
+          || (exists(resource) && !('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
         )
-        // không cho đổi courseId nếu đã tồn tại
         && (!('courseId' in resource.data) || !('courseId' in request.resource.data) || request.resource.data.courseId == resource.data.courseId);
-
-      // (tuỳ chọn)
-      allow delete: if request.auth != null && (
-        isAdmin() ||
-        (exists(resource) && resource.data.userId == request.auth.uid) ||
-        (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+      allow delete: if isSignedIn() && (
+        isAdmin()
+        || (exists(resource) && resource.data.userId == request.auth.uid)
+        || (isTeacher() && exists(resource) && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
       );
     }
 
-
-		// Rating dưới mỗi course
+    /* ---------- RATINGS ---------- */
     match /courses/{courseId}/ratings/{userId} {
       allow read: if true;
-
-      // Tạo mới: đúng chủ, có userId, value là number 1..5
       allow create: if isSignedIn()
-                    && userId == uid()
-                    && request.resource.data.userId == uid()
-                    && request.resource.data.value is number
-                    && request.resource.data.value >= 1
-                    && request.resource.data.value <= 5;
-
-      // Update: chỉ chủ được sửa; vẫn giữ ràng buộc value
+        && userId == uid()
+        && request.resource.data.userId == uid()
+        && request.resource.data.value is number
+        && request.resource.data.value >= 1
+        && request.resource.data.value <= 5;
       allow update: if isSignedIn()
-                    && userId == uid()
-                    && (('userId' in resource.data) ? resource.data.userId == uid() : true)
-                    && request.resource.data.value is number
-                    && request.resource.data.value >= 1
-                    && request.resource.data.value <= 5;
-
-      // (tùy chọn) cho xóa
+        && userId == uid()
+        && (('userId' in resource.data) ? resource.data.userId == uid() : true)
+        && request.resource.data.value is number
+        && request.resource.data.value >= 1
+        && request.resource.data.value <= 5;
       allow delete: if isSignedIn() && userId == uid();
     }
-    
-    // ===== Learning Paths =====
-    match /learning-paths/{lpId} {
 
+    /* ---------- LEARNING PATHS ---------- */
+    match /learning-paths/{lpId} {
       allow read: if resource.data.isPublic == true
-                  || (isSignedIn() && (
-                        resource.data.ownerId == request.auth.uid
-                        || isTeacherOrAdmin()
-                     ));
+        || (isSignedIn() && (resource.data.ownerId == request.auth.uid || isTeacherOrAdmin()));
 
       allow create: if isTeacherOrAdmin()
-                    && request.resource.data.ownerId == request.auth.uid
-                    && lpCreateValid(request.resource.data);
+        && request.resource.data.ownerId == request.auth.uid
+        && lpCreateValid(request.resource.data);
 
-      allow update: if (isAdmin()
-                        || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid))
-                    && lpUpdateValid(request.resource.data, resource.data);
+      allow update: if (isAdmin() || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid))
+        && lpUpdateValid(request.resource.data, resource.data);
 
-      allow delete: if isAdmin()
-                    || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid);
+      allow delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid);
     }
 
     /* --- LP Validators --- */
     function lpAllowedKeys() {
-      // Cho phép cả field "mới" và "cũ"
-      return [
-        'title','description','courseIds',
-        'isPublic','ownerId','createdAt','updatedAt',
-        // optional/legacy
-        'goals','targetAudience',
-        // schema mới
-        'targetCriteria','createdBy'
-      ];
+      return ['title','description','courseIds','isPublic','ownerId','createdAt','updatedAt',
+              'goals','targetAudience','targetCriteria','createdBy'];
     }
-
-    function hasOnlyAllowedKeys(d) {
-      return d.keys().hasOnly(lpAllowedKeys());
-    }
-
+    function hasOnlyAllowedKeys(d) { return d.keys().hasOnly(lpAllowedKeys()); }
     function isTargetCriteriaValid(tc) {
-      // Cho phép map có 0..n key; mỗi key nếu có phải là list
       return tc is map
-        && (!('ageRanges' in tc)    || tc.ageRanges is list)
-        && (!('experiences' in tc)  || tc.experiences is list)
-        && (!('professions' in tc)  || tc.professions is list);
+        && (!('ageRanges' in tc)   || tc.ageRanges is list)
+        && (!('experiences' in tc)|| tc.experiences is list)
+        && (!('professions' in tc)|| tc.professions is list);
     }
-
     function lpCommonTypesValid(d) {
       return d.title is string
-          && d.description is string
-          && d.courseIds is list
-          && (!('isPublic' in d) || d.isPublic is bool)
-          && d.ownerId is string
-          // nếu có targetCriteria thì phải hợp lệ
-          && (!('targetCriteria' in d) || isTargetCriteriaValid(d))
-          // nếu có createdBy thì phải khớp ownerId
-          && (!('createdBy' in d) || d.createdBy == d.ownerId);
+        && d.description is string
+        && d.courseIds is list
+        && (!('isPublic' in d) || d.isPublic is bool)
+        && d.ownerId is string
+        && (!('targetCriteria' in d) || isTargetCriteriaValid(d))
+        && (!('createdBy' in d) || d.createdBy == d.ownerId);
     }
-
     function lpCreateValid(d) {
-      return hasOnlyAllowedKeys(d)
-          && lpCommonTypesValid(d)
-          && d.createdAt == request.time
-          && d.updatedAt == request.time;
+      return hasOnlyAllowedKeys(d) && lpCommonTypesValid(d)
+        && d.createdAt == request.time && d.updatedAt == request.time;
     }
-
     function lpUpdateValid(newD, oldD) {
-      return hasOnlyAllowedKeys(newD)
-          && lpCommonTypesValid(newD)
-          && newD.ownerId == oldD.ownerId      // không cho đổi owner
-          && newD.updatedAt == request.time;
+      return hasOnlyAllowedKeys(newD) && lpCommonTypesValid(newD)
+        && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
     }
-    
 
-    /* ---------- ADMIN collection (nếu dùng) ---------- */
+    /* ---------- ADMIN collection ---------- */
     match /admin/{anyPath=**} {
       allow read, write: if isSignedIn() && isAdmin();
     }

@@ -36,10 +36,12 @@ export interface Notification {
     link: string;
     isRead: boolean;
     createdAt: Timestamp;
+    senderId: string;
 }
 
 export interface CreateNotificationData {
-    userId: string;
+    userId: string; // The recipient's UID
+    senderId: string; // The sender's UID
     title: string;
     message: string;
     link: string;
@@ -47,9 +49,14 @@ export interface CreateNotificationData {
 
 export async function createNotification(data: CreateNotificationData): Promise<void> {
     ensureFirebaseInitialized();
+    // Notifications are stored under the recipient's user document
     const notificationsCol = collection(db, 'users', data.userId, 'notifications');
     const notificationData = {
-        ...data,
+        userId: data.userId,
+        senderId: data.senderId,
+        title: data.title,
+        message: data.message,
+        link: data.link,
         isRead: false,
         createdAt: serverTimestamp(),
     };

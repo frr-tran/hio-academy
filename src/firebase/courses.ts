@@ -954,7 +954,8 @@ export async function addCourseComment(
                 : `/courses/${courseId}`;
 
             await createNotification({
-                userId: course.createdBy,
+                userId: course.createdBy, // Recipient
+                senderId: userId, // Sender
                 title: "Bình luận mới trong khóa học của bạn",
                 message: `${userName} đã bình luận về "${course.title}".`,
                 link: link,
