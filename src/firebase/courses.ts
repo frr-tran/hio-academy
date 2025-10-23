@@ -26,6 +26,7 @@ import {
   import { errorEmitter } from './error-emitter';
   import { FirestorePermissionError } from './errors';
 import { UserProfile } from './auth';
+import { createNotification } from './notifications';
 
 let db: Firestore;
 let storage: Storage;
@@ -941,7 +942,25 @@ export async function addCourseComment(
         createdAt: now,
         updatedAt: now,
     };
-    return addDoc(commentsCol, newCommentData).catch(async (serverError) => {
+    
+    try {
+        await addDoc(commentsCol, newCommentData);
+        
+        // After successfully adding the comment, create a notification
+        const course = await getCourseById(courseId);
+        if (course && course.createdBy !== userId) { // Don't notify if the owner comments on their own course
+            const link = lessonId 
+                ? `/courses/${courseId}/lessons/${slugify(course.modules.find(m => slugify(m.title) === lessonId)?.title || '')}`
+                : `/courses/${courseId}`;
+
+            await createNotification({
+                userId: course.createdBy,
+                title: "Bình luận mới trong khóa học của bạn",
+                message: `${userName} đã bình luận về "${course.title}".`,
+                link: link,
+            });
+        }
+    } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
             path: commentsCol.path,
             operation: 'create',
@@ -949,7 +968,7 @@ export async function addCourseComment(
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError || new Error('Failed to post comment.');
-    });
+    }
 }
 
 export async function getCourseComments(courseId: string, lessonId?: string): Promise<CommentWithUserAndReplies[]> {

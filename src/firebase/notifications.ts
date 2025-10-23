@@ -12,6 +12,8 @@ import {
     writeBatch,
     Firestore,
     Timestamp,
+    addDoc,
+    serverTimestamp,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -34,6 +36,37 @@ export interface Notification {
     link: string;
     isRead: boolean;
     createdAt: Timestamp;
+}
+
+export interface CreateNotificationData {
+    userId: string;
+    title: string;
+    message: string;
+    link: string;
+}
+
+export async function createNotification(data: CreateNotificationData): Promise<void> {
+    ensureFirebaseInitialized();
+    const notificationsCol = collection(db, 'users', data.userId, 'notifications');
+    const notificationData = {
+        ...data,
+        isRead: false,
+        createdAt: serverTimestamp(),
+    };
+
+    try {
+        await addDoc(notificationsCol, notificationData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: notificationsCol.path,
+            operation: 'create',
+            requestResourceData: notificationData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        // We don't re-throw here because notification creation is often a
+        // "fire-and-forget" action that shouldn't block the primary user flow.
+        console.error("Failed to create notification:", serverError);
+    }
 }
 
 export async function getUserNotifications(userId: string, count: number = 10): Promise<Notification[]> {
