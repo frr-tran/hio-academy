@@ -927,7 +927,7 @@ interface AddCommentParams {
     userName: string;
     content: string;
     parentId?: string | null;
-    lessonSlug?: string | null;
+    lessonSlug: string | null;
 }
 
 export async function addCourseComment({
@@ -936,7 +936,7 @@ export async function addCourseComment({
     userName,
     content,
     parentId = null,
-    lessonSlug = null,
+    lessonSlug,
 }: AddCommentParams) {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
@@ -1019,6 +1019,7 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
             updatedAt: (doc.data().updatedAt as Timestamp),
         } as Comment));
 
+        // Build the full tree first
         const commentMap = new Map<string, CommentWithUserAndReplies>();
         allCommentsData.forEach(comment => {
             if (comment.id) {
@@ -1034,8 +1035,8 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
                 rootComments.push(commentMap.get(comment.id)!);
             }
         });
-
-        // Filter root comments based on context AFTER building the tree
+        
+        // Filter root comments based on the context (lesson page vs. course page)
         const filteredRootComments = rootComments.filter(comment => {
             if (lessonSlug) {
                 // On a lesson page, show comments for this lesson
