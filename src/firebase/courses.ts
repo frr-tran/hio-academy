@@ -948,8 +948,6 @@ export async function addCourseComment({
       content,
       parentId,
       lessonSlug: lessonSlug ?? null,
-      // để tương thích dữ liệu cũ: lưu trùng giá trị (slug) vào legacy key
-      lessonId: lessonSlug ?? null,
       courseId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -1008,14 +1006,14 @@ export async function addCourseComment({
 }
 
 function matchLesson(comment: Comment, targetSlug?: string | null) {
-    if (!targetSlug) return false;
-    // ưu tiên lessonSlug mới
-    if (comment.lessonSlug) return comment.lessonSlug === targetSlug;
-    // fallback legacy: lessonId có thể là slug cũ → so sánh trực tiếp hoặc slugify
-    if (comment.lessonId) {
-      return comment.lessonId === targetSlug || slugify(comment.lessonId) === targetSlug;
-    }
-    return false;
+  if (!targetSlug) return false;
+  // ưu tiên lessonSlug mới
+  if (comment.lessonSlug) return comment.lessonSlug === targetSlug;
+  // fallback legacy: lessonId có thể là slug cũ → so sánh trực tiếp hoặc slugify
+  if (comment.lessonId) {
+    return comment.lessonId === targetSlug || slugify(comment.lessonId) === targetSlug;
+  }
+  return false;
 }
   
 export async function getCourseComments(courseId: string, lessonSlug?: string)
@@ -1061,10 +1059,8 @@ export async function getCourseComments(courseId: string, lessonSlug?: string)
         return matchLesson(c, lessonSlug);
       } else {
         // Trang course: chỉ lấy comment cấp course (không gắn bài)
-        const hasLesson =
-          !!(c.lessonSlug && c.lessonSlug.length) ||
-          !!(c.lessonId && String(c.lessonId).length);
-        return !hasLesson;
+        const hasLessonContext = !!c.lessonSlug || !!c.lessonId;
+        return !hasLessonContext;
       }
     });
   

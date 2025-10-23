@@ -26,7 +26,7 @@ type CommentFormValues = z.infer<typeof commentSchema>;
 
 interface CommentFormProps {
   courseId: string;
-  lessonSlug?: string | null; // Allow null
+  lessonSlug?: string | null;
   parentId?: string | null;
   onSubmitSuccess: () => void;
 }
@@ -66,7 +66,7 @@ export function CommentForm({
         userName: user.displayName || 'Anonymous',
         content: values.content,
         parentId,
-        lessonSlug,
+        lessonSlug: lessonSlug ?? null,
       });
       form.reset();
       onSubmitSuccess();

@@ -100,7 +100,6 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
               comment={comment}
               onDelete={handleDeleteComment}
               courseId={courseId}
-              lessonSlug={lessonSlug}
               onReplySuccess={handleCommentSuccess}
             />
           ))
