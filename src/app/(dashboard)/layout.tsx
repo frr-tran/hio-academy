@@ -24,7 +24,6 @@ import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
 import { ShapeDeco } from '@/components/shape-deco';
 import { getUserOnboardingStatus } from '@/firebase/auth';
-import { NotificationBell } from '@/components/dashboard/notification-bell';
 
 export default function DashboardLayout({
   children,
@@ -118,7 +117,6 @@ export default function DashboardLayout({
             {/* Header content can go here if needed */}
           </div>
           <div className="flex items-center gap-2">
-            <NotificationBell />
             <div className="md:hidden">
                 <UserButton />
             </div>

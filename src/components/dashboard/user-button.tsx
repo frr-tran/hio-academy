@@ -14,12 +14,13 @@ import { useAuth } from '@/hooks/use-auth';
 import { signOut } from '@/firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { LogOut, User as UserIcon, MoreHorizontal } from 'lucide-react';
+import { LogOut, User as UserIcon, MoreHorizontal, Bell } from 'lucide-react';
 import Link from 'next/link';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './language-switcher';
 import { useTranslation } from '@/hooks/use-translation';
+import { NotificationBell } from './notification-bell';
 
 export function UserButton() {
   const { user } = useAuth();
@@ -93,6 +94,10 @@ export function UserButton() {
             <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
           </div>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+            <NotificationBell />
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <LanguageSwitcher />
         <DropdownMenuSeparator />

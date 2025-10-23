@@ -101,6 +101,43 @@ service cloud.firestore {
         allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
         allow write: if isSignedIn() && uid() == userId;
       }
+      
+      // ===== Notifications =====
+      match /notifications/{notifId} {
+        // --- READ ---
+        // Người dùng chỉ đọc thông báo của chính họ, admin có thể đọc mọi thông báo
+        allow read: if isSignedIn() && (uid() == userId || isAdmin());
+
+        // --- CREATE ---
+        // Admin có thể gửi thông báo đến bất kỳ ai
+        // Hoặc user/teacher có thể tạo cho chính họ (ví dụ thông báo hệ thống tự động)
+        allow create: if isSignedIn() && (
+          isAdmin() ||
+          uid() == userId
+        )
+        // Bắt buộc dữ liệu cơ bản hợp lệ
+        && request.resource.data.keys().hasOnly([
+          'title', 'message', 'type', 'isRead', 'createdAt', 'link', 'senderId'
+        ])
+        && (request.resource.data.title is string)
+        && (request.resource.data.message is string)
+        && (request.resource.data.type is string)
+        && (request.resource.data.isRead is bool)
+        && (request.resource.data.createdAt == request.time)
+        && (!('senderId' in request.resource.data) || request.resource.data.senderId == uid());
+
+        // --- UPDATE ---
+        // User chỉ được đánh dấu isRead của thông báo của chính mình
+        allow update: if isSignedIn()
+          && uid() == userId
+          && resource.data.userId == uid()
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead'])
+          && (request.resource.data.isRead is bool);
+
+        // --- DELETE ---
+        // Admin hoặc chính user được phép xoá thông báo
+        allow delete: if isSignedIn() && (isAdmin() || uid() == userId);
+      }
     }
     
 
