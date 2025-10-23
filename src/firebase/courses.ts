@@ -1014,46 +1014,43 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
         const snapshot = await getDocs(q);
         const allCommentsData = snapshot.docs.map(doc => ({ 
             ...doc.data(),
-            id: doc.id, // Ensure ID is part of the object
+            id: doc.id,
             createdAt: (doc.data().createdAt as Timestamp),
             updatedAt: (doc.data().updatedAt as Timestamp),
         } as Comment));
-        
-        // Filter comments based on the context (lesson page vs course page)
-        const filteredByContext = allCommentsData.filter(comment => {
-            if (lessonSlug) {
-                // On a lesson page, show comments for this lesson
-                return comment.lessonSlug === lessonSlug;
-            } else {
-                // On the main course page, only show comments where lessonSlug is null or undefined
-                return comment.lessonSlug === null || comment.lessonSlug === undefined;
-            }
-        });
 
         const commentMap = new Map<string, CommentWithUserAndReplies>();
-        filteredByContext.forEach(comment => {
-            if (comment.id) { // Ensure comment has an ID
+        allCommentsData.forEach(comment => {
+            if (comment.id) {
                 commentMap.set(comment.id, { ...comment, replies: [] });
             }
         });
 
         const rootComments: CommentWithUserAndReplies[] = [];
-        filteredByContext.forEach(comment => {
+        allCommentsData.forEach(comment => {
             if (comment.parentId && commentMap.has(comment.parentId)) {
-                // This is a reply, find its parent and add it to the replies array
-                const parent = commentMap.get(comment.parentId);
-                if (parent) {
-                    parent.replies.push(commentMap.get(comment.id)!);
-                }
+                commentMap.get(comment.parentId)?.replies.push(commentMap.get(comment.id)!);
             } else {
-                // This is a root comment
-                 rootComments.push(commentMap.get(comment.id)!);
+                rootComments.push(commentMap.get(comment.id)!);
             }
         });
-        
-        rootComments.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
 
-        return rootComments;
+        // Filter root comments based on context AFTER building the tree
+        const filteredRootComments = rootComments.filter(comment => {
+            if (lessonSlug) {
+                // On a lesson page, show comments for this lesson
+                return comment.lessonSlug === lessonSlug;
+            } else {
+                // On the main course page, only show comments where lessonSlug is null/undefined
+                // This includes old comments that don't have the field.
+                return comment.lessonSlug === null || comment.lessonSlug === undefined;
+            }
+        });
+
+        // Sort root comments by newest first
+        filteredRootComments.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+
+        return filteredRootComments;
 
     } catch (serverError: any) {
         if (serverError.code === 'permission-denied') {
