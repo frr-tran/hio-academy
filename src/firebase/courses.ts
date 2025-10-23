@@ -108,7 +108,7 @@ function ensureFirebaseInitialized() {
     userId: string;
     userName: string;
     courseId: string;
-    lessonId: string | null;
+    lessonSlug: string | null;
     parentId: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -946,13 +946,16 @@ export async function addCourseComment({
         userName,
         content,
         parentId,
-        lessonId: lessonSlug,
+        lessonSlug,
+        courseId, // Ensure courseId is stored
         createdAt: now,
         updatedAt: now,
     };
     
     try {
         const docRef = await addDoc(commentsCol, newCommentData);
+        // Now update the document with its own ID
+        await updateDoc(docRef, { id: docRef.id });
         
         const course = await getCourseById(courseId);
         if (!course) return;
@@ -1002,11 +1005,15 @@ export async function addCourseComment({
     }
 }
 
-export async function getCourseComments(courseId: string, lessonId?: string): Promise<CommentWithUserAndReplies[]> {
+export async function getCourseComments(courseId: string, lessonSlug?: string): Promise<CommentWithUserAndReplies[]> {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
     
-    const q = query(commentsCol, orderBy('createdAt', 'asc'));
+    // Filter by lessonSlug if provided, otherwise fetch all for the course
+    const q = lessonSlug 
+        ? query(commentsCol, where('lessonSlug', '==', lessonSlug), orderBy('createdAt', 'asc'))
+        : query(commentsCol, where('lessonSlug', '==', null), orderBy('createdAt', 'asc'));
+
 
     try {
         const snapshot = await getDocs(q);
@@ -1027,15 +1034,7 @@ export async function getCourseComments(courseId: string, lessonId?: string): Pr
             if (comment.parentId && commentMap.has(comment.parentId)) {
                 commentMap.get(comment.parentId)!.replies.push(commentMap.get(comment.id)!);
             } else {
-                if (lessonId) { // If on a lesson page
-                    if (comment.lessonId === lessonId) {
-                         rootComments.push(commentMap.get(comment.id)!);
-                    }
-                } else { // If on the main course page
-                    if (!comment.lessonId) {
-                        rootComments.push(commentMap.get(comment.id)!);
-                    }
-                }
+                 rootComments.push(commentMap.get(comment.id)!);
             }
         });
         
