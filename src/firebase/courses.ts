@@ -109,6 +109,7 @@ function ensureFirebaseInitialized() {
     userName: string;
     courseId: string;
     lessonSlug: string | null;
+    lessonId?: string | null; // legacy field, optional
     parentId: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -937,30 +938,31 @@ export async function addCourseComment({
     content,
     parentId = null,
     lessonSlug,
-}: AddCommentParams) {
+  }: AddCommentParams) {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
-    
+  
     const newCommentData = {
-        userId,
-        userName,
-        content,
-        parentId,
-        lessonSlug, // Can be null for course-level comments
-        courseId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      userId,
+      userName,
+      content,
+      parentId,
+      lessonSlug: lessonSlug ?? null,
+      // để tương thích dữ liệu cũ: lưu trùng giá trị (slug) vào legacy key
+      lessonId: lessonSlug ?? null,
+      courseId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     };
     
     try {
         const docRef = await addDoc(commentsCol, newCommentData);
-        // Now update the document with its own ID
         await updateDoc(docRef, { id: docRef.id });
-        
+
         const course = await getCourseById(courseId);
         if (!course) return;
 
-        const link = lessonSlug 
+        const link = lessonSlug
             ? `/courses/${courseId}/lessons/${lessonSlug}#comment-${docRef.id}`
             : `/courses/${courseId}#comment-${docRef.id}`;
 
@@ -978,13 +980,13 @@ export async function addCourseComment({
         // Notify original commenter if this is a reply
         if (parentId) {
             const parentCommentRef = doc(db, 'courses', courseId, 'comments', parentId);
-            const parentCommentSnap = await getDoc(parentCommentRef);
-            if (parentCommentSnap.exists()) {
-                const parentCommentData = parentCommentSnap.data();
+            const parentSnap = await getDoc(parentCommentRef);
+            if (parentSnap.exists()) {
+                const parent = parentSnap.data() as Comment;
                 // Avoid self-notification
-                if (parentCommentData.userId !== userId) {
+                if (parent.userId !== userId) {
                     await createNotification({
-                        userId: parentCommentData.userId,
+                        userId: parent.userId,
                         senderId: userId,
                         title: "Có người đã trả lời bình luận của bạn",
                         message: `${userName} đã trả lời bình luận của bạn trong khóa học "${course.title}".`,
@@ -1005,64 +1007,71 @@ export async function addCourseComment({
     }
 }
 
-export async function getCourseComments(courseId: string, lessonSlug?: string): Promise<CommentWithUserAndReplies[]> {
+function matchLesson(comment: Comment, targetSlug?: string | null) {
+    if (!targetSlug) return false;
+    // ưu tiên lessonSlug mới
+    if (comment.lessonSlug) return comment.lessonSlug === targetSlug;
+    // fallback legacy: lessonId có thể là slug cũ → so sánh trực tiếp hoặc slugify
+    if (comment.lessonId) {
+      return comment.lessonId === targetSlug || slugify(comment.lessonId) === targetSlug;
+    }
+    return false;
+}
+  
+export async function getCourseComments(courseId: string, lessonSlug?: string)
+  : Promise<CommentWithUserAndReplies[]> {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
     const q = query(commentsCol, orderBy('createdAt', 'asc'));
-
-    try {
-        const snapshot = await getDocs(q);
-        const allCommentsData = snapshot.docs.map(doc => ({ 
-            ...doc.data(),
-            id: doc.id,
-            createdAt: (doc.data().createdAt as Timestamp),
-            updatedAt: (doc.data().updatedAt as Timestamp),
-        } as Comment));
-
-        // Build the full tree first
-        const commentMap = new Map<string, CommentWithUserAndReplies>();
-        allCommentsData.forEach(comment => {
-            if (comment.id) {
-                commentMap.set(comment.id, { ...comment, replies: [] });
-            }
-        });
-
-        const rootComments: CommentWithUserAndReplies[] = [];
-        allCommentsData.forEach(comment => {
-            if (comment.parentId && commentMap.has(comment.parentId)) {
-                commentMap.get(comment.parentId)?.replies.push(commentMap.get(comment.id)!);
-            } else {
-                rootComments.push(commentMap.get(comment.id)!);
-            }
-        });
-        
-        // Filter root comments based on the context (lesson page vs. course page)
-        const filteredRootComments = rootComments.filter(comment => {
-            if (lessonSlug) {
-                // On a lesson page, show comments for this lesson
-                return comment.lessonSlug === lessonSlug;
-            } else {
-                // On the main course page, only show comments where lessonSlug is null/undefined
-                // This includes old comments that don't have the field.
-                return comment.lessonSlug === null || comment.lessonSlug === undefined;
-            }
-        });
-
-        // Sort root comments by newest first
-        filteredRootComments.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-
-        return filteredRootComments;
-
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: commentsCol.path,
-                operation: 'list',
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        throw serverError;
-    }
+  
+    const snapshot = await getDocs(q);
+    const all: Comment[] = snapshot.docs.map(d => {
+      const data = d.data() as any;
+      return {
+        id: d.id,
+        content: data.content,
+        userId: data.userId,
+        userName: data.userName,
+        courseId: data.courseId ?? courseId,
+        // bảo vệ null/undefined
+        lessonSlug: data.lessonSlug ?? null,
+        lessonId: data.lessonId ?? null, // legacy
+        parentId: data.parentId ?? null,
+        createdAt: data.createdAt as Timestamp,
+        updatedAt: data.updatedAt as Timestamp,
+      };
+    });
+  
+    // Xây cây
+    const map = new Map<string, CommentWithUserAndReplies>();
+    all.forEach(c => map.set(c.id, { ...c, replies: [] }));
+    const roots: CommentWithUserAndReplies[] = [];
+    all.forEach(c => {
+      if (c.parentId && map.has(c.parentId)) {
+        map.get(c.parentId)!.replies.push(map.get(c.id)!);
+      } else {
+        roots.push(map.get(c.id)!);
+      }
+    });
+  
+    // Lọc theo ngữ cảnh
+    const filteredRoots = roots.filter(c => {
+      if (lessonSlug) {
+        // Trang lesson: lấy comment thuộc bài học đó (hỗ trợ cả legacy)
+        return matchLesson(c, lessonSlug);
+      } else {
+        // Trang course: chỉ lấy comment cấp course (không gắn bài)
+        const hasLesson =
+          !!(c.lessonSlug && c.lessonSlug.length) ||
+          !!(c.lessonId && String(c.lessonId).length);
+        return !hasLesson;
+      }
+    });
+  
+    // Sắp xếp mới nhất lên trước
+    filteredRoots.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+  
+    return filteredRoots;
 }
 
 export async function updateCourseComment(courseId: string, commentId: string, content: string): Promise<void> {
