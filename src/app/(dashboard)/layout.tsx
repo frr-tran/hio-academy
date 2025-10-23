@@ -18,7 +18,7 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen, Route } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
@@ -75,6 +75,7 @@ export default function DashboardLayout({
     { href: '/courses', labelKey: 'courses', icon: BookOpen, roles: ['user'] },
     { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
+    { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['teacher', 'admin'] },
   ];
 
   return (

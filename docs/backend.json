@@ -44,6 +44,35 @@
         "email",
         "role"
       ]
+    },
+    "LearningPath": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Learning Path",
+      "type": "object",
+      "description": "Represents a curated learning path for users based on specific criteria.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the learning path." },
+        "title": { "type": "string", "description": "The title of the learning path." },
+        "description": { "type": "string", "description": "A short description of the learning path." },
+        "targetCriteria": {
+          "type": "object",
+          "description": "The criteria used to target this learning path to specific users.",
+          "properties": {
+            "ageRanges": { "type": "array", "items": { "type": "string" } },
+            "experiences": { "type": "array", "items": { "type": "string" } },
+            "professions": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "courseIds": {
+          "type": "array",
+          "description": "An ordered list of course IDs that make up this learning path.",
+          "items": { "type": "string" }
+        },
+        "createdBy": { "type": "string", "description": "The UID of the user who created the learning path." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "courseIds", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "auth": {
@@ -85,6 +114,14 @@
               "description": "The unique identifier for the user."
             }
           ]
+        }
+      },
+       {
+        "path": "/learning-paths/{learningPathId}",
+        "definition": {
+          "entityName": "LearningPath",
+          "schema": { "$ref": "#/backend/entities/LearningPath" },
+          "description": "Stores curated learning paths for different user segments."
         }
       }
     ],
