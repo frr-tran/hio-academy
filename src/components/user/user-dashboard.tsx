@@ -4,17 +4,18 @@ import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useState, useEffect, useMemo } from 'react';
-import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails } from '@/firebase/courses';
+import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails, enrollInCourse } from '@/firebase/courses';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
 import Link from 'next/link';
-import { ArrowRight, Star } from 'lucide-react';
-import { Course, enrollInCourse } from '@/firebase/courses';
+import { ArrowRight, Star, Sparkles, BookCheck } from 'lucide-react';
+import { Course } from '@/firebase/courses';
 import { EnrolledCourseCard, DiscoveryCourseCard } from './course-carousel';
 import { useRouter } from 'next/navigation';
 import { ShapeDeco } from '../shape-deco';
 import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../ui/card';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -26,9 +27,16 @@ export function UserDashboard() {
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
+  const [showLearningPath, setShowLearningPath] = useState(false);
+
   const router = useRouter();
 
   useEffect(() => {
+    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+    if (!learningPathDeclined) {
+      setShowLearningPath(true);
+    }
+
     async function fetchCourseData() {
         if (!user) return;
         setLoading(true);
@@ -46,14 +54,9 @@ export function UserDashboard() {
               })
             );
 
-            // Add rating details to enrolled courses as well
             const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
                 const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
-                return {
-                    ...enrolledCourse,
-                    averageRating: ratingInfo?.averageRating ?? 0,
-                    ratingCount: ratingInfo?.ratingCount ?? 0,
-                };
+                return { ...enrolledCourse, averageRating: ratingInfo?.averageRating ?? 0, ratingCount: ratingInfo?.ratingCount ?? 0 };
             });
 
             setEnrolledCourses(enrolledDataWithRatings);
@@ -62,13 +65,13 @@ export function UserDashboard() {
             const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
             setRecommendedCourses(availableForRecommendation);
 
-            if (enrolledData.length > 0 && availableForRecommendation.length > 0) {
+            if (availableForRecommendation.length > 0) {
               const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
               const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
               
               try {
                 const aiResults = await recommendCourses({
-                  enrolledCourses: enrolledForAI,
+                  enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
                   allCourses: allForAI,
                   count: 4,
                 });
@@ -79,13 +82,9 @@ export function UserDashboard() {
 
               } catch(aiError) {
                   console.error("AI recommendation failed:", aiError);
-                  // Fallback to simple recommendation if AI fails
                   setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
               }
-
             }
-
-
         } catch (error) {
             console.error("Không thể tìm nạp dữ liệu khóa học:", error);
             toast({
@@ -104,6 +103,49 @@ export function UserDashboard() {
         setLoading(false);
     }
   }, [user, authLoading, toast]);
+
+  const handleDeclineLearningPath = () => {
+    localStorage.setItem('learningPathDeclined', 'true');
+    setShowLearningPath(false);
+    toast({
+        description: "Bạn luôn có thể tìm thấy các khóa học được đề xuất trong trang tổng quan của mình."
+    });
+  };
+
+  const handleAcceptLearningPath = async () => {
+    if (!user) return;
+    const coursesToEnroll = aiRecommendedCourses;
+    setEnrolling('learning-path');
+
+    try {
+        await Promise.all(coursesToEnroll.map(course => enrollInCourse(user.uid, course.id)));
+        
+        // Refresh enrolled courses list
+        const enrolledData = await getEnrolledCoursesWithProgress(user.uid);
+        const coursesWithRatings = await Promise.all(
+          enrolledData.map(async (course) => {
+              const ratingDetails = await getCourseRatingDetails(course.id);
+              return { ...course, ...ratingDetails };
+          })
+        );
+        setEnrolledCourses(coursesWithRatings);
+
+        toast({
+            title: "Tuyệt vời!",
+            description: `Bạn đã đăng ký ${coursesToEnroll.length} khóa học mới.`,
+        });
+        localStorage.setItem('learningPathDeclined', 'true'); // Also hide after accepting
+        setShowLearningPath(false);
+    } catch(error) {
+        toast({
+            variant: 'destructive',
+            title: 'Đăng ký không thành công',
+            description: 'Đã xảy ra lỗi khi đăng ký các khóa học được đề xuất.'
+        });
+    } finally {
+        setEnrolling(null);
+    }
+  };
   
   const handleEnroll = async (courseId: string) => {
     if (!user) {
@@ -168,6 +210,32 @@ export function UserDashboard() {
                 </Button>
             </div>
         </div>
+
+        {showLearningPath && aiRecommendedCourses.length > 0 && enrolledCourses.length === 0 && (
+            <Card className="bg-accent/10 border-accent/50">
+                <CardHeader>
+                    <div className="flex items-center gap-2">
+                        <Sparkles className="text-accent" />
+                        <CardTitle className="text-accent">Lộ trình học tập dành cho bạn</CardTitle>
+                    </div>
+                    <CardDescription>Dựa trên hồ sơ của bạn, chúng tôi nghĩ rằng những khóa học này là một khởi đầu tuyệt vời.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                    {aiRecommendedCourses.map(course => (
+                        <div key={course.id} className="flex items-center gap-3 p-2 rounded-md bg-background/50">
+                            <BookCheck className="h-5 w-5 text-primary" />
+                            <span className="font-medium">{course.title}</span>
+                        </div>
+                    ))}
+                </CardContent>
+                <CardFooter className="gap-4">
+                    <Button onClick={handleAcceptLearningPath} disabled={enrolling === 'learning-path'}>
+                        {enrolling === 'learning-path' ? "Đang đăng ký..." : "Bắt đầu học"}
+                    </Button>
+                    <Button variant="ghost" onClick={handleDeclineLearningPath}>Để sau</Button>
+                </CardFooter>
+            </Card>
+        )}
 
        {loading ? (
            <div className="space-y-4">
