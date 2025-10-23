@@ -1008,12 +1008,7 @@ export async function addCourseComment({
 export async function getCourseComments(courseId: string, lessonSlug?: string): Promise<CommentWithUserAndReplies[]> {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
-    
-    // Filter by lessonSlug if provided, otherwise fetch all for the course
-    const q = lessonSlug 
-        ? query(commentsCol, where('lessonSlug', '==', lessonSlug), orderBy('createdAt', 'asc'))
-        : query(commentsCol, where('lessonSlug', '==', null), orderBy('createdAt', 'asc'));
-
+    const q = query(commentsCol, orderBy('createdAt', 'asc'));
 
     try {
         const snapshot = await getDocs(q);
@@ -1024,13 +1019,25 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
             updatedAt: (doc.data().updatedAt as Timestamp),
         } as Comment));
         
+        // Filter in client
+        const filteredBySlug = allCommentsData.filter(comment => {
+            if (lessonSlug) {
+                // For a specific lesson page, include comments for that lesson
+                // AND old course-level comments (where lessonSlug is not set)
+                return comment.lessonSlug === lessonSlug || !comment.hasOwnProperty('lessonSlug');
+            } else {
+                // For the main course page, only include comments where lessonSlug is not set
+                return !comment.lessonSlug;
+            }
+        });
+
         const commentMap = new Map<string, CommentWithUserAndReplies>();
-        allCommentsData.forEach(comment => {
+        filteredBySlug.forEach(comment => {
             commentMap.set(comment.id, { ...comment, replies: [] });
         });
 
         const rootComments: CommentWithUserAndReplies[] = [];
-        allCommentsData.forEach(comment => {
+        filteredBySlug.forEach(comment => {
             if (comment.parentId && commentMap.has(comment.parentId)) {
                 commentMap.get(comment.parentId)!.replies.push(commentMap.get(comment.id)!);
             } else {
@@ -1038,8 +1045,7 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
             }
         });
         
-        // Reverse top-level comments to show newest first
-        rootComments.reverse();
+        rootComments.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
 
         return rootComments;
 
