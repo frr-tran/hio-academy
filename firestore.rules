@@ -13,8 +13,17 @@ service cloud.firestore {
         ? get(userRef(uid())).data.role
         : "";
     }
+    
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
     function isAdmin()   { return myRole() == 'admin'; }
     function isTeacher() { return myRole() == 'teacher'; }
+    
+    function isTeacherOrAdmin() {
+      return isSignedIn() && (userRole() == 'teacher' || userRole() == 'admin');
+    }
 
     function courseData(courseId) {
       return exists(/databases/$(database)/documents/courses/$(courseId))
@@ -239,6 +248,67 @@ service cloud.firestore {
 
       // (tùy chọn) cho xóa
       allow delete: if isSignedIn() && userId == uid();
+    }
+    
+    // ===== Learning Paths =====
+    match /learningPaths/{lpId} {
+
+      // Cho phép đọc: public hoặc chủ sở hữu/giáo viên/quản trị
+      allow read: if resource.data.isPublic == true
+                  || (isSignedIn() && (
+                        resource.data.ownerId == request.auth.uid
+                        || isTeacherOrAdmin()
+                      ));
+
+      // Tạo: teacher/admin và ownerId phải là chính họ
+      allow create: if isTeacherOrAdmin()
+                    && request.resource.data.ownerId == request.auth.uid
+                    && validateLearningPathCreate();
+
+      // Sửa: owner (teacher) hoặc admin
+      allow update: if (isAdmin()
+                        || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid))
+                    && validateLearningPathUpdate();
+
+      // Xoá: admin hoặc owner (teacher)
+      allow delete: if isAdmin()
+                    || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid);
+    }
+
+    // ===== Validators =====
+    function baseKeys() {
+      return ['title','description','goals','targetAudience','courseIds','isPublic','ownerId','createdAt','updatedAt'];
+    }
+
+    function hasOnlyBaseKeys(data) {
+      return data.keys().hasOnly(baseKeys());
+    }
+
+    function baseFieldTypesValid(data) {
+      return data.title is string
+          && data.description is string
+          && (data.goals is list || data.goals == null)
+          && (data.targetAudience is string || data.targetAudience == null)
+          && data.courseIds is list
+          && (data.isPublic is bool)
+          && data.ownerId is string;
+    }
+
+    function validateLearningPathCreate() {
+      return hasOnlyBaseKeys(request.resource.data)
+          && baseFieldTypesValid(request.resource.data)
+          // tạo mới phải set createdAt = request.time
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+    }
+
+    function validateLearningPathUpdate() {
+      return hasOnlyBaseKeys(request.resource.data)
+          && baseFieldTypesValid(request.resource.data)
+          // không cho đổi ownerId
+          && request.resource.data.ownerId == resource.data.ownerId
+          // cập nhật updatedAt = request.time
+          && request.resource.data.updatedAt == request.time;
     }
     
 
