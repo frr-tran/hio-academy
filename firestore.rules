@@ -13,16 +13,12 @@ service cloud.firestore {
         ? get(userRef(uid())).data.role
         : "";
     }
-    
-    function userRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
 
     function isAdmin()   { return myRole() == 'admin'; }
     function isTeacher() { return myRole() == 'teacher'; }
     
     function isTeacherOrAdmin() {
-      return isSignedIn() && (userRole() == 'teacher' || userRole() == 'admin');
+      return isSignedIn() && (myRole() == 'teacher' || myRole() == 'admin');
     }
 
     function courseData(courseId) {
@@ -251,7 +247,7 @@ service cloud.firestore {
     }
     
     // ===== Learning Paths =====
-    match /learningPaths/{lpId} {
+    match /learning-paths/{lpId} {
 
       // Cho phép đọc: public hoặc chủ sở hữu/giáo viên/quản trị
       allow read: if resource.data.isPublic == true
