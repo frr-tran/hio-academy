@@ -159,6 +159,7 @@ Câu hỏi người dùng: "${input.query}"
                 const { output } = await ai.generate({
                     model: visionModel,
                     tools: [videoFrameExtractorTool],
+                    system: "Bạn là HioTutor. Nhiệm vụ của bạn là trả lời câu hỏi của người dùng dựa trên thông tin được cung cấp từ các công cụ (tools) đã được gọi.",
                     prompt: `Sử dụng videoFrameExtractorTool để lấy các khung hình từ video tại URL sau: ${fileUrl}. Sau đó, dựa vào các khung hình đó để mô tả và tóm tắt lại nội dung chính của video bài học.
                     Trả lời bằng tiếng Việt.
                     Câu hỏi người dùng: "${input.query}"`,
@@ -214,7 +215,7 @@ khái niệm chính của bài học chưa?" với options là mức tự đánh
 Bối cảnh bài học:
 - Bài học: ${lessonTitle || 'Không rõ'}
 - Nội dung (snippet):
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢỢC CHUYỂN THÀNH VĂN BẢN]'}
 
 Câu hỏi người dùng: "${input.query}"
 `,
