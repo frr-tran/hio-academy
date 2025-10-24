@@ -123,19 +123,39 @@
         },
         "required": ["userId", "title", "message", "isRead", "createdAt"]
     },
-    "AssistantLog": {
+    "AssistantThread": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Assistant Log",
+      "title": "Assistant Thread",
       "type": "object",
-      "description": "Represents a log of an interaction with the AI assistant.",
+      "description": "Represents a single conversation thread with the AI assistant.",
       "properties": {
-        "prompt": { "type": "string", "description": "The user's input prompt to the AI." },
-        "response": { "type": "string", "description": "The AI's generated response." },
-        "contextType": { "type": "string", "enum": ["lesson", "dashboard", "review"], "description": "The context in which the assistant was used." },
-        "contextId": { "type": "string", "description": "The ID of the course or lesson related to the context." },
-        "timestamp": { "type": "string", "format": "date-time", "description": "Timestamp of the interaction." }
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this thread." },
+        "title": { "type": "string", "description": "A short title for the conversation, often derived from the first message." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "archived": { "type": "boolean", "default": false }
       },
-      "required": ["prompt", "response", "contextType", "timestamp"]
+      "required": ["ownerId", "title", "createdAt", "updatedAt"]
+    },
+    "AssistantMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Assistant Message",
+      "type": "object",
+      "description": "Represents a single message within an assistant conversation thread.",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "assistant", "tool"], "description": "The sender of the message." },
+        "content": { "type": "string", "description": "The text content of the message." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["submitted", "processing", "completed", "error"], "description": "The processing status of the message." },
+        "tokenUsage": {
+          "type": "object",
+          "properties": {
+            "prompt": { "type": "number" },
+            "completion": { "type": "number" }
+          }
+        }
+      },
+      "required": ["role", "content", "createdAt"]
     }
   },
   "auth": {
@@ -206,11 +226,19 @@
         }
       },
       {
-        "path": "/users/{userId}/assistant_logs/{logId}",
+        "path": "/users/{userId}/assistantThreads/{threadId}",
         "definition": {
-          "entityName": "AssistantLog",
-          "schema": { "$ref": "#/backend/entities/AssistantLog" },
-          "description": "Stores a log of interactions with the AI assistant for a specific user."
+          "entityName": "AssistantThread",
+          "schema": { "$ref": "#/backend/entities/AssistantThread" },
+          "description": "Stores a conversation thread with the AI assistant for a specific user."
+        }
+      },
+      {
+        "path": "/users/{userId}/assistantThreads/{threadId}/messages/{messageId}",
+        "definition": {
+          "entityName": "AssistantMessage",
+          "schema": { "$ref": "#/backend/entities/AssistantMessage" },
+          "description": "Stores messages within a specific AI assistant conversation thread."
         }
       }
     ],

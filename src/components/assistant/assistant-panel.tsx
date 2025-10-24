@@ -9,16 +9,18 @@ import { Loader2, Send, Sparkles, AlertCircle } from 'lucide-react';
 import { assistantFlow } from '@/ai/flows/assistant-flow';
 import { AssistantInput } from '@/ai/flows/assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
-import { addDoc, collection, serverTimestamp, getFirestore } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 
 type Message = {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'tool';
   content: string;
   type?: 'summary' | 'suggestion' | 'quiz' | 'clarification' | 'error';
   quiz?: any[];
   suggestions?: any[];
+  status?: 'submitted' | 'processing' | 'completed' | 'error';
+  tokenUsage?: { prompt: number, completion: number } | null;
 };
 
 interface AssistantPanelProps {
@@ -57,6 +59,7 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,82 +70,131 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
   
   useEffect(() => {
     if(isOpen) {
+        // Reset state when panel opens
+        setCurrentThreadId(null);
         setMessages([getInitialMessage(contextType, course, lesson)]);
     }
   }, [isOpen, contextType, course, lesson]);
 
-  const saveLog = useCallback(async (prompt: string, response: any) => {
-    if (!user) return;
-    try {
-      const { firestore } = initializeFirebase();
-      const logData = {
-        prompt,
-        response: JSON.stringify(response),
-        contextType,
-        contextId: lesson?.title || course?.id || 'dashboard',
-        timestamp: serverTimestamp(),
-      };
-      await addDoc(collection(firestore, 'users', user.uid, 'assistant_logs'), logData);
-    } catch (error) {
-      console.error('Failed to save assistant log:', error);
+  // Listener for new messages in the current thread
+  useEffect(() => {
+    if (!user || !currentThreadId) {
+        // If there's no thread, we only show the initial message
+        if(isOpen) setMessages([getInitialMessage(contextType, course, lesson)]);
+        return;
     }
-  }, [user, contextType, course, lesson]);
+
+    const { firestore } = initializeFirebase();
+    const messagesCol = collection(firestore, 'users', user.uid, 'assistantThreads', currentThreadId, 'messages');
+    const q = query(messagesCol, orderBy('createdAt'));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const fetchedMessages: Message[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
+        // We add the initial message to the start of every conversation
+        setMessages([getInitialMessage(contextType, course, lesson), ...fetchedMessages]);
+    }, (error) => {
+        console.error("Failed to fetch messages:", error);
+    });
+
+    return () => unsubscribe();
+  }, [user, currentThreadId, isOpen, contextType, course, lesson]);
+
+  const createNewThread = async (firstMessage: string) => {
+    if (!user) return null;
+    const { firestore } = initializeFirebase();
+    const threadsCol = collection(firestore, 'users', user.uid, 'assistantThreads');
+    const newThreadDoc = await addDoc(threadsCol, {
+      ownerId: user.uid,
+      title: firstMessage.slice(0, 60) || 'Cuộc hội thoại mới',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      archived: false,
+    });
+    return newThreadDoc.id;
+  };
+
+  const addUserMessage = async (threadId: string, text: string) => {
+    if (!user) return;
+    const { firestore } = initializeFirebase();
+    const msgsCol = collection(firestore, 'users', user.uid, 'assistantThreads', threadId, 'messages');
+    await addDoc(msgsCol, {
+      role: 'user',
+      content: text,
+      createdAt: serverTimestamp(),
+      status: 'submitted',
+    });
+    // Also update the thread's updatedAt timestamp
+    const threadRef = doc(firestore, 'users', user.uid, 'assistantThreads', threadId);
+    await updateDoc(threadRef, { updatedAt: serverTimestamp() });
+  };
+  
+  const addAssistantMessage = async (threadId: string, response: any) => {
+    if (!user) return;
+    const { firestore } = initializeFirebase();
+    const msgsCol = collection(firestore, 'users', user.uid, 'assistantThreads', threadId, 'messages');
+    await addDoc(msgsCol, {
+      role: 'assistant',
+      content: response.content,
+      type: response.type,
+      quiz: response.quiz || null,
+      suggestions: response.suggestions || null,
+      createdAt: serverTimestamp(),
+      status: 'completed',
+    });
+    // Also update the thread's updatedAt timestamp
+    const threadRef = doc(firestore, 'users', user.uid, 'assistantThreads', threadId);
+    await updateDoc(threadRef, { updatedAt: serverTimestamp() });
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!input.trim() || !user || !role) return;
 
-    const userMessage: Message = { id: Date.now().toString(), role: 'user', content: input };
-    setMessages((prev) => [...prev, userMessage]);
+    const userMessageContent = input;
     setInput('');
     setIsLoading(true);
 
+    let threadId = currentThreadId;
+    
     try {
+      // If it's the first message, create a new thread
+      if (!threadId) {
+        threadId = await createNewThread(userMessageContent);
+        if (!threadId) throw new Error("Failed to create a new thread.");
+        setCurrentThreadId(threadId);
+      }
+      
+      // Add the user's message to the database
+      await addUserMessage(threadId, userMessageContent);
+
       const assistantInput: AssistantInput = {
         userId: user.uid,
         userProfile: { role },
-        query: input,
+        query: userMessageContent,
         contextType,
         contextData: {
           course: course ? { id: course.id, title: course.title, description: course.description, level: course.level } : undefined,
           lesson: lesson,
         },
       };
-
+      
       const response = await assistantFlow(assistantInput);
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: response.content,
-        type: response.type,
-        quiz: response.quiz,
-        suggestions: response.suggestions,
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-      await saveLog(input, response);
+      
+      // Add the assistant's response to the database
+      await addAssistantMessage(threadId, response);
 
     } catch (error) {
       console.error('Assistant flow error:', error);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        type: 'error',
-        content: 'Rất tiếc, đã có lỗi xảy ra. Vui lòng thử lại sau.',
-      };
-      setMessages((prev) => [...prev, errorMessage]);
+      if (threadId) {
+        await addAssistantMessage(threadId, {
+            type: 'error',
+            content: 'Rất tiếc, đã có lỗi xảy ra. Vui lòng thử lại sau.',
+        });
+      }
     } finally {
       setIsLoading(false);
     }
   };
-  
-  const handleSuggestionClick = (suggestion: string) => {
-    setInput(suggestion);
-    // Use a timeout to allow the input state to update before submitting
-    setTimeout(() => {
-        document.getElementById('ai-submit-button')?.click();
-    }, 0);
-  }
-
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
