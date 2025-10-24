@@ -192,7 +192,7 @@ khái niệm chính của bài học chưa?" với options là mức tự đánh
 Bối cảnh bài học:
 - Bài học: ${lessonTitle || 'Không rõ'}
 - Nội dung (snippet):
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢỢC CHUYỂN THÀNH VĂN BẢN]'}
 
 Câu hỏi người dùng: "${input.query}"
 `,
