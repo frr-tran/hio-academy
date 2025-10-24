@@ -1,22 +1,27 @@
 /**
  * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for most data,
- *   with public read access for learning paths. It uses path-based authorization for
- *   user-specific data and a dedicated collection for admin roles.
+ * @description This ruleset enforces a strict user-ownership model for user profiles and assistant threads.
+ * Admin privileges are granted based on the existence of a document in the `/roles_admin` collection.
  *
  * Data Structure:
- * - /users/{userId}: User profile information, accessible only to the user.
- * - /roles_admin/{userId}: Indicates admin privileges; document existence grants admin access.
- * - /learning-paths/{learningPathId}: Publicly readable learning paths.
- * - /courses/{courseId}/comments/{commentId}: Comments for courses (unsecured in this prototype).
- * - /users/{userId}/notifications/{notificationId}: Notifications for specific users, accessible only to the user.
- * - /users/{userId}/assistant_logs/{logId}: Assistant interaction logs, accessible only to the user.
+ * - `/users/{userId}`: Stores user profile information. Only the user can read and write their own profile.
+ * - `/roles_admin/{userId}`: Indicates admin privileges. If a document exists for a user, they are considered an admin.
+ * - `/learning-paths/{learningPathId}`: Stores learning paths; read access is public, write access is restricted.
+ * - `/courses/{courseId}/comments/{commentId}`: Stores comments for courses.
+ * - `/users/{userId}/notifications/{notificationId}`: Stores notifications for users.
+ * - `/users/{userId}/assistantThreads/{threadId}`: Stores AI assistant conversation threads, owned by the user.
+ * - `/users/{userId}/assistantThreads/{threadId}/messages/{messageId}`: Stores messages within assistant threads, owned by the user.
  *
  * Key Security Decisions:
- * - User data is strictly owned by the user; no listing of all users is allowed.
- * - Learning paths are publicly readable to allow for easy discovery.
- * - Admin privileges are granted based on the presence of a document in the `/roles_admin` collection.
- * - Write access to comments is currently open but should be secured in future iterations.
+ * - Users can only read and write their own profile data.
+ * - Admin privileges are determined by the existence of a document in `/roles_admin/{userId}`. There is no listing of `/roles_admin`.
+ * - Learning paths are publicly readable, but write access is restricted.
+ * - Notifications are private to each user.
+ * - Assistant threads and messages are private to each user.
+ * - Schema validation is relaxed to allow for rapid prototyping. Only authorization-critical fields are validated.
+ *
+ * Denormalization for Authorization:
+ * - The `ownerId` field is used in AssistantThread and AssistantMessage to quickly determine ownership without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -30,34 +35,41 @@ service cloud.firestore {
     }
 
     /**
-     * @description Checks if the authenticated user's UID matches the provided userId.
+     * @description Checks if the authenticated user is the owner of the resource.
      */
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return request.auth.uid == userId;
     }
 
     /**
-     * @description Checks if the authenticated user's UID matches the provided userId and the resource exists.
+     * @description Checks if the authenticated user is the existing owner of the resource.
+     * Used for update/delete operations to ensure the document exists and is owned by the user.
      */
     function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
+        return isOwner(userId) && resource != null;
     }
 
     /**
-     * @description Grants access if the user has a document in the `roles_admin` collection.
+     * @description Checks if the authenticated user is an admin.
+     * Admin status is determined by the existence of a document in `/roles_admin/{userId}`.
+     * This function performs a `get` operation, which costs one read.
      */
     function isAdmin() {
       return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
 
     /**
-     * @description Defines rules for user documents.
+     * @description Rules for user profiles.
      * @path /users/{userId}
-     * @allow (create) User with UID 'user123' can create their own profile.
-     * @deny (create) User with UID 'user123' cannot create a profile for 'user456'.
-     * @allow (get, update, delete) User with UID 'user123' can read/update/delete their own profile.
-     * @deny (get, update, delete) User with UID 'user123' cannot read/update/delete the profile of 'user456'.
-     * @principle Enforces document ownership for writes and reads; users can only access their own data.
+     * @allow (get) Authenticated user can read their own profile.
+     * @allow (create) Authenticated user can create their own profile if the userId matches the auth.uid.
+     * @allow (update) Authenticated user can update their own profile if the userId matches the auth.uid.
+     * @allow (delete) Authenticated user can delete their own profile if the userId matches the auth.uid.
+     * @deny (get) Authenticated user cannot read another user's profile.
+     * @deny (create) Authenticated user cannot create a profile with a userId that does not match the auth.uid.
+     * @deny (update) Authenticated user cannot update another user's profile.
+     * @deny (delete) Authenticated user cannot delete another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
@@ -68,55 +80,70 @@ service cloud.firestore {
     }
 
     /**
-     * @description Defines rules for admin role documents.
+     * @description Rules for admin roles.
      * @path /roles_admin/{userId}
-     * @allow (create) User with UID 'user123' can have admin role created.
-     * @deny (create) User with UID 'user123' cannot create an admin role for 'user456'.
-     * @allow (get, update, delete) User with UID 'user123' can read/update/delete their own admin role.
-     * @deny (get, update, delete) User with UID 'user123' cannot read/update/delete the admin role of 'user456'.
-     * @principle Enforces document ownership for writes and reads; users can only access their own data.
+     * @allow (create) Only an admin can grant admin privileges to another user.
+     * @allow (get) Only the user can read their own admin role document.
+     * @allow (update) No one can update this document
+     * @allow (delete) Only an admin can revoke admin privileges from another user.
+     * @deny (create) Non-admins cannot grant admin privileges.
+     * @deny (get) Users cannot list all admin roles (no list permission granted).
+     * @deny (update) No one can update this document
+     * @deny (delete) Non-admins cannot revoke admin privileges.
+     * @principle Restricts admin role creation and deletion to existing admins.
      */
     match /roles_admin/{userId} {
-      allow get: if isAdmin() || isOwner(userId);
+      allow get: if isOwner(userId);
       allow list: if false;
       allow create: if isAdmin();
-      allow update: if isAdmin();
+      allow update: if false;
       allow delete: if isAdmin();
     }
 
     /**
-     * @description Defines rules for learning path documents.
+     * @description Rules for learning paths.
      * @path /learning-paths/{learningPathId}
-     * @allow (get, list) Any user can read the learning path.
-     * @deny (create, update, delete) Only admins can create, update, or delete learning paths.
-     * @principle Allows public read access to learning paths while restricting write access to admins.
+     * @allow (get, list) Public read access to learning paths.
+     * @allow (create, update, delete) Only admins can modify learning paths.
+     * @deny (create, update, delete) Non-admins cannot modify learning paths.
+     * @principle Public read access with restricted write access for admins.
      */
     match /learning-paths/{learningPathId} {
       allow get, list: if true;
-      allow create: if isAdmin();
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     /**
-     * @description Defines rules for comments on courses.
+     * @description Rules for comments on courses.
      * @path /courses/{courseId}/comments/{commentId}
-     * @allow (get, list) Any user can read comments.
-     * @allow (create, update, delete) Any authenticated user can create, update, or delete comments.
+     * @allow (get, list) Public read access to comments.
+     * @allow (create) Any signed-in user can create a comment.
+     * @allow (update) Only the comment owner can update their comment.
+     * @allow (delete) Only the comment owner or an admin can delete a comment.
+     * @deny (create) Non-signed-in users cannot create comments.
+     * @deny (update) Users cannot update comments they don't own.
+     * @deny (delete) Users cannot delete comments they don't own (unless they are admins).
+     * @principle Allows public read access with owner-based and admin-based write controls.
      */
     match /courses/{courseId}/comments/{commentId} {
-      allow get, list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && resource != null;
-      allow delete: if isSignedIn() && resource != null;
+        allow get, list: if true;
+        allow create: if isSignedIn();
+        allow update: if isExistingOwner(resource.data.userId);
+        allow delete: if isExistingOwner(resource.data.userId) || isAdmin();
     }
 
     /**
-     * @description Defines rules for notifications for a specific user.
+     * @description Rules for user notifications.
      * @path /users/{userId}/notifications/{notificationId}
-     * @allow (get, update, delete) Only the user can read/update/delete their notifications.
-     * @deny (get, update, delete) User with UID 'user123' cannot read/update/delete the notifications of 'user456'.
-     * @principle Enforces document ownership; users can only access their own notifications.
+     * @allow (get) Authenticated user can read their own notification.
+     * @allow (list) Authenticated user can list their own notifications.
+     * @allow (create, update, delete) Only the user can create, update, or delete their own notifications.
+     * @deny (get) Authenticated user cannot read another user's notification.
+     * @deny (list) Authenticated user cannot list other user's notifications.
+     * @deny (create) Authenticated user cannot create a notification for another user.
+     * @deny (update) Authenticated user cannot update another user's notification.
+     * @deny (delete) Authenticated user cannot delete another user's notification.
+     * @principle Enforces strict ownership for user notifications.
      */
     match /users/{userId}/notifications/{notificationId} {
       allow get: if isOwner(userId);
@@ -126,43 +153,48 @@ service cloud.firestore {
       allow delete: if isExistingOwner(userId);
     }
 
-      /**
-       * @description Defines rules for assistant logs for a specific user.
-       * @path /users/{userId}/assistant_logs/{logId}
-       * @allow (get, update, delete) Only the user can read/update/delete their assistant logs.
-       * @deny (get, update, delete) User with UID 'user123' cannot read/update/delete the assistant logs of 'user456'.
-       * @principle Enforces document ownership; users can only access their own assistant logs.
-       */
-    match /users/{userId}/assistant_logs/{logId} {
+    /**
+     * @description Rules for assistant threads.
+     * @path /users/{userId}/assistantThreads/{threadId}
+     * @allow (get) Authenticated user can read their own assistant thread.
+     * @allow (list) Authenticated user can list their own assistant threads.
+     * @allow (create) Authenticated user can create a new assistant thread if the ownerId matches the auth.uid.
+     * @allow (update) Authenticated user can update their own assistant thread if the ownerId matches the auth.uid.
+     * @allow (delete) Authenticated user can delete their own assistant thread if the ownerId matches the auth.uid.
+     * @deny (get) Authenticated user cannot read another user's assistant thread.
+     * @deny (list) Authenticated user cannot list other user's assistant threads.
+     * @deny (create) Authenticated user cannot create an assistant thread for another user.
+     * @deny (update) Authenticated user cannot update another user's assistant thread.
+     * @deny (delete) Authenticated user cannot delete another user's assistant thread.
+     * @principle Enforces strict ownership for assistant threads.
+     */
+    match /users/{userId}/assistantThreads/{threadId} {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.ownerId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.ownerId == userId;
       allow delete: if isExistingOwner(userId);
     }
 
-     /**
-      * @description Defines rules for assistant threads for a specific user.
-      * @path /users/{userId}/assistantThreads/{threadId}
-      */
-     match /users/{userId}/assistantThreads/{threadId} {
-        allow get: if isOwner(userId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId);
-        allow update: if isExistingOwner(userId);
-        allow delete: if isExistingOwner(userId);
-     }
-
-        /**
-         * @description Defines rules for messages within assistant threads for a specific user.
-         * @path /users/{userId}/assistantThreads/{threadId}/messages/{messageId}
-         */
-        match /users/{userId}/assistantThreads/{threadId}/messages/{messageId} {
-           allow get: if isOwner(userId);
-           allow list: if isOwner(userId);
-           allow create: if isOwner(userId);
-           allow update: if isExistingOwner(userId);
-           allow delete: if isExistingOwner(userId);
-        }
+    /**
+     * @description Rules for messages within assistant threads.
+     * @path /users/{userId}/assistantThreads/{threadId}/messages/{messageId}
+     * @allow (get) Authenticated user can read messages within their own assistant thread.
+     * @allow (list) Authenticated user can list messages within their own assistant thread.
+     * @allow (create) Authenticated user can create a message within their own assistant thread.
+     * @allow (update) No one can update a message.
+     * @allow (delete) No one can delete a message.
+     * @deny (get) Authenticated user cannot read messages within another user's assistant thread.
+     * @deny (list) Authenticated user cannot list messages within another user's assistant thread.
+     * @deny (create) Authenticated user cannot create a message within another user's assistant thread.
+     * @principle Enforces ownership for messages within assistant threads, and immutability of messages.
+     */
+    match /users/{userId}/assistantThreads/{threadId}/messages/{messageId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if false;
+      allow delete: if false;
+    }
   }
 }
