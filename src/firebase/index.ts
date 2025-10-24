@@ -25,8 +25,11 @@ export function initializeFirebase(): FirebaseServices {
   const auth = getAuth(app);
   const storage = getStorage(app);
   
-  // Enable debug logging for Firestore
-  setLogLevel('debug');
+  if (process.env.NODE_ENV === 'development') {
+    setLogLevel('debug');
+  } else {
+    setLogLevel('silent');
+  }
 
   firebaseServices = { firebaseApp: app, firestore, auth, storage };
   return firebaseServices;
