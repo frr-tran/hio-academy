@@ -11,6 +11,8 @@ import { z } from 'zod';
 import {
   getEnrolledCoursesWithProgress,
   CourseWithProgress,
+  getAllCourses,
+  Course,
 } from '@/firebase/courses';
 import { getAllLearningPaths } from '@/firebase/learning-paths';
 import {
@@ -25,20 +27,24 @@ import {
 const getUserLearningContext = ai.defineTool(
   {
     name: 'getUserLearningContext',
-    description: "Retrieves the user's enrolled courses, their progress, and available learning paths. Use this to understand what the user is currently learning and what they have completed.",
+    description: "Retrieves the user's enrolled courses, their progress, available learning paths, and all available courses in the academy. Use this to understand what the user is currently learning, what they have completed, and what is available for them to learn next.",
     inputSchema: z.object({ userId: z.string() }),
     outputSchema: z.object({
       enrolledCourses: z.array(CourseSchema),
+      allAvailableCourses: z.array(CourseSchema),
       learningPaths: z.array(z.any()),
     }),
   },
   async ({ userId }) => {
-    const [enrolledCourses, learningPaths] = await Promise.all([
+    const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
       getEnrolledCoursesWithProgress(userId),
+      getAllCourses(), // Fetch all courses
       getAllLearningPaths(),
     ]);
 
-    const simplifiedCourses = enrolledCourses.map((c: CourseWithProgress) => ({
+    const enrolledIds = new Set(enrolledCourses.map(c => c.id));
+
+    const simplifiedEnrolled = enrolledCourses.map((c: CourseWithProgress) => ({
       id: c.id,
       title: c.title,
       description: c.description,
@@ -46,7 +52,20 @@ const getUserLearningContext = ai.defineTool(
       progress: c.progress,
     }));
 
-    return { enrolledCourses: simplifiedCourses, learningPaths };
+    const simplifiedAll = allCourses
+      .filter(c => !enrolledIds.has(c.id)) // Exclude already enrolled courses
+      .map((c: Course) => ({
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        level: c.level,
+      }));
+
+    return { 
+        enrolledCourses: simplifiedEnrolled, 
+        allAvailableCourses: simplifiedAll,
+        learningPaths 
+    };
   }
 );
 
@@ -77,11 +96,11 @@ export const assistantFlow = ai.defineFlow(
       User's Query: "${input.query}"
 
       Based on the user's query, profile, and current context, perform ONE of the following actions:
-      1.  **Summarize**: If the user asks for a summary ("tóm tắt"), provide a concise and easy-to-understand summary of the current lesson content.
-      2.  **Clarify**: If the user asks a question or for an explanation about the current lesson/course content, provide a clear answer.
-      3.  **Suggest Next Step**: If the user asks "what's next?", "what should I learn now?", or similar, use the 'getUserLearningContext' tool to see their progress and suggest a relevant next lesson or a new course.
-      4.  **Generate Quiz**: If the user asks for a quiz, review, or test, create 1-3 multiple-choice questions based on the current lesson content.
-      5.  **General Chat**: If it's a general greeting or question, respond politely.
+      1.  **Summarize**: If the user asks for a summary ("tóm tắt"), provide a concise and easy-to-understand summary of the current lesson content. Your response type for this MUST be 'summary'.
+      2.  **Clarify**: If the user asks a question or for an explanation about the current lesson/course content, provide a clear answer. Your response type for this MUST be 'clarification'.
+      3.  **Suggest Next Step**: If the user asks "what's next?", "what should I learn now?", or similar, you MUST use the 'getUserLearningContext' tool. Then, analyze their enrolled courses and suggest relevant next steps from the 'allAvailableCourses' list. Create suggestions with a title and a link in the format '/courses/[courseId]'. Your response type for this MUST be 'suggestion'.
+      4.  **Generate Quiz**: If the user asks for a quiz, review, or test, create 1-3 multiple-choice questions based on the current lesson content. Your response type for this MUST be 'quiz'.
+      5.  **General Chat**: If it's a general greeting or question that doesn't fit other categories, respond politely. Your response type for this MUST be 'clarification'.
 
       Your response MUST be in the JSON format defined by the output schema.
       - For summaries, set 'type' to 'summary'.
