@@ -526,29 +526,23 @@ export function markLessonProgress(
     courseId: string,
     lessonId: string, // This is the slug
     status: ProgressStatus,
-    payload?: { videoTimestamp?: number; summary?: string }
+    payload: { videoTimestamp?: number; summary?: string } = {}
 ) {
     ensureFirebaseInitialized();
-    // Use a user-owned document ID to satisfy security rules and avoid collisions.
     const progressDocId = `${userId}_${courseId}_${lessonId}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
 
-    const partialData: any = { ...payload };
+    const data: any = {
+      ...payload,
+      userId,
+      courseId,
+      lessonId,
+      updatedAt: Timestamp.now(),
+    };
 
     if (status === 'complete' || status === 'incomplete') {
-        partialData.completed = status === 'complete';
+        data.completed = status === 'complete';
     }
-
-    // Always send userId, courseId and lessonId so:
-    // - create passes (userId must == uid per rules)
-    // - future updates don't attempt to change courseId/lessonId (rules forbid changing once set)
-    const data = {
-        ...partialData,
-        userId,
-        courseId,
-        lessonId, // Storing the slug here
-        updatedAt: Timestamp.now(),
-    };
 
     return setDoc(progressDocRef, data, { merge: true }).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
