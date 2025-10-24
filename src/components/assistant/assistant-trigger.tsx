@@ -21,6 +21,7 @@ export function AssistantFAB({ contextType, course, lesson }: AssistantFABProps)
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-20"
         size="icon"
+        variant="secondary"
       >
         <Sparkles className="h-6 w-6" />
         <span className="sr-only">Mở Trợ lý AI</span>
