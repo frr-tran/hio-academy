@@ -13,6 +13,7 @@ import {
   AssistantOutputSchema,
 } from './assistant-schemas';
 import { Course } from '@/firebase/courses';
+import { AssistantInput } from './assistant-schemas';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -60,13 +61,7 @@ function safeLessonContext(lesson?: any) {
   };
 }
 
-export const assistantFlow = ai.defineFlow(
-  {
-    name: 'hioAssistantFlow',
-    inputSchema: AssistantInputSchema,
-    outputSchema: AssistantOutputSchema,
-  },
-  async (input): Promise<AssistantOutput> => {
+export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
     // 1. Xác định intent
     const intent = await classifyIntent({ query: input.query });
 
@@ -233,5 +228,4 @@ Câu hỏi người dùng: "${input.query}"
 
       return output!;
     }
-  }
-);
+}
