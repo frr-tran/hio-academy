@@ -132,15 +132,24 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
     if (!user) return;
     const { firestore } = initializeFirebase();
     const msgsCol = collection(firestore, 'users', user.uid, 'assistantThreads', threadId, 'messages');
-    await addDoc(msgsCol, {
-      role: 'assistant',
-      content: response.content,
-      type: response.type,
-      quiz: response.quiz || null,
-      suggestions: response.suggestions || null,
-      createdAt: serverTimestamp(),
-      status: 'completed',
-    });
+    
+    const payload: any = {
+        role: 'assistant',
+        content: response.content,
+        type: response.type,
+        status: response.type === 'error' ? 'error' : 'completed',
+        createdAt: serverTimestamp(),
+    };
+
+    if (response.quiz && Array.isArray(response.quiz)) {
+        payload.quiz = response.quiz;
+    }
+    if (response.suggestions && Array.isArray(response.suggestions)) {
+        payload.suggestions = response.suggestions;
+    }
+
+    await addDoc(msgsCol, payload);
+
     // Also update the thread's updatedAt timestamp
     const threadRef = doc(firestore, 'users', user.uid, 'assistantThreads', threadId);
     await updateDoc(threadRef, { updatedAt: serverTimestamp() });
