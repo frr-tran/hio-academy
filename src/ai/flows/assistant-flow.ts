@@ -16,7 +16,6 @@ import {
 import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
 import { videoFrameExtractorTool } from '@/firebase/video-service';
-import { Part } from '@genkit-ai/googleai';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -154,15 +153,23 @@ Câu hỏi người dùng: "${input.query}"
 
         // Case 2: Video-based lesson
         if (fileUrl && (input.contextData?.lesson?.type === 'videoUpload' || input.contextData?.lesson?.type === 'videoUrl')) {
-            const visionModel = ai.model('googleai/gemini-pro-vision', {
-                tools: [videoFrameExtractorTool],
-            });
-            const { output } = await ai.generate({
-                model: visionModel,
-                prompt: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary". Để lấy khung hình, hãy gọi tool videoFrameExtractorTool với videoUrl là "${fileUrl}" và numFrames là 10.`,
-                output: { schema: AssistantOutputSchema },
-            });
-            return output!;
+            try {
+                const { output } = await ai.generate({
+                    model: 'googleai/gemini-pro-vision',
+                    prompt: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary". Để lấy khung hình, hãy gọi tool videoFrameExtractorTool với videoUrl là "${fileUrl}" và numFrames là 10.`,
+                    tools: [videoFrameExtractorTool],
+                    output: { schema: AssistantOutputSchema },
+                });
+                return output!;
+            } catch (videoError) {
+                console.log("Video processing error:", videoError);
+                return {
+                    type: 'error',
+                    content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
+                    quiz: [],
+                    suggestions: [],
+                };
+            }
         }
         
         // Case 3: Fallback (no text, no video)

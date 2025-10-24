@@ -39,8 +39,8 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
-    content: z.string().optional(), // For 'text' type
-    fileUrl: z.string().optional(), // For 'videoUrl', 'videoUpload', 'file' types
+    content: z.string().optional(), // For 'text' type and 'videoUrl'
+    fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
     fileName: z.string().optional(),
 });
@@ -173,26 +173,28 @@ export function CourseForm({ course }: CourseFormProps) {
       }
       
       const processedModules: Module[] = [];
-      for(let i=0; i < values.modules.length; i++) {
-        const module = values.modules[i];
-        let fileUrl = module.fileUrl;
-        
-        if ( (module.type === 'videoUpload' || module.type === 'file') && module.file) {
-          fileUrl = await uploadModuleFile(module.file, (progress) => {
-            setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
-          });
-        }
-        
-        const newModule: Module = {
-          title: module.title,
-          type: module.type,
-          content: module.type === 'text' ? (module.content || '') : '',
-          fileUrl: module.type !== 'text' ? (fileUrl || module.content || '') : null,
-          fileName: module.fileName ?? null,
-        };
+        for(let i=0; i < values.modules.length; i++) {
+            const module = values.modules[i];
+            let finalFileUrl: string | null = module.fileUrl || null;
 
-        processedModules.push(newModule);
-      }
+            if ((module.type === 'videoUpload' || module.type === 'file') && module.file) {
+                finalFileUrl = await uploadModuleFile(module.file, (progress) => {
+                    setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
+                });
+            } else if (module.type === 'videoUrl') {
+                finalFileUrl = module.content || null; // Use content field for URL
+            }
+            
+            const newModule: Module = {
+                title: module.title,
+                type: module.type,
+                content: module.type === 'text' ? (module.content || '') : '',
+                fileUrl: finalFileUrl,
+                fileName: module.fileName ?? null,
+            };
+
+            processedModules.push(newModule);
+        }
       
       const status = values.isPublic ? 'published' : 'draft';
 
@@ -264,16 +266,17 @@ export function CourseForm({ course }: CourseFormProps) {
                 />
             );
         case 'videoUrl':
-            return (
+             return (
                  <FormField
                     control={form.control}
-                    name={`modules.${index}.content`}
+                    name={`modules.${index}.content`} // Use content to store the URL
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>URL Video</FormLabel>
                             <FormControl>
                                 <Input placeholder="https://example.com/video.mp4" {...field} value={field.value || ''} disabled={isLoading} />
                             </FormControl>
+                            <FormDescription>Dán URL video công khai vào đây.</FormDescription>
                             <FormMessage />
                         </FormItem>
                     )}
@@ -556,3 +559,4 @@ export function CourseForm({ course }: CourseFormProps) {
 
 
     
+
