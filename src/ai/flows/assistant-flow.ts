@@ -77,13 +77,15 @@ export const assistantFlow = ai.defineFlow(
       User's Query: "${input.query}"
 
       Based on the user's query, profile, and current context, perform ONE of the following actions:
-      1.  **Summarize/Clarify**: If the user asks for a summary, an explanation, or asks a question about the current lesson/course content, provide a concise and easy-to-understand response.
-      2.  **Suggest Next Step**: If the user asks "what's next?", "what should I learn now?", or similar, use the 'getUserLearningContext' tool to see their progress and suggest a relevant next lesson or a new course.
-      3.  **Generate Quiz**: If the user asks for a quiz, review, or test, create 1-3 multiple-choice questions based on the current lesson content.
-      4.  **General Chat**: If it's a general greeting or question, respond politely.
+      1.  **Summarize**: If the user asks for a summary ("tóm tắt"), provide a concise and easy-to-understand summary of the current lesson content.
+      2.  **Clarify**: If the user asks a question or for an explanation about the current lesson/course content, provide a clear answer.
+      3.  **Suggest Next Step**: If the user asks "what's next?", "what should I learn now?", or similar, use the 'getUserLearningContext' tool to see their progress and suggest a relevant next lesson or a new course.
+      4.  **Generate Quiz**: If the user asks for a quiz, review, or test, create 1-3 multiple-choice questions based on the current lesson content.
+      5.  **General Chat**: If it's a general greeting or question, respond politely.
 
       Your response MUST be in the JSON format defined by the output schema.
-      - For summaries or clarifications, set 'type' to 'clarification'.
+      - For summaries, set 'type' to 'summary'.
+      - For explanations or questions, set 'type' to 'clarification'.
       - For suggestions, set 'type' to 'suggestion' and populate the 'suggestions' array.
       - For quizzes, set 'type' to 'quiz' and populate the 'quiz' array.
       `,
