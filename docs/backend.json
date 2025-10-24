@@ -122,6 +122,20 @@
             "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation." }
         },
         "required": ["userId", "title", "message", "isRead", "createdAt"]
+    },
+    "AssistantLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Assistant Log",
+      "type": "object",
+      "description": "Represents a log of an interaction with the AI assistant.",
+      "properties": {
+        "prompt": { "type": "string", "description": "The user's input prompt to the AI." },
+        "response": { "type": "string", "description": "The AI's generated response." },
+        "contextType": { "type": "string", "enum": ["lesson", "dashboard", "review"], "description": "The context in which the assistant was used." },
+        "contextId": { "type": "string", "description": "The ID of the course or lesson related to the context." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Timestamp of the interaction." }
+      },
+      "required": ["prompt", "response", "contextType", "timestamp"]
     }
   },
   "auth": {
@@ -189,6 +203,14 @@
           "entityName": "Notification",
           "schema": { "$ref": "#/backend/entities/Notification" },
           "description": "Stores notifications for a specific user. Only the user can access their own notifications."
+        }
+      },
+      {
+        "path": "/users/{userId}/assistant_logs/{logId}",
+        "definition": {
+          "entityName": "AssistantLog",
+          "schema": { "$ref": "#/backend/entities/AssistantLog" },
+          "description": "Stores a log of interactions with the AI assistant for a specific user."
         }
       }
     ],

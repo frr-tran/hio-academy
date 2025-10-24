@@ -16,13 +16,14 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Bell } from 'lucide-react';
+import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Bell, BrainCircuit } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
 import { ShapeDeco } from '@/components/shape-deco';
 import { getUserOnboardingStatus } from '@/firebase/auth';
 import { NotificationBell } from '@/components/dashboard/notification-bell';
+import { AssistantTrigger } from '@/components/assistant/assistant-trigger';
 
 export default function DashboardLayout({
   children,
@@ -106,13 +107,16 @@ export default function DashboardLayout({
              <SidebarMenuItem>
                 <NotificationBell />
              </SidebarMenuItem>
+             <SidebarMenuItem>
+                <AssistantTrigger />
+             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
           <UserButton />
         </SidebarFooter>
       </Sidebar>
-      <div className="flex flex-1 flex-col">
+      <div className="relative flex-1 flex-col overflow-hidden">
         <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <div className="w-full flex-1">
