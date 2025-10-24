@@ -129,11 +129,11 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
-      // Case 1: Text-based lesson
-      if (contentSnippet) {
-        const { output } = await ai.generate({
-          model: 'googleai/gemini-2.5-flash',
-          prompt: `
+        // Case 1: Text-based lesson
+        if (contentSnippet) {
+            const { output } = await ai.generate({
+            model: 'googleai/gemini-2.5-flash',
+            prompt: `
 Bạn là HioTutor.
 NHIỆM VỤ:
 - Tóm tắt nội dung bài học hiện tại cho người dùng.
@@ -147,50 +147,50 @@ Thông tin bối cảnh:
 ${contentSnippet}
 Câu hỏi người dùng: "${input.query}"
 `,
-          output: { schema: AssistantOutputSchema },
-        });
-        return output!;
-      }
+            output: { schema: AssistantOutputSchema },
+            });
+            return output!;
+        }
 
-      // Case 2: Video-based lesson
-      if (fileUrl && (input.contextData?.lesson?.type === 'videoUpload' || input.contextData?.lesson?.type === 'videoUrl')) {
-          try {
-              const frames = await extractFramesFromVideo(fileUrl, 10);
-              const frameParts: Part[] = frames.map(frame => ({
-                  media: {
-                      contentType: 'image/jpeg',
-                      url: `data:image/jpeg;base64,${frame}`,
-                  }
-              }));
+        // Case 2: Video-based lesson
+        if (fileUrl && (input.contextData?.lesson?.type === 'videoUpload' || input.contextData?.lesson?.type === 'videoUrl')) {
+            try {
+                const frames = await extractFramesFromVideo(fileUrl, 10);
+                const frameParts: Part[] = frames.map(frame => ({
+                    media: {
+                        contentType: 'image/jpeg',
+                        url: `data:image/jpeg;base64,${frame}`,
+                    }
+                }));
 
-              const { output } = await ai.generate({
-                  model: 'googleai/gemini-pro-vision',
-                  prompt: [
-                    { text: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary".` },
-                    ...frameParts,
-                    { text: `Câu hỏi người dùng: "${input.query}"` }
-                  ],
-                  output: { schema: AssistantOutputSchema },
-              });
-              return output!;
-          } catch (videoError) {
-              console.error("Video processing error:", videoError);
-              return {
-                  type: 'error',
-                  content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
-                  quiz: [],
-                  suggestions: [],
-              };
-          }
-      }
-      
-      // Case 3: Fallback (no text, no video)
-      return {
-          type: 'error',
-          content: 'Rất tiếc, bài học này không có nội dung văn bản hoặc video để mình tóm tắt.',
-          quiz: [],
-          suggestions: [],
-      };
+                const { output } = await ai.generate({
+                    model: 'googleai/gemini-pro-vision',
+                    prompt: [
+                      { text: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary".` },
+                      ...frameParts,
+                      { text: `Câu hỏi người dùng: "${input.query}"` }
+                    ],
+                    output: { schema: AssistantOutputSchema },
+                });
+                return output!;
+            } catch (videoError) {
+                console.log("Video processing error:", videoError);
+                return {
+                    type: 'error',
+                    content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
+                    quiz: [],
+                    suggestions: [],
+                };
+            }
+        }
+        
+        // Case 3: Fallback (no text, no video)
+        return {
+            type: 'error',
+            content: 'Rất tiếc, bài học này không có nội dung văn bản hoặc video để mình tóm tắt.',
+            quiz: [],
+            suggestions: [],
+        };
     }
 
     // ---- INTENT: quiz (tạo quiz từ bài học)
@@ -265,3 +265,5 @@ Câu hỏi người dùng: "${input.query}"
       return output!;
     }
 }
+
+    
