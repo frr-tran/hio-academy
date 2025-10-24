@@ -157,19 +157,13 @@ Câu hỏi người dùng: "${input.query}"
         if (fileUrl) {
              try {
                 // Step 1: Explicitly call the tool to get the frames
-                const toolResponse = await ai.generate({
-                    model: visionModel,
-                    tools: [videoFrameExtractorTool],
-                    prompt: `Chỉ gọi công cụ videoFrameExtractorTool với URL này: ${fileUrl}. Không làm gì khác.`,
-                    output: 'tool' // Force tool output
-                });
+                const toolResponse = await ai.runTool(videoFrameExtractorTool, fileUrl);
                 
-                const toolOutput = toolResponse.output;
-                if (!toolOutput || toolOutput.length === 0 || toolOutput[0].toolName !== 'videoFrameExtractorTool' || !toolOutput[0].output) {
+                const frames = toolResponse.output;
+
+                if (!frames || frames.length === 0) {
                     throw new Error("Tool call to extract video frames failed or returned no output.");
                 }
-
-                const frames = toolOutput[0].output as string[];
 
                 const finalPrompt = [
                   { text: `Bạn là HioTutor. Dựa vào các khung hình từ video bài học được cung cấp, hãy mô tả và tóm tắt lại nội dung chính của video. Trả lời bằng tiếng Việt. Câu hỏi của người dùng là: "${input.query}"` },
