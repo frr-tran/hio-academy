@@ -29,7 +29,7 @@ interface AssistantPanelProps {
   contextType: 'dashboard' | 'lesson' | 'course';
   course?: Course;
   lesson?: Module;
-  handleQuickAction: (prompt: string) => Promise<void>;
+  onQuickAction: (fn: (prompt: string) => Promise<void>) => void;
 }
 
 const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
@@ -55,7 +55,7 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
     };
 };
 
-export function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleQuickAction }: AssistantPanelProps) {
+export function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, onQuickAction }: AssistantPanelProps) {
   const { user, role } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -142,10 +142,10 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
         createdAt: serverTimestamp(),
     };
 
-    if (response.quiz && Array.isArray(response.quiz)) {
+    if (response.quiz && Array.isArray(response.quiz) && response.quiz.length > 0) {
         payload.quiz = response.quiz;
     }
-    if (response.suggestions && Array.isArray(response.suggestions)) {
+    if (response.suggestions && Array.isArray(response.suggestions) && response.suggestions.length > 0) {
         payload.suggestions = response.suggestions;
     }
 
@@ -224,9 +224,9 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
       }, 100);
     };
 
-    (handleQuickAction as any).current = quickAction;
+    onQuickAction(quickAction);
 
-  }, [handleSubmit, onOpenChange]);
+  }, [handleSubmit, onOpenChange, onQuickAction]);
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>

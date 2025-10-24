@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { BrainCircuit, Sparkles } from 'lucide-react';
+import { useState, useRef, forwardRef, useImperativeHandle } from 'react';
+import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AssistantPanel } from './assistant-panel';
 import { Course, Module } from '@/firebase/courses';
@@ -12,16 +12,17 @@ interface AssistantFABProps {
   lesson?: Module;
 }
 
-export function AssistantFAB({ contextType, course, lesson }: AssistantFABProps) {
+export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson }: AssistantFABProps, ref) {
   const [isOpen, setIsOpen] = useState(false);
-  const quickActionRef = useRef<(prompt: string) => Promise<void>>();
+  const quickActionFn = useRef<(prompt: string) => Promise<void>>();
 
-  const handleQuickAction = async (prompt: string) => {
-    if (quickActionRef.current) {
-        await quickActionRef.current(prompt);
+  useImperativeHandle(ref, () => ({
+    handleQuickAction: async (prompt: string) => {
+      if (quickActionFn.current) {
+        await quickActionFn.current(prompt);
+      }
     }
-  };
-
+  }));
 
   return (
     <>
@@ -34,14 +35,14 @@ export function AssistantFAB({ contextType, course, lesson }: AssistantFABProps)
         <Sparkles className="h-6 w-6" />
         <span className="sr-only">Mở Trợ lý AI</span>
       </Button>
-      <AssistantPanel 
+      <AssistantPanel
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         contextType={contextType}
         course={course}
         lesson={lesson}
-        handleQuickAction={quickActionRef as any}
+        onQuickAction={(fn) => { quickActionFn.current = fn; }}
       />
     </>
   );
-}
+});

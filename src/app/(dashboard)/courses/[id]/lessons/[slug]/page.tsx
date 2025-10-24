@@ -16,6 +16,10 @@ import { Progress } from '@/components/ui/progress';
 import { CommentsSection } from '@/components/course/comments-section';
 import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 
+type AssistantRef = {
+    handleQuickAction: (prompt: string) => Promise<void>;
+};
+
 export default function LessonDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -35,7 +39,7 @@ export default function LessonDetailPage() {
   const [loading, setLoading] = useState(true);
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const quickActionRef = useRef<(prompt: string) => void>();
+  const quickActionRef = useRef<AssistantRef>(null);
   
   const lessonId = `${courseId}_${lessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
@@ -297,7 +301,7 @@ export default function LessonDetailPage() {
 
   const handleAISummary = () => {
     if(quickActionRef.current) {
-        quickActionRef.current('Tóm tắt bài học này');
+        quickActionRef.current.handleQuickAction('Tóm tắt bài học này');
     }
   }
 
@@ -394,7 +398,7 @@ export default function LessonDetailPage() {
         <div className="mt-8">
             <CommentsSection courseId={courseId} lessonSlug={lessonSlug} />
         </div>
-        <AssistantFAB contextType="lesson" course={course} lesson={lesson} />
+        <AssistantFAB ref={quickActionRef} contextType="lesson" course={course} lesson={lesson} />
     </div>
   )
 }
