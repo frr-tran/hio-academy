@@ -159,12 +159,9 @@ Câu hỏi người dùng: "${input.query}"
                 const { output } = await ai.generate({
                     model: visionModel,
                     tools: [videoFrameExtractorTool],
-                    prompt: `Dựa vào chuỗi khung hình này, hãy mô tả và tóm tắt lại nội dung chính của video bài học.
+                    prompt: `Sử dụng videoFrameExtractorTool để lấy các khung hình từ video tại URL sau: ${fileUrl}. Sau đó, dựa vào các khung hình đó để mô tả và tóm tắt lại nội dung chính của video bài học.
                     Trả lời bằng tiếng Việt.
-                    
-                    Câu hỏi người dùng: "${input.query}"
-                    
-                    File URL video: ${fileUrl}`,
+                    Câu hỏi người dùng: "${input.query}"`,
                     output: { schema: AssistantOutputSchema },
                 });
                  return output!;
