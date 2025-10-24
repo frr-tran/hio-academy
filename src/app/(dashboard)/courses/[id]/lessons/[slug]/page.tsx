@@ -92,6 +92,12 @@ export default function LessonDetailPage() {
         
         if (foundLesson) {
           const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
+          // Set initial summary content from fetched data
+          if (currentProgress?.summary) {
+            setSummaryContent(currentProgress.summary);
+          } else {
+            setSummaryContent(null);
+          }
 
           if (!currentProgress) {
              await markLessonProgress(user.uid, courseId, lessonSlug, 'view');
