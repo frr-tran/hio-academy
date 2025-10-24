@@ -14,11 +14,9 @@ import {
   SidebarMenuButton,
   SidebarFooter,
   SidebarTrigger,
-  SidebarInset,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Skeleton } from '@/components/ui/skeleton';
-import { LayoutDashboard, Users, Loader2, BookCopy, BookOpen, Route, Bell } from 'lucide-react';
+import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Bell } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
@@ -114,7 +112,7 @@ export default function DashboardLayout({
           <UserButton />
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset>
+      <div className="flex flex-1 flex-col">
         <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <div className="w-full flex-1">
@@ -132,7 +130,7 @@ export default function DashboardLayout({
                 {children}
             </main>
         </div>
-      </SidebarInset>
+      </div>
     </SidebarProvider>
   );
 }
