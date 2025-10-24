@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles, Lightbulb, MessageSquare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
@@ -392,6 +392,40 @@ export default function LessonDetailPage() {
                     <Sparkles className="mr-2 h-4 w-4" />
                     Tóm tắt với AI
                 </Button>
+            </CardContent>
+        </Card>
+
+        <Card className="mt-8">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <Lightbulb className="text-yellow-400" />
+                    Mẹo học tập hiệu quả
+                </CardTitle>
+                <CardDescription>Tận dụng tối đa các công cụ có sẵn để củng cố kiến thức của bạn.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                 <div className="flex items-start gap-4">
+                    <div className="flex-shrink-0 mt-1">
+                        <Sparkles className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                        <h4 className="font-semibold">Sử dụng Trợ lý AI</h4>
+                        <p className="text-sm text-muted-foreground">
+                            Đừng ngần ngại hỏi HioTutor! Nhấp vào nút trợ lý ở góc dưới bên phải để được giải thích sâu hơn, tạo câu hỏi ôn tập, hoặc tóm tắt nội dung bất cứ lúc nào.
+                        </p>
+                    </div>
+                </div>
+                <div className="flex items-start gap-4">
+                    <div className="flex-shrink-0 mt-1">
+                         <MessageSquare className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                        <h4 className="font-semibold">Tham gia Thảo luận</h4>
+                        <p className="text-sm text-muted-foreground">
+                            Học cùng nhau sẽ hiệu quả hơn. Kéo xuống phần thảo luận bên dưới để đặt câu hỏi, chia sẻ suy nghĩ của bạn, hoặc trả lời các học viên khác.
+                        </p>
+                    </div>
+                </div>
             </CardContent>
         </Card>
 
