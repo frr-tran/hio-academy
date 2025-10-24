@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { getInitials } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
-import { Trash2, MessageSquare } from 'lucide-react';
+import { Trash2, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { CommentForm } from './comment-form';
 import {
@@ -22,6 +22,12 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Badge } from '../ui/badge';
 
 interface CommentItemProps {
@@ -63,24 +69,39 @@ const SingleComment = ({
             </p>
           </div>
           {canDelete && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-7 w-7">
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Hủy</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => onDelete(comment.id)} className="bg-destructive hover:bg-destructive/90">Xóa</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
+             <AlertDialog>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                    <Button aria-haspopup="true" size="icon" variant="ghost" className="h-7 w-7">
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">Mở menu</span>
+                    </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <AlertDialogTrigger asChild>
+                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                                <Trash2 className="mr-2 h-4 w-4" /> Xóa
+                            </DropdownMenuItem>
+                        </AlertDialogTrigger>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Hủy</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={() => onDelete(comment.id)}
+                        className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                    >
+                        Xóa
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
             </AlertDialog>
           )}
         </div>
@@ -147,7 +168,7 @@ export function CommentItem({ comment, onDelete, courseId, onReplySuccess, lesso
             <div className="ml-12 pt-2">
                 <CommentForm
                     courseId={courseId}
-                    lessonSlug={lessonSlug}
+                    lessonSlug={comment.lessonSlug}
                     parentId={replyingTo.parentId}
                     replyToUserName={replyingTo.userName}
                     onSubmitSuccess={() => {
