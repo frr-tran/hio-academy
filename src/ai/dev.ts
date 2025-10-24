@@ -12,3 +12,4 @@ import '@/ai/flows/recommend-courses-flow.ts';
 import '@/ai/flows/assistant-flow.ts';
 import '@/ai/flows/assistant-schemas.ts';
 import '@/ai/flows/assistant-intent.ts';
+import '@/firebase/video-service';

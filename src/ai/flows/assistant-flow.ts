@@ -15,6 +15,7 @@ import {
 } from './assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
+import { videoFrameExtractorTool } from '@/firebase/video-service';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -127,11 +128,13 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
+        const visionModel = ai.model('googleai/gemini-pro-vision');
+
         // Case 1: Text-based lesson
         if (contentSnippet) {
             const { output } = await ai.generate({
-            model: 'googleai/gemini-2.5-flash',
-            prompt: `
+                model: 'googleai/gemini-2.5-flash',
+                prompt: `
 Bạn là HioTutor.
 NHIỆM VỤ:
 - Tóm tắt nội dung bài học hiện tại cho người dùng.
@@ -145,15 +148,41 @@ Thông tin bối cảnh:
 ${contentSnippet}
 Câu hỏi người dùng: "${input.query}"
 `,
-            output: { schema: AssistantOutputSchema },
+                output: { schema: AssistantOutputSchema },
             });
             return output!;
         }
         
-        // Case 2 & 3: Video-based lesson or no content
+        // Case 2: Video-based lesson
+        if (fileUrl) {
+             try {
+                const { output } = await ai.generate({
+                    model: visionModel,
+                    tools: [videoFrameExtractorTool],
+                    prompt: `Dựa vào chuỗi khung hình này, hãy mô tả và tóm tắt lại nội dung chính của video bài học.
+                    Trả lời bằng tiếng Việt.
+                    
+                    Câu hỏi người dùng: "${input.query}"
+                    
+                    File URL video: ${fileUrl}`,
+                    output: { schema: AssistantOutputSchema },
+                });
+                 return output!;
+            } catch (videoError) {
+                console.log("Video processing error:", videoError);
+                return {
+                    type: 'error',
+                    content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
+                    quiz: [],
+                    suggestions: [],
+                };
+            }
+        }
+        
+        // Case 3: No content
         return {
             type: 'error',
-            content: 'Rất tiếc, hiện tại mình chỉ có thể tóm tắt các bài học dạng văn bản. Tính năng tóm tắt video sẽ sớm được cập nhật!',
+            content: 'Rất tiếc, bài học này không có nội dung văn bản hay video để tóm tắt.',
             quiz: [],
             suggestions: [],
         };
