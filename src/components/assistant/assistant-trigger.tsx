@@ -1,10 +1,321 @@
 'use client';
 
-import { useState, useRef, forwardRef, useImperativeHandle } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { useAuth } from '@/hooks/use-auth';
+import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { AssistantPanel } from './assistant-panel';
+import { Loader2, Send, Sparkles, AlertCircle } from 'lucide-react';
+import { assistantFlow } from '@/ai/flows/assistant-flow';
+import { AssistantInput } from '@/ai/flows/assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
+import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
+
+// --------- Internal AssistantPanel Logic ---------
+
+type Message = {
+  id: string;
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  type?: 'summary' | 'suggestion' | 'quiz' | 'clarification' | 'error';
+  quiz?: any[];
+  suggestions?: any[];
+  status?: 'submitted' | 'processing' | 'completed' | 'error';
+  tokenUsage?: { prompt: number, completion: number } | null;
+};
+
+interface AssistantPanelProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  contextType: 'dashboard' | 'lesson' | 'course';
+  course?: Course;
+  lesson?: Module;
+  handleExternalSubmit: (fn: (prompt: string) => Promise<void>) => void;
+}
+
+const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
+    let content = 'Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay?';
+    
+    switch(contextType) {
+        case 'dashboard':
+            content = 'Chào mừng đến với HioAcademy! Tôi có thể giúp bạn tìm khóa học mới hoặc ôn tập kiến thức. Bạn muốn làm gì?';
+            break;
+        case 'course':
+            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn có muốn tóm tắt nội dung khóa học hay tìm bài học kế tiếp không?`;
+            break;
+        case 'lesson':
+            content = `Chúng ta đang ở bài học "${lesson?.title}". Bạn có muốn tôi tóm tắt bài học này, hay tạo một bài kiểm tra nhanh không?`;
+            break;
+    }
+
+    return {
+        id: 'initial',
+        role: 'assistant',
+        content,
+        type: 'clarification',
+    };
+};
+
+function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleExternalSubmit }: AssistantPanelProps) {
+  const { user, role } = useAuth();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    }
+  }, [messages]);
+  
+  useEffect(() => {
+    if(isOpen) {
+        setCurrentThreadId(null);
+        setMessages([getInitialMessage(contextType, course, lesson)]);
+    }
+  }, [isOpen, contextType, course, lesson]);
+
+  useEffect(() => {
+    if (!user || !currentThreadId) {
+        if(isOpen) setMessages([getInitialMessage(contextType, course, lesson)]);
+        return;
+    }
+
+    const { firestore } = initializeFirebase();
+    const messagesCol = collection(firestore, 'users', user.uid, 'assistantThreads', currentThreadId, 'messages');
+    const q = query(messagesCol, orderBy('createdAt'));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const fetchedMessages: Message[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
+        setMessages([getInitialMessage(contextType, course, lesson), ...fetchedMessages]);
+    }, (error) => {
+        console.error("Failed to fetch messages:", error);
+    });
+
+    return () => unsubscribe();
+  }, [user, currentThreadId, isOpen, contextType, course, lesson]);
+
+  const createNewThread = async (firstMessage: string) => {
+    if (!user) return null;
+    const { firestore } = initializeFirebase();
+    const threadsCol = collection(firestore, 'users', user.uid, 'assistantThreads');
+    const newThreadDoc = await addDoc(threadsCol, {
+      ownerId: user.uid,
+      title: firstMessage.slice(0, 60) || 'Cuộc hội thoại mới',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      archived: false,
+    });
+    return newThreadDoc.id;
+  };
+
+  const addUserMessage = async (threadId: string, text: string) => {
+    if (!user) return;
+    const { firestore } = initializeFirebase();
+    const msgsCol = collection(firestore, 'users', user.uid, 'assistantThreads', threadId, 'messages');
+    await addDoc(msgsCol, {
+      role: 'user',
+      content: text,
+      createdAt: serverTimestamp(),
+      status: 'submitted',
+    });
+    const threadRef = doc(firestore, 'users', user.uid, 'assistantThreads', threadId);
+    await updateDoc(threadRef, { updatedAt: serverTimestamp() });
+  };
+  
+  const addAssistantMessage = async (threadId: string, response: any) => {
+    if (!user) return;
+    const { firestore } = initializeFirebase();
+    const msgsCol = collection(firestore, 'users', user.uid, 'assistantThreads', threadId, 'messages');
+    
+    const payload: any = {
+        role: 'assistant',
+        content: response.content,
+        type: response.type,
+        status: response.type === 'error' ? 'error' : 'completed',
+        createdAt: serverTimestamp(),
+    };
+
+    if (response.quiz && Array.isArray(response.quiz) && response.quiz.length > 0) {
+        payload.quiz = response.quiz;
+    }
+    if (response.suggestions && Array.isArray(response.suggestions) && response.suggestions.length > 0) {
+        payload.suggestions = response.suggestions;
+    }
+
+    await addDoc(msgsCol, payload);
+
+    const threadRef = doc(firestore, 'users', user.uid, 'assistantThreads', threadId);
+    await updateDoc(threadRef, { updatedAt: serverTimestamp() });
+  };
+
+  const handleSubmit = useCallback(async (text: string) => {
+    if (!text.trim() || !user || !role) return;
+
+    setInput('');
+    setIsLoading(true);
+
+    let threadId = currentThreadId;
+    
+    try {
+      if (!threadId) {
+        threadId = await createNewThread(text);
+        if (!threadId) throw new Error("Failed to create a new thread.");
+        setCurrentThreadId(threadId);
+      }
+      
+      await addUserMessage(threadId, text);
+
+      const assistantInput: AssistantInput = {
+        userId: user.uid,
+        userProfile: { role },
+        query: text,
+        contextType,
+        contextData: {
+          course: course ? { id: course.id, title: course.title, description: course.description, level: course.level } : undefined,
+          lesson: lesson,
+        },
+      };
+      
+      const response = await assistantFlow(assistantInput);
+      
+      await addAssistantMessage(threadId, response);
+
+    } catch (error) {
+      console.error('Assistant flow error:', error);
+      if (threadId) {
+        await addAssistantMessage(threadId, {
+            type: 'error',
+            content: 'Rất tiếc, đã có lỗi xảy ra. Vui lòng thử lại sau.',
+        });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user, role, currentThreadId, contextType, course, lesson]);
+
+  const handleFormSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    handleSubmit(input);
+  };
+  
+  useEffect(() => {
+    const quickAction = async (prompt: string) => {
+        onOpenChange(true);
+        setTimeout(() => {
+            setInput(prompt);
+            setTimeout(() => {
+                handleSubmit(prompt);
+            }, 100);
+        }, 100);
+    };
+    handleExternalSubmit(quickAction);
+  }, [handleSubmit, onOpenChange, handleExternalSubmit]);
+
+  return (
+    <Sheet open={isOpen} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full sm:w-[480px] p-0 flex flex-col">
+        <SheetHeader className="p-6 pb-2">
+          <SheetTitle className="flex items-center gap-2">
+            <Sparkles className="text-primary" />
+            HioTutor Assistant
+          </SheetTitle>
+          <SheetDescription>
+            Trợ lý học tập cá nhân của bạn.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto p-6" ref={scrollAreaRef}>
+          <div className="space-y-4">
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className={`flex gap-3 text-sm ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                {message.role === 'assistant' && <Sparkles className="w-5 h-5 text-primary flex-shrink-0" />}
+                <div
+                  className={`rounded-lg px-4 py-2 ${
+                    message.role === 'user'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted'
+                  }`}
+                >
+                    {message.type === 'error' && (
+                        <div className="flex items-center gap-2 text-destructive">
+                            <AlertCircle className="w-4 h-4"/>
+                            <p>{message.content}</p>
+                        </div>
+                    )}
+                    {message.type !== 'error' && <p className="whitespace-pre-wrap">{message.content}</p>}
+                    
+                    {message.type === 'suggestion' && message.suggestions && (
+                        <div className="mt-4 space-y-2">
+                            {message.suggestions.map((sug, i) => (
+                                <Button key={i} variant="outline" size="sm" asChild>
+                                    <a href={sug.link}>{sug.title}</a>
+                                </Button>
+                            ))}
+                        </div>
+                    )}
+                     {message.type === 'quiz' && message.quiz && (
+                        <div className="mt-4 space-y-4">
+                            {message.quiz.map((q, i) => (
+                                <div key={i} className="p-3 bg-background rounded-md border">
+                                    <p className="font-semibold">{i+1}. {q.question}</p>
+                                    <div className="mt-2 space-y-1 text-xs">
+                                        {q.options.map((opt: string) => (
+                                            <p key={opt} className="p-1">&bull; {opt}</p>
+                                        ))}
+                                    </div>
+                                    <details className="mt-2 text-xs">
+                                        <summary className="cursor-pointer font-medium">Xem đáp án</summary>
+                                        <p className="p-2 bg-muted rounded-md mt-1"><strong>Đáp án đúng:</strong> {q.correctAnswer}. <br/>{q.explanation}</p>
+                                    </details>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+              </div>
+            ))}
+             {isLoading && (
+                <div className="flex justify-start">
+                    <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                        <span className="text-muted-foreground text-sm">HioTutor đang suy nghĩ...</span>
+                    </div>
+                </div>
+            )}
+          </div>
+        </div>
+        <div className="p-4 border-t bg-background">
+          <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Hỏi HioTutor điều gì đó..."
+              className="min-h-[40px] max-h-24 resize-none"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit(input);
+                }
+              }}
+            />
+            <Button type="submit" id="ai-submit-button" size="icon" disabled={isLoading || !input.trim()}>
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            </Button>
+          </form>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+
+// --------- FAB Logic ---------
 
 interface AssistantFABProps {
   contextType: 'dashboard' | 'lesson' | 'course';
@@ -41,7 +352,7 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
         contextType={contextType}
         course={course}
         lesson={lesson}
-        onQuickAction={(fn) => { quickActionFn.current = fn; }}
+        handleExternalSubmit={(fn) => { quickActionFn.current = fn; }}
       />
     </>
   );
