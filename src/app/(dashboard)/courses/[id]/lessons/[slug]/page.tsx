@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
@@ -23,8 +23,8 @@ export default function LessonDetailPage() {
   const searchParams = useSearchParams();
 
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
   const { t } = useTranslation();
+  const { toast } = useToast();
 
   const courseId = params.id as string;
   const lessonSlug = params.slug as string;
@@ -35,6 +35,7 @@ export default function LessonDetailPage() {
   const [loading, setLoading] = useState(true);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const quickActionRef = useRef<(prompt: string) => void>();
   
   const lessonId = `${courseId}_${lessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
@@ -294,6 +295,12 @@ export default function LessonDetailPage() {
   const totalModules = course ? course.modules.length : 0;
   const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
+  const handleAISummary = () => {
+    if(quickActionRef.current) {
+        quickActionRef.current('Tóm tắt bài học này');
+    }
+  }
+
   if (loading || authLoading) {
     return (
         <div className="max-w-4xl mx-auto space-y-6">
@@ -368,6 +375,19 @@ export default function LessonDetailPage() {
                         )}
                     </div>
                 </div>
+            </CardContent>
+        </Card>
+
+        <Card className="mt-8">
+            <CardHeader>
+                <CardTitle>Tóm tắt bài học</CardTitle>
+                <CardDescription>Sử dụng AI để tóm tắt nhanh các điểm chính của bài học này.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button onClick={handleAISummary}>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Tóm tắt với AI
+                </Button>
             </CardContent>
         </Card>
 

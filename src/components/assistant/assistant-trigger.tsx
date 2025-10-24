@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { BrainCircuit, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AssistantPanel } from './assistant-panel';
@@ -14,6 +14,14 @@ interface AssistantFABProps {
 
 export function AssistantFAB({ contextType, course, lesson }: AssistantFABProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const quickActionRef = useRef<(prompt: string) => Promise<void>>();
+
+  const handleQuickAction = async (prompt: string) => {
+    if (quickActionRef.current) {
+        await quickActionRef.current(prompt);
+    }
+  };
+
 
   return (
     <>
@@ -32,6 +40,7 @@ export function AssistantFAB({ contextType, course, lesson }: AssistantFABProps)
         contextType={contextType}
         course={course}
         lesson={lesson}
+        handleQuickAction={quickActionRef as any}
       />
     </>
   );

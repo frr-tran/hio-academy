@@ -29,6 +29,7 @@ interface AssistantPanelProps {
   contextType: 'dashboard' | 'lesson' | 'course';
   course?: Course;
   lesson?: Module;
+  handleQuickAction: (prompt: string) => Promise<void>;
 }
 
 const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
@@ -54,7 +55,7 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
     };
 };
 
-export function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson }: AssistantPanelProps) {
+export function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleQuickAction }: AssistantPanelProps) {
   const { user, role } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -155,11 +156,9 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
     await updateDoc(threadRef, { updatedAt: serverTimestamp() });
   };
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!input.trim() || !user || !role) return;
+  const handleSubmit = useCallback(async (text: string) => {
+    if (!text.trim() || !user || !role) return;
 
-    const userMessageContent = input;
     setInput('');
     setIsLoading(true);
 
@@ -168,18 +167,18 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
     try {
       // If it's the first message, create a new thread
       if (!threadId) {
-        threadId = await createNewThread(userMessageContent);
+        threadId = await createNewThread(text);
         if (!threadId) throw new Error("Failed to create a new thread.");
         setCurrentThreadId(threadId);
       }
       
       // Add the user's message to the database
-      await addUserMessage(threadId, userMessageContent);
+      await addUserMessage(threadId, text);
 
       const assistantInput: AssistantInput = {
         userId: user.uid,
         userProfile: { role },
-        query: userMessageContent,
+        query: text,
         contextType,
         contextData: {
           course: course ? { id: course.id, title: course.title, description: course.description, level: course.level } : undefined,
@@ -203,7 +202,31 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
     } finally {
       setIsLoading(false);
     }
+  }, [user, role, currentThreadId, contextType, course, lesson]);
+
+  const handleFormSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    handleSubmit(input);
   };
+
+  // Expose a function to be called from the parent
+  useEffect(() => {
+    const quickAction = async (prompt: string) => {
+      onOpenChange(true); // Make sure panel is open
+      // Use a timeout to allow the panel to open and initialize
+      setTimeout(() => {
+          setInput(prompt);
+          // We must submit programmatically after a short delay
+          // because the submit button might not be rendered yet.
+          setTimeout(() => {
+              handleSubmit(prompt);
+          }, 100);
+      }, 100);
+    };
+
+    (handleQuickAction as any).current = quickAction;
+
+  }, [handleSubmit, onOpenChange]);
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
@@ -281,7 +304,7 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
           </div>
         </div>
         <div className="p-4 border-t bg-background">
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -290,7 +313,7 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  handleSubmit();
+                  handleSubmit(input);
                 }
               }}
             />
