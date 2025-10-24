@@ -133,85 +133,76 @@ Câu hỏi người dùng: "${input.query}"
         const { output } = await ai.generate({
           model: 'googleai/gemini-2.5-flash',
           prompt: `
-Bạn là HioTutor.
-NHIỆM VỤ:
-- Tóm tắt nội dung bài học hiện tại cho người dùng.
-- Trả về JSON theo schema AssistantOutputSchema với:
-  "type": "summary", "content": "<nội dung tóm tắt>"
-
-Thông tin bối cảnh:
-- Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
-- Bài học hiện tại: ${lessonTitle || 'Không rõ'}
-- Nội dung bài học (rút gọn):
-${contentSnippet}
-
-Câu hỏi người dùng: "${input.query}"
-`,
+    Bạn là HioTutor.
+    NHIỆM VỤ:
+    - Tóm tắt nội dung bài học hiện tại cho người dùng.
+    - Trả về JSON theo schema AssistantOutputSchema với:
+      "type": "summary", "content": "<nội dung tóm tắt>"
+    
+    Thông tin bối cảnh:
+    - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
+    - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
+    - Nội dung bài học (rút gọn):
+    ${contentSnippet}
+    
+    Câu hỏi người dùng: "${input.query}"
+    `,
           output: { schema: AssistantOutputSchema },
         });
         return output!;
       }
-
-      // Case 2: Video-based lesson
+    
+      // Case 2: chỉ có video
       if (fileUrl) {
         try {
-          // Lấy frame trực tiếp bằng ffmpeg util
           const frames = await extractFramesDirect(fileUrl);
-
           if (!frames || frames.length === 0) {
             throw new Error('No frames extracted from video');
           }
-
-          // Chỉ lấy tối đa 4 frame để tránh prompt quá nặng
+    
           const limitedFrames = frames.slice(0, 4);
-
-          // Build input đa phương thức cho Gemini
-          const multimodalPrompt = [
+    
+          const multimodalInput = [
             {
               text: `
-Bạn là HioTutor.
-NHIỆM VỤ:
-- Nhìn vào các khung hình (frame) của video bài học.
-- Dự đoán video đang nói về chủ đề gì / dạy điều gì.
-- Viết tóm tắt ngắn gọn, tiếng Việt, dễ hiểu cho học viên mới.
-- Không bịa thông tin không xuất hiện trong hình.
-
-Bối cảnh:
-- Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
-- Bài học: ${lessonTitle || 'Không rõ'}
-- Câu hỏi người dùng: "${input.query}"
+    Bạn là HioTutor.
+    NHIỆM VỤ:
+    - Dựa trên các khung hình từ video bài học, hãy mô tả video đang dạy gì.
+    - Viết tóm tắt ngắn gọn, tiếng Việt, dễ hiểu cho người học mới.
+    - KHÔNG bịa các thông tin không thể suy ra.
+    
+    Bối cảnh:
+    - Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
+    - Bài học: ${lessonTitle || 'Không rõ'}
+    - Câu hỏi người dùng: "${input.query}"
+    
+    Chỉ trả về đoạn tóm tắt, KHÔNG trả JSON.
               `.trim(),
             },
-            // Với dataURL base64, Genkit/Gemini Vision thường nhận dưới dạng inlineData
-            // Chúng ta map từng frame thành object có inlineData.
             ...limitedFrames.map((dataUrl) => {
-              // dataUrl = "data:image/jpeg;base64,AAAA..."
               const [header, base64] = dataUrl.split(',');
-              // header ví dụ 'data:image/jpeg;base64'
-              const mimeType = header.split(':')[1].split(';')[0]; // image/jpeg
-
+              const mimeType = header.split(':')[1].split(';')[0];
               return {
                 inlineData: {
                   mimeType,
-                  data: base64, // phần sau dấu phẩy, KHÔNG kèm "data:image/jpeg;base64,"
+                  data: base64,
                 },
               };
             }),
           ];
-
-          const summaryResp = await ai.generate({
+    
+          const { output: visionSummary } = await ai.generate({
             model: 'googleai/gemini-pro-vision',
-            prompt: multimodalPrompt,
+            input: multimodalInput,
           });
-
-          const summaryText = summaryResp.text?.trim();
-          if (!summaryText) {
-            throw new Error('Video summarization returned no text.');
+    
+          if (!visionSummary || typeof visionSummary !== 'string') {
+            throw new Error('Vision model returned empty output');
           }
-
+    
           return {
             type: 'summary',
-            content: summaryText,
+            content: visionSummary.trim(),
             quiz: [],
             suggestions: [],
           };
@@ -226,7 +217,7 @@ Bối cảnh:
           };
         }
       }
-      
+    
       // Case 3: không text, không video
       return {
         type: 'error',
