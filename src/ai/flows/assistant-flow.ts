@@ -177,12 +177,23 @@ Câu hỏi người dùng: "${input.query}"
                 ];
 
                 // Step 2: Pass the frames to the model for summarization
-                const { output: summaryOutput } = await ai.generate({
+                const summaryResponse = await ai.generate({
                     model: visionModel,
                     prompt: finalPrompt,
-                    output: { schema: AssistantOutputSchema },
                 });
-                return summaryOutput!;
+                
+                const summaryText = summaryResponse.text;
+                if (!summaryText) {
+                  throw new Error("Video summarization returned no text.");
+                }
+
+                // Manually construct the output object
+                return {
+                    type: 'summary',
+                    content: summaryText,
+                    quiz: [],
+                    suggestions: [],
+                };
 
             } catch (videoError) {
                 console.log("Video processing error:", videoError);
