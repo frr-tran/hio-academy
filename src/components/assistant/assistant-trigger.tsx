@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Loader2, Send, Sparkles, AlertCircle } from 'lucide-react';
-import { assistantFlow } from '@/ai/flows/assistant-flow';
+import { invokeAssistantFlow } from '@/ai/server-actions';
 import { AssistantInput, AssistantOutput } from '@/ai/flows/assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
@@ -182,7 +182,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
         },
       };
       
-      const response = await assistantFlow(assistantInput);
+      const response = await invokeAssistantFlow(assistantInput);
       
       await addAssistantMessage(threadId, response);
       
