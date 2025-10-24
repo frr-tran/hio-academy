@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Loader2, Send, Sparkles, AlertCircle } from 'lucide-react';
 import { assistantFlow } from '@/ai/flows/assistant-flow';
-import { AssistantInput } from '@/ai/flows/assistant-schemas';
+import { AssistantInput, AssistantOutput } from '@/ai/flows/assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
@@ -32,6 +32,7 @@ interface AssistantPanelProps {
   course?: Course;
   lesson?: Module;
   handleExternalSubmit: (fn: (prompt: string) => Promise<void>) => void;
+  onSummaryGenerated?: (summary: string) => void;
 }
 
 const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
@@ -57,7 +58,7 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
     };
 };
 
-function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleExternalSubmit }: AssistantPanelProps) {
+function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleExternalSubmit, onSummaryGenerated }: AssistantPanelProps) {
   const { user, role } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -126,7 +127,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     await updateDoc(threadRef, { updatedAt: serverTimestamp() });
   };
   
-  const addAssistantMessage = async (threadId: string, response: any) => {
+  const addAssistantMessage = async (threadId: string, response: AssistantOutput) => {
     if (!user) return;
     const { firestore } = initializeFirebase();
     const msgsCol = collection(firestore, 'users', user.uid, 'assistantThreads', threadId, 'messages');
@@ -183,6 +184,10 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
       const response = await assistantFlow(assistantInput);
       
       await addAssistantMessage(threadId, response);
+      
+      if (response.type === 'summary' && onSummaryGenerated) {
+        onSummaryGenerated(response.content);
+      }
 
     } catch (error) {
       console.error('Assistant flow error:', error);
@@ -195,7 +200,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     } finally {
       setIsLoading(false);
     }
-  }, [user, role, currentThreadId, contextType, course, lesson]);
+  }, [user, role, currentThreadId, contextType, course, lesson, onSummaryGenerated]);
 
   const handleFormSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -321,9 +326,10 @@ interface AssistantFABProps {
   contextType: 'dashboard' | 'lesson' | 'course';
   course?: Course;
   lesson?: Module;
+  onSummaryGenerated?: (summary: string) => void;
 }
 
-export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson }: AssistantFABProps, ref) {
+export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson, onSummaryGenerated }: AssistantFABProps, ref) {
   const [isOpen, setIsOpen] = useState(false);
   const quickActionFn = useRef<(prompt: string) => Promise<void>>();
 
@@ -353,6 +359,7 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
         course={course}
         lesson={lesson}
         handleExternalSubmit={(fn) => { quickActionFn.current = fn; }}
+        onSummaryGenerated={onSummaryGenerated}
       />
     </>
   );

@@ -37,6 +37,8 @@ export default function LessonDetailPage() {
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [summaryContent, setSummaryContent] = useState<string | null>(null);
+
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
@@ -304,6 +306,11 @@ export default function LessonDetailPage() {
         quickActionRef.current.handleQuickAction('Tóm tắt bài học này');
     }
   }
+  
+  const handleSummaryGenerated = (summary: string) => {
+    setSummaryContent(summary);
+  };
+
 
   if (loading || authLoading) {
     return (
@@ -388,10 +395,14 @@ export default function LessonDetailPage() {
                 <CardDescription>Sử dụng AI để tóm tắt nhanh các điểm chính của bài học này.</CardDescription>
             </CardHeader>
             <CardContent>
-                <Button onClick={handleAISummary}>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Tóm tắt với AI
-                </Button>
+                {summaryContent ? (
+                    <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
+                ) : (
+                    <Button onClick={handleAISummary}>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        Tóm tắt với AI
+                    </Button>
+                )}
             </CardContent>
         </Card>
 
@@ -432,7 +443,13 @@ export default function LessonDetailPage() {
         <div className="mt-8">
             <CommentsSection courseId={courseId} lessonSlug={lessonSlug} />
         </div>
-        <AssistantFAB ref={quickActionRef} contextType="lesson" course={course} lesson={lesson} />
+        <AssistantFAB 
+            ref={quickActionRef} 
+            contextType="lesson" 
+            course={course} 
+            lesson={lesson}
+            onSummaryGenerated={handleSummaryGenerated}
+        />
     </div>
   )
 }
