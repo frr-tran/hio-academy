@@ -171,13 +171,15 @@ Câu hỏi người dùng: "${input.query}"
 
                 const frames = toolOutput[0].output as string[];
 
+                const finalPrompt = [
+                  { text: `Bạn là HioTutor. Dựa vào các khung hình từ video bài học được cung cấp, hãy mô tả và tóm tắt lại nội dung chính của video. Trả lời bằng tiếng Việt. Câu hỏi của người dùng là: "${input.query}"` },
+                  ...frames.map(frame => ({ media: { url: frame } }))
+                ];
+
                 // Step 2: Pass the frames to the model for summarization
                 const { output: summaryOutput } = await ai.generate({
                     model: visionModel,
-                    prompt: [
-                        { text: `Bạn là HioTutor. Dựa vào các khung hình từ video bài học được cung cấp, hãy mô tả và tóm tắt lại nội dung chính của video. Trả lời bằng tiếng Việt. Câu hỏi của người dùng là: "${input.query}"` },
-                        ...frames.map(frame => ({ media: { url: frame } }))
-                    ],
+                    prompt: finalPrompt,
                     output: { schema: AssistantOutputSchema },
                 });
                 return summaryOutput!;
@@ -274,5 +276,3 @@ Câu hỏi người dùng: "${input.query}"
       return output!;
     }
 }
-
-    
