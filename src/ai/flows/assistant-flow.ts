@@ -1,117 +1,237 @@
 'use server';
-/**
- * @fileOverview The main AI assistant flow for HioTutor.
- * This flow orchestrates various learning assistance tasks based on user queries and context.
- *
- * - assistantFlow - The primary function that routes requests to the correct tool.
- */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import { classifyIntent } from './assistant-intent';
 import {
   getEnrolledCoursesWithProgress,
   getAllCourses,
   getAllLearningPaths,
 } from '@/firebase/server-functions';
-import { Course } from '@/firebase/courses';
 import {
-  AssistantInput,
   AssistantInputSchema,
   AssistantOutputSchema,
-  CourseSchema,
 } from './assistant-schemas';
+import { Course } from '@/firebase/courses';
 
+type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
-// Tool to get user's learning context (enrolled courses, progress)
-const getUserLearningContext = ai.defineTool(
-  {
-    name: 'getUserLearningContext',
-    description: "Retrieves the user's enrolled courses, their progress, available learning paths, and all available courses in the academy. Use this to understand what the user is currently learning, what they have completed, and what is available for them to learn next.",
-    inputSchema: z.object({ userId: z.string() }),
-    outputSchema: z.object({
-      enrolledCourses: z.array(CourseSchema),
-      allAvailableCourses: z.array(CourseSchema),
-      learningPaths: z.array(z.any()),
-    }),
-  },
-  async ({ userId }) => {
-    const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
-      getEnrolledCoursesWithProgress(userId),
-      getAllCourses(), // Fetch all courses
-      getAllLearningPaths(),
-    ]);
+async function buildSuggestionAnswer(userId: string) {
+  // tự fetch Firestore thay vì trông chờ tool call ngẫu nhiên
+  const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
+    getEnrolledCoursesWithProgress(userId),
+    getAllCourses(),
+    getAllLearningPaths(),
+  ]);
 
-    const enrolledIds = new Set(enrolledCourses.map(c => c.id));
+  const enrolledIds = new Set(enrolledCourses.map(c => c.id));
 
-    const simplifiedEnrolled = enrolledCourses.map(c => ({
+  const simplifiedEnrolled = enrolledCourses.map(c => ({
+    id: c.id,
+    title: c.title,
+    description: c.description,
+    level: c.level,
+    progress: c.progress,
+  }));
+
+  const simplifiedAll = allCourses
+    .filter(c => !enrolledIds.has(c.id))
+    .map((c: Course) => ({
       id: c.id,
       title: c.title,
       description: c.description,
       level: c.level,
-      progress: c.progress,
     }));
 
-    const simplifiedAll = allCourses
-      .filter(c => !enrolledIds.has(c.id)) // Exclude already enrolled courses
-      .map((c: Course) => ({
-        id: c.id,
-        title: c.title,
-        description: c.description,
-        level: c.level,
-      }));
+  return {
+    enrolledCourses: simplifiedEnrolled,
+    allAvailableCourses: simplifiedAll,
+    learningPaths,
+  };
+}
 
-    return { 
-        enrolledCourses: simplifiedEnrolled, 
-        allAvailableCourses: simplifiedAll,
-        learningPaths 
-    };
-  }
-);
+function safeLessonContext(lesson?: any) {
+  if (!lesson) return { title: null, contentSnippet: null };
+  const raw = lesson.content || '';
+  const snippet = raw.slice(0, 2000); // tránh prompt quá dài
+  return {
+    title: lesson.title || null,
+    contentSnippet: snippet.length ? snippet : null,
+  };
+}
 
-// Main Assistant Flow
 export const assistantFlow = ai.defineFlow(
   {
     name: 'hioAssistantFlow',
     inputSchema: AssistantInputSchema,
     outputSchema: AssistantOutputSchema,
   },
-  async (input) => {
-    const { output } = await ai.generate({
-      model: 'googleai/gemini-2.5-flash',
-      tools: [getUserLearningContext],
-      prompt: `You are HioTutor, a friendly and encouraging AI learning assistant for HioAcademy. Your goal is to help users learn effectively.
+  async (input): Promise<AssistantOutput> => {
+    // 1. Xác định intent
+    const intent = await classifyIntent({ query: input.query });
 
-      User's profile:
-      - Role: ${input.userProfile.role}
-      - Age Range: ${input.userProfile.ageRange || 'Not specified'}
-      - Experience: ${input.userProfile.experience || 'Not specified'}
-      - Profession: ${input.userProfile.profession || 'Not specified'}
+    // 2. Chuẩn bị context chung
+    const { title: lessonTitle, contentSnippet } = safeLessonContext(
+      input.contextData?.lesson
+    );
 
-      Current Context: The user is in the '${input.contextType}' view.
-      ${input.contextData?.course ? `Course: "${input.contextData.course.title}"` : ''}
-      ${input.contextData?.lesson ? `Lesson: "${input.contextData.lesson.title}"` : ''}
-      ${input.contextData?.lesson?.content ? `Lesson Content: "${input.contextData.lesson.content.substring(0, 2000)}..."` : ''}
+    const userProfileText = `
+Người dùng:
+- Vai trò: ${input.userProfile.role}
+- Độ tuổi: ${input.userProfile.ageRange || 'chưa rõ'}
+- Kinh nghiệm: ${input.userProfile.experience || 'chưa rõ'}
+- Nghề nghiệp: ${input.userProfile.profession || 'chưa rõ'}
+`.trim();
 
-      User's Query: "${input.query}"
+    // 3. Nhánh theo intent
 
-      Based on the user's query, profile, and current context, perform ONE of the following actions:
-      1.  **Summarize**: If the user asks for a summary ("tóm tắt"), provide a concise and easy-to-understand summary of the current lesson content. Your response type for this MUST be 'summary'.
-      2.  **Clarify**: If the user asks a question or for an explanation about the current lesson/course content, provide a clear answer. Your response type for this MUST be 'clarification'.
-      3.  **Suggest Next Step**: If the user asks "what's next?", "what should I learn now?", or similar, you MUST use the 'getUserLearningContext' tool. Then, analyze their enrolled courses and suggest relevant next steps from the 'allAvailableCourses' list. Create suggestions with a title and a link in the format '/courses/[courseId]'. Your response type for this MUST be 'suggestion'.
-      4.  **Generate Quiz**: If the user asks for a quiz, review, or test, create 1-3 multiple-choice questions based on the current lesson content. Your response type for this MUST be 'quiz'.
-      5.  **General Chat**: If it's a general greeting or question that doesn't fit other categories, respond politely. Your response type for this MUST be 'clarification'.
+    // ---- INTENT: suggestion (gợi ý khóa tiếp theo)
+    if (intent === 'suggestion') {
+      const learningContext = await buildSuggestionAnswer(input.userId);
 
-      Your response MUST be in the JSON format defined by the output schema.
-      - For summaries, set 'type' to 'summary'.
-      - For explanations or questions, set 'type' to 'clarification'.
-      - For suggestions, set 'type' to 'suggestion' and populate the 'suggestions' array.
-      - For quizzes, set 'type' to 'quiz' and populate the 'quiz' array.
-      `,
-      output: {
-        schema: AssistantOutputSchema,
-      },
-    });
+      const { output } = await ai.generate({
+        model: 'googleai/gemini-2.5-flash',
+        prompt: `
+Bạn là HioTutor, trợ lý học tập của HioAcademy.
 
-    return output!;
+NHIỆM VỤ:
+- Đề xuất khóa học tiếp theo cho người dùng.
+- Chỉ được chọn trong danh sách "allAvailableCourses" bên dưới.
+- Trả về JSON đúng schema AssistantOutputSchema:
+  {
+    "type": "suggestion",
+    "content": "mô tả ngắn gọn lý do gợi ý",
+    "quiz": [],
+    "suggestions": [
+      { "title": "...", "link": "/courses/<courseId>" }
+    ]
+  }
+
+Nếu "allAvailableCourses" rỗng, trả lời lịch sự rằng hiện không có khóa mới phù hợp và KHÔNG được bịa khóa học.
+
+${userProfileText}
+
+Các khóa người dùng đã học (enrolledCourses):
+${JSON.stringify(learningContext.enrolledCourses, null, 2)}
+
+Các khóa có thể học tiếp theo (allAvailableCourses):
+${JSON.stringify(learningContext.allAvailableCourses, null, 2)}
+
+Lộ trình học (learningPaths):
+${JSON.stringify(learningContext.learningPaths, null, 2)}
+
+Câu hỏi người dùng: "${input.query}"
+`,
+        output: { schema: AssistantOutputSchema },
+      });
+
+      return output!;
+    }
+
+    // ---- INTENT: summary (tóm tắt bài học hiện tại)
+    if (intent === 'summary') {
+      const { output } = await ai.generate({
+        model: 'googleai/gemini-2.5-flash',
+        prompt: `
+Bạn là HioTutor.
+
+NHIỆM VỤ:
+- Tóm tắt nội dung bài học hiện tại cho người dùng.
+- Trả về JSON theo schema AssistantOutputSchema với:
+  "type": "summary",
+  "content": "<tóm tắt>",
+  "quiz": [],
+  "suggestions": []
+
+QUAN TRỌNG:
+- Nếu "contentSnippet" bị null hoặc rất ngắn (ví dụ video chưa có transcript),
+  hãy trả lời lịch sự rằng hiện tại bạn không có nội dung chi tiết của bài học để tóm tắt,
+  thay vì bịa.
+
+Thông tin bối cảnh:
+- Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
+- Bài học hiện tại: ${lessonTitle || 'Không rõ'}
+- Nội dung bài học (rút gọn 2000 ký tự):
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
+
+Câu hỏi người dùng: "${input.query}"
+`,
+        output: { schema: AssistantOutputSchema },
+      });
+
+      return output!;
+    }
+
+    // ---- INTENT: quiz (tạo quiz từ bài học)
+    if (intent === 'quiz') {
+      const { output } = await ai.generate({
+        model: 'googleai/gemini-2.5-flash',
+        prompt: `
+Bạn là HioTutor.
+
+NHIỆM VỤ:
+- Tạo 1-3 câu hỏi trắc nghiệm ngắn dựa trên nội dung bài học.
+- Mỗi câu hỏi có dạng:
+  {
+    "question": "...",
+    "options": ["A ...", "B ...", "C ...", "D ..."],
+    "correctAnswer": "A",
+    "explanation": "Vì sao đáp án đúng"
+  }
+- Trả về JSON theo schema AssistantOutputSchema với:
+  "type": "quiz",
+  "content": "Bài kiểm tra nhanh cho bài học ...",
+  "quiz": [ ...questions... ],
+  "suggestions": []
+
+Nếu không có contentSnippet (tức là bài học chỉ là video chưa có transcript),
+đừng bịa quiz. Thay vào đó hãy trả về 1 câu hỏi duy nhất kiểu "Bạn đã hiểu
+khái niệm chính của bài học chưa?" với options là mức tự đánh giá.
+
+Bối cảnh bài học:
+- Bài học: ${lessonTitle || 'Không rõ'}
+- Nội dung (snippet):
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
+
+Câu hỏi người dùng: "${input.query}"
+`,
+        output: { schema: AssistantOutputSchema },
+      });
+
+      return output!;
+    }
+
+    // ---- INTENT: clarification (giải thích / hỏi chung / chào hỏi)
+    {
+      const { output } = await ai.generate({
+        model: 'googleai/gemini-2.5-flash',
+        prompt: `
+Bạn là HioTutor, trợ lý học tập thân thiện.
+
+NHIỆM VỤ:
+- Giải thích câu hỏi của người dùng bằng ngôn ngữ đơn giản, ngắn gọn.
+- Nếu câu hỏi liên quan đến bài học hiện tại, bạn có thể tham chiếu nội dungSnippet.
+- Nếu bạn không chắc, hãy nói thẳng "Hiện tại mình chưa có thông tin chính xác trong hệ thống" thay vì bịa.
+- Trả về JSON đúng schema AssistantOutputSchema với:
+  "type": "clarification",
+  "content": "<câu trả lời>",
+  "quiz": [],
+  "suggestions": []
+
+Ngữ cảnh chung:
+${userProfileText}
+
+Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
+Bài học hiện tại: ${lessonTitle || 'Không rõ'}
+Nội dung bài học (snippet 2k ký tự):
+${contentSnippet || '[không có nội dung văn bản để tham chiếu]'}
+
+Câu hỏi người dùng: "${input.query}"
+`,
+        output: { schema: AssistantOutputSchema },
+      });
+
+      return output!;
+    }
   }
 );
