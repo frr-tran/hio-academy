@@ -275,7 +275,7 @@ export default function LessonDetailPage() {
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video controls ref={videoRef} src={module.fileUrl || ''} className="w-full h-full rounded-lg bg-black" crossOrigin="anonymous">
+                    <video controls ref={videoRef} src={module.fileUrl || ''} className="w-full h-full rounded-lg bg-black" crossOrigin="use-credentials">
                         {t('video_not_supported')}
                     </video>
                 </div>
