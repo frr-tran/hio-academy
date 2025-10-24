@@ -128,7 +128,7 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
-        const visionModel = ai.model('googleai/gemini-pro-vision');
+        const visionModel = 'googleai/gemini-pro-vision';
 
         // Case 1: Text-based lesson
         if (contentSnippet) {
