@@ -103,6 +103,14 @@
 }
 
 @layer utilities {
+  @keyframes pulse-once {
+    0% {
+      background-color: hsl(var(--accent) / 0.3);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
   .animate-pulse-once {
     animation: pulse-once 1.5s ease-out;
   }

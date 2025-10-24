@@ -28,11 +28,10 @@ interface CommentItemProps {
   onDelete: (commentId: string) => Promise<any>;
   courseId: string;
   onReplySuccess: () => void;
-  // Make lessonSlug optional for comments on the main course page
   lessonSlug?: string | null;
 }
 
-export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySuccess }: CommentItemProps) {
+export function CommentItem({ comment, onDelete, courseId, onReplySuccess, lessonSlug }: CommentItemProps) {
   const { user, role } = useAuth();
   const [isReplying, setIsReplying] = useState(false);
   const { language } = useTranslation();
@@ -91,7 +90,6 @@ export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySu
             <div className="ml-14">
                 <CommentForm
                     courseId={courseId}
-                    // Pass the slug from the parent comment down to the reply form
                     lessonSlug={comment.lessonSlug}
                     parentId={comment.id}
                     onSubmitSuccess={() => {
@@ -111,7 +109,6 @@ export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySu
                         onDelete={onDelete}
                         courseId={courseId}
                         onReplySuccess={onReplySuccess}
-                        // Pass down the slug to nested replies
                         lessonSlug={reply.lessonSlug}
                     />
                 ))}
