@@ -1,200 +1,316 @@
-/**
- * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for user profiles and assistant threads.
- * Admin privileges are granted based on the existence of a document in the `/roles_admin` collection.
- *
- * Data Structure:
- * - `/users/{userId}`: Stores user profile information. Only the user can read and write their own profile.
- * - `/roles_admin/{userId}`: Indicates admin privileges. If a document exists for a user, they are considered an admin.
- * - `/learning-paths/{learningPathId}`: Stores learning paths; read access is public, write access is restricted.
- * - `/courses/{courseId}/comments/{commentId}`: Stores comments for courses.
- * - `/users/{userId}/notifications/{notificationId}`: Stores notifications for users.
- * - `/users/{userId}/assistantThreads/{threadId}`: Stores AI assistant conversation threads, owned by the user.
- * - `/users/{userId}/assistantThreads/{threadId}/messages/{messageId}`: Stores messages within assistant threads, owned by the user.
- *
- * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Admin privileges are determined by the existence of a document in `/roles_admin/{userId}`. There is no listing of `/roles_admin`.
- * - Learning paths are publicly readable, but write access is restricted.
- * - Notifications are private to each user.
- * - Assistant threads and messages are private to each user.
- * - Schema validation is relaxed to allow for rapid prototyping. Only authorization-critical fields are validated.
- *
- * Denormalization for Authorization:
- * - The `ownerId` field is used in AssistantThread and AssistantMessage to quickly determine ownership without additional reads.
- */
+// Firestore Security Rules — HioAcademy + HioTutor + Notifications (2025-10-24)
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Checks if the request is authenticated.
-     */
-    function isSignedIn() {
-      return request.auth != null;
+    /* ---------- Helpers ---------- */
+    function isSignedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function userRef(u) { return /databases/$(database)/documents/users/$(u); }
+
+    function myRole() {
+      return isSignedIn() && exists(userRef(uid()))
+        ? get(userRef(uid())).data.role
+        : "";
+    }
+    function isAdmin()   { return myRole() == 'admin'; }
+    function isTeacher() { return myRole() == 'teacher'; }
+    function isTeacherOrAdmin() { return isSignedIn() && (isTeacher() || isAdmin()); }
+
+    function courseData(courseId) {
+      return exists(/databases/$(database)/documents/courses/$(courseId))
+        ? get(/databases/$(database)/documents/courses/$(courseId)).data
+        : null;
+    }
+    function isTeacherOf(courseId) {
+      let c = courseData(courseId);
+      return isTeacher() && c != null && (
+        c.teacherId == uid() ||
+        (c.teacherIds != null && uid() in c.teacherIds) ||
+        c.createdBy == uid() ||
+        c.ownerId == uid() ||
+        (c.owner != null && c.owner.uid == uid())
+      );
     }
 
-    /**
-     * @description Checks if the authenticated user is the owner of the resource.
-     */
-    function isOwner(userId) {
-      return request.auth.uid == userId;
+    /* ----- Comments helpers ----- */
+    function courseIsPublic(courseId) {
+      let c = courseData(courseId);
+      return c != null && (c.isPublic == true) && (c.status == 'published');
+    }
+    function isEnrolledIn(courseId) {
+      return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
+    }
+    function isAuthor() {
+      return (resource != null) && ('userId' in resource.data) && resource.data.userId == uid();
+    }
+    function isParentAuthor(courseId) {
+      return (resource != null)
+        && ('parentId' in resource.data)
+        && (resource.data.parentId != null)
+        && get(/databases/$(database)/documents/courses/$(courseId)/comments/$(resource.data.parentId)).data.userId == uid();
     }
 
-    /**
-     * @description Checks if the authenticated user is the existing owner of the resource.
-     * Used for update/delete operations to ensure the document exists and is owned by the user.
-     */
-    function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
+    /* ---------- Collection-group UNBLOCK ---------- */
+    // progress: ALLOW doc của chính mình theo id hoặc field, + teacher/admin
+    match /{anyPath=**}/progress/{progressId} {
+      allow read: if isSignedIn() && (
+        progressId == uid() ||
+        (resource != null && resource.data.userId == uid()) ||
+        (isTeacher() && resource != null && resource.data.courseId != null && isTeacherOf(resource.data.courseId)) ||
+        isAdmin()
+      );
     }
 
-    /**
-     * @description Checks if the authenticated user is an admin.
-     * Admin status is determined by the existence of a document in `/roles_admin/{userId}`.
-     * This function performs a `get` operation, which costs one read.
-     */
-    function isAdmin() {
-      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    // notifications (collection-group): ALLOW read của chính mình hoặc admin
+    match /{anyPath=**}/notifications/{notifId} {
+      allow read: if isSignedIn() &&
+        (isAdmin() || (resource != null && 'userId' in resource.data && resource.data.userId == uid()));
     }
 
-    /**
-     * @description Rules for user profiles.
-     * @path /users/{userId}
-     * @allow (get) Authenticated user can read their own profile.
-     * @allow (create) Authenticated user can create their own profile if the userId matches the auth.uid.
-     * @allow (update) Authenticated user can update their own profile if the userId matches the auth.uid.
-     * @allow (delete) Authenticated user can delete their own profile if the userId matches the auth.uid.
-     * @deny (get) Authenticated user cannot read another user's profile.
-     * @deny (create) Authenticated user cannot create a profile with a userId that does not match the auth.uid.
-     * @deny (update) Authenticated user cannot update another user's profile.
-     * @deny (delete) Authenticated user cannot delete another user's profile.
-     * @principle Enforces document ownership for writes.
-     */
+    /* ---------- USERS ---------- */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      allow read:  if isSignedIn();
+      allow write: if isSignedIn() && (uid() == userId || isAdmin());
+
+      match /enrollments/{courseId} {
+        allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
+        allow write: if isSignedIn() && (uid() == userId || isAdmin());
+      }
+
+      match /progress/{lessonId} {
+        allow read: if isSignedIn() && (
+          uid() == userId || isAdmin() ||
+          (isTeacher() && resource != null && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+        );
+        allow create: if isSignedIn() && request.resource.data.userId == uid();
+        allow update: if isSignedIn() && resource.data.userId == uid();
+      }
+
+      /* ===== Notifications (per-user subcollection) ===== */
+      match /notifications/{notifId} {
+        // Read (get/list): owner hoặc admin
+        allow read: if isSignedIn() && (uid() == userId || isAdmin());
+
+        // Create: admin || owner || người khác có senderId == uid()
+        allow create: if isSignedIn() && (
+            isAdmin() ||
+            uid() == userId ||
+            (('senderId' in request.resource.data) && request.resource.data.senderId == uid())
+          )
+          && request.resource.data.keys().hasOnly([
+            'title','message','link','isRead','createdAt','senderId','userId','type','courseId'
+          ])
+          && (request.resource.data.title is string)
+          && (request.resource.data.message is string)
+          && (request.resource.data.isRead is bool)
+          && request.resource.data.createdAt == request.time
+          && (!('userId' in request.resource.data) || request.resource.data.userId == userId)
+          && (!('type' in request.resource.data) || request.resource.data.type is string);
+
+        // Update: chỉ cho đổi isRead
+        allow update: if isSignedIn() && (uid() == userId || isAdmin())
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead'])
+          && (request.resource.data.isRead is bool);
+
+        // Delete: owner hoặc admin
+        allow delete: if isSignedIn() && (uid() == userId || isAdmin());
+      }
+
+      /* ===== HioTutor (per-user) ===== */
+      match /assistantThreads/{threadId} {
+        allow read, list, get: if isSignedIn() && uid() == userId;
+
+        allow create: if isSignedIn()
+          && uid() == userId
+          && request.resource.data.keys().hasOnly([
+            'ownerId','title','createdAt','updatedAt','archived','metadata'
+          ])
+          && request.resource.data.ownerId == userId
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && (!('archived' in request.resource.data) || request.resource.data.archived is bool);
+
+        allow update: if isSignedIn()
+          && uid() == userId
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+            'title','archived','updatedAt','metadata'
+          ])
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isSignedIn() && uid() == userId;
+
+        match /messages/{messageId} {
+          allow read, list, get: if isSignedIn() && uid() == userId;
+
+          // Cho phép thêm các field: type, quiz, suggestions
+          allow create: if isSignedIn()
+            && uid() == userId
+            && request.resource.data.keys().hasOnly([
+              'role','content','createdAt','tokenUsage','toolCalls','status',
+              'type','quiz','suggestions'
+            ])
+            && (request.resource.data.role in ['user','assistant','tool'])
+            && (request.resource.data.content is string)
+            && request.resource.data.createdAt == request.time
+            && (!('type' in request.resource.data)
+                || (request.resource.data.type is string
+                    && request.resource.data.type in ['summary','suggestion','quiz','clarification','error']))
+            && (!('quiz' in request.resource.data) || request.resource.data.quiz is list)
+            && (!('suggestions' in request.resource.data) || request.resource.data.suggestions is list);
+
+          // Update: chỉ cho đổi status/tokenUsage
+          allow update: if isSignedIn()
+            && uid() == userId
+            && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'status','tokenUsage'
+            ]);
+
+          allow delete: if isSignedIn() && uid() == userId;
+        }
+      }
     }
 
-    /**
-     * @description Rules for admin roles.
-     * @path /roles_admin/{userId}
-     * @allow (create) Only an admin can grant admin privileges to another user.
-     * @allow (get) Only the user can read their own admin role document.
-     * @allow (update) No one can update this document
-     * @allow (delete) Only an admin can revoke admin privileges from another user.
-     * @deny (create) Non-admins cannot grant admin privileges.
-     * @deny (get) Users cannot list all admin roles (no list permission granted).
-     * @deny (update) No one can update this document
-     * @deny (delete) Non-admins cannot revoke admin privileges.
-     * @principle Restricts admin role creation and deletion to existing admins.
-     */
-    match /roles_admin/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isAdmin();
-      allow update: if false;
-      allow delete: if isAdmin();
+    /* ---------- COURSES + subcollections ---------- */
+    match /courses/{courseId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (isAdmin() || isTeacher());
+      allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+
+      match /lessons/{lessonId} {
+        allow read: if true;
+        allow write: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+      }
+
+      match /enrollments/{enrollmentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && (enrollmentId == uid() || request.resource.data.userId == uid());
+        allow update, delete: if isSignedIn() && (
+          isAdmin() || isTeacherOf(courseId) || (resource.data.userId == uid()) || enrollmentId == uid()
+        );
+      }
+
+      /* ===== COMMENTS (unblock read for signed-in) ===== */
+      match /comments/{commentId} {
+        // Mở read cho user đã đăng nhập (đỡ chặn UI), vẫn siết create/update/delete
+        allow read: if isSignedIn() || courseIsPublic(courseId);
+
+        allow create: if isSignedIn()
+          && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId))
+          && request.resource.data.userId == uid()
+          && (request.resource.data.content is string)
+          && (request.resource.data.content.size() > 0)
+          && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId);
+
+        allow update: if isSignedIn()
+          && (isAuthor() || isAdmin() || isTeacherOf(courseId))
+          && (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId)
+          && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId)
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['content','updatedAt']);
+
+        allow delete: if isSignedIn() && (isAuthor() || isParentAuthor(courseId) || isAdmin() || isTeacherOf(courseId));
+      }
     }
 
-    /**
-     * @description Rules for learning paths.
-     * @path /learning-paths/{learningPathId}
-     * @allow (get, list) Public read access to learning paths.
-     * @allow (create, update, delete) Only admins can modify learning paths.
-     * @deny (create, update, delete) Non-admins cannot modify learning paths.
-     * @principle Public read access with restricted write access for admins.
-     */
-    match /learning-paths/{learningPathId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+    /* ---------- PROGRESS top-level ---------- */
+    match /progress/{progressId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && ((!('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
+            || (('userId' in resource.data) && resource.data.userId == request.auth.uid))
+        && (!('courseId' in resource.data) || request.resource.data.courseId == resource.data.courseId)
+        && (!('lessonId' in resource.data) || request.resource.data.lessonId == resource.data.lessonId);
     }
 
-    /**
-     * @description Rules for comments on courses.
-     * @path /courses/{courseId}/comments/{commentId}
-     * @allow (get, list) Public read access to comments.
-     * @allow (create) Any signed-in user can create a comment.
-     * @allow (update) Only the comment owner can update their comment.
-     * @allow (delete) Only the comment owner or an admin can delete a comment.
-     * @deny (create) Non-signed-in users cannot create comments.
-     * @deny (update) Users cannot update comments they don't own.
-     * @deny (delete) Users cannot delete comments they don't own (unless they are admins).
-     * @principle Allows public read access with owner-based and admin-based write controls.
-     */
-    match /courses/{courseId}/comments/{commentId} {
-        allow get, list: if true;
-        allow create: if isSignedIn();
-        allow update: if isExistingOwner(resource.data.userId);
-        allow delete: if isExistingOwner(resource.data.userId) || isAdmin();
+    /* ---------- CERTIFICATES ---------- */
+    match /certificates/{certId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin() ||
+        (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+      );
+      allow create: if isSignedIn() && (isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid);
+      allow update: if isSignedIn() && (
+          isAdmin()
+          || (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+          || (('userId' in resource.data) && resource.data.userId == request.auth.uid)
+          || (!('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
+        )
+        && (!('courseId' in resource.data) || !('courseId' in request.resource.data) || request.resource.data.courseId == resource.data.courseId);
+      allow delete: if isSignedIn() && (
+        isAdmin()
+        || (resource.data.userId == request.auth.uid)
+        || (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
+      );
     }
 
-    /**
-     * @description Rules for user notifications.
-     * @path /users/{userId}/notifications/{notificationId}
-     * @allow (get) Authenticated user can read their own notification.
-     * @allow (list) Authenticated user can list their own notifications.
-     * @allow (create, update, delete) Only the user can create, update, or delete their own notifications.
-     * @deny (get) Authenticated user cannot read another user's notification.
-     * @deny (list) Authenticated user cannot list other user's notifications.
-     * @deny (create) Authenticated user cannot create a notification for another user.
-     * @deny (update) Authenticated user cannot update another user's notification.
-     * @deny (delete) Authenticated user cannot delete another user's notification.
-     * @principle Enforces strict ownership for user notifications.
-     */
-    match /users/{userId}/notifications/{notificationId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == userId;
-      allow delete: if isExistingOwner(userId);
+    /* ---------- RATINGS ---------- */
+    match /courses/{courseId}/ratings/{userId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && userId == uid()
+        && request.resource.data.userId == uid()
+        && request.resource.data.value is number
+        && request.resource.data.value >= 1
+        && request.resource.data.value <= 5;
+      allow update: if isSignedIn()
+        && userId == uid()
+        && (('userId' in resource.data) ? resource.data.userId == uid() : true)
+        && request.resource.data.value is number
+        && request.resource.data.value >= 1
+        && request.resource.data.value <= 5;
+      allow delete: if isSignedIn() && userId == uid();
     }
 
-    /**
-     * @description Rules for assistant threads.
-     * @path /users/{userId}/assistantThreads/{threadId}
-     * @allow (get) Authenticated user can read their own assistant thread.
-     * @allow (list) Authenticated user can list their own assistant threads.
-     * @allow (create) Authenticated user can create a new assistant thread if the ownerId matches the auth.uid.
-     * @allow (update) Authenticated user can update their own assistant thread if the ownerId matches the auth.uid.
-     * @allow (delete) Authenticated user can delete their own assistant thread if the ownerId matches the auth.uid.
-     * @deny (get) Authenticated user cannot read another user's assistant thread.
-     * @deny (list) Authenticated user cannot list other user's assistant threads.
-     * @deny (create) Authenticated user cannot create an assistant thread for another user.
-     * @deny (update) Authenticated user cannot update another user's assistant thread.
-     * @deny (delete) Authenticated user cannot delete another user's assistant thread.
-     * @principle Enforces strict ownership for assistant threads.
-     */
-    match /users/{userId}/assistantThreads/{threadId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.ownerId == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.ownerId == userId;
-      allow delete: if isExistingOwner(userId);
+    /* ---------- LEARNING PATHS ---------- */
+    match /learning-paths/{lpId} {
+      allow read: if resource.data.isPublic == true
+        || (isSignedIn() && (resource.data.ownerId == request.auth.uid || isTeacherOrAdmin()));
+      allow create: if isTeacherOrAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && lpCreateValid(request.resource.data);
+      allow update: if (isAdmin() || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid))
+        && lpUpdateValid(request.resource.data, resource.data);
+      allow delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.ownerId == request.auth.uid);
     }
 
-    /**
-     * @description Rules for messages within assistant threads.
-     * @path /users/{userId}/assistantThreads/{threadId}/messages/{messageId}
-     * @allow (get) Authenticated user can read messages within their own assistant thread.
-     * @allow (list) Authenticated user can list messages within their own assistant thread.
-     * @allow (create) Authenticated user can create a message within their own assistant thread.
-     * @allow (update) No one can update a message.
-     * @allow (delete) No one can delete a message.
-     * @deny (get) Authenticated user cannot read messages within another user's assistant thread.
-     * @deny (list) Authenticated user cannot list messages within another user's assistant thread.
-     * @deny (create) Authenticated user cannot create a message within another user's assistant thread.
-     * @principle Enforces ownership for messages within assistant threads, and immutability of messages.
-     */
-    match /users/{userId}/assistantThreads/{threadId}/messages/{messageId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if false;
-      allow delete: if false;
+    /* --- LP Validators --- */
+    function lpAllowedKeys() {
+      return ['title','description','courseIds','isPublic','ownerId','createdAt','updatedAt',
+              'goals','targetAudience','targetCriteria','createdBy'];
+    }
+    function hasOnlyAllowedKeys(d) { return d.keys().hasOnly(lpAllowedKeys()); }
+    function isTargetCriteriaValid(tc) {
+      return tc is map
+        && (!('ageRanges' in tc)   || tc.ageRanges is list)
+        && (!('experiences' in tc)|| tc.experiences is list)
+        && (!('professions' in tc)|| tc.professions is list);
+    }
+    function lpCommonTypesValid(d) {
+      return d.title is string
+        && d.description is string
+        && d.courseIds is list
+        && (!('isPublic' in d) || d.isPublic is bool)
+        && d.ownerId is string
+        && (!('targetCriteria' in d) || isTargetCriteriaValid(d))
+        && (!('createdBy' in d) || d.createdBy == d.ownerId);
+    }
+    function lpCreateValid(d) {
+      return hasOnlyAllowedKeys(d) && lpCommonTypesValid(d)
+        && d.createdAt == request.time && d.updatedAt == request.time;
+    }
+    function lpUpdateValid(newD, oldD) {
+      return hasOnlyAllowedKeys(newD) && lpCommonTypesValid(newD)
+        && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
+    }
+
+    /* ---------- ADMIN ---------- */
+    match /admin/{anyPath=**} {
+      allow read, write: if isSignedIn() && isAdmin();
     }
   }
 }
