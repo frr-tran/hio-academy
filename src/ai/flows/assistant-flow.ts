@@ -15,7 +15,6 @@ import {
 } from './assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
-import { videoFrameExtractorTool } from '@/firebase/video-service';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -150,32 +149,11 @@ Câu hỏi người dùng: "${input.query}"
             });
             return output!;
         }
-
-        // Case 2: Video-based lesson
-        if (fileUrl && (input.contextData?.lesson?.type === 'videoUpload' || input.contextData?.lesson?.type === 'videoUrl')) {
-            try {
-                const { output } = await ai.generate({
-                    model: 'googleai/gemini-pro-vision',
-                    prompt: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary". Để lấy khung hình, hãy gọi tool videoFrameExtractorTool với videoUrl là "${fileUrl}" và numFrames là 10.`,
-                    tools: [videoFrameExtractorTool],
-                    output: { schema: AssistantOutputSchema },
-                });
-                return output!;
-            } catch (videoError) {
-                console.log("Video processing error:", videoError);
-                return {
-                    type: 'error',
-                    content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
-                    quiz: [],
-                    suggestions: [],
-                };
-            }
-        }
         
-        // Case 3: Fallback (no text, no video)
+        // Case 2 & 3: Video-based lesson or no content
         return {
             type: 'error',
-            content: 'Rất tiếc, bài học này không có nội dung văn bản hoặc video để mình tóm tắt.',
+            content: 'Rất tiếc, hiện tại mình chỉ có thể tóm tắt các bài học dạng văn bản. Tính năng tóm tắt video sẽ sớm được cập nhật!',
             quiz: [],
             suggestions: [],
         };
