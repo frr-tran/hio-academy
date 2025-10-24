@@ -113,6 +113,8 @@ function ensureFirebaseInitialized() {
     parentId: string | null;
     createdAt: Timestamp;
     updatedAt: Timestamp;
+    replyToUserId?: string | null;
+    replyToUserName?: string | null;
   }
   
   export interface CommentWithUserAndReplies extends Comment {
@@ -948,12 +950,25 @@ export async function addCourseComment({
       content,
       parentId,
       lessonSlug: lessonSlug ?? null,
+      lessonId: lessonSlug ?? null,
       courseId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+      replyToUserId: null,
+      replyToUserName: null,
     };
     
     try {
+        if (parentId) {
+            const parentCommentRef = doc(db, 'courses', courseId, 'comments', parentId);
+            const parentSnap = await getDoc(parentCommentRef);
+            if (parentSnap.exists()) {
+                const parent = parentSnap.data() as Comment;
+                newCommentData.replyToUserId = parent.userId;
+                newCommentData.replyToUserName = parent.userName;
+            }
+        }
+        
         const docRef = await addDoc(commentsCol, newCommentData);
         await updateDoc(docRef, { id: docRef.id });
 
@@ -1016,58 +1031,66 @@ function matchLesson(comment: Comment, targetSlug?: string | null) {
   return false;
 }
   
-export async function getCourseComments(courseId: string, lessonSlug?: string)
-  : Promise<CommentWithUserAndReplies[]> {
+export async function getCourseComments(courseId: string, lessonSlug?: string): Promise<CommentWithUserAndReplies[]> {
     ensureFirebaseInitialized();
     const commentsCol = collection(db, 'courses', courseId, 'comments');
     const q = query(commentsCol, orderBy('createdAt', 'asc'));
-  
+
     const snapshot = await getDocs(q);
-    const all: Comment[] = snapshot.docs.map(d => {
-      const data = d.data() as any;
-      return {
+    const allComments: Comment[] = snapshot.docs.map(d => ({
         id: d.id,
-        content: data.content,
-        userId: data.userId,
-        userName: data.userName,
-        courseId: data.courseId ?? courseId,
-        // bảo vệ null/undefined
-        lessonSlug: data.lessonSlug ?? null,
-        lessonId: data.lessonId ?? null, // legacy
-        parentId: data.parentId ?? null,
-        createdAt: data.createdAt as Timestamp,
-        updatedAt: data.updatedAt as Timestamp,
-      };
+        ...d.data(),
+    } as Comment));
+
+    const commentsById = new Map<string, Comment>(allComments.map(c => [c.id, c]));
+    
+    const threads: CommentWithUserAndReplies[] = [];
+    const threadMap = new Map<string, CommentWithUserAndReplies>();
+
+    for (const comment of allComments) {
+        if (comment.parentId) {
+            const rootParentId = findRootParentId(comment.parentId, commentsById);
+            if (threadMap.has(rootParentId)) {
+                threadMap.get(rootParentId)!.replies.push({ ...comment, replies: [] });
+            }
+        } else {
+            const thread = { ...comment, replies: [] };
+            threads.push(thread);
+            threadMap.set(comment.id, thread);
+        }
+    }
+    
+    // Helper to find the ultimate ancestor of a comment
+    function findRootParentId(parentId: string, allCommentsMap: Map<string, Comment>): string {
+        let current = allCommentsMap.get(parentId);
+        while (current && current.parentId) {
+            current = allCommentsMap.get(current.parentId);
+        }
+        return current ? current.id : parentId;
+    }
+
+    const filteredThreads = threads.filter(thread => {
+        if (lessonSlug) {
+            return matchLesson(thread, lessonSlug);
+        } else {
+            const hasLesson = !!(thread.lessonSlug && thread.lessonSlug.length) || !!(thread.lessonId && String(thread.lessonId).length);
+            return !hasLesson;
+        }
     });
-  
-    // Xây cây
-    const map = new Map<string, CommentWithUserAndReplies>();
-    all.forEach(c => map.set(c.id, { ...c, replies: [] }));
-    const roots: CommentWithUserAndReplies[] = [];
-    all.forEach(c => {
-      if (c.parentId && map.has(c.parentId)) {
-        map.get(c.parentId)!.replies.push(map.get(c.id)!);
-      } else {
-        roots.push(map.get(c.id)!);
-      }
+
+    // Sort replies within each thread chronologically
+    filteredThreads.forEach(thread => {
+        thread.replies.sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
     });
-  
-    // Lọc theo ngữ cảnh
-    const filteredRoots = roots.filter(c => {
-      if (lessonSlug) {
-        // Trang lesson: lấy comment thuộc bài học đó (hỗ trợ cả legacy)
-        return matchLesson(c, lessonSlug);
-      } else {
-        // Trang course: chỉ lấy comment cấp course (không gắn bài)
-        const hasLessonContext = !!c.lessonSlug || !!c.lessonId;
-        return !hasLessonContext;
-      }
+
+    // Sort threads by most recent activity (either parent or last reply)
+    filteredThreads.sort((a, b) => {
+        const lastActivityA = a.replies.length > 0 ? a.replies[a.replies.length - 1].createdAt : a.createdAt;
+        const lastActivityB = b.replies.length > 0 ? b.replies[b.replies.length - 1].createdAt : b.createdAt;
+        return lastActivityB.toMillis() - lastActivityA.toMillis();
     });
-  
-    // Sắp xếp mới nhất lên trước
-    filteredRoots.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-  
-    return filteredRoots;
+
+    return filteredThreads;
 }
 
 export async function updateCourseComment(courseId: string, commentId: string, content: string): Promise<void> {

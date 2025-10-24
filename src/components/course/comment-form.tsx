@@ -29,6 +29,7 @@ interface CommentFormProps {
   lessonSlug?: string | null;
   parentId?: string | null;
   onSubmitSuccess: () => void;
+  replyToUserName?: string | null;
 }
 
 export function CommentForm({
@@ -36,6 +37,7 @@ export function CommentForm({
   lessonSlug,
   parentId = null,
   onSubmitSuccess,
+  replyToUserName,
 }: CommentFormProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -44,7 +46,7 @@ export function CommentForm({
   const form = useForm<CommentFormValues>({
     resolver: zodResolver(commentSchema),
     defaultValues: {
-      content: '',
+      content: replyToUserName ? `@${replyToUserName} ` : '',
     },
   });
 
@@ -68,7 +70,7 @@ export function CommentForm({
         parentId,
         lessonSlug: lessonSlug ?? null,
       });
-      form.reset();
+      form.reset({ content: '' });
       onSubmitSuccess();
     } catch (error) {
       console.error('Không thể gửi bình luận:', error);
@@ -92,9 +94,10 @@ export function CommentForm({
             <FormItem className="flex-1">
               <FormControl>
                 <Textarea
-                  placeholder={parentId ? "Viết câu trả lời của bạn..." : "Viết bình luận của bạn ở đây..."}
+                  placeholder={parentId ? `Trả lời ${replyToUserName}...` : "Viết bình luận của bạn ở đây..."}
                   className="resize-none"
                   {...field}
+                  autoFocus={!!parentId}
                 />
               </FormControl>
               <FormMessage />

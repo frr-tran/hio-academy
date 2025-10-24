@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
-import { CommentWithUserAndReplies } from '@/firebase/courses';
+import { CommentWithUserAndReplies, Comment } from '@/firebase/courses';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { getInitials } from '@/lib/utils';
@@ -21,7 +21,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
     AlertDialogTrigger,
-  } from "@/components/ui/alert-dialog"
+  } from "@/components/ui/alert-dialog";
+import { Badge } from '../ui/badge';
 
 interface CommentItemProps {
   comment: CommentWithUserAndReplies;
@@ -31,87 +32,129 @@ interface CommentItemProps {
   lessonSlug?: string | null;
 }
 
-export function CommentItem({ comment, onDelete, courseId, onReplySuccess, lessonSlug }: CommentItemProps) {
+const SingleComment = ({
+  comment,
+  isReply,
+  onDelete,
+  onReply,
+}: {
+  comment: Comment;
+  isReply: boolean;
+  onDelete: (id: string) => void;
+  onReply: (userName: string, parentId: string) => void;
+}) => {
   const { user, role } = useAuth();
-  const [isReplying, setIsReplying] = useState(false);
   const { language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
-
   const canDelete = user?.uid === comment.userId || role === 'admin' || role === 'teacher';
 
   return (
-    <div id={`comment-${comment.id}`} className="flex flex-col gap-4 scroll-mt-20">
-        <div className="flex gap-4">
-            <Avatar className="h-10 w-10">
-                <AvatarImage src={`https://picsum.photos/seed/${comment.userId}/100/100`} />
-                <AvatarFallback>{getInitials(comment.userName)}</AvatarFallback>
-            </Avatar>
-            <div className="flex-1">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-baseline gap-2">
-                        <p className="font-semibold">{comment.userName}</p>
-                        <p className="text-xs text-muted-foreground">
-                            {formatDistanceToNow(comment.createdAt.toDate(), { addSuffix: true, locale })}
-                        </p>
-                    </div>
-                    {canDelete && (
-                         <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-7 w-7">
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Hủy</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => onDelete(comment.id)} className="bg-destructive hover:bg-destructive/90">Xóa</AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                    )}
-                </div>
-                <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{comment.content}</p>
-                <div className="mt-2">
-                    <Button variant="ghost" size="sm" onClick={() => setIsReplying(!isReplying)}>
-                        <MessageSquare className="mr-2 h-4 w-4" />
-                        Trả lời
-                    </Button>
-                </div>
-            </div>
+    <div id={`comment-${comment.id}`} className="flex gap-3 scroll-mt-20">
+      <Avatar className="h-8 w-8">
+        <AvatarImage src={`https://picsum.photos/seed/${comment.userId}/100/100`} />
+        <AvatarFallback>{getInitials(comment.userName)}</AvatarFallback>
+      </Avatar>
+      <div className="flex-1">
+        <div className="flex items-center justify-between">
+          <div className="flex items-baseline gap-2">
+            <p className="font-semibold text-sm">{comment.userName}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatDistanceToNow(comment.createdAt.toDate(), { addSuffix: true, locale })}
+            </p>
+          </div>
+          {canDelete && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7">
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Hủy</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => onDelete(comment.id)} className="bg-destructive hover:bg-destructive/90">Xóa</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
+        <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">
+            {comment.replyToUserName && (
+                <span className="bg-primary/10 text-primary font-medium py-0.5 px-1.5 rounded-sm mr-1">
+                    @{comment.replyToUserName}
+                </span>
+            )}
+            {comment.content.startsWith(`@${comment.replyToUserName}`) 
+                ? comment.content.substring(comment.replyToUserName!.length + 2) 
+                : comment.content
+            }
+        </p>
+        {!isReply && (
+          <div className="mt-1">
+            <Button variant="ghost" size="sm" onClick={() => onReply(comment.userName, comment.id)}>
+              <MessageSquare className="mr-2 h-4 w-4" />
+              Trả lời
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
-        {isReplying && (
-            <div className="ml-14">
+
+export function CommentItem({ comment, onDelete, courseId, onReplySuccess, lessonSlug }: CommentItemProps) {
+  const [replyingTo, setReplyingTo] = useState<{ parentId: string; userName: string } | null>(null);
+
+  const handleReplyClick = (userName: string, parentId: string) => {
+    // If clicking the same reply button, toggle it off. Otherwise, set the new reply target.
+    setReplyingTo(prev => (prev?.parentId === parentId ? null : { userName, parentId }));
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+        {/* Render parent comment */}
+        <SingleComment
+            comment={comment}
+            isReply={false}
+            onDelete={onDelete}
+            onReply={handleReplyClick}
+        />
+
+        {/* Render replies in a flat list */}
+        {comment.replies && comment.replies.length > 0 && (
+            <div className="ml-8 pl-4 border-l-2 space-y-4">
+                {comment.replies.map(reply => (
+                    <SingleComment
+                        key={reply.id}
+                        comment={reply}
+                        isReply={true}
+                        onDelete={onDelete}
+                        onReply={handleReplyClick} // Replies can't be replied to in this new UI
+                    />
+                ))}
+            </div>
+        )}
+        
+        {/* Render the reply form for the entire thread */}
+        {replyingTo && (
+            <div className="ml-12 pt-2">
                 <CommentForm
                     courseId={courseId}
-                    lessonSlug={comment.lessonSlug}
-                    parentId={comment.id}
+                    lessonSlug={lessonSlug}
+                    parentId={replyingTo.parentId}
+                    replyToUserName={replyingTo.userName}
                     onSubmitSuccess={() => {
-                        setIsReplying(false);
+                        setReplyingTo(null);
                         onReplySuccess();
                     }}
                 />
-            </div>
-        )}
-
-        {comment.replies && comment.replies.length > 0 && (
-            <div className="ml-14 space-y-4 border-l-2 pl-4">
-                {comment.replies.map((reply) => (
-                    <CommentItem
-                        key={reply.id}
-                        comment={reply}
-                        onDelete={onDelete}
-                        courseId={courseId}
-                        onReplySuccess={onReplySuccess}
-                        lessonSlug={reply.lessonSlug}
-                    />
-                ))}
             </div>
         )}
     </div>
