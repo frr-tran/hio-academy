@@ -85,6 +85,7 @@ function ensureFirebaseInitialized() {
     progress?: number;
     videoTimestamp?: number;
     quizScore?: number;
+    summary?: string;
   }
 
   export type ProgressStatus = 'view' | 'complete' | 'incomplete';
@@ -502,6 +503,7 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
                 updatedAt: data.updatedAt.toDate(),
                 progress: data.progress,
                 videoTimestamp: data.videoTimestamp,
+                summary: data.summary,
             });
         });
     } catch (err: any) {
@@ -521,21 +523,19 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 export function markLessonProgress(
     userId: string,
     courseId: string,
-    lessonId: string,
+    lessonId: string, // This is the slug
     status: ProgressStatus,
-    value?: number
+    payload?: { videoTimestamp?: number; summary?: string }
 ) {
     ensureFirebaseInitialized();
     // Use a user-owned document ID to satisfy security rules and avoid collisions.
     const progressDocId = `${userId}_${courseId}_${lessonId}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
 
-    const partialData: any = {};
+    const partialData: any = { ...payload };
+
     if (status === 'complete' || status === 'incomplete') {
         partialData.completed = status === 'complete';
-    }
-    if (typeof value === 'number') {
-        partialData.videoTimestamp = value;
     }
 
     // Always send userId, courseId and lessonId so:
@@ -545,7 +545,7 @@ export function markLessonProgress(
         ...partialData,
         userId,
         courseId,
-        lessonId,
+        lessonId, // Storing the slug here
         updatedAt: Timestamp.now(),
     };
 

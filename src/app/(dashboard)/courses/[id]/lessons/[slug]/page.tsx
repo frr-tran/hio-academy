@@ -48,15 +48,14 @@ export default function LessonDetailPage() {
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
   
-  // Load summary from localStorage on initial render
+
   useEffect(() => {
-    if (lessonId) {
-      const savedSummary = localStorage.getItem(`summary_${lessonId}`);
-      if (savedSummary) {
-        setSummaryContent(savedSummary);
-      }
+    // Set summary from Firestore progress data when it loads
+    if (lessonProgress?.summary) {
+        setSummaryContent(lessonProgress.summary);
     }
-  }, [lessonId]);
+  }, [lessonProgress]);
+
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -162,7 +161,7 @@ export default function LessonDetailPage() {
         hasAutoCompleted = true; // Prevent multiple calls
         
         try {
-            await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', video.currentTime);
+            await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', { videoTimestamp: video.currentTime });
             updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
             showCompletionToast();
 
@@ -193,7 +192,7 @@ export default function LessonDetailPage() {
   
     const saveVideoTimestamp = () => {
       if (!video || isCompleted || !isPlaying || video.currentTime === 0) return;
-      markLessonProgress(user.uid, courseId, lessonSlug, 'view', video.currentTime);
+      markLessonProgress(user.uid, courseId, lessonSlug, 'view', { videoTimestamp: video.currentTime });
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
@@ -318,10 +317,19 @@ export default function LessonDetailPage() {
     }
   }
   
-  const handleSummaryGenerated = (summary: string) => {
+  const handleSummaryGenerated = async (summary: string) => {
+    if (!user || !courseId || !lessonSlug) return;
     setSummaryContent(summary);
-    if (lessonId) {
-      localStorage.setItem(`summary_${lessonId}`, summary);
+    try {
+        await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary });
+        updateProgressState(lessonId, { summary });
+    } catch (error) {
+        console.error("Failed to save summary to Firestore:", error);
+        toast({
+            variant: "destructive",
+            title: "Lỗi",
+            description: "Không thể lưu tóm tắt của bạn."
+        });
     }
   };
 
