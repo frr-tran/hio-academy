@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -46,6 +47,16 @@ export default function LessonDetailPage() {
   const lessonId = `${courseId}_${lessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
+  
+  // Load summary from localStorage on initial render
+  useEffect(() => {
+    if (lessonId) {
+      const savedSummary = localStorage.getItem(`summary_${lessonId}`);
+      if (savedSummary) {
+        setSummaryContent(savedSummary);
+      }
+    }
+  }, [lessonId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -309,6 +320,9 @@ export default function LessonDetailPage() {
   
   const handleSummaryGenerated = (summary: string) => {
     setSummaryContent(summary);
+    if (lessonId) {
+      localStorage.setItem(`summary_${lessonId}`, summary);
+    }
   };
 
 
