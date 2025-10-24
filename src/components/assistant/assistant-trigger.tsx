@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
@@ -32,7 +33,7 @@ interface AssistantPanelProps {
   course?: Course;
   lesson?: Module;
   handleExternalSubmit: (fn: (prompt: string) => Promise<void>) => void;
-  onSummaryGenerated?: (summary: string) => void;
+  onSummaryGenerated?: (response: AssistantOutput) => void;
 }
 
 const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
@@ -186,7 +187,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
       await addAssistantMessage(threadId, response);
       
       if (response.type === 'summary' && onSummaryGenerated) {
-        onSummaryGenerated(response.content);
+        onSummaryGenerated(response);
       }
 
     } catch (error) {
@@ -195,6 +196,8 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
         await addAssistantMessage(threadId, {
             type: 'error',
             content: 'Rất tiếc, đã có lỗi xảy ra. Vui lòng thử lại sau.',
+            quiz: [],
+            suggestions: []
         });
       }
     } finally {
@@ -326,7 +329,7 @@ interface AssistantFABProps {
   contextType: 'dashboard' | 'lesson' | 'course';
   course?: Course;
   lesson?: Module;
-  onSummaryGenerated?: (summary: string) => void;
+  onSummaryGenerated?: (response: AssistantOutput) => void;
 }
 
 export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson, onSummaryGenerated }: AssistantFABProps, ref) {

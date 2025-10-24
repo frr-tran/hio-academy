@@ -16,6 +16,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { Progress } from '@/components/ui/progress';
 import { CommentsSection } from '@/components/course/comments-section';
 import { AssistantFAB } from '@/components/assistant/assistant-trigger';
+import { AssistantOutput } from '@/ai/flows/assistant-schemas';
 
 type AssistantRef = {
     handleQuickAction: (prompt: string) => Promise<void>;
@@ -323,22 +324,22 @@ export default function LessonDetailPage() {
     }
   }
   
-  const handleSummaryGenerated = async (summary: string) => {
+  const handleSummaryGenerated = async (response: AssistantOutput) => {
     if (!user || !courseId || !lessonSlug) return;
     
-    if (summary === '[CANNOT_SUMMARIZE]') {
+    if (response.type === 'error' || !response.content) {
         toast({
             variant: "default",
             title: "Không thể tóm tắt",
-            description: "Bài học này không có nội dung văn bản để tóm tắt.",
+            description: response.content || "Bài học này không có nội dung văn bản để tóm tắt.",
         });
         return;
     }
 
-    setSummaryContent(summary);
+    setSummaryContent(response.content);
     try {
-        await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary });
-        updateProgressState(lessonId, { summary });
+        await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary: response.content });
+        updateProgressState(lessonId, { summary: response.content });
     } catch (error) {
         console.error("Failed to save summary to Firestore:", error);
         toast({

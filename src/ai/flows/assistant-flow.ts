@@ -126,11 +126,10 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
-      // If there's no content, don't even call the AI. Return a special response.
       if (!contentSnippet) {
         return {
-          type: 'summary',
-          content: '[CANNOT_SUMMARIZE]',
+          type: 'error',
+          content: 'Rất tiếc, bài học này hiện chưa có nội dung văn bản để mình tóm tắt.',
           quiz: [],
           suggestions: [],
         };
@@ -192,7 +191,7 @@ khái niệm chính của bài học chưa?" với options là mức tự đánh
 Bối cảnh bài học:
 - Bài học: ${lessonTitle || 'Không rõ'}
 - Nội dung (snippet):
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢỢC CHUYỂN THÀNH VĂN BẢN]'}
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
 
 Câu hỏi người dùng: "${input.query}"
 `,
