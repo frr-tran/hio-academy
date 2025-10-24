@@ -4,6 +4,7 @@ config();
 
 // Ensure this is imported before other flows that might need server functions
 import '@/firebase/server-functions';
+import '@/firebase/video-service';
 
 import '@/ai/flows/admin-user-search.ts';
 import '@/ai/flows/create-user-flow.ts';

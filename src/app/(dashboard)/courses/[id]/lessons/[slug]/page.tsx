@@ -275,7 +275,7 @@ export default function LessonDetailPage() {
         case 'videoUpload':
              return (
                 <div className="aspect-video">
-                    <video controls ref={videoRef} src={module.fileUrl || ''} className="w-full h-full rounded-lg bg-black">
+                    <video controls ref={videoRef} src={module.fileUrl || ''} className="w-full h-full rounded-lg bg-black" crossOrigin="anonymous">
                         {t('video_not_supported')}
                     </video>
                 </div>
@@ -331,7 +331,7 @@ export default function LessonDetailPage() {
         toast({
             variant: "default",
             title: "Không thể tóm tắt",
-            description: response.content || "Bài học này không có nội dung văn bản để tóm tắt.",
+            description: response.content || "Bài học này không có nội dung để tóm tắt.",
         });
         return;
     }
