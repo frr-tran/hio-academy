@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -217,9 +218,9 @@ export default function CourseViewerPage() {
       return { slug: slugify(firstUncompletedModule.title), isCompleted: false };
     } else {
       // If all lessons are completed, the course is finished.
-      // Point to the last lesson as a fallback.
-      const lastModule = course.modules[course.modules.length - 1];
-      return { slug: slugify(lastModule.title), isCompleted: true };
+      // Point to the first lesson as a review starting point.
+      const firstModule = course.modules[0];
+      return { slug: slugify(firstModule.title), isCompleted: true };
     }
   }, [progress, course]);
 
@@ -333,12 +334,12 @@ export default function CourseViewerPage() {
                         <span>{completedModules} / {totalModules} {t('modules')}</span>
                     </div>
                     <Progress value={progressPercentage} className="w-full" />
-                    {nextLessonData.slug && progressPercentage < 100 && (
+                    {nextLessonData.slug && (
                         <div className="flex justify-center">
                             <Button asChild>
                                 <Link href={`/courses/${id}/lessons/${nextLessonData.slug}`}>
                                     <PlayCircle className="mr-2 h-5 w-5" />
-                                    {progressPercentage > 0 ? t('continue_lesson') : t('start_lesson')}
+                                    {progressPercentage > 0 ? (nextLessonData.isCompleted ? t('review_course') : t('continue_lesson')) : t('start_lesson')}
                                 </Link>
                             </Button>
                         </div>
@@ -450,3 +451,5 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
