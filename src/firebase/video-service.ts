@@ -1,3 +1,4 @@
+
 'use server';
 
 import * as ffmpeg from 'fluent-ffmpeg';
@@ -5,6 +6,8 @@ import * as ffmpegPath from '@ffmpeg-installer/ffmpeg';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { ai } from '@/ai/genkit';
+import { z } from 'zod';
 
 console.log('Video service loaded by Genkit.');
 
@@ -84,7 +87,7 @@ export async function extractFramesFromVideo(videoUrl: string, numFrames: number
         return base64Frames;
 
     } catch (error) {
-        console.error('An error occurred during frame extraction:', error);
+        console.log('An error occurred during frame extraction:', error);
         throw error; // Re-throw the error to be caught by the caller
     } finally {
         // 4. Clean up temporary files
@@ -96,3 +99,19 @@ export async function extractFramesFromVideo(videoUrl: string, numFrames: number
         }
     }
 }
+
+export const videoFrameExtractorTool = ai.defineTool(
+    {
+      name: 'videoFrameExtractorTool',
+      description: 'Extracts frames from a video URL and returns them as base64 strings.',
+      inputSchema: z.object({
+        videoUrl: z.string().describe('The public URL of the video to process.'),
+        numFrames: z.number().describe('The number of frames to extract from the video.'),
+      }),
+      outputSchema: z.array(z.string()).describe('An array of base64-encoded image strings.'),
+    },
+    async ({ videoUrl, numFrames }) => {
+      return await extractFramesFromVideo(videoUrl, numFrames);
+    }
+  );
+  

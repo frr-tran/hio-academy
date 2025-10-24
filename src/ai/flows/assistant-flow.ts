@@ -13,9 +13,9 @@ import {
   AssistantInputSchema,
   AssistantOutputSchema,
 } from './assistant-schemas';
-import { Course } from '@/firebase/courses';
+import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
-import { extractFramesFromVideo } from '@/firebase/video-service';
+import { videoFrameExtractorTool } from '@/firebase/video-service';
 import { Part } from '@genkit-ai/googleai';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
@@ -154,34 +154,15 @@ Câu hỏi người dùng: "${input.query}"
 
         // Case 2: Video-based lesson
         if (fileUrl && (input.contextData?.lesson?.type === 'videoUpload' || input.contextData?.lesson?.type === 'videoUrl')) {
-            try {
-                const frames = await extractFramesFromVideo(fileUrl, 10);
-                const frameParts: Part[] = frames.map(frame => ({
-                    media: {
-                        contentType: 'image/jpeg',
-                        url: `data:image/jpeg;base64,${frame}`,
-                    }
-                }));
-
-                const { output } = await ai.generate({
-                    model: 'googleai/gemini-pro-vision',
-                    prompt: [
-                      { text: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary".` },
-                      ...frameParts,
-                      { text: `Câu hỏi người dùng: "${input.query}"` }
-                    ],
-                    output: { schema: AssistantOutputSchema },
-                });
-                return output!;
-            } catch (videoError) {
-                console.log("Video processing error:", videoError);
-                return {
-                    type: 'error',
-                    content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
-                    quiz: [],
-                    suggestions: [],
-                };
-            }
+            const visionModel = ai.model('googleai/gemini-pro-vision', {
+                tools: [videoFrameExtractorTool],
+            });
+            const { output } = await ai.generate({
+                model: visionModel,
+                prompt: `Bạn là HioTutor. NHIỆM VỤ: Dựa trên các khung hình từ video bài học này, hãy tóm tắt lại nội dung chính. Trả về JSON theo schema với type "summary". Để lấy khung hình, hãy gọi tool videoFrameExtractorTool với videoUrl là "${fileUrl}" và numFrames là 10.`,
+                output: { schema: AssistantOutputSchema },
+            });
+            return output!;
         }
         
         // Case 3: Fallback (no text, no video)
@@ -265,5 +246,3 @@ Câu hỏi người dùng: "${input.query}"
       return output!;
     }
 }
-
-    
