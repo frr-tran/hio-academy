@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -8,65 +9,72 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import * as fluent_ffmpeg from 'fluent-ffmpeg';
-import * as fs from 'fs';
+import { spawn } from 'child_process';
+import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
-console.log('Video service loaded by Genkit.');
-
-// IMPORTANT: This function contains native dependencies (ffmpeg) and should only
-// be called from a Genkit Tool within a server environment, not from a Next.js page.
-export async function extractFramesFromVideo(videoUrl: string): Promise<string[]> {
+// Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
+export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
   const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
-  fluent_ffmpeg.setFfmpegPath(ffmpegPath);
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-'));
-  const videoFileName = `input-${Date.now()}.mp4`;
-  const tempVideoPath = path.join(tempDir, videoFileName);
-  const framePromises: Promise<string>[] = [];
+  // 1. Tạo thư mục tạm
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
+  const inputPath = path.join(tmpDir, 'input.mp4');
 
   try {
-    // 1. Download the video from Firebase Storage URL
-    const response = await fetch(videoUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch video: ${response.statusText}`);
+    // 2. Download video về file tạm
+    const res = await fetch(videoUrl);
+    if (!res.ok) {
+        throw new Error(`Failed to fetch video: ${res.statusText}`);
     }
-    const videoBuffer = await response.arrayBuffer();
-    fs.writeFileSync(tempVideoPath, Buffer.from(videoBuffer));
+    const buf = Buffer.from(await res.arrayBuffer());
+    await fs.writeFile(inputPath, buf);
 
-    // 2. Extract frames using fluent-ffmpeg
+    // 3. Gọi ffmpeg để cắt vài frame đại diện
+    //    -vf select=not(mod(n\,200)) lấy 1 frame mỗi ~200 frame
+    //    -vframes 4: giới hạn 4 frame tối đa để tránh prompt quá nặng
+    const framePattern = path.join(tmpDir, 'frame-%02d.jpg');
     await new Promise<void>((resolve, reject) => {
-      fluent_ffmpeg(tempVideoPath)
-        .on('end', () => resolve())
-        .on('error', (err) => reject(new Error('FFMPEG error: ' + err.message)))
-        .screenshots({
-          count: 10,
-          folder: tempDir,
-          filename: 'frame-%i.png',
-          size: '320x?',
-        });
+      const ff = spawn(ffmpegPath, [
+        '-i', inputPath,
+        '-vf', 'select=not(mod(n\\,200)),scale=640:-1',
+        '-vframes', '4',
+        framePattern,
+        '-hide_banner',
+        '-loglevel', 'error',
+      ]);
+
+      ff.on('error', reject);
+      ff.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(`ffmpeg exited with code ${code}`));
+      });
     });
 
-    // 3. Read frames and convert to base64
-    const frameFiles = fs.readdirSync(tempDir).filter(f => f.startsWith('frame-'));
-    for (const frameFile of frameFiles) {
-      const framePath = path.join(tempDir, frameFile);
-      const frameData = fs.readFileSync(framePath).toString('base64');
-      framePromises.push(Promise.resolve(`data:image/png;base64,${frameData}`));
-    }
+    // 4. Đọc các frame .jpg và convert sang dataURL base64
+    const files = (await fs.readdir(tmpDir))
+      .filter(f => f.startsWith('frame-') && f.endsWith('.jpg'))
+      .sort();
 
-    return Promise.all(framePromises);
-  } catch (error) {
-    console.error('Error in extractFramesFromVideo:', error);
-    throw error; // Re-throw to be caught by the flow
-  } finally {
-    // 4. Cleanup temporary files
-    if (fs.existsSync(tempDir)) {
-      fs.rmSync(tempDir, { recursive: true, force: true });
+    const dataUrls: string[] = [];
+    for (const file of files) {
+      const imgBuf = await fs.readFile(path.join(tmpDir, file));
+      const base64 = imgBuf.toString('base64');
+      dataUrls.push(`data:image/jpeg;base64,${base64}`);
     }
+    
+    return dataUrls;
+
+  } catch (error) {
+    console.error('Error in extractFramesDirect:', error);
+    throw error;
+  } finally {
+    // 5. Cleanup
+    await fs.rm(tmpDir, { recursive: true, force: true });
   }
 }
+
 
 // Genkit Tool to safely expose the video processing function
 export const videoFrameExtractorTool = ai.defineTool(
@@ -77,6 +85,9 @@ export const videoFrameExtractorTool = ai.defineTool(
     outputSchema: z.array(z.string()).describe("An array of base64 encoded image data URIs."),
   },
   async (videoUrl) => {
-    return extractFramesFromVideo(videoUrl);
+    // The tool now calls the direct extraction function.
+    return extractFramesDirect(videoUrl);
   }
 );
+
+    

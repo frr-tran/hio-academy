@@ -15,7 +15,7 @@ import {
 } from './assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
-import { videoFrameExtractorTool } from '@/firebase/video-service';
+import { extractFramesDirect } from '@/firebase/video-service';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -128,13 +128,11 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
-        const visionModel = 'googleai/gemini-pro-vision';
-
-        // Case 1: Text-based lesson
-        if (contentSnippet) {
-            const { output } = await ai.generate({
-                model: 'googleai/gemini-2.5-flash',
-                prompt: `
+      // Case 1: lesson có text -> tóm tắt text
+      if (contentSnippet) {
+        const { output } = await ai.generate({
+          model: 'googleai/gemini-2.5-flash',
+          prompt: `
 Bạn là HioTutor.
 NHIỆM VỤ:
 - Tóm tắt nội dung bài học hiện tại cho người dùng.
@@ -146,67 +144,97 @@ Thông tin bối cảnh:
 - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
 - Nội dung bài học (rút gọn):
 ${contentSnippet}
+
 Câu hỏi người dùng: "${input.query}"
 `,
-                output: { schema: AssistantOutputSchema },
-            });
-            return output!;
-        }
-        
-        // Case 2: Video-based lesson
-        if (fileUrl) {
-             try {
-                // Step 1: Explicitly call the tool to get the frames
-                const toolResponse = await ai.runTool(videoFrameExtractorTool, fileUrl);
-                
-                const frames = toolResponse.output;
+          output: { schema: AssistantOutputSchema },
+        });
+        return output!;
+      }
 
-                if (!frames || frames.length === 0) {
-                    throw new Error("Tool call to extract video frames failed or returned no output.");
-                }
+      // Case 2: Video-based lesson
+      if (fileUrl) {
+        try {
+          // Lấy frame trực tiếp bằng ffmpeg util
+          const frames = await extractFramesDirect(fileUrl);
 
-                const finalPrompt = [
-                  { text: `Bạn là HioTutor. Dựa vào các khung hình từ video bài học được cung cấp, hãy mô tả và tóm tắt lại nội dung chính của video. Trả lời bằng tiếng Việt. Câu hỏi của người dùng là: "${input.query}"` },
-                  ...frames.map(frame => ({ media: { url: frame } }))
-                ];
+          if (!frames || frames.length === 0) {
+            throw new Error('No frames extracted from video');
+          }
 
-                // Step 2: Pass the frames to the model for summarization
-                const summaryResponse = await ai.generate({
-                    model: visionModel,
-                    prompt: finalPrompt,
-                });
-                
-                const summaryText = summaryResponse.text;
-                if (!summaryText) {
-                  throw new Error("Video summarization returned no text.");
-                }
+          // Chỉ lấy tối đa 4 frame để tránh prompt quá nặng
+          const limitedFrames = frames.slice(0, 4);
 
-                // Manually construct the output object
-                return {
-                    type: 'summary',
-                    content: summaryText,
-                    quiz: [],
-                    suggestions: [],
-                };
+          // Build input đa phương thức cho Gemini
+          const multimodalPrompt = [
+            {
+              text: `
+Bạn là HioTutor.
+NHIỆM VỤ:
+- Nhìn vào các khung hình (frame) của video bài học.
+- Dự đoán video đang nói về chủ đề gì / dạy điều gì.
+- Viết tóm tắt ngắn gọn, tiếng Việt, dễ hiểu cho học viên mới.
+- Không bịa thông tin không xuất hiện trong hình.
 
-            } catch (videoError) {
-                console.log("Video processing error:", videoError);
-                return {
-                    type: 'error',
-                    content: 'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
-                    quiz: [],
-                    suggestions: [],
-                };
-            }
-        }
-        
-        // Case 3: No content
-        return {
-            type: 'error',
-            content: 'Rất tiếc, bài học này không có nội dung văn bản hay video để tóm tắt.',
+Bối cảnh:
+- Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
+- Bài học: ${lessonTitle || 'Không rõ'}
+- Câu hỏi người dùng: "${input.query}"
+              `.trim(),
+            },
+            // Với dataURL base64, Genkit/Gemini Vision thường nhận dưới dạng inlineData
+            // Chúng ta map từng frame thành object có inlineData.
+            ...limitedFrames.map((dataUrl) => {
+              // dataUrl = "data:image/jpeg;base64,AAAA..."
+              const [header, base64] = dataUrl.split(',');
+              // header ví dụ 'data:image/jpeg;base64'
+              const mimeType = header.split(':')[1].split(';')[0]; // image/jpeg
+
+              return {
+                inlineData: {
+                  mimeType,
+                  data: base64, // phần sau dấu phẩy, KHÔNG kèm "data:image/jpeg;base64,"
+                },
+              };
+            }),
+          ];
+
+          const summaryResp = await ai.generate({
+            model: 'googleai/gemini-pro-vision',
+            prompt: multimodalPrompt,
+          });
+
+          const summaryText = summaryResp.text?.trim();
+          if (!summaryText) {
+            throw new Error('Video summarization returned no text.');
+          }
+
+          return {
+            type: 'summary',
+            content: summaryText,
             quiz: [],
             suggestions: [],
-        };
+          };
+        } catch (videoError) {
+          console.error('Video processing error:', videoError);
+          return {
+            type: 'error',
+            content:
+              'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
+            quiz: [],
+            suggestions: [],
+          };
+        }
+      }
+      
+      // Case 3: không text, không video
+      return {
+        type: 'error',
+        content:
+          'Rất tiếc, bài học này không có nội dung văn bản hay video để tóm tắt.',
+        quiz: [],
+        suggestions: [],
+      };
     }
 
     // ---- INTENT: quiz (tạo quiz từ bài học)
@@ -281,3 +309,5 @@ Câu hỏi người dùng: "${input.query}"
       return output!;
     }
 }
+
+    
