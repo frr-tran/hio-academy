@@ -95,14 +95,14 @@ const SingleComment = ({
                 : comment.content
             }
         </p>
-        {!isReply && (
-          <div className="mt-1">
-            <Button variant="ghost" size="sm" onClick={() => onReply(comment.userName, comment.id)}>
-              <MessageSquare className="mr-2 h-4 w-4" />
-              Trả lời
-            </Button>
-          </div>
-        )}
+        
+        <div className="mt-1">
+          <Button variant="ghost" size="sm" onClick={() => onReply(comment.userName, comment.parentId || comment.id)}>
+            <MessageSquare className="mr-2 h-4 w-4" />
+            Trả lời
+          </Button>
+        </div>
+        
       </div>
     </div>
   );
@@ -114,7 +114,7 @@ export function CommentItem({ comment, onDelete, courseId, onReplySuccess, lesso
 
   const handleReplyClick = (userName: string, parentId: string) => {
     // If clicking the same reply button, toggle it off. Otherwise, set the new reply target.
-    setReplyingTo(prev => (prev?.parentId === parentId ? null : { userName, parentId }));
+    setReplyingTo(prev => (prev?.parentId === parentId && prev?.userName === userName ? null : { userName, parentId }));
   };
 
   return (
@@ -136,7 +136,7 @@ export function CommentItem({ comment, onDelete, courseId, onReplySuccess, lesso
                         comment={reply}
                         isReply={true}
                         onDelete={onDelete}
-                        onReply={handleReplyClick} // Replies can't be replied to in this new UI
+                        onReply={handleReplyClick}
                     />
                 ))}
             </div>
