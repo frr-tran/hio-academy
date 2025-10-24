@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -125,6 +126,16 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
+      // If there's no content, don't even call the AI. Return a special response.
+      if (!contentSnippet) {
+        return {
+          type: 'summary',
+          content: '[CANNOT_SUMMARIZE]',
+          quiz: [],
+          suggestions: [],
+        };
+      }
+
       const { output } = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
         prompt: `
@@ -134,20 +145,15 @@ NHIỆM VỤ:
 - Tóm tắt nội dung bài học hiện tại cho người dùng.
 - Trả về JSON theo schema AssistantOutputSchema với:
   "type": "summary",
-  "content": "<tóm tắt>",
+  "content": "<nội dung tóm tắt>",
   "quiz": [],
   "suggestions": []
-
-QUAN TRỌNG:
-- Nếu "contentSnippet" bị null hoặc rất ngắn (ví dụ video chưa có transcript),
-  hãy trả lời lịch sự rằng hiện tại bạn không có nội dung chi tiết của bài học để tóm tắt,
-  thay vì bịa.
 
 Thông tin bối cảnh:
 - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
 - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
 - Nội dung bài học (rút gọn 2000 ký tự):
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
+${contentSnippet}
 
 Câu hỏi người dùng: "${input.query}"
 `,

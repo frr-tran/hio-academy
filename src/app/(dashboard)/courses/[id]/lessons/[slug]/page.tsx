@@ -100,7 +100,7 @@ export default function LessonDetailPage() {
           }
 
           if (!currentProgress) {
-             await markLessonProgress(user.uid, courseId, lessonSlug, 'view');
+             await markLessonProgress(user.uid, courseId, lessonSlug, 'view', {});
           }
         }
       }
@@ -325,6 +325,16 @@ export default function LessonDetailPage() {
   
   const handleSummaryGenerated = async (summary: string) => {
     if (!user || !courseId || !lessonSlug) return;
+    
+    if (summary === '[CANNOT_SUMMARIZE]') {
+        toast({
+            variant: "default",
+            title: "Không thể tóm tắt",
+            description: "Bài học này không có nội dung văn bản để tóm tắt.",
+        });
+        return;
+    }
+
     setSummaryContent(summary);
     try {
         await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary });
