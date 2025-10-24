@@ -28,6 +28,29 @@ interface AssistantPanelProps {
   lesson?: Module;
 }
 
+const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
+    let content = 'Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay?';
+    
+    switch(contextType) {
+        case 'dashboard':
+            content = 'Chào mừng đến với HioAcademy! Tôi có thể giúp bạn tìm khóa học mới hoặc ôn tập kiến thức. Bạn muốn làm gì?';
+            break;
+        case 'course':
+            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn có muốn tóm tắt nội dung khóa học hay tìm bài học kế tiếp không?`;
+            break;
+        case 'lesson':
+            content = `Chúng ta đang ở bài học "${lesson?.title}". Bạn có muốn tôi tóm tắt bài học này, hay tạo một bài kiểm tra nhanh không?`;
+            break;
+    }
+
+    return {
+        id: 'initial',
+        role: 'assistant',
+        content,
+        type: 'clarification',
+    };
+};
+
 export function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson }: AssistantPanelProps) {
   const { user, role } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -43,16 +66,9 @@ export function AssistantPanel({ isOpen, onOpenChange, contextType, course, less
   
   useEffect(() => {
     if(isOpen) {
-        setMessages([
-            {
-                id: 'initial',
-                role: 'assistant',
-                content: 'Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay? Bạn có thể yêu cầu tôi tóm tắt bài học, tạo câu hỏi ôn tập, hoặc gợi ý bước học tiếp theo.',
-                type: 'clarification',
-            }
-        ]);
+        setMessages([getInitialMessage(contextType, course, lesson)]);
     }
-  }, [isOpen]);
+  }, [isOpen, contextType, course, lesson]);
 
   const saveLog = useCallback(async (prompt: string, response: any) => {
     if (!user) return;

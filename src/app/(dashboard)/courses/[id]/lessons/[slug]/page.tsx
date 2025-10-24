@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { Progress } from '@/components/ui/progress';
 import { CommentsSection } from '@/components/course/comments-section';
+import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 
 export default function LessonDetailPage() {
   const params = useParams();
@@ -373,6 +374,7 @@ export default function LessonDetailPage() {
         <div className="mt-8">
             <CommentsSection courseId={courseId} lessonSlug={lessonSlug} />
         </div>
+        <AssistantFAB contextType="lesson" course={course} lesson={lesson} />
     </div>
   )
 }

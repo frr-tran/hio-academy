@@ -7,9 +7,10 @@ import { TeacherDashboard } from '@/components/teacher/teacher-dashboard';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 
 export default function DashboardPage() {
-  const { role, loading } = useAuth();
+  const { role, loading, user } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -18,17 +19,20 @@ export default function DashboardPage() {
     }
   }, [role, loading, router]);
 
-  if (loading || role === 'admin') {
+  if (loading || role === 'admin' || !user) {
     return (
       <div className="flex h-[50vh] w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
+  
+  const dashboard = role === 'teacher' ? <TeacherDashboard /> : <UserDashboard />;
 
-  if (role === 'teacher') {
-    return <TeacherDashboard />;
-  }
-
-  return <UserDashboard />;
+  return (
+    <>
+      {dashboard}
+      <AssistantFAB contextType="dashboard" />
+    </>
+  );
 }

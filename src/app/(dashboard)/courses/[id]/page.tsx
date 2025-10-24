@@ -30,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { CourseRatingsDialog } from '@/components/course/course-ratings';
 import { CommentsSection } from '@/components/course/comments-section';
+import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -468,6 +469,7 @@ export default function CourseViewerPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
+    {hasAccess && <AssistantFAB contextType="course" course={course} />}
     </>
   );
 }

@@ -1,28 +1,36 @@
 'use client';
 
 import { useState } from 'react';
-import { BrainCircuit } from 'lucide-react';
-import { SidebarMenuButton } from '@/components/ui/sidebar';
+import { BrainCircuit, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { AssistantPanel } from './assistant-panel';
-import { useParams } from 'next/navigation';
+import { Course, Module } from '@/firebase/courses';
 
-export function AssistantTrigger() {
+interface AssistantFABProps {
+  contextType: 'dashboard' | 'lesson' | 'course';
+  course?: Course;
+  lesson?: Module;
+}
+
+export function AssistantFAB({ contextType, course, lesson }: AssistantFABProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const params = useParams();
-  
-  // Determine context based on URL params
-  const contextType = params.slug ? 'lesson' : params.id ? 'course' : 'dashboard';
 
   return (
     <>
-      <SidebarMenuButton tooltip="Trợ lý AI" onClick={() => setIsOpen(true)}>
-        <BrainCircuit />
-        <span>Trợ lý AI</span>
-      </SidebarMenuButton>
+      <Button
+        onClick={() => setIsOpen(true)}
+        className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-20"
+        size="icon"
+      >
+        <Sparkles className="h-6 w-6" />
+        <span className="sr-only">Mở Trợ lý AI</span>
+      </Button>
       <AssistantPanel 
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         contextType={contextType}
+        course={course}
+        lesson={lesson}
       />
     </>
   );

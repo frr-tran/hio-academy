@@ -23,7 +23,6 @@ import { useTranslation } from '@/hooks/use-translation';
 import { ShapeDeco } from '@/components/shape-deco';
 import { getUserOnboardingStatus } from '@/firebase/auth';
 import { NotificationBell } from '@/components/dashboard/notification-bell';
-import { AssistantTrigger } from '@/components/assistant/assistant-trigger';
 
 export default function DashboardLayout({
   children,
@@ -106,9 +105,6 @@ export default function DashboardLayout({
             ))}
              <SidebarMenuItem>
                 <NotificationBell />
-             </SidebarMenuItem>
-             <SidebarMenuItem>
-                <AssistantTrigger />
              </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
