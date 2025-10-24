@@ -6,6 +6,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+console.log('Video service loaded by Genkit.');
+
 // Set the path for fluent-ffmpeg to find the ffmpeg executable
 ffmpeg.setFfmpegPath(ffmpegPath.path);
 
