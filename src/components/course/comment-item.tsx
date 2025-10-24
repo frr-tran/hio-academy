@@ -32,7 +32,7 @@ interface CommentItemProps {
   lessonSlug?: string | null;
 }
 
-export function CommentItem({ comment, onDelete, courseId, onReplySuccess }: CommentItemProps) {
+export function CommentItem({ comment, onDelete, courseId, lessonSlug, onReplySuccess }: CommentItemProps) {
   const { user, role } = useAuth();
   const [isReplying, setIsReplying] = useState(false);
   const { language } = useTranslation();
