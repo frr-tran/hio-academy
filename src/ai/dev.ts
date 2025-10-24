@@ -2,6 +2,9 @@
 import { config } from 'dotenv';
 config();
 
+// Ensure this is imported before other flows that might need server functions
+import '@/firebase/server-functions';
+
 import '@/ai/flows/admin-user-search.ts';
 import '@/ai/flows/create-user-flow.ts';
 import '@/ai/flows/generate-certificate-flow.ts';

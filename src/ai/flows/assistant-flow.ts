@@ -10,11 +10,10 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import {
   getEnrolledCoursesWithProgress,
-  CourseWithProgress,
   getAllCourses,
-  Course,
-} from '@/firebase/courses';
-import { getAllLearningPaths } from '@/firebase/learning-paths';
+  getAllLearningPaths,
+} from '@/firebase/server-functions';
+import { Course } from '@/firebase/courses';
 import {
   AssistantInput,
   AssistantInputSchema,
@@ -44,7 +43,7 @@ const getUserLearningContext = ai.defineTool(
 
     const enrolledIds = new Set(enrolledCourses.map(c => c.id));
 
-    const simplifiedEnrolled = enrolledCourses.map((c: CourseWithProgress) => ({
+    const simplifiedEnrolled = enrolledCourses.map(c => ({
       id: c.id,
       title: c.title,
       description: c.description,
