@@ -206,44 +206,21 @@ export default function CourseViewerPage() {
       return { slug: null, isCompleted: false };
     }
   
-    // Find the last viewed lesson
-    let lastViewedProgress: LessonProgress | null = null;
-    if (progress.size > 0) {
-      lastViewedProgress = Array.from(progress.values()).reduce((latest, current) => {
-        return !latest || current.updatedAt > latest.updatedAt ? current : latest;
-      });
-    }
+    // Find the first module that is NOT completed
+    const firstUncompletedModule = course.modules.find(module => {
+      const lessonId = `${course.id}_${slugify(module.title)}`;
+      return !progress.get(lessonId)?.completed;
+    });
   
-    if (!lastViewedProgress) {
-      // User hasn't started yet, so the "next" is the first lesson
-      return { slug: slugify(course.modules[0].title), isCompleted: false };
-    }
-  
-    const lastViewedLessonId = lastViewedProgress.lessonId;
-    const lastViewedLesson = course.modules.find(m => slugify(m.title) === lastViewedLessonId);
-    
-    if (!lastViewedLesson) {
-        // Fallback to first lesson if something is weird
-        return { slug: slugify(course.modules[0].title), isCompleted: false };
-    }
-
-    const isLastViewedCompleted = progress.get(`${course.id}_${lastViewedLessonId}`)?.completed || false;
-  
-    if (isLastViewedCompleted) {
-      const currentIndex = course.modules.findIndex(m => m.title === lastViewedLesson.title);
-      const nextIndex = currentIndex + 1;
-      if (nextIndex < course.modules.length) {
-        // If the last viewed was completed, move to the next one
-        return { slug: slugify(course.modules[nextIndex].title), isCompleted: false };
-      } else {
-        // They completed the last lesson of the course
-        return { slug: slugify(lastViewedLesson.title), isCompleted: true };
-      }
+    if (firstUncompletedModule) {
+      // If we found an uncompleted lesson, that's our next lesson.
+      return { slug: slugify(firstUncompletedModule.title), isCompleted: false };
     } else {
-      // If the last viewed was not completed, stay on it
-      return { slug: slugify(lastViewedLesson.title), isCompleted: false };
+      // If all lessons are completed, the course is finished.
+      // Point to the last lesson as a fallback.
+      const lastModule = course.modules[course.modules.length - 1];
+      return { slug: slugify(lastModule.title), isCompleted: true };
     }
-  
   }, [progress, course]);
 
 
