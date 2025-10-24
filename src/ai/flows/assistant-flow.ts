@@ -156,16 +156,32 @@ Câu hỏi người dùng: "${input.query}"
         // Case 2: Video-based lesson
         if (fileUrl) {
              try {
-                const { output } = await ai.generate({
+                // Step 1: Explicitly call the tool to get the frames
+                const toolResponse = await ai.generate({
                     model: visionModel,
                     tools: [videoFrameExtractorTool],
-                    system: "Bạn là HioTutor. Nhiệm vụ của bạn là trả lời câu hỏi của người dùng dựa trên thông tin được cung cấp từ các công cụ (tools) đã được gọi.",
-                    prompt: `Sử dụng videoFrameExtractorTool để lấy các khung hình từ video tại URL sau: ${fileUrl}. Sau đó, dựa vào các khung hình đó để mô tả và tóm tắt lại nội dung chính của video bài học.
-                    Trả lời bằng tiếng Việt.
-                    Câu hỏi người dùng: "${input.query}"`,
+                    prompt: `Chỉ gọi công cụ videoFrameExtractorTool với URL này: ${fileUrl}. Không làm gì khác.`,
+                    output: 'tool' // Force tool output
+                });
+                
+                const toolOutput = toolResponse.output();
+                if (!toolOutput || toolOutput.length === 0 || toolOutput[0].toolName !== 'videoFrameExtractorTool' || !toolOutput[0].output) {
+                    throw new Error("Tool call to extract video frames failed or returned no output.");
+                }
+
+                const frames = toolOutput[0].output as string[];
+
+                // Step 2: Pass the frames to the model for summarization
+                const { output: summaryOutput } = await ai.generate({
+                    model: visionModel,
+                    prompt: [
+                        { text: `Bạn là HioTutor. Dựa vào các khung hình từ video bài học được cung cấp, hãy mô tả và tóm tắt lại nội dung chính của video. Trả lời bằng tiếng Việt. Câu hỏi của người dùng là: "${input.query}"` },
+                        ...frames.map(frame => ({ media: { url: frame } }))
+                    ],
                     output: { schema: AssistantOutputSchema },
                 });
-                 return output!;
+                return summaryOutput!;
+
             } catch (videoError) {
                 console.log("Video processing error:", videoError);
                 return {
