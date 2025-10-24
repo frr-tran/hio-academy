@@ -28,6 +28,8 @@ interface CommentItemProps {
   onDelete: (commentId: string) => Promise<any>;
   courseId: string;
   onReplySuccess: () => void;
+  // Make lessonSlug optional for comments on the main course page
+  lessonSlug?: string | null;
 }
 
 export function CommentItem({ comment, onDelete, courseId, onReplySuccess }: CommentItemProps) {
@@ -89,6 +91,7 @@ export function CommentItem({ comment, onDelete, courseId, onReplySuccess }: Com
             <div className="ml-14">
                 <CommentForm
                     courseId={courseId}
+                    // Pass the slug from the parent comment down to the reply form
                     lessonSlug={comment.lessonSlug}
                     parentId={comment.id}
                     onSubmitSuccess={() => {
@@ -108,6 +111,8 @@ export function CommentItem({ comment, onDelete, courseId, onReplySuccess }: Com
                         onDelete={onDelete}
                         courseId={courseId}
                         onReplySuccess={onReplySuccess}
+                        // Pass down the slug to nested replies
+                        lessonSlug={reply.lessonSlug}
                     />
                 ))}
             </div>

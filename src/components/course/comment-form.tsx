@@ -92,7 +92,7 @@ export function CommentForm({
             <FormItem className="flex-1">
               <FormControl>
                 <Textarea
-                  placeholder="Viết bình luận của bạn ở đây..."
+                  placeholder={parentId ? "Viết câu trả lời của bạn..." : "Viết bình luận của bạn ở đây..."}
                   className="resize-none"
                   {...field}
                 />
@@ -107,7 +107,7 @@ export function CommentForm({
           ) : (
             <Send className="h-4 w-4" />
           )}
-          <span className="sr-only">Gửi bình luận</span>
+          <span className="sr-only">Gửi</span>
         </Button>
       </form>
     </Form>

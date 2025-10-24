@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -87,6 +85,7 @@ export default function CourseViewerPage() {
         ]);
 
         if (!fetchedCourse) {
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
             router.replace('/courses');
             return;
         }
@@ -261,6 +260,17 @@ export default function CourseViewerPage() {
     );
   }
 
+  if (!course) {
+    return (
+        <div className="text-center">
+          <p>Không tìm thấy khóa học.</p>
+          <Button onClick={() => router.push('/courses')} className="mt-4">
+              Trở lại các khóa học
+          </Button>
+        </div>
+      );
+  }
+  
   if (!hasAccess) {
     return (
       <div className="text-center max-w-4xl mx-auto">
@@ -277,17 +287,6 @@ export default function CourseViewerPage() {
     );
   }
   
-  if (!course) {
-    return (
-        <div className="text-center">
-          <p>Không tìm thấy khóa học.</p>
-          <Button onClick={() => router.push('/courses')} className="mt-4">
-              Trở lại các khóa học
-          </Button>
-        </div>
-      );
-  }
-
   return (
     <>
     <div className="max-w-4xl mx-auto">
@@ -472,7 +471,3 @@ export default function CourseViewerPage() {
     </>
   );
 }
-
-    
-
-    

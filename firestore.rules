@@ -54,7 +54,7 @@ service cloud.firestore {
       return isSignedIn() && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId));
     }
     function isAuthor() {
-      return exists(resource) && ('userId' in resource.data) && resource.data.userId == uid();
+      return ('userId' in resource.data) && resource.data.userId == uid();
     }
 
     /* ===== Helpers cho NOTIFICATIONS (TOP-LEVEL) ===== */
@@ -77,6 +77,14 @@ service cloud.firestore {
       return newD.diff(oldD).changedKeys().hasOnly(['isRead'])
         && (newD.isRead is bool);
     }
+    
+    function isParentAuthor(courseId) {
+      return exists(resource)
+        && ('parentId' in resource.data)
+        && resource.data.parentId != null
+        && get(/databases/$(database)/documents/courses/$(courseId)/comments/$(resource.data.parentId)).data.userId == uid();
+    }
+
 
     /* ---------- Collection-group READ mở cho UI ---------- */
     match /{any=**}/enrollments/{enrollmentId} {
@@ -162,11 +170,12 @@ service cloud.firestore {
       /* ===== COMMENTS (không định nghĩa hàm trong match) ===== */
       match /comments/{commentId} {
         // list/get
-        allow read: if canReadComments(courseId);
+        allow read: if canReadComments(courseId) || 
+                      (isSignedIn() && resource.data.userId == uid());
 
         // create
         allow create: if isSignedIn()
-          && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId))
+          && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId))
           && request.resource.data.userId == uid()
           && (request.resource.data.content is string)
           && (request.resource.data.content.size() > 0)
@@ -180,8 +189,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).changedKeys().hasOnly(['content','updatedAt']);
 
         // delete
-        allow delete: if isSignedIn() && (isAuthor() || isAdmin() || isTeacherOf(courseId));
+        allow delete: if isSignedIn() && (
+          isAuthor() || isParentAuthor(courseId) || isAdmin() || isTeacherOf(courseId)
+        );
       }
+
     }
 
     /* ===== 1) progress dưới users/{userId}/courses/{courseId}/lessons/{lessonId} ===== */
