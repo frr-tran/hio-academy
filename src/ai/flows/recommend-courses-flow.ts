@@ -14,6 +14,7 @@ export async function recommendCourses(input: RecommendCoursesInput): Promise<Re
 
 const prompt = ai.definePrompt({
   name: 'recommendCoursesPrompt',
+  model: 'googleai/gemini-2.5-flash',
   input: { schema: RecommendCoursesInputSchema },
   output: { schema: RecommendCoursesOutputSchema },
   prompt: `You are an expert course recommender for HioAcademy.
