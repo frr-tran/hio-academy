@@ -19,11 +19,14 @@ if (!admin.apps.length) {
     }
 }
 
-const db = admin.firestore();
+const db = admin.apps.length ? admin.firestore() : null;
 
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
-    if (!admin.apps.length) return [];
+    if (!db) {
+        console.error("Firestore Admin is not initialized.");
+        return [];
+    }
     const coursesCol = db.collection('courses');
     const q = query(coursesCol, where('isPublic', '==', true), where('status', '==', 'published'), orderBy('updatedAt', 'desc'));
     const snapshot = await q.get();
@@ -40,7 +43,10 @@ export async function getAllCourses(): Promise<Course[]> {
 
 // Server-side version of getUserEnrolledCourses
 export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
-    if (!admin.apps.length) return [];
+    if (!db) {
+        console.error("Firestore Admin is not initialized.");
+        return [];
+    }
     const enrollmentsCol = db.collection(`users/${userId}/enrollments`);
     const snapshot = await enrollmentsCol.get();
     return snapshot.docs.map(doc => doc.id);
@@ -48,7 +54,10 @@ export async function getUserEnrolledCourses(userId: string): Promise<string[]> 
 
 // Server-side version of getLessonProgressForCourse
 export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
-    if (!admin.apps.length) return new Map();
+    if (!db) {
+        console.error("Firestore Admin is not initialized.");
+        return new Map();
+    }
     const progressMap = new Map<string, LessonProgress>();
     const progressCol = db.collection('progress');
     const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
@@ -69,7 +78,10 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 
 // Server-side version of getEnrolledCoursesWithProgress
 export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
-    if (!admin.apps.length) return [];
+    if (!db) {
+        console.error("Firestore Admin is not initialized.");
+        return [];
+    }
     const enrolledCourseIds = await getUserEnrolledCourses(userId);
     if (enrolledCourseIds.length === 0) {
         return [];
@@ -136,7 +148,10 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
 
 // Server-side version of getAllLearningPaths
 export async function getAllLearningPaths(): Promise<LearningPath[]> {
-    if (!admin.apps.length) return [];
+    if (!db) {
+        console.error("Firestore Admin is not initialized.");
+        return [];
+    }
     const learningPathsCol = db.collection('learning-paths');
     const q = query(learningPathsCol, orderBy('updatedAt', 'desc'));
     const snapshot = await q.get();
