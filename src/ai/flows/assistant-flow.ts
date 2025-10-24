@@ -164,7 +164,7 @@ Câu hỏi người dùng: "${input.query}"
                     output: 'tool' // Force tool output
                 });
                 
-                const toolOutput = toolResponse.output();
+                const toolOutput = toolResponse.output;
                 if (!toolOutput || toolOutput.length === 0 || toolOutput[0].toolName !== 'videoFrameExtractorTool' || !toolOutput[0].output) {
                     throw new Error("Tool call to extract video frames failed or returned no output.");
                 }
@@ -231,7 +231,7 @@ khái niệm chính của bài học chưa?" với options là mức tự đánh
 Bối cảnh bài học:
 - Bài học: ${lessonTitle || 'Không rõ'}
 - Nội dung (snippet):
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢỢC CHUYỂN THÀNH VĂN BẢN]'}
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
 
 Câu hỏi người dùng: "${input.query}"
 `,
@@ -274,3 +274,5 @@ Câu hỏi người dùng: "${input.query}"
       return output!;
     }
 }
+
+    
