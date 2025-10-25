@@ -269,9 +269,10 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: clarification (giải thích / hỏi chung / chào hỏi)
     {
-      const { output } = await ai.generate({
-        model: 'googleai/gemini-2.5-flash',
-        prompt: `
+      try {
+        const { output } = await ai.generate({
+          model: 'googleai/gemini-2.5-flash',
+          prompt: `
 Bạn là HioTutor, trợ lý học tập thân thiện.
 
 NHIỆM VỤ:
@@ -294,9 +295,19 @@ ${contentSnippet || '[không có nội dung văn bản để tham chiếu]'}
 
 Câu hỏi người dùng: "${input.query}"
 `,
-        output: { schema: AssistantOutputSchema },
-      });
+          output: { schema: AssistantOutputSchema },
+        });
 
-      return output!;
+        return output!;
+      } catch (clarificationError) {
+        console.error('Clarification intent error:', clarificationError);
+        const message = clarificationError instanceof Error ? clarificationError.message : JSON.stringify(clarificationError);
+        return {
+          type: 'error',
+          content: 'An error occurred in clarification: ' + message,
+          quiz: [],
+          suggestions: [],
+        };
+      }
     }
 }
