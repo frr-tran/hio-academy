@@ -152,67 +152,30 @@ Câu hỏi người dùng: "${input.query}"
         return output!;
       }
     
-      // Case 2: chỉ có video
+      // Case 2: chỉ có video, KHÔNG có transcript/text
       if (fileUrl) {
         try {
+          // thử extract frame để chắc chắn video fetch OK (và để sau này ta có thể lưu frame nếu muốn)
           const frames = await extractFramesDirect(fileUrl);
-          if (!frames || frames.length === 0) {
-            throw new Error('No frames extracted from video');
-          }
-    
-          const limitedFrames = frames.slice(0, 4);
-    
-          const multimodalInput = [
-            {
-              text: `
-    Bạn là HioTutor.
-    NHIỆM VỤ:
-    - Dựa trên các khung hình từ video bài học, hãy mô tả video đang dạy gì.
-    - Viết tóm tắt ngắn gọn, tiếng Việt, dễ hiểu cho người học mới.
-    - KHÔNG bịa các thông tin không thể suy ra.
-    
-    Bối cảnh:
-    - Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
-    - Bài học: ${lessonTitle || 'Không rõ'}
-    - Câu hỏi người dùng: "${input.query}"
-    
-    Chỉ trả về đoạn tóm tắt, KHÔNG trả JSON.
-              `.trim(),
-            },
-            ...limitedFrames.map((dataUrl) => {
-              const [header, base64] = dataUrl.split(',');
-              const mimeType = header.split(':')[1].split(';')[0];
-              return {
-                inlineData: {
-                  mimeType,
-                  data: base64,
-                },
-              };
-            }),
-          ];
-    
-          const { output: visionSummary } = await ai.generate({
-            model: 'googleai/gemini-pro-vision',
-            input: multimodalInput,
-          });
-    
-          if (!visionSummary || typeof visionSummary !== 'string') {
-            throw new Error('Vision model returned empty output');
-          }
-    
+          console.log('[assistantFlow.summary.video] extracted frames count =', frames?.length);
+
+          // TẠM THỜI: không gọi Gemini Vision nữa
+          // vì Genkit hiện tại đang reject dạng input[] và ném INVALID_ARGUMENT.
+          // Thay vào đó trả lời lịch sự.
           return {
             type: 'summary',
-            content: visionSummary.trim(),
+            content:
+              `Bài học "${lessonTitle || 'không rõ tiêu đề'}" hiện tại là video, nhưng hệ thống chưa có phiên bản văn bản (transcript) để mình đọc nội dung chi tiết.\n\n` +
+              `Bạn có thể tiếp tục xem video để nắm khái niệm chính, hoặc yêu cầu giáo viên/biên tập viên cập nhật transcript để mình có thể tóm tắt chính xác hơn cho bạn.`,
             quiz: [],
             suggestions: [],
           };
-        } catch (err: any) {
-          console.error('Video summarize failed:', err);
+        } catch (videoError: any) {
+          console.error('[assistantFlow.summary.video] Video processing error:', videoError);
           return {
             type: 'error',
             content:
-              `Rất tiếc, mình đã gặp lỗi khi phân tích video.\n` +
-              `Chi tiết kỹ thuật: ${err?.message || JSON.stringify(err)}`,
+              `Rất tiếc, mình đã gặp lỗi khi phân tích video. Chi tiết kỹ thuật: ${videoError?.message || String(videoError)}`,
             quiz: [],
             suggestions: [],
           };
