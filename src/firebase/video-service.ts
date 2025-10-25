@@ -8,15 +8,17 @@ import { getFfmpegPath } from '@/server/ffmpeg-path';
 
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
-  // Lấy đường dẫn ffmpeg tại runtime, không phải build time
+  // QUAN TRỌNG: lấy ffmpegPath ngay trong hàm, KHÔNG ở top-level
   const ffmpegPath = getFfmpegPath();
+  
+  // log để debug runtime thực sự dùng path nào
+  console.log('[extractFramesDirect] ffmpegPath at runtime =', ffmpegPath);
 
-  // 1. Thư mục tạm
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
 
   try {
-    // 2. Tải video về file tạm
+    // download video
     const res = await fetch(videoUrl);
     if (!res.ok) {
       throw new Error(`Failed to fetch video: ${res.status} ${res.statusText}`);
@@ -24,7 +26,7 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
     const buf = Buffer.from(await res.arrayBuffer());
     await fs.writeFile(inputPath, buf);
 
-    // 3. Chạy ffmpeg để trích 4 frame đại diện
+    // ffmpeg -> frame-%02d.jpg
     const framePattern = path.join(tmpDir, 'frame-%02d.jpg');
 
     await new Promise<void>((resolve, reject) => {
@@ -36,12 +38,12 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
         '-hide_banner',
         '-loglevel', 'error',
       ], {
-        stdio: 'ignore', // giữ log gọn
+        stdio: 'ignore',
       });
 
-      ff.on('error', (spawnErr) => {
-        console.error('[ffmpeg] spawn error:', spawnErr);
-        reject(spawnErr);
+      ff.on('error', (err) => {
+        console.error('[ffmpeg spawn error]', err);
+        reject(err);
       });
 
       ff.on('close', (code) => {
@@ -53,7 +55,7 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
       });
     });
 
-    // 4. Đọc frame JPG -> base64 dataURL
+    // đọc frame thành dataURL
     const files = (await fs.readdir(tmpDir))
       .filter(f => f.startsWith('frame-') && f.endsWith('.jpg'))
       .sort();
@@ -70,6 +72,6 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
     throw err; // bubble ra cho assistantFlow catch
   } finally {
     // 5. cleanup
-    await fs.rm(tmpDir, { recursive: true, force: true });
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }

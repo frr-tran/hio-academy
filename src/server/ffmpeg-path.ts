@@ -1,8 +1,8 @@
-// CHỈ chạy trong Node runtime thật, không cho client bundler đụng vào.
+'use server';
 
 let cachedPath: string | null = null;
 
-export function getFfmpegPath() {
+export function getFfmpegPath(): string {
   if (cachedPath) return cachedPath;
 
   // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -13,8 +13,6 @@ export function getFfmpegPath() {
   }
 
   cachedPath = ffmpegStatic as string;
-
-  console.log('[ffmpeg] using binary at:', cachedPath);
-
+  console.log('[getFfmpegPath] resolved binary =', cachedPath);
   return cachedPath;
 }
