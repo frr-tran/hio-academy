@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
@@ -48,7 +47,6 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
             content = `Chúng ta đang ở khóa học "${course?.title}". Bạn muốn tôi giúp gì?`;
             suggestions = [
                 { title: "Hỏi đáp về nội dung khóa học", action: 'ask_about_course' },
-                { title: "Gợi ý các bài học liên quan", action: 'suggest_lessons' }
             ];
             break;
         case 'lesson':
@@ -83,16 +81,15 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     }
   }, [messages]);
   
+  // This effect now resets the chat only when the context (page) changes, not when the sheet is just opened/closed.
   useEffect(() => {
-    if(isOpen) {
-        setCurrentThreadId(null);
-        setMessages([getInitialMessage(contextType, course, lesson)]);
-    }
-  }, [isOpen, contextType, course, lesson]);
+    setCurrentThreadId(null);
+    setMessages([getInitialMessage(contextType, course, lesson)]);
+  }, [contextType, course, lesson]);
 
   useEffect(() => {
     if (!user || !currentThreadId) {
-        if(isOpen) setMessages([getInitialMessage(contextType, course, lesson)]);
+        setMessages([getInitialMessage(contextType, course, lesson)]);
         return;
     }
 
@@ -108,7 +105,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     });
 
     return () => unsubscribe();
-  }, [user, currentThreadId, isOpen, contextType, course, lesson]);
+  }, [user, currentThreadId, contextType, course, lesson]);
 
   const createNewThread = async (firstMessage: string) => {
     if (!user) return null;
