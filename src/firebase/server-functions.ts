@@ -4,16 +4,19 @@ import { LearningPath } from './learning-paths';
 import { slugify } from '@/lib/utils';
 import { Timestamp } from 'firebase-admin/firestore';
 
-// Initialize Firebase Admin SDK
+// Initialize Firebase Admin SDK only if the service account key is available
 if (!admin.apps.length) {
-    const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY
-        ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY)
-        : undefined;
+    const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 
-    if (serviceAccount) {
-        admin.initializeApp({
-            credential: admin.credential.cert(serviceAccount),
-        });
+    if (serviceAccountKey) {
+        try {
+            const serviceAccount = JSON.parse(serviceAccountKey);
+            admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount),
+            });
+        } catch (e) {
+            console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
+        }
     } else {
         console.warn("Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
     }
@@ -24,7 +27,7 @@ const db = admin.apps.length ? admin.firestore() : null;
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
     if (!db) {
-        console.error("Firestore Admin is not initialized.");
+        console.error("Firestore Admin is not initialized. Cannot fetch courses.");
         return [];
     }
     const coursesCol = db.collection('courses');
@@ -44,7 +47,7 @@ export async function getAllCourses(): Promise<Course[]> {
 // Server-side version of getUserEnrolledCourses
 export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
     if (!db) {
-        console.error("Firestore Admin is not initialized.");
+        console.error("Firestore Admin is not initialized. Cannot fetch user enrollments.");
         return [];
     }
     const enrollmentsCol = db.collection(`users/${userId}/enrollments`);
@@ -55,7 +58,7 @@ export async function getUserEnrolledCourses(userId: string): Promise<string[]> 
 // Server-side version of getLessonProgressForCourse
 export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
     if (!db) {
-        console.error("Firestore Admin is not initialized.");
+        console.error("Firestore Admin is not initialized. Cannot fetch lesson progress.");
         return new Map();
     }
     const progressMap = new Map<string, LessonProgress>();
@@ -79,7 +82,7 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 // Server-side version of getEnrolledCoursesWithProgress
 export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
     if (!db) {
-        console.error("Firestore Admin is not initialized.");
+        console.error("Firestore Admin is not initialized. Cannot fetch enrolled courses with progress.");
         return [];
     }
     const enrolledCourseIds = await getUserEnrolledCourses(userId);
@@ -149,7 +152,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
 // Server-side version of getAllLearningPaths
 export async function getAllLearningPaths(): Promise<LearningPath[]> {
     if (!db) {
-        console.error("Firestore Admin is not initialized.");
+        console.error("Firestore Admin is not initialized. Cannot fetch learning paths.");
         return [];
     }
     const learningPathsCol = db.collection('learning-paths');
