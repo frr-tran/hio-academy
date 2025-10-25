@@ -6,6 +6,7 @@ import { assistantFlow } from '@/ai/flows/assistant-flow';
 import { AssistantInput } from '@/ai/flows/assistant-schemas';
 
 export async function POST(req: NextRequest) {
+  console.log('[API/ASSISTANT] incoming request pid=', process.pid, 'cwd=', process.cwd());
   try {
     const body = (await req.json()) as AssistantInput;
     const result = await assistantFlow(body);
