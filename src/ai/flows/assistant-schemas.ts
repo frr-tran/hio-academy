@@ -56,10 +56,16 @@ const QuizQuestionSchema = z.object({
   explanation: z.string().describe('An explanation for why the answer is correct.'),
 });
 
+const SuggestionSchema = z.object({
+    title: z.string(),
+    link: z.string().optional(),
+    action: z.string().optional(), // e.g., 'summary', 'quiz'
+});
+
 export const AssistantOutputSchema = z.object({
   type: z.enum(['summary', 'suggestion', 'quiz', 'clarification', 'error']),
   content: z.string().describe('The main text response from the assistant.'),
   quiz: z.array(QuizQuestionSchema).optional().describe('A list of quiz questions if applicable.'),
-  suggestions: z.array(z.object({ title: z.string(), link: z.string() })).optional().describe('A list of suggested next steps or courses.'),
+  suggestions: z.array(SuggestionSchema).optional().describe('A list of suggested next steps or courses.'),
 });
 export type AssistantOutput = z.infer<typeof AssistantOutputSchema>;

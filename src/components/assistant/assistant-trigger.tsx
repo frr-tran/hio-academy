@@ -20,7 +20,7 @@ type Message = {
   content: string;
   type?: 'summary' | 'suggestion' | 'quiz' | 'clarification' | 'error';
   quiz?: any[];
-  suggestions?: any[];
+  suggestions?: { title: string; link?: string; action?: string }[];
   status?: 'submitted' | 'processing' | 'completed' | 'error';
   tokenUsage?: { prompt: number, completion: number } | null;
 };
@@ -37,16 +37,26 @@ interface AssistantPanelProps {
 
 const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
     let content = 'Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay?';
-    
+    let suggestions: Message['suggestions'] = [];
+
     switch(contextType) {
         case 'dashboard':
-            content = 'Chào mừng đến với HioAcademy! Bạn có muốn tôi "gợi ý khóa học tiếp theo" không?';
+            content = 'Chào mừng đến với HioAcademy! Bạn muốn bắt đầu từ đâu?';
+            suggestions = [{ title: "Gợi ý khóa học cho tôi", action: 'suggest_courses' }];
             break;
         case 'course':
-            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn có thể "hỏi đáp về nội dung" hoặc yêu cầu tôi "gợi ý các bài học liên quan".`;
+            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn muốn tôi giúp gì?`;
+            suggestions = [
+                { title: "Hỏi đáp về nội dung khóa học", action: 'ask_about_course' },
+                { title: "Gợi ý các bài học liên quan", action: 'suggest_lessons' }
+            ];
             break;
         case 'lesson':
-            content = `Chúng ta đang ở bài học "${lesson?.title}". Bạn muốn "tóm tắt bài học này" hay "tạo câu hỏi ôn tập"?`;
+            content = `Chúng ta đang ở bài học "${lesson?.title}". Hãy chọn một hành động:`;
+            suggestions = [
+                { title: "Tóm tắt bài học này", action: 'summarize_lesson' },
+                { title: "Tạo câu hỏi ôn tập", action: 'create_quiz' }
+            ];
             break;
     }
 
@@ -54,7 +64,8 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
         id: 'initial',
         role: 'assistant',
         content,
-        type: 'clarification',
+        type: 'suggestion',
+        suggestions,
     };
 };
 
@@ -269,11 +280,17 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                     {message.type !== 'error' && <p className="whitespace-pre-wrap">{message.content}</p>}
                     
                     {message.type === 'suggestion' && message.suggestions && (
-                        <div className="mt-4 space-y-2">
+                        <div className="mt-4 space-y-2 flex flex-col items-start">
                             {message.suggestions.map((sug, i) => (
-                                <Button key={i} variant="outline" size="sm" asChild>
-                                    <a href={sug.link}>{sug.title}</a>
-                                </Button>
+                                sug.link ? (
+                                    <Button key={i} variant="outline" size="sm" asChild>
+                                        <a href={sug.link}>{sug.title}</a>
+                                    </Button>
+                                ) : (
+                                    <Button key={i} variant="outline" size="sm" onClick={() => handleSubmit(sug.title)}>
+                                        {sug.title}
+                                    </Button>
+                                )
                             ))}
                         </div>
                     )}
