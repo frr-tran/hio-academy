@@ -59,6 +59,9 @@
     "tailwindcss-animate": "^1.0.7",
     "zod": "^3.24.2"
   },
+  "optionalDependencies": {
+    "@ffmpeg-installer/linux-x64": "^1.1.0"
+  },
   "devDependencies": {
     "@types/fluent-ffmpeg": "^2.1.24",
     "@types/node": "^20",
