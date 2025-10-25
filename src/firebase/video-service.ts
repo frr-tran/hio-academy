@@ -9,15 +9,14 @@ import { getFfmpegPath } from '@/server/ffmpeg-path';
 
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
-  const ffmpegPath = getFfmpegPath();
-  console.log('[extractFramesDirect] ffmpegPath =', ffmpegPath);
+  const ffmpegPath = getFfmpegPath(); // <-- dùng helper mới
 
-  // 1. Thư mục tạm runtime (luôn tồn tại trên Node, kể cả serverless)
+  // 1. Thư mục tạm
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
 
   try {
-    // 2. Download video
+    // 2. Tải video về file tạm
     const res = await fetch(videoUrl);
     if (!res.ok) {
       throw new Error(`Failed to fetch video: ${res.status} ${res.statusText}`);
@@ -25,7 +24,7 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
     const buf = Buffer.from(await res.arrayBuffer());
     await fs.writeFile(inputPath, buf);
 
-    // 3. Cắt frame
+    // 3. Chạy ffmpeg để trích 4 frame đại diện
     const framePattern = path.join(tmpDir, 'frame-%02d.jpg');
 
     await new Promise<void>((resolve, reject) => {
@@ -36,25 +35,25 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
         framePattern,
         '-hide_banner',
         '-loglevel', 'error',
-      ]);
-
-      ff.on('error', (err) => {
-        console.error('[extractFramesDirect] spawn error:', err);
-        reject(err);
+      ], {
+        stdio: 'ignore', // giữ log gọn
       });
 
-      ff.stderr?.on('data', (chunk) => {
-        console.error('[extractFramesDirect] ffmpeg stderr:', chunk.toString());
+      ff.on('error', (spawnErr) => {
+        console.error('[ffmpeg] spawn error:', spawnErr);
+        reject(spawnErr);
       });
 
       ff.on('close', (code) => {
-        console.log('[extractFramesDirect] ffmpeg exited code', code);
-        if (code === 0) resolve();
-        else reject(new Error(`ffmpeg exited with code ${code}`));
+        if (code === 0) {
+          resolve();
+        } else {
+          reject(new Error(`ffmpeg exited with code ${code}`));
+        }
       });
     });
 
-    // 4. Load frames -> dataURL
+    // 4. Đọc frame JPG -> base64 dataURL
     const files = (await fs.readdir(tmpDir))
       .filter(f => f.startsWith('frame-') && f.endsWith('.jpg'))
       .sort();
@@ -66,7 +65,11 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
     }
 
     return dataUrls;
+  } catch (err) {
+    console.error('[extractFramesDirect] failed:', err);
+    throw err; // bubble ra cho assistantFlow catch
   } finally {
+    // 5. cleanup
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 }

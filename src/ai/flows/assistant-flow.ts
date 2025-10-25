@@ -208,13 +208,11 @@ Câu hỏi người dùng: "${input.query}"
           };
         } catch (err: any) {
           console.error('Video summarize failed:', err);
-
-          const errorMsg = err?.message || JSON.stringify(err);
-          const errorCode = err?.code ? ` (${err.code})` : '';
-        
           return {
             type: 'error',
-            content: `Rất tiếc, mình đã gặp lỗi khi phân tích video.${errorCode ? ` [${errorCode}]` : ''}\n\nChi tiết: ${errorMsg}`,
+            content:
+              `Rất tiếc, mình đã gặp lỗi khi phân tích video.\n` +
+              `Chi tiết kỹ thuật: ${err?.message || JSON.stringify(err)}`,
             quiz: [],
             suggestions: [],
           };
