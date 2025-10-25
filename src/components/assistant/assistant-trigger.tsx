@@ -7,7 +7,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Loader2, Send, Sparkles, AlertCircle } from 'lucide-react';
-import { invokeAssistantFlow } from '@/ai/server-actions';
 import { AssistantInput, AssistantOutput } from '@/ai/flows/assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
@@ -181,8 +180,19 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
           lesson: lesson,
         },
       };
-      
-      const response = await invokeAssistantFlow(assistantInput);
+
+      // Call the API route instead of the server action
+      const apiResponse = await fetch('/api/assistant', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(assistantInput),
+      });
+
+      if (!apiResponse.ok) {
+          throw new Error(`API request failed with status ${apiResponse.status}`);
+      }
+
+      const response: AssistantOutput = await apiResponse.json();
       
       await addAssistantMessage(threadId, response);
       
