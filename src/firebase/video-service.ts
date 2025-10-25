@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -11,52 +12,63 @@ import { z } from 'zod';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import ffmpeg from 'fluent-ffmpeg';
+import { spawn } from 'child_process';
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
-
-// Set the ffmpeg path explicitly using the imported module
-ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
   console.log('[extractFramesDirect] videoUrl=', videoUrl);
-  
-  // 1. Tạo thư mục tạm
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
 
   try {
-    // 2. Download video về file tạm
     const res = await fetch(videoUrl);
     if (!res.ok) {
-        throw new Error(`Failed to fetch video: ${res.statusText}`);
+      throw new Error(`Failed to fetch video: ${res.statusText}`);
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    await fs.writeFile(inputPath, buf);
+    const videoBuffer = Buffer.from(await res.arrayBuffer());
+    await fs.writeFile(inputPath, videoBuffer);
 
-    // 3. Gọi ffmpeg để cắt vài frame đại diện bằng fluent-ffmpeg
-    const framePattern = 'frame-%02d.jpg';
+    console.log('[extractFramesDirect] Video downloaded. Spawning ffmpeg.');
+    console.log('[extractFramesDirect] Using ffmpeg at:', ffmpegInstaller.path);
+    
     await new Promise<void>((resolve, reject) => {
-      ffmpeg(inputPath)
-        .outputOptions([
-          '-vf', 'fps=1,scale=640:-1', // Lấy ~1 frame/giây và scale nhỏ
-          '-vframes', '4' // Giới hạn 4 frame
-        ])
-        .output(path.join(tmpDir, framePattern))
-        .on('end', () => {
-          console.log('[ffmpeg] Frame extraction finished.');
+      const ffmpegProcess = spawn(ffmpegInstaller.path, [
+        '-i',
+        inputPath,
+        '-vf',
+        'fps=1,scale=640:-1',
+        '-vframes',
+        '4',
+        path.join(tmpDir, 'frame-%02d.jpg'),
+      ]);
+
+      ffmpegProcess.stdout.on('data', (data) => {
+        console.log(`ffmpeg stdout: ${data}`);
+      });
+      
+      ffmpegProcess.stderr.on('data', (data) => {
+        console.error(`ffmpeg stderr: ${data}`);
+      });
+
+      ffmpegProcess.on('close', (code) => {
+        if (code === 0) {
+          console.log('ffmpeg process exited successfully.');
           resolve();
-        })
-        .on('error', (err) => {
-          console.error('[ffmpeg] Error:', err.message);
-          reject(new Error(`ffmpeg processing failed: ${err.message}`));
-        })
-        .run();
+        } else {
+          console.error(`ffmpeg process exited with code ${code}`);
+          reject(new Error(`ffmpeg process exited with code ${code}`));
+        }
+      });
+
+      ffmpegProcess.on('error', (err) => {
+        console.error('Failed to start ffmpeg process:', err);
+        reject(err);
+      });
     });
 
-    // 4. Đọc các frame .jpg và convert sang dataURL base64
     const files = (await fs.readdir(tmpDir))
-      .filter(f => f.startsWith('frame-') && f.endsWith('.jpg'))
+      .filter((f) => f.startsWith('frame-') && f.endsWith('.jpg'))
       .sort();
 
     if (files.length === 0) {
@@ -69,18 +81,16 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
       const base64 = imgBuf.toString('base64');
       dataUrls.push(`data:image/jpeg;base64,${base64}`);
     }
-    
+
     return dataUrls;
 
   } catch (error) {
     console.error('Error in extractFramesDirect:', error);
     throw error;
   } finally {
-    // 5. Cleanup
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 }
-
 
 // Genkit Tool to safely expose the video processing function
 export const videoFrameExtractorTool = ai.defineTool(
