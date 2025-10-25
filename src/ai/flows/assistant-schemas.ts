@@ -45,6 +45,7 @@ export const AssistantInputSchema = z.object({
     })
     .optional()
     .describe('The specific data related to the context, like course or lesson content.'),
+  forcedIntent: z.enum(['summary', 'clarification', 'suggestion', 'quiz']).optional().describe('Bypass the intent classifier and force a specific intent.')
 });
 export type AssistantInput = z.infer<typeof AssistantInputSchema>;
 

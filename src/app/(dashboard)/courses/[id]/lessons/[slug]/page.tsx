@@ -17,9 +17,11 @@ import { Progress } from '@/components/ui/progress';
 import { CommentsSection } from '@/components/course/comments-section';
 import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 import { AssistantOutput } from '@/ai/flows/assistant-schemas';
+import type { AssistantInput } from '@/ai/flows/assistant-schemas';
+
 
 type AssistantRef = {
-    handleQuickAction: (prompt: string) => Promise<void>;
+    handleQuickAction: (prompt: string, intent?: AssistantInput['forcedIntent']) => Promise<void>;
 };
 
 export default function LessonDetailPage() {
@@ -324,7 +326,7 @@ export default function LessonDetailPage() {
 
   const handleAISummary = () => {
     if(quickActionRef.current) {
-        quickActionRef.current.handleQuickAction('Tóm tắt bài học này');
+        quickActionRef.current.handleQuickAction('Tóm tắt bài học này', 'summary');
     }
   }
   
@@ -332,15 +334,18 @@ export default function LessonDetailPage() {
     if (!user || !courseId || !lessonSlug) return;
   
     const isError = response.type === 'error' || !response.content;
+    
+    // Heuristic to check for a "soft failure" message vs a real summary
     const isFallbackMessage = response.content?.includes("hệ thống chưa có phiên bản văn bản");
   
     setSummaryContent(response.content || "Có lỗi xảy ra, không thể tạo tóm tắt.");
   
+    // If it's a hard error or a temporary fallback, don't save it permanently.
     if (isError || isFallbackMessage) {
       setIsSummaryPermanent(false);
-      if (!isFallbackMessage) { // Don't show toast for the "no transcript" message
+       if (!isFallbackMessage) {
         toast({
-          variant: "default",
+          variant: "destructive",
           title: "Không thể tóm tắt",
           description: response.content || "Bài học này không có nội dung để tóm tắt.",
         });
@@ -447,21 +452,20 @@ export default function LessonDetailPage() {
                 <CardDescription>Sử dụng AI để tóm tắt nhanh các điểm chính của bài học này.</CardDescription>
             </CardHeader>
             <CardContent>
-                {summaryContent ? (
+                {summaryContent && isSummaryPermanent ? (
                     <div className="space-y-4">
                         <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
-                        {!isSummaryPermanent && (
-                            <Button onClick={handleAISummary}>
-                                <Sparkles className="mr-2 h-4 w-4" />
-                                Thử lại
-                            </Button>
-                        )}
                     </div>
                 ) : (
-                    <Button onClick={handleAISummary}>
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        Tóm tắt với AI
-                    </Button>
+                    <div className="space-y-4">
+                         {summaryContent && !isSummaryPermanent && (
+                            <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
+                         )}
+                        <Button onClick={handleAISummary}>
+                            <Sparkles className="mr-2 h-4 w-4" />
+                            {summaryContent && !isSummaryPermanent ? 'Thử lại' : 'Tóm tắt với AI'}
+                        </Button>
+                    </div>
                 )}
             </CardContent>
         </Card>

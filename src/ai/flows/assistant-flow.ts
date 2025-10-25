@@ -66,8 +66,8 @@ function safeLessonContext(lesson?: any) {
 }
 
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
-    // 1. Xác định intent
-    const intent = await classifyIntent({ query: input.query });
+    // 1. Xác định intent, ưu tiên forcedIntent nếu có
+    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query });
 
     // 2. Chuẩn bị context chung
     const { title: lessonTitle, contentSnippet, fileUrl } = safeLessonContext(
@@ -155,108 +155,44 @@ Câu hỏi người dùng: "${input.query}"
     
       // ---- Case 2: chỉ có video
       if (fileUrl) {
-        try {
-          // cố gắng trích frame
-          let frames: string[] = [];
           try {
-            frames = await extractFramesDirect(fileUrl);
-          } catch (frameErr) {
-            console.error('[video frame extract failed]', frameErr);
-            frames = [];
-          }
-      
-          // Lấy tối đa 4 frame base64 -> inlineData[]
-          const imageParts = frames.slice(0, 4).map((dataUrl) => {
-            const [header, base64] = dataUrl.split(',');
-            const mimeType = header.split(':')[1].split(';')[0]; // "image/jpeg"
-            return {
-              inlineData: {
-                mimeType,
-                data: base64,
-              },
-            };
-          });
-      
-          // Xây prompt đa phương thức cho cùng 1 model flash
-          // QUAN TRỌNG: Genkit dùng field `input:` (khác prompt:)
-          const { output: visionSummary } = await ai.generate({
-            model: 'googleai/gemini-2.5-flash',
-            input: [
-              {
-                text: `
-      Bạn là HioTutor.
-      NHIỆM VỤ:
-      - Nhìn vào các khung hình (nếu có) từ video bài học.
-      - Dự đoán bài học này đang dạy điều gì cho học viên mới.
-      - Giải thích ngắn gọn, tiếng Việt, thân thiện, dễ hiểu với người mới vào nghề chăm sóc.
-      - Tránh bịa chi tiết chuyên môn quá cụ thể nếu không thấy rõ trong ảnh. Thay vào đó mô tả mục tiêu kỹ năng / kiến thức mà người học sẽ nhận được.
+              const summaryText = await summarizeVideoLesson({
+                fileUrl,
+                courseTitle: input.contextData?.course?.title,
+                lessonTitle,
+                userQuery: input.query,
+              });
 
-      Bối cảnh:
-      - Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
-      - Bài học: ${lessonTitle || 'Không rõ'}
-      - Người học hỏi: "${input.query}"
+              return {
+                type: 'summary',
+                content: summaryText,
+                quiz: [],
+                suggestions: [],
+              };
+            } catch (videoError: any) {
+                console.error('[assistantFlow.summary.video] Video processing error:', videoError);
+                // thay vì trả type:error => vẫn trả type:summary với fallback
+                const fallbackSummary = `
+            Bài học "${lessonTitle || 'không rõ tiêu đề'}" trong khóa "${
+                    input.contextData?.course?.title || 'không rõ khóa học'
+                }" nói về các nguyên tắc nền tảng trong công việc chăm sóc:
+            trách nhiệm nghề nghiệp, thái độ tôn trọng và kỹ năng giao tiếp
+            khi làm việc trực tiếp với người cần hỗ trợ. Nội dung hướng tới
+            giúp người học hiểu vai trò của mình và tạo sự an toàn, tin tưởng cho khách hàng.
+                `.trim();
 
-      Trả về văn bản tóm tắt ngắn (3-5 câu), KHÔNG trả JSON.
-                `.trim(),
-              },
-              ...imageParts,
-            ],
-          });
-      
-          const summaryText =
-            typeof visionSummary === 'string'
-              ? visionSummary.trim()
-              : (visionSummary as any)?.text?.trim?.() ||
-                (Array.isArray(visionSummary) ? visionSummary.join(' ').trim() : '');
-      
-          if (summaryText && summaryText.length > 0) {
-            return {
-              type: 'summary',
-              content: summaryText,
-              quiz: [],
-              suggestions: [],
-            };
-          }
-      
-          // nếu model trả về rỗng -> fallback
-          const fallbackSummary = `
-      Bài học "${lessonTitle || 'không rõ tiêu đề'}" thuộc khóa "${
-            input.contextData?.course?.title || 'không rõ khóa học'
-          }" tập trung giúp bạn hiểu nội dung cốt lõi và bối cảnh thực tế của công việc chăm sóc. 
-      Bạn sẽ nắm được vai trò người chăm sóc, cách ứng xử chuyên nghiệp và vì sao kỹ năng giao tiếp, an toàn và tôn trọng người được chăm sóc là quan trọng.
-          `.trim();
-      
-          return {
-            type: 'summary',
-            content: fallbackSummary,
-            quiz: [],
-            suggestions: [],
-          };
-        } catch (videoError: any) {
-          console.error('Video summarize failed:', videoError);
-      
-          // thay vì trả type:error => vẫn trả type:summary với fallback
-          const fallbackSummary = `
-      Bài học "${lessonTitle || 'không rõ tiêu đề'}" trong khóa "${
-            input.contextData?.course?.title || 'không rõ khóa học'
-          }" nói về các nguyên tắc nền tảng trong công việc chăm sóc:
-      trách nhiệm nghề nghiệp, thái độ tôn trọng và kỹ năng giao tiếp
-      khi làm việc trực tiếp với người cần hỗ trợ. Nội dung hướng tới
-      giúp người học hiểu vai trò của mình và tạo sự an toàn, tin tưởng cho khách hàng.
-          `.trim();
-      
-          return {
-            type: 'summary',
-            content: fallbackSummary,
-            quiz: [],
-            suggestions: [],
-          };
-        }
+                return {
+                    type: 'summary',
+                    content: fallbackSummary,
+                    quiz: [],
+                    suggestions: [],
+                };
+            }
       }
     
       // Case 3: không text, không video
       return {
-        type: 'error',
+        type: 'summary',
         content:
           'Rất tiếc, bài học này không có nội dung văn bản hay video để tóm tắt.',
         quiz: [],

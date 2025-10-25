@@ -30,7 +30,7 @@ interface AssistantPanelProps {
   contextType: 'dashboard' | 'lesson' | 'course';
   course?: Course;
   lesson?: Module;
-  handleExternalSubmit: (fn: (prompt: string) => Promise<void>) => void;
+  handleExternalSubmit: (fn: (prompt: string, intent?: AssistantInput['forcedIntent']) => Promise<void>) => void;
   onSummaryGenerated?: (response: AssistantOutput) => void;
 }
 
@@ -41,19 +41,19 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
     switch(contextType) {
         case 'dashboard':
             content = 'Chào mừng đến với HioAcademy! Bạn muốn bắt đầu từ đâu?';
-            suggestions = [{ title: "Gợi ý khóa học cho tôi", action: 'suggest_courses' }];
+            suggestions = [{ title: "Gợi ý khóa học cho tôi", action: 'suggestion' }];
             break;
         case 'course':
             content = `Chúng ta đang ở khóa học "${course?.title}". Bạn muốn tôi giúp gì?`;
             suggestions = [
-                { title: "Hỏi đáp về nội dung khóa học", action: 'ask_about_course' },
+                { title: "Hỏi đáp về nội dung khóa học", action: 'clarification' },
             ];
             break;
         case 'lesson':
             content = `Chúng ta đang ở bài học "${lesson?.title}". Hãy chọn một hành động:`;
             suggestions = [
-                { title: "Tóm tắt bài học này", action: 'summarize_lesson' },
-                { title: "Tạo câu hỏi ôn tập", action: 'create_quiz' }
+                { title: "Tóm tắt bài học này", action: 'summary' },
+                { title: "Tạo câu hỏi ôn tập", action: 'quiz' }
             ];
             break;
     }
@@ -81,7 +81,6 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     }
   }, [messages]);
   
-  // This effect now resets the chat only when the context (page) changes, not when the sheet is just opened/closed.
   useEffect(() => {
     setCurrentThreadId(null);
     setMessages([getInitialMessage(contextType, course, lesson)]);
@@ -161,7 +160,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     await updateDoc(threadRef, { updatedAt: serverTimestamp() });
   };
 
-  const handleSubmit = useCallback(async (text: string) => {
+  const handleSubmit = useCallback(async (text: string, forcedIntent?: AssistantInput['forcedIntent']) => {
     if (!text.trim() || !user || !role) return;
 
     setInput('');
@@ -187,6 +186,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
           course: course ? { id: course.id, title: course.title, description: course.description, level: course.level } : undefined,
           lesson: lesson,
         },
+        forcedIntent,
       };
 
       // Call the API route instead of the server action
@@ -197,7 +197,8 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
       });
 
       if (!apiResponse.ok) {
-          throw new Error(`API request failed with status ${apiResponse.status}`);
+          const errorBody = await apiResponse.json();
+          throw new Error(errorBody.content || `API request failed with status ${apiResponse.status}`);
       }
 
       const response: AssistantOutput = await apiResponse.json();
@@ -208,12 +209,12 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
         onSummaryGenerated(response);
       }
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Assistant flow error:', error);
       if (threadId) {
         await addAssistantMessage(threadId, {
             type: 'error',
-            content: 'Rất tiếc, đã có lỗi xảy ra. Vui lòng thử lại sau.',
+            content: `Rất tiếc, đã có lỗi xảy ra. Chi tiết: ${error.message}`,
             quiz: [],
             suggestions: []
         });
@@ -229,13 +230,11 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
   };
   
   useEffect(() => {
-    const quickAction = async (prompt: string) => {
+    const quickAction = async (prompt: string, intent?: AssistantInput['forcedIntent']) => {
         onOpenChange(true);
+        // Use a timeout to ensure the sheet is open before submitting
         setTimeout(() => {
-            setInput(prompt);
-            setTimeout(() => {
-                handleSubmit(prompt);
-            }, 100);
+            handleSubmit(prompt, intent);
         }, 100);
     };
     handleExternalSubmit(quickAction);
@@ -284,7 +283,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                         <a href={sug.link}>{sug.title}</a>
                                     </Button>
                                 ) : (
-                                    <Button key={i} variant="outline" size="sm" onClick={() => handleSubmit(sug.title)}>
+                                    <Button key={i} variant="outline" size="sm" onClick={() => handleSubmit(sug.title, sug.action as AssistantInput['forcedIntent'])}>
                                         {sug.title}
                                     </Button>
                                 )
@@ -358,12 +357,12 @@ interface AssistantFABProps {
 
 export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson, onSummaryGenerated }: AssistantFABProps, ref) {
   const [isOpen, setIsOpen] = useState(false);
-  const quickActionFn = useRef<(prompt: string) => Promise<void>>();
+  const quickActionFn = useRef<(prompt: string, intent?: AssistantInput['forcedIntent']) => Promise<void>>();
 
   useImperativeHandle(ref, () => ({
-    handleQuickAction: async (prompt: string) => {
+    handleQuickAction: async (prompt: string, intent?: AssistantInput['forcedIntent']) => {
       if (quickActionFn.current) {
-        await quickActionFn.current(prompt);
+        await quickActionFn.current(prompt, intent);
       }
     }
   }));
