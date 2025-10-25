@@ -9,18 +9,18 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import ffmpeg from 'fluent-ffmpeg';
+
+// Set the ffmpeg path explicitly
+ffmpeg.setFfmpegPath(require('@ffmpeg-installer/ffmpeg').path);
 
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
-  const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
-  console.log('[extractFramesDirect] Using ffmpeg at:', ffmpegPath);
   console.log('[extractFramesDirect] videoUrl=', videoUrl);
-
-
+  
   // 1. Tạo thư mục tạm
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
@@ -34,29 +34,34 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
     const buf = Buffer.from(await res.arrayBuffer());
     await fs.writeFile(inputPath, buf);
 
-    // 3. Gọi ffmpeg để cắt vài frame đại diện
-    const framePattern = path.join(tmpDir, 'frame-%02d.jpg');
+    // 3. Gọi ffmpeg để cắt vài frame đại diện bằng fluent-ffmpeg
+    const framePattern = 'frame-%02d.jpg';
     await new Promise<void>((resolve, reject) => {
-      const ff = spawn(ffmpegPath, [
-        '-hide_banner',
-        '-loglevel', 'error',
-        '-i', inputPath,
-        '-vf', 'fps=1,scale=640:-1',
-        '-vframes', '4',
-        framePattern,
-      ]);
-
-      ff.on('error', reject);
-      ff.on('close', (code) => {
-        if (code === 0) resolve();
-        else reject(new Error(`ffmpeg exited with code ${code}`));
-      });
+      ffmpeg(inputPath)
+        .outputOptions([
+          '-vf', 'fps=1,scale=640:-1', // Lấy ~1 frame/giây và scale nhỏ
+          '-vframes', '4' // Giới hạn 4 frame
+        ])
+        .output(path.join(tmpDir, framePattern))
+        .on('end', () => {
+          console.log('[ffmpeg] Frame extraction finished.');
+          resolve();
+        })
+        .on('error', (err) => {
+          console.error('[ffmpeg] Error:', err.message);
+          reject(new Error(`ffmpeg processing failed: ${err.message}`));
+        })
+        .run();
     });
 
     // 4. Đọc các frame .jpg và convert sang dataURL base64
     const files = (await fs.readdir(tmpDir))
       .filter(f => f.startsWith('frame-') && f.endsWith('.jpg'))
       .sort();
+
+    if (files.length === 0) {
+      throw new Error('ffmpeg ran but produced no output frames.');
+    }
 
     const dataUrls: string[] = [];
     for (const file of files) {
