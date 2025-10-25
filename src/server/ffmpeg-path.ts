@@ -1,5 +1,3 @@
-'use server';
-
 // CHỈ chạy trong Node runtime thật, không cho client bundler đụng vào.
 
 export function getFfmpegPath() {
