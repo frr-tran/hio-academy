@@ -1,17 +1,16 @@
-
 let cachedPath: string | null = null;
 
 export function getFfmpegPath(): string {
   if (cachedPath) return cachedPath;
 
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const ffmpegStatic = require('ffmpeg-static');
+  const ffmpeg = require('@ffmpeg-installer/ffmpeg');
 
-  if (!ffmpegStatic || typeof ffmpegStatic !== 'string') {
-    throw new Error('ffmpeg-static did not return a valid path');
+  if (!ffmpeg || typeof ffmpeg.path !== 'string') {
+    throw new Error('@ffmpeg-installer/ffmpeg did not return a valid path');
   }
 
-  cachedPath = ffmpegStatic as string;
+  cachedPath = ffmpeg.path;
   console.log('[getFfmpegPath] resolved binary =', cachedPath);
   return cachedPath;
 }
