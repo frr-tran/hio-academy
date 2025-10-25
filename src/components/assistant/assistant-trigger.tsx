@@ -40,13 +40,13 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
     
     switch(contextType) {
         case 'dashboard':
-            content = 'Chào mừng đến với HioAcademy! Tôi có thể giúp bạn tìm khóa học mới hoặc ôn tập kiến thức. Bạn muốn làm gì?';
+            content = 'Chào mừng đến với HioAcademy! Bạn có muốn tôi "gợi ý khóa học tiếp theo" không?';
             break;
         case 'course':
-            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn có muốn tóm tắt nội dung khóa học hay tìm bài học kế tiếp không?`;
+            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn có thể "hỏi đáp về nội dung" hoặc yêu cầu tôi "gợi ý các bài học liên quan".`;
             break;
         case 'lesson':
-            content = `Chúng ta đang ở bài học "${lesson?.title}". Bạn có muốn tôi tóm tắt bài học này, hay tạo một bài kiểm tra nhanh không?`;
+            content = `Chúng ta đang ở bài học "${lesson?.title}". Bạn muốn "tóm tắt bài học này" hay "tạo câu hỏi ôn tập"?`;
             break;
     }
 
