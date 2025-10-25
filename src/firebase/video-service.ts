@@ -1,4 +1,3 @@
-
 'use server';
 
 import { spawn } from 'child_process';
@@ -9,7 +8,8 @@ import { getFfmpegPath } from '@/server/ffmpeg-path';
 
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
-  const ffmpegPath = getFfmpegPath(); // <-- dùng helper mới
+  // Lấy đường dẫn ffmpeg tại runtime, không phải build time
+  const ffmpegPath = getFfmpegPath();
 
   // 1. Thư mục tạm
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));

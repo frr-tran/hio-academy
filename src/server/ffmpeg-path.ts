@@ -8,11 +8,10 @@ export function getFfmpegPath() {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const ffmpegStatic = require('ffmpeg-static');
 
-  if (!ffmpegStatic) {
-    throw new Error('ffmpeg-static did not return a path');
+  if (!ffmpegStatic || typeof ffmpegStatic !== 'string') {
+    throw new Error('ffmpeg-static did not return a valid path');
   }
 
-  // Ở nhiều môi trường (Next.js node runtime), ffmpegStatic là string tuyệt đối
   cachedPath = ffmpegStatic as string;
 
   console.log('[ffmpeg] using binary at:', cachedPath);
