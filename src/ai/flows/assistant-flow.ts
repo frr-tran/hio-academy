@@ -207,14 +207,14 @@ Câu hỏi người dùng: "${input.query}"
             suggestions: [],
           };
         } catch (videoError) {
-          console.error('Video processing error:', videoError);
-          return {
-            type: 'error',
-            content:
-              'Rất tiếc, mình đã gặp lỗi khi phân tích video. Có thể video bị hỏng hoặc định dạng không được hỗ trợ.',
-            quiz: [],
-            suggestions: [],
-          };
+            console.error('Video processing error:', videoError);
+            const message = videoError instanceof Error ? videoError.message : JSON.stringify(videoError);
+            return {
+                type: 'error',
+                content: 'Video summarize failed: ' + message,
+                quiz: [],
+                suggestions: [],
+            };
         }
       }
     
@@ -300,5 +300,3 @@ Câu hỏi người dùng: "${input.query}"
       return output!;
     }
 }
-
-    

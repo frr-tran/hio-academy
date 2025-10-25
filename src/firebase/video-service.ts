@@ -17,6 +17,9 @@ import * as path from 'path';
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
   const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
+  console.log('[extractFramesDirect] Using ffmpeg at:', ffmpegPath);
+  console.log('[extractFramesDirect] videoUrl=', videoUrl);
+
 
   // 1. Tạo thư mục tạm
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
@@ -32,17 +35,15 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
     await fs.writeFile(inputPath, buf);
 
     // 3. Gọi ffmpeg để cắt vài frame đại diện
-    //    -vf select=not(mod(n\,200)) lấy 1 frame mỗi ~200 frame
-    //    -vframes 4: giới hạn 4 frame tối đa để tránh prompt quá nặng
     const framePattern = path.join(tmpDir, 'frame-%02d.jpg');
     await new Promise<void>((resolve, reject) => {
       const ff = spawn(ffmpegPath, [
-        '-i', inputPath,
-        '-vf', 'select=not(mod(n\\,200)),scale=640:-1',
-        '-vframes', '4',
-        framePattern,
         '-hide_banner',
         '-loglevel', 'error',
+        '-i', inputPath,
+        '-vf', 'fps=1,scale=640:-1',
+        '-vframes', '4',
+        framePattern,
       ]);
 
       ff.on('error', reject);
@@ -89,5 +90,3 @@ export const videoFrameExtractorTool = ai.defineTool(
     return extractFramesDirect(videoUrl);
   }
 );
-
-    
