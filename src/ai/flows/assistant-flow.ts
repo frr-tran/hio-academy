@@ -206,12 +206,17 @@ Câu hỏi người dùng: "${input.query}"
             quiz: [],
             suggestions: [],
           };
-        } catch (videoError) {
+        } catch (videoError: any) {
             console.error('Video processing error:', videoError);
-            const message = videoError instanceof Error ? videoError.message : JSON.stringify(videoError);
+            const isFfmpegFail =
+              (videoError?.code === 'ENOENT' ||
+              /ffmpeg/i.test(String(videoError?.message || '')));
+
             return {
                 type: 'error',
-                content: 'Video summarize failed: ' + message,
+                content: isFfmpegFail 
+                    ? 'Xin lỗi, hệ thống phân tích video chưa được bật trên máy chủ.'
+                    : `Rất tiếc, mình đã gặp lỗi khi phân tích video. (${videoError.message})`,
                 quiz: [],
                 suggestions: [],
             };
