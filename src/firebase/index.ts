@@ -25,11 +25,8 @@ export function initializeFirebase(): FirebaseServices {
   const auth = getAuth(app);
   const storage = getStorage(app);
   
-  if (process.env.NODE_ENV === 'development') {
-    setLogLevel('debug');
-  } else {
-    setLogLevel('silent');
-  }
+  // Tắt tất cả các log của Firestore để làm sạch console.
+  setLogLevel('silent');
 
   firebaseServices = { firebaseApp: app, firestore, auth, storage };
   return firebaseServices;
