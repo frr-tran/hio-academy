@@ -1,4 +1,3 @@
-'use server';
 
 let cachedPath: string | null = null;
 
