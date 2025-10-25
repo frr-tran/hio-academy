@@ -14,6 +14,13 @@ export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
   // log để debug runtime thực sự dùng path nào
   console.log('[extractFramesDirect] ffmpegPath at runtime =', ffmpegPath);
 
+  // Đảm bảo file có quyền thực thi
+  try {
+    await fs.chmod(ffmpegPath, 0o755);
+  } catch (e) {
+    console.warn('[extractFramesDirect] Cảnh báo chmod (có thể bỏ qua trên một số môi trường):', e);
+  }
+
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hio-frames-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
 

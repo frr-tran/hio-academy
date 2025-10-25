@@ -1,16 +1,18 @@
-let cachedPath: string | null = null;
+import path from 'path';
 
 export function getFfmpegPath(): string {
-  if (cachedPath) return cachedPath;
+  // 1. Lấy đường dẫn do ffmpeg-static cung cấp
+  let resolved = require('ffmpeg-static');
 
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const ffmpegStatic = require('ffmpeg-static');
-
-  if (!ffmpegStatic || typeof ffmpegStatic !== 'string') {
-    throw new Error('ffmpeg-static did not return a valid path');
+  // 2. ffmpeg-static có thể trả về undefined nếu không tìm được binary phù hợp
+  if (!resolved) {
+    throw new Error('[getFfmpegPath] ffmpeg-static did not return a path');
   }
 
-  cachedPath = ffmpegStatic as string;
-  console.log('[getFfmpegPath] resolved binary =', cachedPath);
-  return cachedPath;
+  // 3. Chuẩn hóa absolute path (đề phòng nó trả về đường dẫn tương đối)
+  resolved = path.resolve(resolved);
+
+  console.log('[getFfmpegPath] resolved binary =', resolved);
+
+  return resolved;
 }
