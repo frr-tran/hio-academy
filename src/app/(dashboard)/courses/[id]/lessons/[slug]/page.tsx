@@ -40,6 +40,7 @@ export default function LessonDetailPage() {
   const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
   const [loading, setLoading] = useState(true);
   const [summaryContent, setSummaryContent] = useState<string | null>(null);
+  const [isSummaryPermanent, setIsSummaryPermanent] = useState(false);
 
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -54,6 +55,7 @@ export default function LessonDetailPage() {
     // Set summary from Firestore progress data when it loads
     if (lessonProgress?.summary) {
         setSummaryContent(lessonProgress.summary);
+        setIsSummaryPermanent(true);
     }
   }, [lessonProgress]);
 
@@ -96,8 +98,10 @@ export default function LessonDetailPage() {
           // Set initial summary content from fetched data
           if (currentProgress?.summary) {
             setSummaryContent(currentProgress.summary);
+            setIsSummaryPermanent(true);
           } else {
             setSummaryContent(null);
+            setIsSummaryPermanent(false);
           }
 
           if (!currentProgress) {
@@ -326,27 +330,36 @@ export default function LessonDetailPage() {
   
   const handleSummaryGenerated = async (response: AssistantOutput) => {
     if (!user || !courseId || !lessonSlug) return;
-    
-    if (response.type === 'error' || !response.content) {
+  
+    const isError = response.type === 'error' || !response.content;
+    const isFallbackMessage = response.content?.includes("hệ thống chưa có phiên bản văn bản");
+  
+    setSummaryContent(response.content || "Có lỗi xảy ra, không thể tạo tóm tắt.");
+  
+    if (isError || isFallbackMessage) {
+      setIsSummaryPermanent(false);
+      if (!isFallbackMessage) { // Don't show toast for the "no transcript" message
         toast({
-            variant: "default",
-            title: "Không thể tóm tắt",
-            description: response.content || "Bài học này không có nội dung để tóm tắt.",
+          variant: "default",
+          title: "Không thể tóm tắt",
+          description: response.content || "Bài học này không có nội dung để tóm tắt.",
         });
-        return;
+      }
+      return;
     }
-
-    setSummaryContent(response.content);
+  
+    // This is a permanent, successful summary
+    setIsSummaryPermanent(true);
     try {
-        await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary: response.content });
-        updateProgressState(lessonId, { summary: response.content });
+      await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary: response.content });
+      updateProgressState(lessonId, { summary: response.content });
     } catch (error) {
-        console.error("Failed to save summary to Firestore:", error);
-        toast({
-            variant: "destructive",
-            title: "Lỗi",
-            description: "Không thể lưu tóm tắt của bạn."
-        });
+      console.error("Failed to save summary to Firestore:", error);
+      toast({
+        variant: "destructive",
+        title: "Lỗi",
+        description: "Không thể lưu tóm tắt của bạn."
+      });
     }
   };
 
@@ -435,7 +448,15 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent>
                 {summaryContent ? (
-                    <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
+                    <div className="space-y-4">
+                        <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
+                        {!isSummaryPermanent && (
+                            <Button onClick={handleAISummary}>
+                                <Sparkles className="mr-2 h-4 w-4" />
+                                Thử lại
+                            </Button>
+                        )}
+                    </div>
                 ) : (
                     <Button onClick={handleAISummary}>
                         <Sparkles className="mr-2 h-4 w-4" />
