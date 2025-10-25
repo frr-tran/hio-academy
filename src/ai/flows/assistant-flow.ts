@@ -164,7 +164,7 @@ Câu hỏi người dùng: "${input.query}"
             console.error('[video frame extract failed]', frameErr);
             frames = [];
           }
-
+      
           // Lấy tối đa 4 frame base64 -> inlineData[]
           const imageParts = frames.slice(0, 4).map((dataUrl) => {
             const [header, base64] = dataUrl.split(',');
@@ -176,7 +176,7 @@ Câu hỏi người dùng: "${input.query}"
               },
             };
           });
-
+      
           // Xây prompt đa phương thức cho cùng 1 model flash
           // QUAN TRỌNG: Genkit dùng field `input:` (khác prompt:)
           const { output: visionSummary } = await ai.generate({
@@ -202,13 +202,13 @@ Câu hỏi người dùng: "${input.query}"
               ...imageParts,
             ],
           });
-
+      
           const summaryText =
             typeof visionSummary === 'string'
               ? visionSummary.trim()
               : (visionSummary as any)?.text?.trim?.() ||
                 (Array.isArray(visionSummary) ? visionSummary.join(' ').trim() : '');
-
+      
           if (summaryText && summaryText.length > 0) {
             return {
               type: 'summary',
@@ -217,7 +217,7 @@ Câu hỏi người dùng: "${input.query}"
               suggestions: [],
             };
           }
-
+      
           // nếu model trả về rỗng -> fallback
           const fallbackSummary = `
       Bài học "${lessonTitle || 'không rõ tiêu đề'}" thuộc khóa "${
@@ -225,7 +225,7 @@ Câu hỏi người dùng: "${input.query}"
           }" tập trung giúp bạn hiểu nội dung cốt lõi và bối cảnh thực tế của công việc chăm sóc. 
       Bạn sẽ nắm được vai trò người chăm sóc, cách ứng xử chuyên nghiệp và vì sao kỹ năng giao tiếp, an toàn và tôn trọng người được chăm sóc là quan trọng.
           `.trim();
-
+      
           return {
             type: 'summary',
             content: fallbackSummary,
@@ -234,7 +234,7 @@ Câu hỏi người dùng: "${input.query}"
           };
         } catch (videoError: any) {
           console.error('Video summarize failed:', videoError);
-
+      
           // thay vì trả type:error => vẫn trả type:summary với fallback
           const fallbackSummary = `
       Bài học "${lessonTitle || 'không rõ tiêu đề'}" trong khóa "${
@@ -244,7 +244,7 @@ Câu hỏi người dùng: "${input.query}"
       khi làm việc trực tiếp với người cần hỗ trợ. Nội dung hướng tới
       giúp người học hiểu vai trò của mình và tạo sự an toàn, tin tưởng cho khách hàng.
           `.trim();
-
+      
           return {
             type: 'summary',
             content: fallbackSummary,
@@ -272,30 +272,29 @@ Câu hỏi người dùng: "${input.query}"
 Bạn là HioTutor.
 
 NHIỆM VỤ:
-- Tạo 1-3 câu hỏi trắc nghiệm ngắn dựa trên nội dung bài học.
-- Mỗi câu hỏi có dạng:
+- Đọc và tóm tắt những điểm chính từ nội dung bài học được cung cấp.
+- Dựa trên bản tóm tắt đó, tạo 1-3 câu hỏi trắc nghiệm ngắn để kiểm tra sự hiểu biết.
+- Mỗi câu hỏi phải có định dạng:
   {
     "question": "...",
     "options": ["A ...", "B ...", "C ...", "D ..."],
     "correctAnswer": "A",
-    "explanation": "Vì sao đáp án đúng"
+    "explanation": "Vì sao đáp án đó đúng"
   }
 - Trả về JSON theo schema AssistantOutputSchema với:
   "type": "quiz",
-  "content": "Bài kiểm tra nhanh cho bài học ...",
-  "quiz": [ ...questions... ],
+  "content": "Đây là bài kiểm tra nhanh cho bài học '${lessonTitle || 'hiện tại'}'...",
+  "quiz": [ ...các câu hỏi... ],
   "suggestions": []
 
-Nếu không có contentSnippet (tức là bài học chỉ là video chưa có transcript),
-đừng bịa quiz. Thay vào đó hãy trả về 1 câu hỏi duy nhất kiểu "Bạn đã hiểu
-khái niệm chính của bài học chưa?" với options là mức tự đánh giá.
+Nếu không có nội dung (contentSnippet trống), đừng bịa ra câu hỏi. Thay vào đó, hãy tạo một câu hỏi tự đánh giá duy nhất.
 
-Bối cảnh bài học:
-- Bài học: ${lessonTitle || 'Không rõ'}
-- Nội dung (snippet):
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG / VIDEO CHƯA ĐƯỢC CHUYỂN THÀNH VĂN BẢN]'}
+NỘI DUNG BÀI HỌC ĐỂ TÓM TẮT VÀ TẠO QUIZ:
+---
+${contentSnippet || '[KHÔNG CÓ NỘI DUNG VĂN BẢN]'}
+---
 
-Câu hỏi người dùng: "${input.query}"
+Câu hỏi của người dùng: "${input.query}"
 `,
         output: { schema: AssistantOutputSchema },
       });
@@ -312,24 +311,26 @@ Câu hỏi người dùng: "${input.query}"
 Bạn là HioTutor, trợ lý học tập thân thiện.
 
 NHIỆM VỤ:
-- Giải thích câu hỏi của người dùng bằng ngôn ngữ đơn giản, ngắn gọn.
-- Nếu câu hỏi liên quan đến bài học hiện tại, bạn có thể tham chiếu nội dungSnippet.
-- Nếu bạn không chắc, hãy nói thẳng "Hiện tại mình chưa có thông tin chính xác trong hệ thống" thay vì bịa.
+- Sử dụng nội dung bài học được cung cấp để trả lời câu hỏi của người dùng.
+- Hãy giải thích một cách đơn giản, ngắn gọn và tập trung vào những gì có trong tài liệu.
+- Nếu câu hỏi không liên quan hoặc không thể trả lời từ nội dung đã cho, hãy nói thẳng "Hiện tại mình chưa có thông tin chính xác về điều này trong hệ thống" thay vì bịa ra câu trả lời.
 - Trả về JSON đúng schema AssistantOutputSchema với:
   "type": "clarification",
-  "content": "<câu trả lời>",
+  "content": "<câu trả lời của bạn>",
   "quiz": [],
   "suggestions": []
 
-Ngữ cảnh chung:
-${userProfileText}
+BỐI CẢNH:
+- Người dùng: Vai trò ${input.userProfile.role}, tuổi ${input.userProfile.ageRange || 'không rõ'}, kinh nghiệm ${input.userProfile.experience || 'không rõ'}.
+- Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
+- Bài học hiện tại: ${lessonTitle || 'Không rõ'}
 
-Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
-Bài học hiện tại: ${lessonTitle || 'Không rõ'}
-Nội dung bài học (snippet 2k ký tự):
-${contentSnippet || '[không có nội dung văn bản để tham chiếu]'}
+NỘI DUNGi BÀI HỌC ĐỂ THAM CHIẾU:
+---
+${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
+---
 
-Câu hỏi người dùng: "${input.query}"
+Câu hỏi của người dùng: "${input.query}"
 `,
           output: { schema: AssistantOutputSchema },
         });
