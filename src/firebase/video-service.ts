@@ -13,9 +13,10 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import ffmpeg from 'fluent-ffmpeg';
+import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 
-// Set the ffmpeg path explicitly
-ffmpeg.setFfmpegPath(require('@ffmpeg-installer/ffmpeg').path);
+// Set the ffmpeg path explicitly using the imported module
+ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {

@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { 
         type: 'error', 
-        content: 'An internal server error occurred while processing your request.',
+        content: `An internal server error occurred: ${error.message}`,
         quiz: [],
         suggestions: []
       },
