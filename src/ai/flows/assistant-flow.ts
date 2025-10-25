@@ -206,20 +206,18 @@ Câu hỏi người dùng: "${input.query}"
             quiz: [],
             suggestions: [],
           };
-        } catch (videoError: any) {
-            console.error('Video processing error:', videoError);
-            const isFfmpegFail =
-              (videoError?.code === 'ENOENT' ||
-              /ffmpeg/i.test(String(videoError?.message || '')));
+        } catch (err: any) {
+          console.error('Video summarize failed:', err);
 
-            return {
-                type: 'error',
-                content: isFfmpegFail 
-                    ? 'Xin lỗi, hệ thống phân tích video chưa được bật trên máy chủ.'
-                    : `Rất tiếc, mình đã gặp lỗi khi phân tích video. (${videoError.message})`,
-                quiz: [],
-                suggestions: [],
-            };
+          const errorMsg = err?.message || JSON.stringify(err);
+          const errorCode = err?.code ? ` (${err.code})` : '';
+        
+          return {
+            type: 'error',
+            content: `Rất tiếc, mình đã gặp lỗi khi phân tích video.${errorCode ? ` [${errorCode}]` : ''}\n\nChi tiết: ${errorMsg}`,
+            quiz: [],
+            suggestions: [],
+          };
         }
       }
     
