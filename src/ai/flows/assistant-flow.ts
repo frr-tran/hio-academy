@@ -16,6 +16,7 @@ import {
 import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
 import { extractFramesDirect } from '@/firebase/video-service';
+import { summarizeVideoLesson } from '@/ai/video-summarizer';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -78,7 +79,7 @@ Người dùng:
 - Vai trò: ${input.userProfile.role}
 - Độ tuổi: ${input.userProfile.ageRange || 'chưa rõ'}
 - Kinh nghiệm: ${input.userProfile.experience || 'chưa rõ'}
-- Nghề nghiệp: ${input.userProfile.profession || 'chưa rõ'}
+- Nghề nghiệp: ${input.userProfile.profession || 'chua rõ'}
 `.trim();
 
     // 3. Nhánh theo intent
@@ -153,20 +154,18 @@ Câu hỏi người dùng: "${input.query}"
       }
     
       // Case 2: chỉ có video, KHÔNG có transcript/text
-      if (fileUrl) {
+      if (!contentSnippet && fileUrl) {
         try {
-          // thử extract frame để chắc chắn video fetch OK (và để sau này ta có thể lưu frame nếu muốn)
-          const frames = await extractFramesDirect(fileUrl);
-          console.log('[assistantFlow.summary.video] extracted frames count =', frames?.length);
-
-          // TẠM THỜI: không gọi Gemini Vision nữa
-          // vì Genkit hiện tại đang reject dạng input[] và ném INVALID_ARGUMENT.
-          // Thay vào đó trả lời lịch sự.
+          const summaryText = await summarizeVideoLesson({
+            fileUrl,
+            courseTitle: input.contextData?.course?.title,
+            lessonTitle,
+            userQuery: input.query,
+          });
+    
           return {
             type: 'summary',
-            content:
-              `Bài học "${lessonTitle || 'không rõ tiêu đề'}" hiện tại là video, nhưng hệ thống chưa có phiên bản văn bản (transcript) để mình đọc nội dung chi tiết.\n\n` +
-              `Bạn có thể tiếp tục xem video để nắm khái niệm chính, hoặc yêu cầu giáo viên/biên tập viên cập nhật transcript để mình có thể tóm tắt chính xác hơn cho bạn.`,
+            content: summaryText,
             quiz: [],
             suggestions: [],
           };
