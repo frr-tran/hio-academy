@@ -24,6 +24,11 @@ export const ModuleSchema = z.object({
   transcript: z.string().optional().nullable(),
 });
 
+const ChatHistoryItemSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+});
+
 // Input Schema for the Assistant
 export const AssistantInputSchema = z.object({
   userId: z.string().describe('The UID of the user making the request.'),
@@ -46,7 +51,8 @@ export const AssistantInputSchema = z.object({
     })
     .optional()
     .describe('The specific data related to the context, like course or lesson content.'),
-  forcedIntent: z.enum(['summary', 'clarification', 'suggestion', 'quiz']).optional().describe('Bypass the intent classifier and force a specific intent.')
+  forcedIntent: z.enum(['summary', 'clarification', 'suggestion', 'quiz']).optional().describe('Bypass the intent classifier and force a specific intent.'),
+  chatHistory: z.array(ChatHistoryItemSchema).optional().describe('The history of the conversation so far.'),
 });
 export type AssistantInput = z.infer<typeof AssistantInputSchema>;
 
