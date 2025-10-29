@@ -312,7 +312,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                             {message.quiz.map((q, i) => {
                                 const isChecked = checkedAnswers.has(q.quizId);
                                 const selected = selectedAnswers[q.quizId];
-                                const isCorrect = selected === q.correctAnswer;
+                                const isCorrect = selected?.split('.')[0] === q.correctAnswer;
 
                                 return (
                                     <div key={q.quizId} className="p-3 bg-background rounded-md border">
@@ -320,7 +320,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                         <div className="mt-2 flex flex-col space-y-2">
                                             {q.options.map((opt: string) => {
                                                 const isSelected = selected === opt;
-                                                const isCorrectAnswer = opt === q.correctAnswer;
+                                                const isCorrectAnswer = opt.split('.')[0] === q.correctAnswer;
                                                 
                                                 return (
                                                 <Button
