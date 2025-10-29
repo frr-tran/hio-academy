@@ -130,9 +130,6 @@ ${historyText}
 Câu hỏi người dùng hiện tại: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
-        },
-        {
-            // Pass the necessary userId for the tool automatically
             toolRequest: {
                 getCourseSuggestions: { userId: input.userId },
             },
