@@ -14,6 +14,14 @@ export async function classifyIntent({
 }): Promise<
   'summary' | 'clarification' | 'suggestion' | 'quiz'
 > {
+  // Simple keyword matching for common suggestion queries in Vietnamese
+  const suggestionKeywords = [
+    'gợi ý', 'suggest', 'recommend', 'khóa học tiếp theo', 'học gì tiếp', 'lộ trình'
+  ];
+  if (suggestionKeywords.some(kw => query.toLowerCase().includes(kw))) {
+    return 'suggestion';
+  }
+  
   const { output } = await ai.generate({
     model: 'googleai/gemini-2.5-flash',
     prompt: `

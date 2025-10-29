@@ -1,5 +1,3 @@
-
-
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -20,39 +18,51 @@ import { extractFramesDirect } from '@/firebase/video-service';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
-async function buildSuggestionAnswer(userId: string) {
-  // tự fetch Firestore thay vì trông chờ tool call ngẫu nhiên
-  const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
-    getEnrolledCoursesWithProgress(userId),
-    getAllCourses(),
-    getAllLearningPaths(),
-  ]);
+// Tool to get course suggestions
+const getCourseSuggestions = ai.defineTool(
+    {
+      name: 'getCourseSuggestions',
+      description: 'Lấy gợi ý khóa học cho người dùng dựa trên các khóa học họ đã đăng ký và các khóa học có sẵn.',
+      inputSchema: z.object({ userId: z.string() }),
+      outputSchema: z.object({
+        enrolledCourses: z.array(z.any()),
+        allAvailableCourses: z.array(z.any()),
+        learningPaths: z.array(z.any()),
+      }),
+    },
+    async ({ userId }) => {
+        const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
+            getEnrolledCoursesWithProgress(userId),
+            getAllCourses(),
+            getAllLearningPaths(),
+        ]);
 
-  const enrolledIds = new Set(enrolledCourses.map(c => c.id));
+        const enrolledIds = new Set(enrolledCourses.map(c => c.id));
+        const availableCourses = allCourses
+            .filter(c => !enrolledIds.has(c.id))
+            .map((c: Course) => ({
+                id: c.id,
+                title: c.title,
+                description: c.description,
+                level: c.level,
+            }));
+            
+        const enrolledSimplified = enrolledCourses.map(c => ({
+            id: c.id,
+            title: c.title,
+            description: c.description,
+            level: c.level,
+            progress: c.progress,
+        }));
 
-  const simplifiedEnrolled = enrolledCourses.map(c => ({
-    id: c.id,
-    title: c.title,
-    description: c.description,
-    level: c.level,
-    progress: c.progress,
-  }));
+        return {
+            enrolledCourses: enrolledSimplified,
+            allAvailableCourses: availableCourses,
+            learningPaths,
+        };
+    }
+);
 
-  const simplifiedAll = allCourses
-    .filter(c => !enrolledIds.has(c.id))
-    .map((c: Course) => ({
-      id: c.id,
-      title: c.title,
-      description: c.description,
-      level: c.level,
-    }));
-
-  return {
-    enrolledCourses: simplifiedEnrolled,
-    allAvailableCourses: simplifiedAll,
-    learningPaths,
-  };
-}
 
 function safeLessonContext(lesson?: any) {
   if (!lesson) return { title: null, contentSnippet: null, fileUrl: null };
@@ -83,48 +93,39 @@ Người dùng:
 - Nghề nghiệp: ${input.userProfile.profession || 'chua rõ'}
 `.trim();
 
-    // 3. Nhánh theo intent
-
     // ---- INTENT: suggestion (gợi ý khóa tiếp theo)
     if (intent === 'suggestion') {
-      const learningContext = await buildSuggestionAnswer(input.userId);
-
-      const { output } = await ai.generate({
-        model: 'googleai/gemini-2.5-flash',
-        prompt: `
+        const { output } = await ai.generate({
+            model: 'googleai/gemini-2.5-flash',
+            tools: [getCourseSuggestions], // Provide the tool to the model
+            prompt: `
 Bạn là HioTutor, trợ lý học tập của HioAcademy.
 
 NHIỆM VỤ:
-- Đề xuất khóa học tiếp theo cho người dùng.
-- Chỉ được chọn trong danh sách "allAvailableCourses" bên dưới.
-- Trả về JSON đúng schema AssistantOutputSchema:
-  {
-    "type": "suggestion",
-    "content": "mô tả ngắn gọn lý do gợi ý",
-    "quiz": [],
-    "suggestions": [
-      { "title": "...", "link": "/courses/<courseId>" }
-    ]
-  }
+- Khi người dùng hỏi "nên học gì tiếp theo" hoặc các câu tương tự, hãy sử dụng công cụ "getCourseSuggestions" để lấy danh sách khóa học.
+- Dựa trên kết quả từ công cụ, hãy đề xuất một vài khóa học phù hợp từ danh sách "allAvailableCourses".
+- Trả về JSON đúng schema AssistantOutputSchema với:
+  "type": "suggestion",
+  "content": "mô tả ngắn gọn lý do gợi ý",
+  "quiz": [],
+  "suggestions": [
+    { "title": "...", "link": "/courses/<courseId>" }
+  ]
 
-Nếu "allAvailableCourses" rỗng, trả lời lịch sự rằng hiện không có khóa mới phù hợp và KHÔNG được bịa khóa học.
+Nếu công cụ trả về "allAvailableCourses" rỗng, hãy trả lời một cách lịch sự rằng hiện không có khóa học mới nào phù hợp và KHÔNG được bịa ra khóa học.
 
 ${userProfileText}
-
-Các khóa người dùng đã học (enrolledCourses):
-${JSON.stringify(learningContext.enrolledCourses, null, 2)}
-
-Các khóa có thể học tiếp theo (allAvailableCourses):
-${JSON.stringify(learningContext.allAvailableCourses, null, 2)}
-
-Lộ trình học (learningPaths):
-${JSON.stringify(learningContext.learningPaths, null, 2)}
-
 Câu hỏi người dùng: "${input.query}"
 `,
-        output: { schema: AssistantOutputSchema },
-      });
-
+            output: { schema: AssistantOutputSchema },
+        },
+        {
+            // Pass the necessary userId for the tool
+            toolRequest: {
+                getCourseSuggestions: { userId: input.userId },
+            },
+        }
+    );
       return output!;
     }
 

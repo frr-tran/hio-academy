@@ -107,7 +107,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     for (let i = 0; i < enrolledCourseIds.length; i += 30) {
         const chunkIds = enrolledCourseIds.slice(i, i + 30);
         if (chunkIds.length > 0) {
-            const coursesQuery = query(coursesCol, where('__name__', 'in', chunkIds));
+            const coursesQuery = query(coursesCol, where(admin.firestore.FieldPath.documentId(), 'in', chunkIds));
             const coursesSnapshot = await coursesQuery.get();
             coursesSnapshot.docs.forEach(doc => {
                 courseChunks.push({
