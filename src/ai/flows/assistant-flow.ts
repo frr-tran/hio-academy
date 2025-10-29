@@ -78,7 +78,7 @@ function safeLessonContext(lesson?: any) {
 
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
     // 1. Xác định intent, ưu tiên forcedIntent nếu có
-    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query });
+    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query, history: input.chatHistory });
 
     // 2. Chuẩn bị context chung
     const { title: lessonTitle, contentSnippet, fileUrl } = safeLessonContext(
@@ -92,6 +92,16 @@ Người dùng:
 - Kinh nghiệm: ${input.userProfile.experience || 'chưa rõ'}
 - Nghề nghiệp: ${input.userProfile.profession || 'chua rõ'}
 `.trim();
+
+    const historyText = input.chatHistory && input.chatHistory.length > 0 
+        ? `
+LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:
+---
+${input.chatHistory.map(h => `${h.role}: ${h.content}`).join('\n')}
+---
+`.trim()
+        : '';
+
 
     // ---- INTENT: suggestion (gợi ý khóa tiếp theo)
     if (intent === 'suggestion') {
@@ -115,17 +125,18 @@ NHIỆM VỤ:
 Nếu công cụ trả về "allAvailableCourses" rỗng, hãy trả lời một cách lịch sự rằng hiện không có khóa học mới nào phù hợp và KHÔNG được bịa ra khóa học.
 
 ${userProfileText}
-Câu hỏi người dùng: "${input.query}"
+${historyText}
+Câu hỏi người dùng hiện tại: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
         },
         {
-            // Pass the necessary userId for the tool
+            // Pass the necessary userId for the tool automatically
             toolRequest: {
                 getCourseSuggestions: { userId: input.userId },
             },
         }
-    );
+      );
       return output!;
     }
 
@@ -159,7 +170,8 @@ THÔNG TIN BỐI CẢNH:
 - Nội dung bài học (rút gọn):
 ${contentSnippet}
 
-Câu hỏi người dùng: "${input.query}"
+${historyText}
+Câu hỏi người dùng hiện tại: "${input.query}"
                 `,
                 output: { schema: AssistantOutputSchema },
             });
@@ -293,7 +305,8 @@ NỘI DUNG BÀI HỌC ĐỂ TÓM TẮT VÀ TẠO QUIZ:
 ${contentSnippet || '[KHÔNG CÓ NỘI DUNG VĂN BẢN]'}
 ---
 
-Câu hỏi của người dùng: "${input.query}"
+${historyText}
+Câu hỏi của người dùng hiện tại: "${input.query}"
 `,
         output: { schema: AssistantOutputSchema },
       });
@@ -309,7 +322,7 @@ Câu hỏi của người dùng: "${input.query}"
 Bạn là HioTutor, trợ lý học tập thân thiện và luôn chủ động.
 
 NHIỆM VỤ:
-- **Ưu tiên hàng đầu**: Luôn cố gắng trả lời câu hỏi của người dùng dựa trên nội dung bài học được cung cấp.
+- **Ưu tiên hàng đầu**: Luôn cố gắng trả lời câu hỏi của người dùng dựa trên nội dung bài học được cung cấp và lịch sử hội thoại.
 - **Nếu câu hỏi có liên quan**: Hãy giải thích một cách đơn giản, ngắn gọn, tập trung vào những gì có trong tài liệu.
 - **Nếu câu hỏi KHÔNG liên quan (ví dụ: chỉ là lời chào, hỏi về thời tiết, v.v.)**: Đừng nói "Tôi không biết". Thay vào đó, hãy chủ động:
   1. Chào lại một cách thân thiện.
@@ -332,7 +345,8 @@ NỘI DUNG BÀI HỌC ĐỂ THAM CHIẾU:
 ${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
 ---
 
-Câu hỏi của người dùng: "${input.query}"
+${historyText}
+Câu hỏi của người dùng hiện tại: "${input.query}"
 `,
         output: { schema: AssistantOutputSchema },
       });
