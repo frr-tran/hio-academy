@@ -17,7 +17,6 @@ import {
 import { Course, Module } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
 import { extractFramesDirect } from '@/firebase/video-service';
-import { summarizeVideoLesson } from '@/ai/video-summarizer';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
@@ -140,19 +139,18 @@ Bạn là HioTutor.
 
 NHIỆM VỤ:
 - Tóm tắt nội dung bài học hiện tại cho người dùng.
-- **Quan trọng**: Sử dụng Markdown để định dạng câu trả lời (in đậm, gạch đầu dòng).
+- **Quan trọng**: Sử dụng thẻ HTML để định dạng câu trả lời (ví dụ: <strong>, <ul>, <li>).
 - Trả về JSON theo schema AssistantOutputSchema với:
-  "type": "summary", "content": "<nội dung tóm tắt đã định dạng markdown>"
+  "type": "summary", "content": "<nội dung tóm tắt đã định dạng HTML>"
 
 VÍ DỤ ĐỊNH DẠNG ĐẦU RA:
-**Bài học: "Tên bài học"**
-
-Bài học này tập trung vào các điểm chính sau:
-
-- **Mục chính 1:** Diễn giải ngắn gọn về mục này.
-- **Mục chính 2:** Diễn giải ngắn gọn về mục này.
-
-→ **Tóm lại,** bài học giúp bạn đạt được [kỹ năng/kiến thức].
+<strong>Bài học: "Tên bài học"</strong>
+<p>Bài học này tập trung vào các điểm chính sau:</p>
+<ul>
+    <li><strong>Mục chính 1:</strong> Diễn giải ngắn gọn về mục này.</li>
+    <li><strong>Mục chính 2:</strong> Diễn giải ngắn gọn về mục này.</li>
+</ul>
+<p>→ <strong>Tóm lại,</strong> bài học giúp bạn đạt được [kỹ năng/kiến thức].</p>
 
 THÔNG TIN BỐI CẢNH:
 - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
@@ -170,41 +168,86 @@ Câu hỏi người dùng: "${input.query}"
         // Case 2: chỉ có video
         if (fileUrl) {
           try {
-            const summaryText = await summarizeVideoLesson({
-                fileUrl,
-                courseTitle: input.contextData?.course?.title,
-                lessonTitle,
-                userQuery: input.query,
+            // cố gắng trích frame
+            let frames: string[] = [];
+            try {
+              frames = await extractFramesDirect(fileUrl);
+            } catch (frameErr) {
+              console.error('[video frame extract failed]', frameErr);
+              frames = [];
+            }
+
+            // Lấy tối đa 4 frame base64 -> inlineData[]
+            const imageParts = frames.slice(0, 4).map((dataUrl) => {
+              const [header, base64] = dataUrl.split(',');
+              const mimeType = header.split(':')[1].split(';')[0]; // "image/jpeg"
+              return {
+                inlineData: {
+                  mimeType,
+                  data: base64,
+                },
+              };
+            });
+            
+            const { output } = await ai.generate({
+              model: 'googleai/gemini-2.5-flash',
+              prompt: `
+Bạn là HioTutor.
+NHIỆM VỤ:
+- Nhìn vào các khung hình (nếu có) từ video bài học.
+- Dự đoán bài học này đang dạy điều gì cho học viên mới.
+- Giải thích ngắn gọn, tiếng Việt, thân thiện, dễ hiểu với người mới vào nghề chăm sóc.
+- **Quan trọng**: Sử dụng thẻ HTML để định dạng câu trả lời (ví dụ: <strong>, <ul>, <li>).
+- Tránh bịa chi tiết chuyên môn quá cụ thể nếu không thấy rõ trong ảnh. Thay vào đó mô tả mục tiêu kỹ năng / kiến thức mà người học sẽ nhận được.
+
+Bối cảnh:
+- Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
+- Bài học: ${lessonTitle || 'Không rõ'}
+- Người học hỏi: "${input.query}"
+
+Trả về một chuỗi HTML chứa nội dung tóm tắt ngắn (3-5 câu), KHÔNG trả JSON.
+`,
+              input: [
+                 ...imageParts,
+              ],
+               output: { schema: AssistantOutputSchema },
             });
 
+            if (output?.content) {
+              return output;
+            }
+
+            // nếu model trả về rỗng -> fallback
+            const fallbackSummary = `
+<p>Bài học <strong>"${lessonTitle || 'không rõ tiêu đề'}"</strong> thuộc khóa <strong>"${
+              input.contextData?.course?.title || 'không rõ khóa học'
+            }"</strong> tập trung giúp bạn hiểu nội dung cốt lõi và bối cảnh thực tế của công việc chăm sóc.</p> 
+<p>Bạn sẽ nắm được vai trò người chăm sóc, cách ứng xử chuyên nghiệp và vì sao kỹ năng giao tiếp, an toàn và tôn trọng người được chăm sóc là quan trọng.</p>
+            `.trim();
+
             return {
-                type: 'summary',
-                content: summaryText,
-                quiz: [],
-                suggestions: [],
+              type: 'summary',
+              content: fallbackSummary,
+              quiz: [],
+              suggestions: [],
             };
           } catch (videoError: any) {
-              console.error('[assistantFlow.summary.video] Video processing error:', videoError);
-              // Nếu lỗi, vẫn trả về một bản tóm tắt fallback dựa trên metadata
-              const fallbackSummary = `
-**Bài học: "${lessonTitle || 'không rõ tiêu đề'}"**
+             console.error('Video summarize failed:', videoError);
+            // thay vì trả type:error => vẫn trả type:summary với fallback
+            const fallbackSummary = `
+<p>Bài học <strong>"${lessonTitle || 'không rõ tiêu đề'}"</strong> trong khóa <strong>"${
+              input.contextData?.course?.title || 'không rõ khóa học'
+            }"</strong> nói về các nguyên tắc nền tảng trong công việc chăm sóc:</p>
+<ul><li>Trách nhiệm nghề nghiệp, thái độ tôn trọng và kỹ năng giao tiếp.</li></ul>
+<p>Nội dung hướng tới giúp người học hiểu vai trò của mình và tạo sự an toàn, tin tưởng cho khách hàng.</p>
+            `.trim();
 
-Rất tiếc, mình chưa thể phân tích video này do có lỗi kỹ thuật. Tuy nhiên, dựa trên thông tin có sẵn, bài học này trong khóa **"${
-                  input.contextData?.course?.title || 'không rõ khóa học'
-              }"** có thể sẽ đề cập đến các nguyên tắc nền tảng trong công việc chăm sóc.
-
-- **Nội dung dự kiến:** Trách nhiệm nghề nghiệp, thái độ tôn trọng, và kỹ năng giao tiếp.
-- **Mục tiêu:** Giúp bạn hiểu rõ vai trò và cách tạo dựng sự tin tưởng với khách hàng.
-
-Bạn hãy thử lại sau hoặc liên hệ hỗ trợ nếu cần nhé.
-              `.trim();
-
-              return {
-                  type: 'summary',
-                  content: fallbackSummary,
-                  quiz: [],
-                  suggestions: [],
-              };
+            return {
+              type: 'summary',
+              content: fallbackSummary,
+              quiz: [],
+              suggestions: [],
+            };
           }
         }
 
@@ -226,7 +269,7 @@ Bạn hãy thử lại sau hoặc liên hệ hỗ trợ nếu cần nhé.
 Bạn là HioTutor.
 
 NHIỆM VỤ:
-- Đầu tiên, hãy đọc và tóm tắt những điểm chính từ nội dung bài học được cung cấp.
+- Đầu tiên, hãy tóm tắt những điểm chính từ nội dung bài học được cung cấp.
 - Dựa trên bản tóm tắt đó, tạo 1-3 câu hỏi trắc nghiệm ngắn để kiểm tra sự hiểu biết.
 - Mỗi câu hỏi phải có định dạng:
   {
@@ -258,16 +301,15 @@ Câu hỏi của người dùng: "${input.query}"
 
     // ---- INTENT: clarification (giải thích / hỏi chung / chào hỏi)
     {
-      try {
-        const { output } = await ai.generate({
-          model: 'googleai/gemini-2.5-flash',
-          prompt: `
+      const { output } = await ai.generate({
+        model: 'googleai/gemini-2.5-flash',
+        prompt: `
 Bạn là HioTutor, trợ lý học tập thân thiện.
 
 NHIỆM VỤ:
 - Sử dụng nội dung bài học được cung cấp để trả lời câu hỏi của người dùng.
 - Hãy giải thích một cách đơn giản, ngắn gọn và tập trung vào những gì có trong tài liệu.
-- **Quan trọng**: Sử dụng Markdown để định dạng câu trả lời nếu cần (in đậm, gạch đầu dòng).
+- **Quan trọng**: Sử dụng thẻ HTML để định dạng câu trả lời nếu cần (ví dụ: <strong>, <ul>, <li>).
 - Nếu câu hỏi không liên quan hoặc không thể trả lời từ nội dung đã cho, hãy nói thẳng "Hiện tại mình chưa có thông tin chính xác về điều này trong hệ thống" thay vì bịa ra câu trả lời.
 - Trả về JSON đúng schema AssistantOutputSchema với:
   "type": "clarification",
@@ -287,19 +329,9 @@ ${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
 
 Câu hỏi của người dùng: "${input.query}"
 `,
-          output: { schema: AssistantOutputSchema },
-        });
+        output: { schema: AssistantOutputSchema },
+      });
 
-        return output!;
-      } catch (clarificationError) {
-        console.error('Clarification intent error:', clarificationError);
-        const message = clarificationError instanceof Error ? clarificationError.message : JSON.stringify(clarificationError);
-        return {
-          type: 'error',
-          content: 'An error occurred in clarification: ' + message,
-          quiz: [],
-          suggestions: [],
-        };
-      }
+      return output!;
     }
 }

@@ -273,7 +273,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                             <p>{message.content}</p>
                         </div>
                     )}
-                    {message.type !== 'error' && <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: message.content.replace(/\n/g, '<br />') }} />}
+                    {message.type !== 'error' && <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: message.content }} />}
                     
                     {message.type === 'suggestion' && message.suggestions && (
                         <div className="mt-4 space-y-2 flex flex-col items-start">

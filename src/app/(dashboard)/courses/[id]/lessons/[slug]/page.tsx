@@ -454,12 +454,12 @@ export default function LessonDetailPage() {
             <CardContent>
                 {summaryContent && isSummaryPermanent ? (
                     <div className="space-y-4">
-                        <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
+                        <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent }} />
                     </div>
                 ) : (
                     <div className="space-y-4">
                          {summaryContent && !isSummaryPermanent && (
-                            <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent.replace(/\n/g, '<br />') }} />
+                            <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent }} />
                          )}
                         <Button onClick={handleAISummary}>
                             <Sparkles className="mr-2 h-4 w-4" />
