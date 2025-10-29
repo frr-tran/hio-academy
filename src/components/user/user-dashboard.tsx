@@ -1,9 +1,10 @@
 
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails, enrollInCourse } from '@/firebase/courses';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -31,70 +32,70 @@ export function UserDashboard() {
 
   const router = useRouter();
 
+  const fetchCourseData = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+
+    try {
+        const [enrolledData, allCoursesData] = await Promise.all([
+            getEnrolledCoursesWithProgress(user.uid),
+            getAllCourses()
+        ]);
+        
+        const coursesWithRatings = await Promise.all(
+          allCoursesData.map(async (course) => {
+              const ratingDetails = await getCourseRatingDetails(course.id);
+              return { ...course, ...ratingDetails };
+          })
+        );
+
+        const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
+            const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
+            return { ...enrolledCourse, averageRating: ratingInfo?.averageRating ?? 0, ratingCount: ratingInfo?.ratingCount ?? 0 };
+        });
+
+        setEnrolledCourses(enrolledDataWithRatings);
+
+        const enrolledIds = new Set(enrolledData.map(c => c.id));
+        const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
+        setRecommendedCourses(availableForRecommendation);
+
+        if (availableForRecommendation.length > 0) {
+          const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+          const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+          
+          try {
+            const aiResults = await recommendCourses({
+              enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
+              allCourses: allForAI,
+              count: 4,
+            });
+
+            const aiResultIds = new Set(aiResults.map(r => r.id));
+            const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
+            setAiRecommendedCourses(fullAiCourses);
+
+          } catch(aiError) {
+              console.error("AI recommendation failed:", aiError);
+              setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
+          }
+        }
+    } catch (error) {
+        console.error("Không thể tìm nạp dữ liệu khóa học:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Lỗi tải bảng điều khiển',
+            description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
+        });
+    } finally {
+        setLoading(false);
+    }
+  }, [user, toast]);
+  
   useEffect(() => {
     const learningPathDeclined = localStorage.getItem('learningPathDeclined');
     if (!learningPathDeclined) {
       setShowLearningPath(true);
-    }
-
-    async function fetchCourseData() {
-        if (!user) return;
-        setLoading(true);
-
-        try {
-            const [enrolledData, allCoursesData] = await Promise.all([
-                getEnrolledCoursesWithProgress(user.uid),
-                getAllCourses()
-            ]);
-            
-            const coursesWithRatings = await Promise.all(
-              allCoursesData.map(async (course) => {
-                  const ratingDetails = await getCourseRatingDetails(course.id);
-                  return { ...course, ...ratingDetails };
-              })
-            );
-
-            const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
-                const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
-                return { ...enrolledCourse, averageRating: ratingInfo?.averageRating ?? 0, ratingCount: ratingInfo?.ratingCount ?? 0 };
-            });
-
-            setEnrolledCourses(enrolledDataWithRatings);
-
-            const enrolledIds = new Set(enrolledData.map(c => c.id));
-            const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
-            setRecommendedCourses(availableForRecommendation);
-
-            if (availableForRecommendation.length > 0) {
-              const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-              const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-              
-              try {
-                const aiResults = await recommendCourses({
-                  enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
-                  allCourses: allForAI,
-                  count: 4,
-                });
-
-                const aiResultIds = new Set(aiResults.map(r => r.id));
-                const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
-                setAiRecommendedCourses(fullAiCourses);
-
-              } catch(aiError) {
-                  console.error("AI recommendation failed:", aiError);
-                  setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
-              }
-            }
-        } catch (error) {
-            console.error("Không thể tìm nạp dữ liệu khóa học:", error);
-            toast({
-                variant: 'destructive',
-                title: 'Lỗi tải bảng điều khiển',
-                description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
-            });
-        } finally {
-            setLoading(false);
-        }
     }
 
     if (!authLoading && user) {
@@ -102,7 +103,7 @@ export function UserDashboard() {
     } else if (!authLoading) {
         setLoading(false);
     }
-  }, [user, authLoading, toast]);
+  }, [user, authLoading, fetchCourseData]);
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
@@ -156,6 +157,7 @@ export function UserDashboard() {
     try {
         await enrollInCourse(user.uid, courseId);
         toast({ title: "Đã đăng ký!", description: "Bạn đã đăng ký thành công vào khóa học." });
+        await fetchCourseData(); // Refresh data
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
