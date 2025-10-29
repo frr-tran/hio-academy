@@ -122,7 +122,7 @@ NHIỆM VỤ:
     { "title": "...", "link": "/courses/<courseId>" }
   ]
 
-Nếu công cụ trả về "allAvailableCourses" rỗng, hãy trả lời một cách lịch sự rằng hiện không có khóa học mới nào phù hợp và KHÔNG được bịa ra khóa học.
+Nếu công cụ trả về "allAvailableCourses" rỗng, hãy trả lời một cách thân thiện và gợi mở để tiếp tục cuộc trò chuyện. Ví dụ: "Hiện tại mình chưa tìm thấy khóa học nào thực sự phù hợp với bạn. Bạn có muốn chia sẻ thêm về mục tiêu học tập hoặc chủ đề bạn quan tâm để mình gợi ý chính xác hơn không?". Trả về dưới dạng "type": "clarification" trong trường hợp này.
 
 ${userProfileText}
 ${historyText}
