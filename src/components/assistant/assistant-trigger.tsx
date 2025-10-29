@@ -5,20 +5,29 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Loader2, Send, Sparkles, AlertCircle } from 'lucide-react';
+import { Loader2, Send, Sparkles, AlertCircle, Check, X } from 'lucide-react';
 import { AssistantInput, AssistantOutput } from '@/ai/flows/assistant-schemas';
 import { Course, Module } from '@/firebase/courses';
 import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
+import { cn } from '@/lib/utils';
 
 // --------- Internal AssistantPanel Logic ---------
+
+type QuizQuestion = {
+  quizId: string;
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+};
 
 type Message = {
   id: string;
   role: 'user' | 'assistant' | 'tool';
   content: string;
   type?: 'summary' | 'suggestion' | 'quiz' | 'clarification' | 'error';
-  quiz?: any[];
+  quiz?: QuizQuestion[];
   suggestions?: { title: string; link?: string; action?: string }[];
   status?: 'submitted' | 'processing' | 'completed' | 'error';
   tokenUsage?: { prompt: number, completion: number } | null;
@@ -73,6 +82,9 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+  const [checkedAnswers, setCheckedAnswers] = useState<Set<string>>(new Set());
+
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -148,7 +160,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     };
 
     if (response.quiz && Array.isArray(response.quiz) && response.quiz.length > 0) {
-        payload.quiz = response.quiz;
+        payload.quiz = response.quiz.map(q => ({...q, quizId: `${threadId}-${Date.now()}-${Math.random()}`}));
     }
     if (response.suggestions && Array.isArray(response.suggestions) && response.suggestions.length > 0) {
         payload.suggestions = response.suggestions;
@@ -240,6 +252,10 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     handleExternalSubmit(quickAction);
   }, [handleSubmit, onOpenChange, handleExternalSubmit]);
 
+  const handleCheckAnswer = (quizId: string) => {
+    setCheckedAnswers(prev => new Set(prev).add(quizId));
+  }
+
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:w-[480px] p-0 flex flex-col">
@@ -292,20 +308,51 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                     )}
                      {message.type === 'quiz' && message.quiz && (
                         <div className="mt-4 space-y-4">
-                            {message.quiz.map((q, i) => (
-                                <div key={i} className="p-3 bg-background rounded-md border">
-                                    <p className="font-semibold">{i+1}. {q.question}</p>
-                                    <div className="mt-2 space-y-1 text-xs">
-                                        {q.options.map((opt: string) => (
-                                            <p key={opt} className="p-1">&bull; {opt}</p>
-                                        ))}
+                            {message.quiz.map((q, i) => {
+                                const isChecked = checkedAnswers.has(q.quizId);
+                                const selected = selectedAnswers[q.quizId];
+                                const isCorrect = selected === q.correctAnswer;
+
+                                return (
+                                    <div key={q.quizId} className="p-3 bg-background rounded-md border">
+                                        <p className="font-semibold">{i+1}. {q.question}</p>
+                                        <div className="mt-2 space-y-2">
+                                            {q.options.map((opt: string) => {
+                                                const isSelected = selected === opt;
+                                                const isCorrectAnswer = opt === q.correctAnswer;
+                                                
+                                                return (
+                                                <Button
+                                                    key={opt}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className={cn("w-full justify-start text-left h-auto py-2",
+                                                        isSelected && "ring-2 ring-primary",
+                                                        isChecked && isCorrectAnswer && "bg-green-100 border-green-300 text-green-800 hover:bg-green-200",
+                                                        isChecked && isSelected && !isCorrectAnswer && "bg-red-100 border-red-300 text-red-800 hover:bg-red-200"
+                                                    )}
+                                                    onClick={() => !isChecked && setSelectedAnswers(prev => ({...prev, [q.quizId]: opt}))}
+                                                    disabled={isChecked}
+                                                >
+                                                    {isChecked && (
+                                                        isCorrectAnswer ? <Check className="mr-2 h-4 w-4"/> : (isSelected && <X className="mr-2 h-4 w-4"/>)
+                                                    )}
+                                                    {opt}
+                                                </Button>
+                                            )})}
+                                        </div>
+                                        {isChecked ? (
+                                            <div className="mt-3 text-xs p-2 bg-muted rounded-md">
+                                                <strong>{isCorrect ? 'Đúng rồi!' : 'Chưa đúng!'}</strong>
+                                                <p>Đáp án đúng là: <strong>{q.correctAnswer}</strong></p>
+                                                <p className="mt-1">{q.explanation}</p>
+                                            </div>
+                                        ) : (
+                                            selected && <Button size="sm" className="mt-3 w-full" onClick={() => handleCheckAnswer(q.quizId)}>Kiểm tra</Button>
+                                        )}
                                     </div>
-                                    <details className="mt-2 text-xs">
-                                        <summary className="cursor-pointer font-medium">Xem đáp án</summary>
-                                        <p className="p-2 bg-muted rounded-md mt-1"><strong>Đáp án đúng:</strong> {q.correctAnswer}. <br/>{q.explanation}</p>
-                                    </details>
-                                </div>
-                            ))}
+                                )
+                            })}
                         </div>
                     )}
                 </div>

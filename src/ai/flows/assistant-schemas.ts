@@ -52,6 +52,7 @@ export type AssistantInput = z.infer<typeof AssistantInputSchema>;
 
 // Output Schema
 const QuizQuestionSchema = z.object({
+  quizId: z.string().describe('A unique identifier for this quiz question.'),
   question: z.string().describe('The quiz question.'),
   options: z.array(z.string()).describe('A list of possible answers.'),
   correctAnswer: z.string().describe('The correct answer from the options.'),

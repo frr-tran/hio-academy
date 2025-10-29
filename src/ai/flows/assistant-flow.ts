@@ -273,6 +273,7 @@ NHIỆM VỤ:
 - Dựa trên bản tóm tắt đó, tạo 1-3 câu hỏi trắc nghiệm ngắn để kiểm tra sự hiểu biết.
 - Mỗi câu hỏi phải có định dạng:
   {
+    "quizId": "một-id-duy-nhất-cho-câu-hỏi",
     "question": "...",
     "options": ["A ...", "B ...", "C ...", "D ..."],
     "correctAnswer": "A",
