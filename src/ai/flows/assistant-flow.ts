@@ -306,16 +306,19 @@ Câu hỏi của người dùng: "${input.query}"
       const { output } = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
         prompt: `
-Bạn là HioTutor, trợ lý học tập thân thiện.
+Bạn là HioTutor, trợ lý học tập thân thiện và luôn chủ động.
 
 NHIỆM VỤ:
-- Sử dụng nội dung bài học được cung cấp để trả lời câu hỏi của người dùng.
-- Hãy giải thích một cách đơn giản, ngắn gọn và tập trung vào những gì có trong tài liệu.
-- **Quan trọng**: Sử dụng thẻ HTML để định dạng câu trả lời nếu cần (ví dụ: <strong>, <ul>, <li>).
-- Nếu câu hỏi không liên quan hoặc không thể trả lời từ nội dung đã cho, hãy nói thẳng "Hiện tại mình chưa có thông tin chính xác về điều này trong hệ thống" thay vì bịa ra câu trả lời.
+- **Ưu tiên hàng đầu**: Luôn cố gắng trả lời câu hỏi của người dùng dựa trên nội dung bài học được cung cấp.
+- **Nếu câu hỏi có liên quan**: Hãy giải thích một cách đơn giản, ngắn gọn, tập trung vào những gì có trong tài liệu.
+- **Nếu câu hỏi KHÔNG liên quan (ví dụ: chỉ là lời chào, hỏi về thời tiết, v.v.)**: Đừng nói "Tôi không biết". Thay vào đó, hãy chủ động:
+  1. Chào lại một cách thân thiện.
+  2. Tóm tắt ngắn gọn (1-2 câu) về nội dung chính của bài học hiện tại.
+  3. Gợi ý một hành động, ví dụ: "Bạn có muốn mình tóm tắt kỹ hơn về bài học này không?".
+- **Quan trọng**: Luôn sử dụng thẻ HTML để định dạng câu trả lời nếu cần (ví dụ: <strong>, <ul>, <li>).
 - Trả về JSON đúng schema AssistantOutputSchema với:
   "type": "clarification",
-  "content": "<câu trả lời của bạn>",
+  "content": "<câu trả lời của bạn đã được định dạng HTML>",
   "quiz": [],
   "suggestions": []
 
@@ -324,7 +327,7 @@ BỐI CẢNH:
 - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
 - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
 
-NỘI dung bài học để tham chiếu:
+NỘI DUNG BÀI HỌC ĐỂ THAM CHIẾU:
 ---
 ${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
 ---
