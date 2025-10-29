@@ -3,10 +3,22 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { getCourseById, Course } from '@/firebase/courses';
-import { CourseForm } from '@/components/admin/course-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import dynamic from 'next/dynamic';
+
+const CourseForm = dynamic(() => import('@/components/admin/course-form').then(mod => mod.CourseForm), {
+    ssr: false,
+    loading: () => (
+        <div className="space-y-4">
+            <Skeleton className="h-10 w-1/2" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-10 w-1/3" />
+            <Skeleton className="h-48 w-full" />
+        </div>
+    )
+});
+
 
 export default function CourseDetailPage() {
   const params = useParams();
@@ -47,6 +59,7 @@ export default function CourseDetailPage() {
                 <Skeleton className="h-10 w-1/2" />
                 <Skeleton className="h-24 w-full" />
                 <Skeleton className="h-10 w-1/3" />
+                <Skeleton className="h-48 w-full" />
            </div>
         ) : (
           <CourseForm course={course} />
