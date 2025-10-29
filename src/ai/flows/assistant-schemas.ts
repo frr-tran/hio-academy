@@ -21,6 +21,7 @@ export const ModuleSchema = z.object({
   title: z.string(),
   type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
   content: z.string().optional(),
+  transcript: z.string().optional().nullable(),
 });
 
 // Input Schema for the Assistant

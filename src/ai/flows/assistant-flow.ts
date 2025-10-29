@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -56,7 +57,8 @@ async function buildSuggestionAnswer(userId: string) {
 
 function safeLessonContext(lesson?: any) {
   if (!lesson) return { title: null, contentSnippet: null, fileUrl: null };
-  const raw = lesson.content || '';
+  // Ưu tiên transcript mới, nếu không có thì fallback về content cũ
+  const raw = lesson.transcript || lesson.content || '';
   const snippet = raw.slice(0, 2000); // tránh prompt quá dài
   return {
     title: lesson.title || null,
@@ -129,49 +131,49 @@ Câu hỏi người dùng: "${input.query}"
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
     if (intent === 'summary') {
-      // Case 1: lesson có text -> tóm tắt text
-      if (contentSnippet) {
-        const { output } = await ai.generate({
-          model: 'googleai/gemini-2.5-flash',
-          prompt: `
-    Bạn là HioTutor.
-    NHIỆM VỤ:
-    - Tóm tắt nội dung bài học hiện tại cho người dùng.
-    - Trả về JSON theo schema AssistantOutputSchema với:
-      "type": "summary", "content": "<nội dung tóm tắt>"
-    
-    Thông tin bối cảnh:
-    - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
-    - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
-    - Nội dung bài học (rút gọn):
-    ${contentSnippet}
-    
-    Câu hỏi người dùng: "${input.query}"
-    `,
-          output: { schema: AssistantOutputSchema },
-        });
-        return output!;
-      }
-    
-      // ---- Case 2: chỉ có video
-      if (fileUrl) {
-          try {
-              const summaryText = await summarizeVideoLesson({
-                fileUrl,
-                courseTitle: input.contextData?.course?.title,
-                lessonTitle,
-                userQuery: input.query,
-              });
+        // Case 1: Có transcript hoặc nội dung text -> tóm tắt ngay
+        if (contentSnippet) {
+            const { output } = await ai.generate({
+                model: 'googleai/gemini-2.5-flash',
+                prompt: `
+                    Bạn là HioTutor.
+                    NHIỆM VỤ:
+                    - Tóm tắt nội dung bài học hiện tại cho người dùng.
+                    - Trả về JSON theo schema AssistantOutputSchema với:
+                    "type": "summary", "content": "<nội dung tóm tắt>"
+                    
+                    Thông tin bối cảnh:
+                    - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
+                    - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
+                    - Nội dung bài học (rút gọn):
+                    ${contentSnippet}
+                    
+                    Câu hỏi người dùng: "${input.query}"
+                `,
+                output: { schema: AssistantOutputSchema },
+            });
+            return output!;
+        }
 
-              return {
-                type: 'summary',
-                content: summaryText,
-                quiz: [],
-                suggestions: [],
-              };
+        // Case 2: Không có nội dung text, chỉ có video -> sử dụng video summarizer
+        if (fileUrl) {
+            try {
+                const summaryText = await summarizeVideoLesson({
+                    fileUrl,
+                    courseTitle: input.contextData?.course?.title,
+                    lessonTitle,
+                    userQuery: input.query,
+                });
+
+                return {
+                    type: 'summary',
+                    content: summaryText,
+                    quiz: [],
+                    suggestions: [],
+                };
             } catch (videoError: any) {
                 console.error('[assistantFlow.summary.video] Video processing error:', videoError);
-                // thay vì trả type:error => vẫn trả type:summary với fallback
+                // Nếu lỗi, vẫn trả về một bản tóm tắt fallback dựa trên metadata
                 const fallbackSummary = `
             Bài học "${lessonTitle || 'không rõ tiêu đề'}" trong khóa "${
                     input.contextData?.course?.title || 'không rõ khóa học'
@@ -188,17 +190,17 @@ Câu hỏi người dùng: "${input.query}"
                     suggestions: [],
                 };
             }
-      }
-    
-      // Case 3: không text, không video
-      return {
-        type: 'summary',
-        content:
-          'Rất tiếc, bài học này không có nội dung văn bản hay video để tóm tắt.',
-        quiz: [],
-        suggestions: [],
-      };
+        }
+
+        // Case 3: Không có gì để tóm tắt
+        return {
+            type: 'summary',
+            content: 'Rất tiếc, bài học này không có nội dung để tóm tắt.',
+            quiz: [],
+            suggestions: [],
+        };
     }
+
 
     // ---- INTENT: quiz (tạo quiz từ bài học)
     if (intent === 'quiz') {
@@ -208,7 +210,7 @@ Câu hỏi người dùng: "${input.query}"
 Bạn là HioTutor.
 
 NHIỆM VỤ:
-- Đọc và tóm tắt những điểm chính từ nội dung bài học được cung cấp.
+- Đầu tiên, hãy đọc và tóm tắt những điểm chính từ nội dung bài học được cung cấp.
 - Dựa trên bản tóm tắt đó, tạo 1-3 câu hỏi trắc nghiệm ngắn để kiểm tra sự hiểu biết.
 - Mỗi câu hỏi phải có định dạng:
   {
@@ -261,7 +263,7 @@ BỐI CẢNH:
 - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
 - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
 
-NỘI DUNGi BÀI HỌC ĐỂ THAM CHIẾU:
+NỘI DUNG BÀI HỌC ĐỂ THAM CHIẾU:
 ---
 ${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
 ---

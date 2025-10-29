@@ -41,6 +41,7 @@ const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
     content: z.string().optional(), // For 'text' type and 'videoUrl'
+    transcript: z.string().optional(), // For text description of any module type
     fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
     fileName: z.string().optional(),
@@ -74,10 +75,11 @@ export function CourseForm({ course }: CourseFormProps) {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
-  const defaultModule: z.infer<typeof moduleSchema> = { 
-    title: '', 
-    type: 'text', 
-    content: ''
+  const defaultModule: z.infer<typeof moduleSchema> = {
+    title: '',
+    type: 'text',
+    content: '',
+    transcript: '',
   };
 
   const form = useForm<CourseFormValues>({
@@ -119,14 +121,14 @@ export function CourseForm({ course }: CourseFormProps) {
     setUploadProgress(0);
     setModuleUploadProgress({});
   }, [course, form]);
-  
+
   const handleVideoSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setVideoFile(file);
     }
   };
-  
+
   const handleThumbnailSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -159,7 +161,7 @@ export function CourseForm({ course }: CourseFormProps) {
       // The logic for progress can be simplified if uploads are sequential
       let currentProgress = 0;
       const progressIncrement = 50 / (videoFile && thumbnailFile ? 2 : 1);
-      
+
       if (videoFile) {
         videoUrl = await uploadVideo(videoFile, (p) => {
             setUploadProgress(currentProgress + (p * 0.5));
@@ -172,7 +174,7 @@ export function CourseForm({ course }: CourseFormProps) {
             setUploadProgress(currentProgress + (p * 0.5));
         });
       }
-      
+
       const processedModules: Module[] = [];
         for(let i=0; i < values.modules.length; i++) {
             const module = values.modules[i];
@@ -185,41 +187,42 @@ export function CourseForm({ course }: CourseFormProps) {
             } else if (module.type === 'videoUrl') {
                 finalFileUrl = module.content || null; // Use content field for URL
             }
-            
+
             const newModule: Module = {
                 title: module.title,
                 type: module.type,
                 content: module.type === 'text' ? (module.content || '') : '',
+                transcript: module.transcript || null,
                 fileUrl: finalFileUrl,
                 fileName: module.fileName ?? null,
             };
 
             processedModules.push(newModule);
         }
-      
+
       const status = values.isPublic ? 'published' : 'draft';
 
       if (course) {
-        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = { 
+        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = {
             ...values,
             status,
             videoUrl: videoUrl,
             thumbnailUrl: thumbnailUrl,
             modules: processedModules,
         };
-        
+
         await updateCourse(course.id, courseData);
         toast({
           title: 'Đã cập nhật khóa học!',
           description: 'Khóa học đã được cập nhật thành công.',
         });
       } else {
-        const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = { 
-            ...values, 
-            status, 
+        const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = {
+            ...values,
+            status,
             videoUrl: videoUrl,
             thumbnailUrl: thumbnailUrl,
-            modules: processedModules, 
+            modules: processedModules,
             createdBy: user.uid,
             averageRating: 0,
             ratingCount: 0,
@@ -257,7 +260,7 @@ export function CourseForm({ course }: CourseFormProps) {
                     name={`modules.${index}.content`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Nội dung</FormLabel>
+                            <FormLabel>Nội dung chính</FormLabel>
                             <FormControl>
                                 <RichTextEditor {...field} />
                             </FormControl>
@@ -289,8 +292,8 @@ export function CourseForm({ course }: CourseFormProps) {
                 <FormItem>
                     <FormLabel>{moduleType === 'videoUpload' ? 'Tệp video' : 'Tệp'}</FormLabel>
                     <FormControl>
-                         <Input 
-                            type="file" 
+                         <Input
+                            type="file"
                             className="hidden"
                             accept={moduleType === 'videoUpload' ? 'video/*' : '*/*'}
                             onChange={(e) => handleModuleFileSelect(index, e)}
@@ -298,10 +301,10 @@ export function CourseForm({ course }: CourseFormProps) {
                             disabled={isLoading}
                         />
                     </FormControl>
-                   <Button 
-                        type="button" 
-                        variant="outline" 
-                        className="w-full" 
+                   <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
                         onClick={() => document.getElementById(`module-file-input-${index}`)?.click()}
                         disabled={isLoading}
                     >
@@ -382,10 +385,10 @@ export function CourseForm({ course }: CourseFormProps) {
                     <FormItem>
                         <FormLabel>Ảnh thumbnail khóa học</FormLabel>
                         <FormControl>
-                            <Button 
-                                type="button" 
-                                variant="outline" 
-                                className="w-full" 
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
                                 onClick={() => thumbnailInputRef.current?.click()}
                                 disabled={isLoading}
                             >
@@ -393,8 +396,8 @@ export function CourseForm({ course }: CourseFormProps) {
                                 {thumbnailFile ? 'Thay đổi ảnh thumbnail' : 'Tải ảnh thumbnail lên'}
                             </Button>
                         </FormControl>
-                        <Input 
-                            type="file" 
+                        <Input
+                            type="file"
                             ref={thumbnailInputRef}
                             className="hidden"
                             accept="image/*"
@@ -407,10 +410,10 @@ export function CourseForm({ course }: CourseFormProps) {
                      <FormItem>
                         <FormLabel>Video giới thiệu khóa học</FormLabel>
                         <FormControl>
-                            <Button 
-                                type="button" 
-                                variant="outline" 
-                                className="w-full" 
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
                                 onClick={() => videoInputRef.current?.click()}
                                 disabled={isLoading}
                             >
@@ -418,8 +421,8 @@ export function CourseForm({ course }: CourseFormProps) {
                                 {videoFile ? 'Thay đổi video' : 'Tải video lên'}
                             </Button>
                         </FormControl>
-                        <Input 
-                            type="file" 
+                        <Input
+                            type="file"
                             ref={videoInputRef}
                             className="hidden"
                             accept="video/*"
@@ -502,6 +505,23 @@ export function CourseForm({ course }: CourseFormProps) {
                                         />
 
                                         {renderModuleContentInput(index)}
+
+                                        <FormField
+                                            control={form.control}
+                                            name={`modules.${index}.transcript`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Nội dung văn bản (Transcript)</FormLabel>
+                                                    <FormDescription>
+                                                        Nhập nội dung văn bản của bài học tại đây. Nội dung này sẽ được AI sử dụng để tóm tắt, ngay cả đối với các mô-đun video/tệp.
+                                                    </FormDescription>
+                                                    <FormControl>
+                                                        <RichTextEditor {...field} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
                                    </div>
                                </AccordionContent>
                            </AccordionItem>
@@ -547,7 +567,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 </div>
             </TabsContent>
         </Tabs>
-        
+
         <Separator />
 
         <div className="flex items-center gap-4">
@@ -571,10 +591,3 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
-
-    
-
-
-    
-
-

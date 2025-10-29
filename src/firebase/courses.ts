@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
     getFirestore,
@@ -44,6 +45,7 @@ function ensureFirebaseInitialized() {
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text'
+    transcript: string | null; // For text description of any module
     fileUrl: string | null; // For 'videoUrl', 'videoUpload', and 'file'
     fileName: string | null; // To display the name of the uploaded file
   }
