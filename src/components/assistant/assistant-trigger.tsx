@@ -94,6 +94,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
   }, [messages]);
   
   useEffect(() => {
+    // Only reset if context changes, not on open/close
     setCurrentThreadId(null);
     setMessages([getInitialMessage(contextType, course, lesson)]);
   }, [contextType, course, lesson]);
@@ -316,7 +317,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                 return (
                                     <div key={q.quizId} className="p-3 bg-background rounded-md border">
                                         <p className="font-semibold">{i+1}. {q.question}</p>
-                                        <div className="mt-2 flex flex-wrap gap-2">
+                                        <div className="mt-2 flex flex-col space-y-2">
                                             {q.options.map((opt: string) => {
                                                 const isSelected = selected === opt;
                                                 const isCorrectAnswer = opt === q.correctAnswer;
@@ -326,7 +327,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                                     key={opt}
                                                     variant="outline"
                                                     size="sm"
-                                                    className={cn("justify-start text-left h-auto py-2 flex-1 min-w-[45%]",
+                                                    className={cn("justify-start text-left h-auto py-2",
                                                         isSelected && "ring-2 ring-primary",
                                                         isChecked && isCorrectAnswer && "bg-green-100 border-green-300 text-green-800 hover:bg-green-200",
                                                         isChecked && isSelected && !isCorrectAnswer && "bg-red-100 border-red-300 text-red-800 hover:bg-red-200"
