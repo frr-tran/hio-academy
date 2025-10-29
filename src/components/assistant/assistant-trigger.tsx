@@ -327,7 +327,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                                     key={opt}
                                                     variant="outline"
                                                     size="sm"
-                                                    className={cn("justify-start text-left h-auto py-2",
+                                                    className={cn("justify-start text-left h-auto py-2 whitespace-normal",
                                                         isSelected && "ring-2 ring-primary",
                                                         isChecked && isCorrectAnswer && "bg-green-100 border-green-300 text-green-800 hover:bg-green-200",
                                                         isChecked && isSelected && !isCorrectAnswer && "bg-red-100 border-red-300 text-red-800 hover:bg-red-200"
