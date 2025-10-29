@@ -30,11 +30,12 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, GripVertical } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
 import { RichTextEditor } from '../ui/rich-text-editor';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
@@ -432,66 +433,82 @@ export function CourseForm({ course }: CourseFormProps) {
                 </div>
             </TabsContent>
             <TabsContent value="modules" className="mt-6">
-                 <div className="space-y-6">
+                 <div className="space-y-4">
                     <div>
                         <h3 className="text-lg font-medium">Các mô-đun khóa học</h3>
                         <p className="text-sm text-muted-foreground">Xác định các mô-đun cho khóa học này.</p>
                     </div>
-                    <div className="space-y-4">
+                    <Accordion type="multiple" className="w-full space-y-4" defaultValue={['item-0']}>
                         {fields.map((field, index) => (
-                            <div key={field.id} className="rounded-lg border p-4 space-y-4 relative">
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="icon"
-                                    className="absolute -top-3 -right-3 h-7 w-7"
-                                    onClick={() => remove(index)}
-                                    disabled={fields.length <= 1 || isLoading}
-                                >
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
-                                <FormField
-                                    control={form.control}
-                                    name={`modules.${index}.title`}
-                                    render={({ field }) => (
-                                        <FormItem>
-                                        <FormLabel>Tiêu đề mô-đun {index + 1}</FormLabel>
-                                        <FormControl>
-                                            <Input placeholder="ví dụ: Bắt đầu" {...field} disabled={isLoading} />
-                                        </FormControl>
-                                        <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name={`modules.${index}.type`}
-                                    render={({ field }) => (
-                                        <FormItem>
-                                        <FormLabel>Loại mô-đun</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Chọn một loại mô-đun" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />Văn bản</SelectItem>
-                                                <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />URL Video</SelectItem>
-                                                <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />Tải video lên</SelectItem>
-                                                <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />Tải tệp lên</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
+                           <AccordionItem value={`item-${index}`} key={field.id} className="border rounded-lg overflow-hidden">
+                                <div className="p-4 bg-muted/50 relative">
+                                <AccordionTrigger className="p-0 hover:no-underline flex items-center w-full">
+                                    <div className="flex-1 text-left font-semibold">
+                                        Mô-đun {index + 1}: {form.watch(`modules.${index}.title`) || 'Mô-đun mới'}
+                                    </div>
+                                </AccordionTrigger>
+                                 <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="absolute top-2 right-2 h-8 w-8 z-10"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (fields.length > 1) remove(index);
+                                            else toast({ variant: 'destructive', title: 'Không thể xóa', description: 'Khóa học phải có ít nhất một mô-đun.' });
+                                        }}
+                                        disabled={isLoading}
+                                    >
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                               </div>
+                               <AccordionContent className="p-4 pt-2">
+                                   <div className="space-y-4">
+                                       <FormField
+                                            control={form.control}
+                                            name={`modules.${index}.title`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>Tiêu đề mô-đun</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="ví dụ: Bắt đầu" {...field} disabled={isLoading} />
+                                                </FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name={`modules.${index}.type`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel>Loại mô-đun</FormLabel>
+                                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Chọn một loại mô-đun" />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />Văn bản</SelectItem>
+                                                        <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />URL Video</SelectItem>
+                                                        <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />Tải video lên</SelectItem>
+                                                        <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />Tải tệp lên</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
 
-                                {renderModuleContentInput(index)}
-                            </div>
+                                        {renderModuleContentInput(index)}
+                                   </div>
+                               </AccordionContent>
+                           </AccordionItem>
                         ))}
-                        <FormMessage>{form.formState.errors.modules?.message}</FormMessage>
-                    </div>
+                    </Accordion>
+                    <FormMessage>{form.formState.errors.modules?.message}</FormMessage>
+
                     <Button
                         type="button"
                         variant="outline"
@@ -559,4 +576,5 @@ export function CourseForm({ course }: CourseFormProps) {
 
 
     
+
 
