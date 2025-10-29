@@ -136,60 +136,76 @@ Câu hỏi người dùng: "${input.query}"
             const { output } = await ai.generate({
                 model: 'googleai/gemini-2.5-flash',
                 prompt: `
-                    Bạn là HioTutor.
-                    NHIỆM VỤ:
-                    - Tóm tắt nội dung bài học hiện tại cho người dùng.
-                    - Trả về JSON theo schema AssistantOutputSchema với:
-                    "type": "summary", "content": "<nội dung tóm tắt>"
-                    
-                    Thông tin bối cảnh:
-                    - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
-                    - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
-                    - Nội dung bài học (rút gọn):
-                    ${contentSnippet}
-                    
-                    Câu hỏi người dùng: "${input.query}"
+Bạn là HioTutor.
+
+NHIỆM VỤ:
+- Tóm tắt nội dung bài học hiện tại cho người dùng.
+- **Quan trọng**: Sử dụng Markdown để định dạng câu trả lời (in đậm, gạch đầu dòng).
+- Trả về JSON theo schema AssistantOutputSchema với:
+  "type": "summary", "content": "<nội dung tóm tắt đã định dạng markdown>"
+
+VÍ DỤ ĐỊNH DẠNG ĐẦU RA:
+**Bài học: "Tên bài học"**
+
+Bài học này tập trung vào các điểm chính sau:
+
+- **Mục chính 1:** Diễn giải ngắn gọn về mục này.
+- **Mục chính 2:** Diễn giải ngắn gọn về mục này.
+
+→ **Tóm lại,** bài học giúp bạn đạt được [kỹ năng/kiến thức].
+
+THÔNG TIN BỐI CẢNH:
+- Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
+- Bài học hiện tại: ${lessonTitle || 'Không rõ'}
+- Nội dung bài học (rút gọn):
+${contentSnippet}
+
+Câu hỏi người dùng: "${input.query}"
                 `,
                 output: { schema: AssistantOutputSchema },
             });
             return output!;
         }
 
-        // Case 2: Không có nội dung text, chỉ có video -> sử dụng video summarizer
+        // Case 2: chỉ có video
         if (fileUrl) {
-            try {
-                const summaryText = await summarizeVideoLesson({
-                    fileUrl,
-                    courseTitle: input.contextData?.course?.title,
-                    lessonTitle,
-                    userQuery: input.query,
-                });
+          try {
+            const summaryText = await summarizeVideoLesson({
+                fileUrl,
+                courseTitle: input.contextData?.course?.title,
+                lessonTitle,
+                userQuery: input.query,
+            });
 
-                return {
-                    type: 'summary',
-                    content: summaryText,
-                    quiz: [],
-                    suggestions: [],
-                };
-            } catch (videoError: any) {
-                console.error('[assistantFlow.summary.video] Video processing error:', videoError);
-                // Nếu lỗi, vẫn trả về một bản tóm tắt fallback dựa trên metadata
-                const fallbackSummary = `
-            Bài học "${lessonTitle || 'không rõ tiêu đề'}" trong khóa "${
-                    input.contextData?.course?.title || 'không rõ khóa học'
-                }" nói về các nguyên tắc nền tảng trong công việc chăm sóc:
-            trách nhiệm nghề nghiệp, thái độ tôn trọng và kỹ năng giao tiếp
-            khi làm việc trực tiếp với người cần hỗ trợ. Nội dung hướng tới
-            giúp người học hiểu vai trò của mình và tạo sự an toàn, tin tưởng cho khách hàng.
-                `.trim();
+            return {
+                type: 'summary',
+                content: summaryText,
+                quiz: [],
+                suggestions: [],
+            };
+          } catch (videoError: any) {
+              console.error('[assistantFlow.summary.video] Video processing error:', videoError);
+              // Nếu lỗi, vẫn trả về một bản tóm tắt fallback dựa trên metadata
+              const fallbackSummary = `
+**Bài học: "${lessonTitle || 'không rõ tiêu đề'}"**
 
-                return {
-                    type: 'summary',
-                    content: fallbackSummary,
-                    quiz: [],
-                    suggestions: [],
-                };
-            }
+Rất tiếc, mình chưa thể phân tích video này do có lỗi kỹ thuật. Tuy nhiên, dựa trên thông tin có sẵn, bài học này trong khóa **"${
+                  input.contextData?.course?.title || 'không rõ khóa học'
+              }"** có thể sẽ đề cập đến các nguyên tắc nền tảng trong công việc chăm sóc.
+
+- **Nội dung dự kiến:** Trách nhiệm nghề nghiệp, thái độ tôn trọng, và kỹ năng giao tiếp.
+- **Mục tiêu:** Giúp bạn hiểu rõ vai trò và cách tạo dựng sự tin tưởng với khách hàng.
+
+Bạn hãy thử lại sau hoặc liên hệ hỗ trợ nếu cần nhé.
+              `.trim();
+
+              return {
+                  type: 'summary',
+                  content: fallbackSummary,
+                  quiz: [],
+                  suggestions: [],
+              };
+          }
         }
 
         // Case 3: Không có gì để tóm tắt
@@ -251,6 +267,7 @@ Bạn là HioTutor, trợ lý học tập thân thiện.
 NHIỆM VỤ:
 - Sử dụng nội dung bài học được cung cấp để trả lời câu hỏi của người dùng.
 - Hãy giải thích một cách đơn giản, ngắn gọn và tập trung vào những gì có trong tài liệu.
+- **Quan trọng**: Sử dụng Markdown để định dạng câu trả lời nếu cần (in đậm, gạch đầu dòng).
 - Nếu câu hỏi không liên quan hoặc không thể trả lời từ nội dung đã cho, hãy nói thẳng "Hiện tại mình chưa có thông tin chính xác về điều này trong hệ thống" thay vì bịa ra câu trả lời.
 - Trả về JSON đúng schema AssistantOutputSchema với:
   "type": "clarification",
