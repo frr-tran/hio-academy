@@ -49,11 +49,11 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
 
     switch(contextType) {
         case 'dashboard':
-            content = 'Chào mừng đến với HioAcademy! Bạn muốn bắt đầu từ đâu?';
+            content = 'Chào mừng đến với HioAcademy! Bạn muốn tôi giúp gì?';
             suggestions = [{ title: "Gợi ý khóa học cho tôi", action: 'suggestion' }];
             break;
         case 'course':
-            content = `Chúng ta đang ở khóa học "${course?.title}". Bạn muốn tôi giúp gì?`;
+            content = `Chúng ta đang ở khóa học "${course?.title}". Hãy chọn một hành động:`;
             suggestions = [
                 { title: "Hỏi đáp về nội dung khóa học", action: 'clarification' },
             ];
@@ -290,7 +290,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                             <p>{message.content}</p>
                         </div>
                     )}
-                    {message.type !== 'error' && <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: message.content }} />}
+                    {message.type !== 'error' && <div className="prose prose-sm dark:prose-invert max-w-none break-words overflow-x-hidden" dangerouslySetInnerHTML={{ __html: message.content }} />}
                     
                     {message.type === 'suggestion' && message.suggestions && (
                         <div className="mt-4 space-y-2 flex flex-col items-start">
