@@ -324,7 +324,7 @@ BỐI CẢNH:
 - Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
 - Bài học hiện tại: ${lessonTitle || 'Không rõ'}
 
-NỘI DUNG BÀI HỌC ĐỂ THAM CHIẾU:
+NỘI dung bài học để tham chiếu:
 ---
 ${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
 ---
