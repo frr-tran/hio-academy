@@ -119,7 +119,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     return () => unsubscribe();
   }, [user, currentThreadId, contextType, course, lesson]);
 
-  const createNewThread = async (firstMessage: string) => {
+  const createNewThread = async (firstMessage: string): Promise<string | null> => {
     if (!user) return null;
     const { firestore } = initializeFirebase();
     const threadsCol = collection(firestore, 'users', user.uid, 'assistantThreads');
@@ -172,6 +172,12 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     const threadRef = doc(firestore, 'users', user.uid, 'assistantThreads', threadId);
     await updateDoc(threadRef, { updatedAt: serverTimestamp() });
   };
+    
+  // Use a ref to manage the thread ID across renders without causing re-renders itself.
+  const threadIdRef = useRef(currentThreadId);
+  useEffect(() => {
+    threadIdRef.current = currentThreadId;
+  }, [currentThreadId]);
 
   const handleSubmit = useCallback(async (text: string, forcedIntent?: AssistantInput['forcedIntent']) => {
     if (!text.trim() || !user || !role) return;
@@ -179,13 +185,14 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     setInput('');
     setIsLoading(true);
 
-    let threadId = currentThreadId;
-    
     try {
+      let threadId = threadIdRef.current;
       if (!threadId) {
-        threadId = await createNewThread(text);
-        if (!threadId) throw new Error("Failed to create a new thread.");
-        setCurrentThreadId(threadId);
+        const newThreadId = await createNewThread(text);
+        if (!newThreadId) throw new Error("Failed to create a new thread.");
+        threadId = newThreadId;
+        // Update state to trigger re-fetch of messages for the new thread
+        setCurrentThreadId(newThreadId); 
       }
       
       await addUserMessage(threadId, text);
@@ -200,6 +207,9 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
           lesson: lesson,
         },
         forcedIntent,
+        chatHistory: messages
+            .filter(m => m.id !== 'initial') // Exclude initial prompt
+            .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content })),
       };
 
       // Call the API route instead of the server action
@@ -224,8 +234,9 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
 
     } catch (error: any) {
       console.error('Assistant flow error:', error);
-      if (threadId) {
-        await addAssistantMessage(threadId, {
+      const currentThread = threadIdRef.current;
+      if (currentThread) {
+        await addAssistantMessage(currentThread, {
             type: 'error',
             content: `Rất tiếc, đã có lỗi xảy ra. Chi tiết: ${error.message}`,
             quiz: [],
@@ -235,7 +246,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     } finally {
       setIsLoading(false);
     }
-  }, [user, role, currentThreadId, contextType, course, lesson, onSummaryGenerated]);
+  }, [user, role, contextType, course, lesson, onSummaryGenerated, messages]);
 
   const handleFormSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -293,7 +304,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                     {message.type !== 'error' && <div className="prose prose-sm dark:prose-invert max-w-none break-words overflow-x-hidden" dangerouslySetInnerHTML={{ __html: message.content }} />}
                     
                     {message.type === 'suggestion' && message.suggestions && (
-                        <div className="mt-4 space-y-2 flex flex-col items-start">
+                        <div className="mt-4 flex flex-wrap gap-2">
                             {message.suggestions.map((sug, i) => (
                                 sug.link ? (
                                     <Button key={i} variant="outline" size="sm" asChild>
@@ -379,7 +390,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
-                  handleSubmit(input);
+                  handleFormSubmit();
                 }
               }}
             />
