@@ -1,5 +1,4 @@
 
-
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
@@ -93,17 +92,22 @@ export function UserDashboard() {
   }, [user, toast]);
   
   useEffect(() => {
-    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-    if (!learningPathDeclined) {
-      setShowLearningPath(true);
-    }
-
     if (!authLoading && user) {
         fetchCourseData();
     } else if (!authLoading) {
         setLoading(false);
     }
   }, [user, authLoading, fetchCourseData]);
+
+  // This useEffect should run only after the data loading is complete.
+  useEffect(() => {
+    if (!loading) {
+      const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+      if (!learningPathDeclined) {
+        setShowLearningPath(true);
+      }
+    }
+  }, [loading]);
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
@@ -314,3 +318,5 @@ export function UserDashboard() {
     </div>
   );
 }
+
+    
