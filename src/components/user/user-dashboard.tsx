@@ -74,29 +74,40 @@ export function UserDashboard() {
             
                 for (const path of paths) {
                     const criteria = path.targetCriteria;
-                    const userAge = userProfile.ageRange || '';
-                    const userExp = userProfile.experience || '';
-                    const userProf = userProfile.profession || '';
+                    let score = 0;
+                    let specificity = 0; // How specific the criteria are
             
-                    const ageMatch = criteria.ageRanges.length > 0 && criteria.ageRanges.includes(userAge);
-                    const expMatch = criteria.experiences.length > 0 && criteria.experiences.includes(userExp);
-                    const profMatch = criteria.professions.length > 0 && criteria.professions.includes(userProf);
+                    // Check age
+                    if (criteria.ageRanges && criteria.ageRanges.length > 0) {
+                        specificity++;
+                        if (userProfile.ageRange && criteria.ageRanges.includes(userProfile.ageRange)) {
+                            score++;
+                        }
+                    }
             
-                    const score = (ageMatch ? 1 : 0) + (expMatch ? 1 : 0) + (profMatch ? 1 : 0);
+                    // Check experience
+                    if (criteria.experiences && criteria.experiences.length > 0) {
+                        specificity++;
+                        if (userProfile.experience && criteria.experiences.includes(userProfile.experience)) {
+                            score++;
+                        }
+                    }
+            
+                    // Check profession
+                    if (criteria.professions && criteria.professions.length > 0) {
+                        specificity++;
+                        if (userProfile.profession && criteria.professions.includes(userProfile.profession)) {
+                            score++;
+                        }
+                    }
                     
-                    const totalCriteria = (criteria.ageRanges.length > 0 ? 1 : 0) +
-                                          (criteria.experiences.length > 0 ? 1 : 0) +
-                                          (criteria.professions.length > 0 ? 1 : 0);
-
-                    if (totalCriteria === 0 && score > highestScore) {
-                        // This path has no criteria, it's a general suggestion.
-                        // We only take it if no other specific path has matched better.
-                        bestMatch = path;
-                        highestScore = score; // will be 0
-                    } else if (score > 0 && score >= highestScore) {
-                        // This is a specific match
-                        bestMatch = path;
-                        highestScore = score;
+                    // Only consider a path if it matches all of its specified criteria
+                    if (score === specificity) {
+                        // If this path is more specific than the previous best, it's the new best.
+                        if (specificity > highestScore) {
+                            highestScore = specificity;
+                            bestMatch = path;
+                        }
                     }
                 }
             
@@ -355,5 +366,7 @@ export function UserDashboard() {
     </div>
   );
 }
+
+    
 
     
