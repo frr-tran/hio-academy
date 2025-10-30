@@ -70,7 +70,7 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
     const newPathData = {
         ...data,
         ownerId: data.createdBy,
-        isPublic: false, // Default to private on creation
+        isPublic: true, // Default to public on creation
         createdAt: now,
         updatedAt: now,
     };
