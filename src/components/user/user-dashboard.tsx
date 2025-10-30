@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { ShapeDeco } from '../shape-deco';
 import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../ui/card';
+import type { UserProfile } from '@/firebase/auth';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -29,7 +30,6 @@ export function UserDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
-  const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
@@ -38,9 +38,11 @@ export function UserDashboard() {
 
   const router = useRouter();
 
-  const fetchCourseData = useCallback(async () => {
-    if (!user || !profile) return;
-    setLoading(true);
+  const fetchCourseData = useCallback(async (userProfile: UserProfile | null) => {
+    if (!user) {
+        setLoading(false);
+        return;
+    };
 
     try {
         const [enrolledData, allCoursesData, allPaths] = await Promise.all([
@@ -49,8 +51,6 @@ export function UserDashboard() {
             getPublicLearningPaths(),
         ]);
         
-        setAllLearningPaths(allPaths);
-
         const coursesWithRatings = await Promise.all(
           allCoursesData.map(async (course) => {
               const ratingDetails = await getCourseRatingDetails(course.id);
@@ -90,6 +90,54 @@ export function UserDashboard() {
               setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
           }
         }
+
+        // --- Learning Path Logic ---
+        const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+        if (!learningPathDeclined && enrolledData.length === 0 && userProfile) {
+            const findMatchingPath = (paths: LearningPath[], profileData: UserProfile): LearningPath | null => {
+                let bestMatch: { path: LearningPath; score: number } | null = null;
+    
+                for (const path of paths) {
+                  let score = 0;
+                  let specificity = 0;
+            
+                  const checkMatch = (userValue: string | undefined, pathValues: string[] | undefined, allValues: string[]): boolean => {
+                    if (!pathValues || pathValues.length === 0 || pathValues.length === allValues.length) {
+                      return true; // Doesn't apply this filter, or applies to all
+                    }
+                    specificity++;
+                    return !!userValue && pathValues.includes(userValue);
+                  };
+            
+                  if (
+                    checkMatch(profileData.ageRange, path.targetCriteria.ageRanges, ageRanges) &&
+                    checkMatch(profileData.experience, path.targetCriteria.experiences, experiences) &&
+                    checkMatch(profileData.profession, path.targetCriteria.professions, professions)
+                  ) {
+                    let currentScore = specificity * 10;
+                    if (path.targetCriteria.ageRanges?.includes(profileData.ageRange!)) currentScore++;
+                    if (path.targetCriteria.experiences?.includes(profileData.experience!)) currentScore++;
+                    if (path.targetCriteria.professions?.includes(profileData.profession!)) currentScore++;
+            
+                    if (!bestMatch || currentScore > bestMatch.score) {
+                      bestMatch = { path, score: currentScore };
+                    }
+                  }
+                }
+                return bestMatch?.path ?? null;
+              };
+
+              const matchedPath = findMatchingPath(allPaths, userProfile);
+              if (matchedPath) {
+                  const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
+                  if (pathCourses.length > 0) {
+                      setSuggestedLearningPath(matchedPath);
+                      setLearningPathCourses(pathCourses);
+                      setShowLearningPath(true);
+                  }
+              }
+        }
+
     } catch (error) {
         console.error("Không thể tìm nạp dữ liệu khóa học:", error);
         toast({
@@ -100,67 +148,13 @@ export function UserDashboard() {
     } finally {
         setLoading(false);
     }
-  }, [user, profile, toast]);
+  }, [user, toast]);
   
   useEffect(() => {
-    if (!authLoading && user && profile) {
-        fetchCourseData();
-    } else if (!authLoading) {
-        setLoading(false);
+    if (!authLoading) {
+      fetchCourseData(profile);
     }
-  }, [user, profile, authLoading, fetchCourseData]);
-
-  useEffect(() => {
-    if (loading || !profile || allLearningPaths.length === 0 || enrolledCourses.length > 0) {
-      return;
-    }
-    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-    if (learningPathDeclined) {
-      return;
-    }
-
-    const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
-        if (!userProfile) return null;
-
-        let bestMatch: { path: LearningPath; score: number } | null = null;
-        
-        for (const path of paths) {
-          const { targetCriteria } = path;
-          let score = 0;
-          let specificity = 0;
-
-          const checkMatch = (userValue: string | undefined, pathValues: string[] | undefined, allValues: string[]): boolean => {
-              if (!pathValues || pathValues.length === 0 || pathValues.length === allValues.length) {
-                  return true; 
-              }
-              specificity++;
-              return !!userValue && pathValues.includes(userValue);
-          };
-
-          if (
-              checkMatch(userProfile.ageRange, targetCriteria.ageRanges, ageRanges) &&
-              checkMatch(userProfile.experience, targetCriteria.experiences, experiences) &&
-              checkMatch(userProfile.profession, targetCriteria.professions, professions)
-          ) {
-              const currentScore = specificity * 10 + (targetCriteria.ageRanges?.includes(userProfile.ageRange!) ? 1:0) + (targetCriteria.experiences?.includes(userProfile.experience!) ? 1:0) + (targetCriteria.professions?.includes(userProfile.profession!) ? 1:0)
-              if (bestMatch === null || currentScore > bestMatch.score) {
-                  bestMatch = { path, score: currentScore };
-              }
-          }
-        }
-        return bestMatch?.path ?? null;
-      };
-      
-    const matchedPath = findMatchingPath(allLearningPaths, profile);
-    if (matchedPath) {
-      const pathCourses = recommendedCourses.filter(c => matchedPath.courseIds.includes(c.id));
-      if (pathCourses.length > 0) {
-        setSuggestedLearningPath(matchedPath);
-        setLearningPathCourses(pathCourses);
-        setShowLearningPath(true);
-      }
-    }
-}, [loading, profile, allLearningPaths, recommendedCourses, enrolledCourses.length]);
+  }, [authLoading, profile, fetchCourseData]);
 
 
   const handleDeclineLearningPath = () => {
@@ -179,7 +173,10 @@ export function UserDashboard() {
     try {
         await Promise.all(coursesToEnroll.map(course => enrollInCourse(user.uid, course.id)));
         
-        await fetchCourseData();
+        // Re-fetch data after enrollment
+        if (profile) {
+          await fetchCourseData(profile);
+        }
 
         toast({
             title: "Tuyệt vời!",
@@ -206,7 +203,9 @@ export function UserDashboard() {
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
-        await fetchCourseData();
+        if (profile) {
+            await fetchCourseData(profile);
+        }
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
