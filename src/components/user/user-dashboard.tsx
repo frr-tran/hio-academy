@@ -1,4 +1,3 @@
-
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
@@ -19,6 +18,10 @@ import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../ui/card';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
+
+const ageRanges = ["under-25", "25-35", "over-35"];
+const experiences = ["under-1", "1-2", "3", "over-3"];
+const professions = ["nursing", "companion", "nanny", "doctor", "other"];
 
 export function UserDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
@@ -75,42 +78,32 @@ export function UserDashboard() {
                 for (const path of paths) {
                     const criteria = path.targetCriteria;
                     let score = 0;
-                    let specificity = 0; // How specific the criteria are
+                    let specificity = 0;
             
-                    // Check age
-                    if (criteria.ageRanges && criteria.ageRanges.length > 0) {
-                        specificity++;
-                        if (userProfile.ageRange && criteria.ageRanges.includes(userProfile.ageRange)) {
-                            score++;
+                    const checkCriteria = (userValue: string | undefined, pathValues: string[] | undefined, allPossibleValues: string[]) => {
+                        // If criteria are defined and not empty and not "all"
+                        if (pathValues && pathValues.length > 0 && pathValues.length < allPossibleValues.length) {
+                            specificity++;
+                            if (userValue && pathValues.includes(userValue)) {
+                                score++;
+                            }
                         }
-                    }
+                    };
             
-                    // Check experience
-                    if (criteria.experiences && criteria.experiences.length > 0) {
-                        specificity++;
-                        if (userProfile.experience && criteria.experiences.includes(userProfile.experience)) {
-                            score++;
-                        }
-                    }
-            
-                    // Check profession
-                    if (criteria.professions && criteria.professions.length > 0) {
-                        specificity++;
-                        if (userProfile.profession && criteria.professions.includes(userProfile.profession)) {
-                            score++;
-                        }
-                    }
-                    
-                    // Only consider a path if it matches all of its specified criteria
-                    if (score === specificity) {
-                        // If this path is more specific than the previous best, it's the new best.
+                    checkCriteria(userProfile.ageRange, criteria.ageRanges, ageRanges);
+                    checkCriteria(userProfile.experience, criteria.experiences, experiences);
+                    checkCriteria(userProfile.profession, criteria.professions, professions);
+
+                    // A path is a potential match if it's not specific (specificity === 0) or if it matches all its specific criteria.
+                    if (specificity === 0 || score === specificity) {
+                        // We prefer more specific matches
                         if (specificity > highestScore) {
                             highestScore = specificity;
                             bestMatch = path;
                         }
                     }
                 }
-            
+                
                 return bestMatch;
             };
 
@@ -124,8 +117,8 @@ export function UserDashboard() {
             }
         }
 
-        // Fallback AI recommendations if no learning path matches
-        if (!suggestedLearningPath && availableForRecommendation.length > 0) {
+        // Fallback AI recommendations if no learning path matches and it's not shown
+        if (!showLearningPath && availableForRecommendation.length > 0) {
           const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
           const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
           
@@ -155,7 +148,7 @@ export function UserDashboard() {
     } finally {
         setLoading(false);
     }
-  }, [user, profile, toast, suggestedLearningPath]);
+  }, [user, profile, toast, showLearningPath]);
   
   useEffect(() => {
     if (!authLoading && user && profile) {
