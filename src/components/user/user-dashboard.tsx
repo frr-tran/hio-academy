@@ -74,6 +74,14 @@ export function UserDashboard() {
             const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
             setAiRecommendedCourses(fullAiCourses);
 
+            // Logic to show modal is now here, after aiRecommendedCourses is set.
+            if (enrolledData.length === 0 && fullAiCourses.length > 0) {
+                const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+                if (!learningPathDeclined) {
+                    setShowLearningPath(true);
+                }
+            }
+
           } catch(aiError) {
               console.error("AI recommendation failed:", aiError);
               setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
@@ -98,16 +106,6 @@ export function UserDashboard() {
         setLoading(false);
     }
   }, [user, authLoading, fetchCourseData]);
-
-  // This useEffect should run only after the data loading is complete.
-  useEffect(() => {
-    if (!loading) {
-      const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-      if (!learningPathDeclined) {
-        setShowLearningPath(true);
-      }
-    }
-  }, [loading]);
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
@@ -245,7 +243,7 @@ export function UserDashboard() {
 
        {loading ? (
            <div className="space-y-4">
-               <Skeleton className="h-8 w-64" />
+               <h2 className="text-xl font-semibold">Hãy bắt đầu học nào</h2>
                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     <Skeleton className="h-72 w-full" />
                     <Skeleton className="h-72 w-full" />
@@ -266,7 +264,7 @@ export function UserDashboard() {
 
        {loading ? (
            <div className="space-y-4">
-               <Skeleton className="h-8 w-64" />
+               <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     <Skeleton className="h-72 w-full" />
                     <Skeleton className="h-72 w-full" />
@@ -292,7 +290,7 @@ export function UserDashboard() {
         
        {loading ? (
             <div className="space-y-4">
-                <Skeleton className="h-8 w-64" />
+                <h2 className="text-xl font-semibold">Những gì cần học tiếp theo</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                      <Skeleton className="h-72 w-full" />
                      <Skeleton className="h-72 w-full" />
@@ -318,5 +316,3 @@ export function UserDashboard() {
     </div>
   );
 }
-
-    
