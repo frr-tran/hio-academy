@@ -67,11 +67,13 @@ export function UserDashboard() {
         const learningPathDeclined = localStorage.getItem('learningPathDeclined');
         if (enrolledData.length === 0 && !learningPathDeclined) {
             const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile) => {
-                return paths.find(path => 
-                    (path.targetCriteria.ageRanges.length === 0 || path.targetCriteria.ageRanges.includes(userProfile.ageRange || '')) &&
-                    (path.targetCriteria.experiences.length === 0 || path.targetCriteria.experiences.includes(userProfile.experience || '')) &&
-                    (path.targetCriteria.professions.length === 0 || path.targetCriteria.professions.includes(userProfile.profession || ''))
-                ) || null;
+                if (!userProfile) return null;
+                return paths.find(path => {
+                    const ageMatch = path.targetCriteria.ageRanges.length === 0 || path.targetCriteria.ageRanges.includes(userProfile.ageRange || '');
+                    const expMatch = path.targetCriteria.experiences.length === 0 || path.targetCriteria.experiences.includes(userProfile.experience || '');
+                    const profMatch = path.targetCriteria.professions.length === 0 || path.targetCriteria.professions.includes(userProfile.profession || '');
+                    return ageMatch && expMatch && profMatch;
+                }) || null;
             };
 
             const matchedPath = findMatchingPath(allLearningPaths, profile);
