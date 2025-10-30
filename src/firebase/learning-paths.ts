@@ -13,6 +13,8 @@ import {
     orderBy,
     serverTimestamp,
     Firestore,
+    where,
+    limit,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -37,7 +39,8 @@ export interface LearningPath {
         professions: string[];
     };
     courseIds: string[];
-    ownerId: string; // Added ownerId
+    ownerId: string;
+    isPublic: boolean;
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -64,10 +67,10 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
     const learningPathsCol = collection(db, 'learning-paths');
     const now = serverTimestamp();
     
-    // Add ownerId, which must be the same as createdBy
     const newPathData = {
         ...data,
         ownerId: data.createdBy,
+        isPublic: false, // Default to private on creation
         createdAt: now,
         updatedAt: now,
     };
@@ -86,24 +89,57 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
     }
 }
 
-export async function getAllLearningPaths(): Promise<LearningPath[]> {
+export async function getPublicLearningPaths(): Promise<LearningPath[]> {
     ensureFirebaseInitialized();
-    const learningPathsCol = collection(db, 'learning-paths');
-    const q = query(learningPathsCol, orderBy('updatedAt', 'desc'));
+    const colRef = collection(db, 'learning-paths');
+    const q = query(colRef, where('isPublic', '==', true), orderBy('createdAt', 'desc'), limit(50));
     try {
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as LearningPath));
+        return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LearningPath));
+    } catch (serverError: any) {
+        // Handle potential composite index error gracefully in UI, but emit for debugging
+        if (serverError.code === 'failed-precondition') {
+            console.error("Firestore composite index for learning paths might be missing.", serverError.message);
+        }
+        const permissionError = new FirestorePermissionError({ path: colRef.path, operation: 'list' });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+export async function getMyLearningPaths(uid: string): Promise<LearningPath[]> {
+    ensureFirebaseInitialized();
+    const colRef = collection(db, 'learning-paths');
+    const q = query(colRef, where('ownerId', '==', uid), orderBy('updatedAt', 'desc'), limit(50));
+     try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LearningPath));
+    } catch (serverError: any) {
+        if (serverError.code === 'failed-precondition') {
+            console.error("Firestore composite index for user's learning paths might be missing.", serverError.message);
+        }
+        const permissionError = new FirestorePermissionError({ path: colRef.path, operation: 'list' });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+export async function getAllLearningPathsForStaff(): Promise<LearningPath[]> {
+    ensureFirebaseInitialized();
+    const colRef = collection(db, 'learning-paths');
+    const q = query(colRef, orderBy('createdAt', 'desc'), limit(100));
+     try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LearningPath));
     } catch (serverError: any) {
         if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: learningPathsCol.path,
-                operation: 'list',
-            });
+            const permissionError = new FirestorePermissionError({ path: colRef.path, operation: 'list' });
             errorEmitter.emit('permission-error', permissionError);
         }
         throw serverError;
     }
 }
+
 
 export async function getLearningPathById(id: string): Promise<LearningPath | undefined> {
     ensureFirebaseInitialized();

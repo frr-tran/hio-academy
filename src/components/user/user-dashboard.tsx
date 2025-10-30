@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails, enrollInCourse } from '@/firebase/courses';
-import { getAllLearningPaths, LearningPath } from '@/firebase/learning-paths';
+import { getPublicLearningPaths, LearningPath } from '@/firebase/learning-paths';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
@@ -42,7 +42,7 @@ export function UserDashboard() {
         const [enrolledData, allCoursesData, allLearningPaths] = await Promise.all([
             getEnrolledCoursesWithProgress(user.uid),
             getAllCourses(),
-            getAllLearningPaths(),
+            getPublicLearningPaths(), // Fetch public learning paths
         ]);
         
         const coursesWithRatings = await Promise.all(
@@ -68,9 +68,9 @@ export function UserDashboard() {
         if (enrolledData.length === 0 && !learningPathDeclined) {
             const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile) => {
                 return paths.find(path => 
-                    path.targetCriteria.ageRanges.includes(userProfile.ageRange || '') ||
-                    path.targetCriteria.experiences.includes(userProfile.experience || '') ||
-                    path.targetCriteria.professions.includes(userProfile.profession || '')
+                    (path.targetCriteria.ageRanges.length === 0 || path.targetCriteria.ageRanges.includes(userProfile.ageRange || '')) &&
+                    (path.targetCriteria.experiences.length === 0 || path.targetCriteria.experiences.includes(userProfile.experience || '')) &&
+                    (path.targetCriteria.professions.length === 0 || path.targetCriteria.professions.includes(userProfile.profession || ''))
                 ) || null;
             };
 

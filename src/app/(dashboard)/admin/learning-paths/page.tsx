@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getAllLearningPaths, LearningPath, deleteLearningPath } from '@/firebase/learning-paths';
+import { getAllLearningPathsForStaff, LearningPath, deleteLearningPath } from '@/firebase/learning-paths';
 import {
   Table,
   TableBody,
@@ -50,7 +50,8 @@ export default function LearningPathsPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const paths = await getAllLearningPaths();
+      // Use the new staff-specific function
+      const paths = await getAllLearningPathsForStaff();
       setLearningPaths(paths);
     } catch (error) {
       console.error('Không thể tìm nạp lộ trình học tập:', error);
