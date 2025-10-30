@@ -42,7 +42,7 @@ export function UserDashboard() {
         const [enrolledData, allCoursesData, allLearningPaths] = await Promise.all([
             getEnrolledCoursesWithProgress(user.uid),
             getAllCourses(),
-            getPublicLearningPaths(), // Fetch public learning paths
+            getPublicLearningPaths(),
         ]);
         
         const coursesWithRatings = await Promise.all(
@@ -66,14 +66,41 @@ export function UserDashboard() {
         // Learning Path Logic
         const learningPathDeclined = localStorage.getItem('learningPathDeclined');
         if (enrolledData.length === 0 && !learningPathDeclined) {
-            const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile) => {
+            const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
                 if (!userProfile) return null;
-                return paths.find(path => {
-                    const ageMatch = path.targetCriteria.ageRanges.length === 0 || path.targetCriteria.ageRanges.includes(userProfile.ageRange || '');
-                    const expMatch = path.targetCriteria.experiences.length === 0 || path.targetCriteria.experiences.includes(userProfile.experience || '');
-                    const profMatch = path.targetCriteria.professions.length === 0 || path.targetCriteria.professions.includes(userProfile.profession || '');
-                    return ageMatch && expMatch && profMatch;
-                }) || null;
+            
+                let bestMatch: LearningPath | null = null;
+                let highestScore = -1;
+            
+                for (const path of paths) {
+                    const criteria = path.targetCriteria;
+                    const userAge = userProfile.ageRange || '';
+                    const userExp = userProfile.experience || '';
+                    const userProf = userProfile.profession || '';
+            
+                    const ageMatch = criteria.ageRanges.length > 0 && criteria.ageRanges.includes(userAge);
+                    const expMatch = criteria.experiences.length > 0 && criteria.experiences.includes(userExp);
+                    const profMatch = criteria.professions.length > 0 && criteria.professions.includes(userProf);
+            
+                    const score = (ageMatch ? 1 : 0) + (expMatch ? 1 : 0) + (profMatch ? 1 : 0);
+                    
+                    const totalCriteria = (criteria.ageRanges.length > 0 ? 1 : 0) +
+                                          (criteria.experiences.length > 0 ? 1 : 0) +
+                                          (criteria.professions.length > 0 ? 1 : 0);
+
+                    if (totalCriteria === 0 && score > highestScore) {
+                        // This path has no criteria, it's a general suggestion.
+                        // We only take it if no other specific path has matched better.
+                        bestMatch = path;
+                        highestScore = score; // will be 0
+                    } else if (score > 0 && score >= highestScore) {
+                        // This is a specific match
+                        bestMatch = path;
+                        highestScore = score;
+                    }
+                }
+            
+                return bestMatch;
             };
 
             const matchedPath = findMatchingPath(allLearningPaths, profile);
@@ -328,3 +355,5 @@ export function UserDashboard() {
     </div>
   );
 }
+
+    
