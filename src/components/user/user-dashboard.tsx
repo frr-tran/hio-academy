@@ -29,6 +29,7 @@ export function UserDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
+  const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
@@ -48,6 +49,8 @@ export function UserDashboard() {
             getPublicLearningPaths(),
         ]);
         
+        setAllLearningPaths(allPaths);
+
         const coursesWithRatings = await Promise.all(
           allCoursesData.map(async (course) => {
               const ratingDetails = await getCourseRatingDetails(course.id);
@@ -65,60 +68,7 @@ export function UserDashboard() {
         const enrolledIds = new Set(enrolledData.map(c => c.id));
         const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
         setRecommendedCourses(availableForRecommendation);
-
-        // --- Start of Learning Path Suggestion Logic ---
-        const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-        if (!learningPathDeclined && enrolledData.length === 0 && allPaths.length > 0) {
-            
-            const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
-                if (!userProfile) return null;
         
-                let bestMatch: { path: LearningPath; score: number } | null = null;
-        
-                for (const path of paths) {
-                  const criteria = path.targetCriteria;
-                  let score = 0;
-                  let specificity = 0;
-            
-                  const checkCriteria = (userValue: string | undefined, pathValues: string[], allPossibleValues: string[]) => {
-                    if (!pathValues || pathValues.length === 0 || pathValues.length === allPossibleValues.length) {
-                      return true; // Matches all, low specificity
-                    }
-                    specificity++;
-                    if (userValue && pathValues.includes(userValue)) {
-                      score++;
-                      return true;
-                    }
-                    return false;
-                  };
-            
-                  const ageMatch = checkCriteria(userProfile.ageRange, criteria.ageRanges, ageRanges);
-                  const expMatch = checkCriteria(userProfile.experience, criteria.experiences, experiences);
-                  const profMatch = checkCriteria(userProfile.profession, criteria.professions, professions);
-            
-                  if (ageMatch && expMatch && profMatch) {
-                    const currentScore = specificity * 10 + score;
-                    if (bestMatch === null || currentScore > bestMatch.score) {
-                      bestMatch = { path, score: currentScore };
-                    }
-                  }
-                }
-                
-                return bestMatch?.path ?? null;
-            };
-
-            const matchedPath = findMatchingPath(allPaths, profile);
-            if (matchedPath) {
-                const pathCourses = availableForRecommendation.filter(c => matchedPath.courseIds.includes(c.id));
-                if (pathCourses.length > 0) {
-                  setSuggestedLearningPath(matchedPath);
-                  setLearningPathCourses(pathCourses);
-                  setShowLearningPath(true);
-                }
-            }
-        }
-         // --- End of Learning Path Suggestion Logic ---
-
         // AI recommendations
         if (availableForRecommendation.length > 0) {
           const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
@@ -160,6 +110,58 @@ export function UserDashboard() {
     }
   }, [user, profile, authLoading, fetchCourseData]);
 
+  useEffect(() => {
+    if (loading || !profile || allLearningPaths.length === 0 || enrolledCourses.length > 0) {
+      return;
+    }
+    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+    if (learningPathDeclined) {
+      return;
+    }
+
+    const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
+        if (!userProfile) return null;
+
+        let bestMatch: { path: LearningPath; score: number } | null = null;
+        
+        for (const path of paths) {
+          const { targetCriteria } = path;
+          let score = 0;
+          let specificity = 0;
+
+          const checkMatch = (userValue: string | undefined, pathValues: string[] | undefined, allValues: string[]): boolean => {
+              if (!pathValues || pathValues.length === 0 || pathValues.length === allValues.length) {
+                  return true; 
+              }
+              specificity++;
+              return !!userValue && pathValues.includes(userValue);
+          };
+
+          if (
+              checkMatch(userProfile.ageRange, targetCriteria.ageRanges, ageRanges) &&
+              checkMatch(userProfile.experience, targetCriteria.experiences, experiences) &&
+              checkMatch(userProfile.profession, targetCriteria.professions, professions)
+          ) {
+              const currentScore = specificity * 10 + (targetCriteria.ageRanges?.includes(userProfile.ageRange!) ? 1:0) + (targetCriteria.experiences?.includes(userProfile.experience!) ? 1:0) + (targetCriteria.professions?.includes(userProfile.profession!) ? 1:0)
+              if (bestMatch === null || currentScore > bestMatch.score) {
+                  bestMatch = { path, score: currentScore };
+              }
+          }
+        }
+        return bestMatch?.path ?? null;
+      };
+      
+    const matchedPath = findMatchingPath(allLearningPaths, profile);
+    if (matchedPath) {
+      const pathCourses = recommendedCourses.filter(c => matchedPath.courseIds.includes(c.id));
+      if (pathCourses.length > 0) {
+        setSuggestedLearningPath(matchedPath);
+        setLearningPathCourses(pathCourses);
+        setShowLearningPath(true);
+      }
+    }
+}, [loading, profile, allLearningPaths, recommendedCourses, enrolledCourses.length]);
+
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
@@ -177,14 +179,13 @@ export function UserDashboard() {
     try {
         await Promise.all(coursesToEnroll.map(course => enrollInCourse(user.uid, course.id)));
         
-        // Refresh enrolled courses list
         await fetchCourseData();
 
         toast({
             title: "Tuyệt vời!",
             description: `Bạn đã đăng ký ${coursesToEnroll.length} khóa học mới.`,
         });
-        localStorage.setItem('learningPathDeclined', 'true'); // Also hide after accepting
+        localStorage.setItem('learningPathDeclined', 'true');
         setShowLearningPath(false);
     } catch(error) {
         toast({
@@ -205,7 +206,7 @@ export function UserDashboard() {
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
-        await fetchCourseData(); // Refresh data
+        await fetchCourseData();
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
