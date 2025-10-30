@@ -29,6 +29,7 @@ export function UserDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
+  const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
@@ -42,12 +43,14 @@ export function UserDashboard() {
     setLoading(true);
 
     try {
-        const [enrolledData, allCoursesData, allLearningPaths] = await Promise.all([
+        const [enrolledData, allCoursesData, allPaths] = await Promise.all([
             getEnrolledCoursesWithProgress(user.uid),
             getAllCourses(),
             getPublicLearningPaths(),
         ]);
         
+        setAllLearningPaths(allPaths);
+
         const coursesWithRatings = await Promise.all(
           allCoursesData.map(async (course) => {
               const ratingDetails = await getCourseRatingDetails(course.id);
@@ -66,59 +69,8 @@ export function UserDashboard() {
         const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
         setRecommendedCourses(availableForRecommendation);
 
-        // Learning Path Logic
-        const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-        if (enrolledData.length === 0 && !learningPathDeclined) {
-            const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
-                if (!userProfile) return null;
-            
-                let bestMatch: LearningPath | null = null;
-                let highestScore = -1;
-            
-                for (const path of paths) {
-                    const criteria = path.targetCriteria;
-                    let score = 0;
-                    let specificity = 0;
-            
-                    const checkCriteria = (userValue: string | undefined, pathValues: string[] | undefined, allPossibleValues: string[]) => {
-                        // If criteria are defined and not empty and not "all"
-                        if (pathValues && pathValues.length > 0 && pathValues.length < allPossibleValues.length) {
-                            specificity++;
-                            if (userValue && pathValues.includes(userValue)) {
-                                score++;
-                            }
-                        }
-                    };
-            
-                    checkCriteria(userProfile.ageRange, criteria.ageRanges, ageRanges);
-                    checkCriteria(userProfile.experience, criteria.experiences, experiences);
-                    checkCriteria(userProfile.profession, criteria.professions, professions);
-
-                    // A path is a potential match if it's not specific (specificity === 0) or if it matches all its specific criteria.
-                    if (specificity === 0 || score === specificity) {
-                        // We prefer more specific matches
-                        if (specificity > highestScore) {
-                            highestScore = specificity;
-                            bestMatch = path;
-                        }
-                    }
-                }
-                
-                return bestMatch;
-            };
-
-            const matchedPath = findMatchingPath(allLearningPaths, profile);
-
-            if (matchedPath) {
-                const pathCourses = allCoursesData.filter(c => matchedPath.courseIds.includes(c.id));
-                setSuggestedLearningPath(matchedPath);
-                setLearningPathCourses(pathCourses);
-                setShowLearningPath(true);
-            }
-        }
-
-        // Fallback AI recommendations if no learning path matches and it's not shown
-        if (!showLearningPath && availableForRecommendation.length > 0) {
+        // AI recommendations
+        if (availableForRecommendation.length > 0) {
           const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
           const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
           
@@ -148,7 +100,7 @@ export function UserDashboard() {
     } finally {
         setLoading(false);
     }
-  }, [user, profile, toast, showLearningPath]);
+  }, [user, profile, toast]);
   
   useEffect(() => {
     if (!authLoading && user && profile) {
@@ -157,6 +109,66 @@ export function UserDashboard() {
         setLoading(false);
     }
   }, [user, profile, authLoading, fetchCourseData]);
+  
+  useEffect(() => {
+    if (loading || !profile || enrolledCourses.length > 0) {
+      return;
+    }
+  
+    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+    if (learningPathDeclined) {
+      return;
+    }
+
+    const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
+        if (!userProfile) return null;
+    
+        let bestMatch: LearningPath | null = null;
+        let highestScore = -1;
+    
+        for (const path of paths) {
+            const criteria = path.targetCriteria;
+            let score = 0;
+            let specificity = 0;
+
+            const checkCriteria = (userValue: string | undefined, pathValues: string[] | undefined, allPossibleValues: string[]) => {
+                if (pathValues && pathValues.length > 0 && pathValues.length < allPossibleValues.length) {
+                    specificity++;
+                    if (userValue && pathValues.includes(userValue)) {
+                        score++;
+                    }
+                }
+            };
+    
+            checkCriteria(userProfile.ageRange, criteria.ageRanges, ageRanges);
+            checkCriteria(userProfile.experience, criteria.experiences, experiences);
+            checkCriteria(userProfile.profession, criteria.professions, professions);
+    
+            if (specificity === 0 || score > 0) {
+                const currentScore = specificity * 10 + score;
+                if (currentScore > highestScore) {
+                    highestScore = currentScore;
+                    bestMatch = path;
+                }
+            }
+        }
+        
+        return bestMatch;
+    };
+    
+    const matchedPath = findMatchingPath(allLearningPaths, profile);
+    
+    if (matchedPath) {
+        const pathCourses = recommendedCourses.filter(c => matchedPath.courseIds.includes(c.id));
+        if (pathCourses.length > 0) {
+          setSuggestedLearningPath(matchedPath);
+          setLearningPathCourses(pathCourses);
+          setShowLearningPath(true);
+        }
+    }
+
+  }, [loading, profile, enrolledCourses, allLearningPaths, recommendedCourses]);
+
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
@@ -359,7 +371,3 @@ export function UserDashboard() {
     </div>
   );
 }
-
-    
-
-    
