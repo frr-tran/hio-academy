@@ -29,7 +29,6 @@ export function UserDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
-  const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
@@ -49,8 +48,6 @@ export function UserDashboard() {
             getPublicLearningPaths(),
         ]);
         
-        setAllLearningPaths(allPaths);
-
         const coursesWithRatings = await Promise.all(
           allCoursesData.map(async (course) => {
               const ratingDetails = await getCourseRatingDetails(course.id);
@@ -68,6 +65,59 @@ export function UserDashboard() {
         const enrolledIds = new Set(enrolledData.map(c => c.id));
         const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
         setRecommendedCourses(availableForRecommendation);
+
+        // --- Start of Learning Path Suggestion Logic ---
+        const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+        if (!learningPathDeclined && enrolledData.length === 0 && allPaths.length > 0) {
+            
+            const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
+                if (!userProfile) return null;
+        
+                let bestMatch: { path: LearningPath; score: number } | null = null;
+        
+                for (const path of paths) {
+                  const criteria = path.targetCriteria;
+                  let score = 0;
+                  let specificity = 0;
+            
+                  const checkCriteria = (userValue: string | undefined, pathValues: string[], allPossibleValues: string[]) => {
+                    if (!pathValues || pathValues.length === 0 || pathValues.length === allPossibleValues.length) {
+                      return true; // Matches all, low specificity
+                    }
+                    specificity++;
+                    if (userValue && pathValues.includes(userValue)) {
+                      score++;
+                      return true;
+                    }
+                    return false;
+                  };
+            
+                  const ageMatch = checkCriteria(userProfile.ageRange, criteria.ageRanges, ageRanges);
+                  const expMatch = checkCriteria(userProfile.experience, criteria.experiences, experiences);
+                  const profMatch = checkCriteria(userProfile.profession, criteria.professions, professions);
+            
+                  if (ageMatch && expMatch && profMatch) {
+                    const currentScore = specificity * 10 + score;
+                    if (bestMatch === null || currentScore > bestMatch.score) {
+                      bestMatch = { path, score: currentScore };
+                    }
+                  }
+                }
+                
+                return bestMatch?.path ?? null;
+            };
+
+            const matchedPath = findMatchingPath(allPaths, profile);
+            if (matchedPath) {
+                const pathCourses = availableForRecommendation.filter(c => matchedPath.courseIds.includes(c.id));
+                if (pathCourses.length > 0) {
+                  setSuggestedLearningPath(matchedPath);
+                  setLearningPathCourses(pathCourses);
+                  setShowLearningPath(true);
+                }
+            }
+        }
+         // --- End of Learning Path Suggestion Logic ---
 
         // AI recommendations
         if (availableForRecommendation.length > 0) {
@@ -109,75 +159,6 @@ export function UserDashboard() {
         setLoading(false);
     }
   }, [user, profile, authLoading, fetchCourseData]);
-
-  useEffect(() => {
-    // This effect handles showing the learning path suggestion.
-    if (loading || !profile || !allLearningPaths.length || !recommendedCourses.length) {
-      return;
-    }
-    
-    // Don't show if user has already declined
-    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-    if (learningPathDeclined) {
-      return;
-    }
-    
-    // Don't show if user has already enrolled in courses
-    if (enrolledCourses.length > 0) {
-        return;
-    }
-    
-    const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
-        if (!userProfile) return null;
-    
-        let bestMatch: { path: LearningPath; score: number } | null = null;
-    
-        for (const path of paths) {
-          const criteria = path.targetCriteria;
-          let score = 0;
-          let specificity = 0;
-    
-          const checkCriteria = (userValue: string | undefined, pathValues: string[] | undefined, allPossibleValues: string[]) => {
-            // This criterion is not set on the path, so it matches everyone but with low specificity.
-            if (!pathValues || pathValues.length === 0 || pathValues.length === allPossibleValues.length) {
-              return true; 
-            }
-            specificity++;
-            // If the criterion is set, the user must have a value and it must be in the list.
-            if (userValue && pathValues.includes(userValue)) {
-              score++;
-              return true;
-            }
-            // If the criterion is set but the user's value doesn't match, this path is not a candidate.
-            return false;
-          };
-    
-          const ageMatch = checkCriteria(userProfile.ageRange, criteria.ageRanges, ageRanges);
-          const expMatch = checkCriteria(userProfile.experience, criteria.experiences, experiences);
-          const profMatch = checkCriteria(userProfile.profession, criteria.professions, professions);
-    
-          if (ageMatch && expMatch && profMatch) {
-            const currentScore = specificity * 10 + score;
-            if (bestMatch === null || currentScore > bestMatch.score) {
-              bestMatch = { path, score: currentScore };
-            }
-          }
-        }
-        
-        return bestMatch?.path ?? null;
-    };
-    
-    const matchedPath = findMatchingPath(allLearningPaths, profile);
-    
-    if (matchedPath) {
-        const pathCourses = recommendedCourses.filter(c => matchedPath.courseIds.includes(c.id));
-        if (pathCourses.length > 0) {
-          setSuggestedLearningPath(matchedPath);
-          setLearningPathCourses(pathCourses);
-          setShowLearningPath(true);
-        }
-    }
-  }, [loading, profile, allLearningPaths, recommendedCourses, enrolledCourses]);
 
 
   const handleDeclineLearningPath = () => {
@@ -238,6 +219,32 @@ export function UserDashboard() {
     return [...enrolledCourses]
         .sort((a,b) => (b.lastViewedAt?.getTime() || 0) - (a.lastViewedAt?.getTime() || 0));
   }, [enrolledCourses]);
+
+  if (authLoading || loading) {
+      return (
+        <div className="space-y-8">
+            <Skeleton className="h-40 w-full" />
+            <div className="space-y-4">
+                <Skeleton className="h-8 w-1/3" />
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                </div>
+            </div>
+             <div className="space-y-4">
+                <Skeleton className="h-8 w-1/3" />
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                    <Skeleton className="h-72 w-full" />
+                </div>
+            </div>
+        </div>
+      )
+  }
 
   return (
     <div className="space-y-8">
@@ -306,17 +313,7 @@ export function UserDashboard() {
             </Card>
         )}
 
-       {loading ? (
-           <div className="space-y-4">
-               <h2 className="text-xl font-semibold">Hãy bắt đầu học nào</h2>
-               <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-               </div>
-           </div>
-       ) : recentCourses.length > 0 ? (
+       {recentCourses.length > 0 && (
         <div className="space-y-4">
             <h2 className="text-xl font-semibold">Hãy bắt đầu học nào</h2>
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -325,19 +322,9 @@ export function UserDashboard() {
                 ))}
             </div>
         </div>
-       ) : null}
+       )}
 
-       {loading ? (
-           <div className="space-y-4">
-               <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
-               <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-               </div>
-           </div>
-       ) : aiRecommendedCourses.length > 0 ? (
+       {aiRecommendedCourses.length > 0 && (
         <div className="space-y-4">
             <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -351,19 +338,9 @@ export function UserDashboard() {
                 ))}
             </div>
         </div>
-       ) : null}
+       )}
         
-       {loading ? (
-            <div className="space-y-4">
-                <h2 className="text-xl font-semibold">Những gì cần học tiếp theo</h2>
-                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                     <Skeleton className="h-72 w-full" />
-                     <Skeleton className="h-72 w-full" />
-                     <Skeleton className="h-72 w-full" />
-                     <Skeleton className="h-72 w-full" />
-                </div>
-            </div>
-       ) : recommendedCourses.length > 0 ? (
+       {recommendedCourses.length > 0 && (
             <div className="space-y-4">
                 <h2 className="text-xl font-semibold">Những gì cần học tiếp theo</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -377,7 +354,7 @@ export function UserDashboard() {
                     ))}
                 </div>
             </div>
-       ) : null}
+       )}
     </div>
   );
 }
