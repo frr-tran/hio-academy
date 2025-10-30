@@ -21,6 +21,8 @@ const prompt = ai.definePrompt({
 Your task is to analyze the user's enrolled courses and recommend a specified number of relevant courses from the list of all available courses.
 The recommendations should be complementary to what the user is already learning or represent a logical next step in their learning journey.
 
+If the list of enrolled courses is empty, recommend courses that are suitable for absolute beginners from the list of all available courses.
+
 User's Enrolled Courses:
 {{{json enrolledCourses}}}
 
