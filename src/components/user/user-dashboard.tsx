@@ -109,22 +109,22 @@ export function UserDashboard() {
         setLoading(false);
     }
   }, [user, profile, authLoading, fetchCourseData]);
-  
+
   useEffect(() => {
     // This effect handles showing the learning path suggestion.
-    // It runs only when the main data loading is complete.
-    if (loading || !profile) {
+    if (loading || !profile || !allLearningPaths.length || !recommendedCourses.length) {
+      return;
+    }
+    
+    // Don't show if user has already declined
+    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+    if (learningPathDeclined) {
       return;
     }
     
     // Don't show if user has already enrolled in courses
     if (enrolledCourses.length > 0) {
         return;
-    }
-
-    const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-    if (learningPathDeclined) {
-      return;
     }
     
     const findMatchingPath = (paths: LearningPath[], userProfile: typeof profile): LearningPath | null => {
@@ -138,15 +138,17 @@ export function UserDashboard() {
           let specificity = 0;
     
           const checkCriteria = (userValue: string | undefined, pathValues: string[] | undefined, allPossibleValues: string[]) => {
+            // This criterion is not set on the path, so it matches everyone but with low specificity.
             if (!pathValues || pathValues.length === 0 || pathValues.length === allPossibleValues.length) {
-              // This criterion is not specific, so it matches everyone but gives no points.
               return true; 
             }
             specificity++;
+            // If the criterion is set, the user must have a value and it must be in the list.
             if (userValue && pathValues.includes(userValue)) {
               score++;
               return true;
             }
+            // If the criterion is set but the user's value doesn't match, this path is not a candidate.
             return false;
           };
     
@@ -154,9 +156,8 @@ export function UserDashboard() {
           const expMatch = checkCriteria(userProfile.experience, criteria.experiences, experiences);
           const profMatch = checkCriteria(userProfile.profession, criteria.professions, professions);
     
-          // Only consider the path if the user profile doesn't conflict with any specific criteria.
           if (ageMatch && expMatch && profMatch) {
-            const currentScore = specificity * 10 + score; // Prioritize more specific matches
+            const currentScore = specificity * 10 + score;
             if (bestMatch === null || currentScore > bestMatch.score) {
               bestMatch = { path, score: currentScore };
             }
@@ -176,7 +177,7 @@ export function UserDashboard() {
           setShowLearningPath(true);
         }
     }
-  }, [loading, profile, allLearningPaths, recommendedCourses, enrolledCourses.length]);
+  }, [loading, profile, allLearningPaths, recommendedCourses, enrolledCourses]);
 
 
   const handleDeclineLearningPath = () => {
