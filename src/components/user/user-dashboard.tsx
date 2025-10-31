@@ -28,6 +28,7 @@ export function UserDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
+  const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,96 +39,94 @@ export function UserDashboard() {
 
   const router = useRouter();
 
-  const fetchCourseData = useCallback(async (userProfile: UserProfile | null) => {
-    if (!user) {
-        setLoading(false);
-        return;
-    };
-
-    try {
-        const [enrolledData, allCoursesData, allPaths] = await Promise.all([
-            getEnrolledCoursesWithProgress(user.uid),
-            getAllCourses(),
-            getPublicLearningPaths(),
-        ]);
-        
-        const coursesWithRatings = await Promise.all(
-          allCoursesData.map(async (course) => {
-              const ratingDetails = await getCourseRatingDetails(course.id);
-              return { ...course, ...ratingDetails };
-          })
-        );
-
-        const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
-            const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
-            return { ...enrolledCourse, averageRating: ratingInfo?.averageRating ?? 0, ratingCount: ratingInfo?.ratingCount ?? 0 };
-        });
-
-        setEnrolledCourses(enrolledDataWithRatings);
-
-        const enrolledIds = new Set(enrolledData.map(c => c.id));
-        const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
-        setRecommendedCourses(availableForRecommendation);
-        
-        // AI recommendations
-        if (availableForRecommendation.length > 0) {
-          const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-          const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-          
-          try {
-            const aiResults = await recommendCourses({
-              enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
-              allCourses: allForAI,
-              count: 4,
-            });
-
-            const aiResultIds = new Set(aiResults.map(r => r.id));
-            const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
-            setAiRecommendedCourses(fullAiCourses);
-
-          } catch(aiError) {
-              console.error("AI recommendation failed:", aiError);
-              setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
+  const findMatchingPath = (paths: LearningPath[], profileData: UserProfile): LearningPath | null => {
+      let bestMatch: { path: LearningPath; score: number } | null = null;
+  
+      for (const path of paths) {
+          let score = 0;
+          let specificity = 0;
+  
+          const checkMatch = (userValue: string | undefined, pathValues: string[] | undefined, allValues: string[]): boolean => {
+              if (!pathValues || pathValues.length === 0 || pathValues.length === allValues.length) {
+                  return true;
+              }
+              specificity++;
+              return !!userValue && pathValues.includes(userValue);
+          };
+  
+          if (
+              checkMatch(profileData.ageRange, path.targetCriteria.ageRanges, ageRanges) &&
+              checkMatch(profileData.experience, path.targetCriteria.experiences, experiences) &&
+              checkMatch(profileData.profession, path.targetCriteria.professions, professions)
+          ) {
+              let currentScore = specificity;
+              if (bestMatch === null || currentScore > bestMatch.score) {
+                  bestMatch = { path, score: currentScore };
+              }
           }
-        }
+      }
+      return bestMatch?.path ?? null;
+  };
 
-        // --- Learning Path Logic ---
-        const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-        if (!learningPathDeclined && enrolledData.length === 0 && userProfile) {
-            const findMatchingPath = (paths: LearningPath[], profileData: UserProfile): LearningPath | null => {
-                let bestMatch: { path: LearningPath; score: number } | null = null;
+  useEffect(() => {
+    async function fetchAllData() {
+        if (!user || !profile) {
+          if (!authLoading) setLoading(false);
+          return;
+        };
+
+        setLoading(true);
+        try {
+            const [enrolledData, allCoursesData, allPaths] = await Promise.all([
+                getEnrolledCoursesWithProgress(user.uid),
+                getAllCourses(),
+                getPublicLearningPaths(),
+            ]);
+            
+            const coursesWithRatings = await Promise.all(
+              allCoursesData.map(async (course) => {
+                  const ratingDetails = await getCourseRatingDetails(course.id);
+                  return { ...course, ...ratingDetails };
+              })
+            );
     
-                for (const path of paths) {
-                  let score = 0;
-                  let specificity = 0;
+            const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
+                const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
+                return { ...enrolledCourse, averageRating: ratingInfo?.averageRating ?? 0, ratingCount: ratingInfo?.ratingCount ?? 0 };
+            });
+    
+            setEnrolledCourses(enrolledDataWithRatings);
+            setAllLearningPaths(allPaths);
+    
+            const enrolledIds = new Set(enrolledData.map(c => c.id));
+            const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
+            setRecommendedCourses(availableForRecommendation);
             
-                  const checkMatch = (userValue: string | undefined, pathValues: string[] | undefined, allValues: string[]): boolean => {
-                    if (!pathValues || pathValues.length === 0 || pathValues.length === allValues.length) {
-                      return true; // Doesn't apply this filter, or applies to all
-                    }
-                    specificity++;
-                    return !!userValue && pathValues.includes(userValue);
-                  };
-            
-                  if (
-                    checkMatch(profileData.ageRange, path.targetCriteria.ageRanges, ageRanges) &&
-                    checkMatch(profileData.experience, path.targetCriteria.experiences, experiences) &&
-                    checkMatch(profileData.profession, path.targetCriteria.professions, professions)
-                  ) {
-                    let currentScore = specificity * 10;
-                    if (path.targetCriteria.ageRanges?.includes(profileData.ageRange!)) currentScore++;
-                    if (path.targetCriteria.experiences?.includes(profileData.experience!)) currentScore++;
-                    if (path.targetCriteria.professions?.includes(profileData.profession!)) currentScore++;
-            
-                    if (!bestMatch || currentScore > bestMatch.score) {
-                      bestMatch = { path, score: currentScore };
-                    }
-                  }
-                }
-                return bestMatch?.path ?? null;
-              };
-
-              const matchedPath = findMatchingPath(allPaths, userProfile);
+            if (availableForRecommendation.length > 0) {
+              const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+              const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+              
+              try {
+                const aiResults = await recommendCourses({
+                  enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
+                  allCourses: allForAI,
+                  count: 4,
+                });
+    
+                const aiResultIds = new Set(aiResults.map(r => r.id));
+                const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
+                setAiRecommendedCourses(fullAiCourses);
+    
+              } catch(aiError) {
+                  console.error("AI recommendation failed:", aiError);
+                  setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
+              }
+            }
+    
+            // --- Learning Path Logic ---
+            const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+            if (!learningPathDeclined && enrolledData.length === 0) {
+              const matchedPath = findMatchingPath(allPaths, profile);
               if (matchedPath) {
                   const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
                   if (pathCourses.length > 0) {
@@ -136,25 +135,26 @@ export function UserDashboard() {
                       setShowLearningPath(true);
                   }
               }
+            }
+    
+        } catch (error) {
+            console.error("Không thể tìm nạp dữ liệu khóa học:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Lỗi tải bảng điều khiển',
+                description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
+            });
+        } finally {
+            setLoading(false);
         }
-
-    } catch (error) {
-        console.error("Không thể tìm nạp dữ liệu khóa học:", error);
-        toast({
-            variant: 'destructive',
-            title: 'Lỗi tải bảng điều khiển',
-            description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
-        });
-    } finally {
-        setLoading(false);
     }
-  }, [user, toast]);
-  
-  useEffect(() => {
-    if (!authLoading) {
-      fetchCourseData(profile);
+    
+    if (!authLoading && profile) {
+      fetchAllData();
+    } else if (!authLoading) {
+      setLoading(false);
     }
-  }, [authLoading, profile, fetchCourseData]);
+  }, [authLoading, profile, user, toast]);
 
 
   const handleDeclineLearningPath = () => {
@@ -173,17 +173,18 @@ export function UserDashboard() {
     try {
         await Promise.all(coursesToEnroll.map(course => enrollInCourse(user.uid, course.id)));
         
-        // Re-fetch data after enrollment
-        if (profile) {
-          await fetchCourseData(profile);
-        }
-
         toast({
             title: "Tuyệt vời!",
             description: `Bạn đã đăng ký ${coursesToEnroll.length} khóa học mới.`,
         });
         localStorage.setItem('learningPathDeclined', 'true');
         setShowLearningPath(false);
+
+        // Re-fetch data after enrollment
+        // Create a new function to just refetch enrollments and progress without everything else
+        const enrolledData = await getEnrolledCoursesWithProgress(user.uid);
+        setEnrolledCourses(enrolledData);
+        
     } catch(error) {
         toast({
             variant: 'destructive',
@@ -203,9 +204,11 @@ export function UserDashboard() {
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
-        if (profile) {
-            await fetchCourseData(profile);
-        }
+        
+        // Re-fetch enrollments to update the UI
+        const enrolledData = await getEnrolledCoursesWithProgress(user.uid);
+        setEnrolledCourses(enrolledData);
+
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
