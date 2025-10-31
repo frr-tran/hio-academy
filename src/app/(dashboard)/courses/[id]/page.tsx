@@ -315,10 +315,10 @@ export default function CourseViewerPage() {
                 </div>
             )}
             <CardHeader>
-                <CardTitle className="text-2xl font-bold capitalize">{course.title}</CardTitle>
+                <CardTitle className="text-lg font-bold leading-normal capitalize">{course.title}</CardTitle>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-sm text-muted-foreground">
                     <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-                        <span className="font-bold text-base text-yellow-500">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        <span className="font-bold text-base text-[#FFC700]">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
                         <div className="flex">
                         {[...Array(5)].map((_, i) => (
                             <StarIcon key={i} className={cn('w-5 h-5', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
@@ -332,7 +332,7 @@ export default function CourseViewerPage() {
                     </span>
                 </div>
                 <CardDescription
-                    className="text-lg prose dark:prose-invert max-w-none pt-4"
+                    className="text-base prose dark:prose-invert max-w-none pt-4"
                     dangerouslySetInnerHTML={{ __html: course.description }}
                   />
             </CardHeader>
@@ -460,5 +460,3 @@ export default function CourseViewerPage() {
     </>
   );
 }
-
-    
