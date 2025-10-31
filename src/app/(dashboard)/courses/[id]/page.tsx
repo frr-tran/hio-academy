@@ -321,7 +321,7 @@ export default function CourseViewerPage() {
                     </button>
                 </div>
 
-                <CardTitle className="text-4xl font-bold font-headline">{course.title}</CardTitle>
+                <CardTitle className="text-lg font-bold leading-normal capitalize">{course.title}</CardTitle>
                 <CardDescription
                     className="text-lg prose dark:prose-invert max-w-none"
                     dangerouslySetInnerHTML={{ __html: course.description }}
@@ -451,5 +451,3 @@ export default function CourseViewerPage() {
     </>
   );
 }
-
-    
