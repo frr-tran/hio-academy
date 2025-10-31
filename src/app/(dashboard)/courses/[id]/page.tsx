@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -32,6 +31,7 @@ import { Label } from '@/components/ui/label';
 import { CourseRatingsDialog } from '@/components/course/course-ratings';
 import { CommentsSection } from '@/components/course/comments-section';
 import { AssistantFAB } from '@/components/assistant/assistant-trigger';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 export default function CourseViewerPage() {
   const params = useParams();
@@ -331,98 +331,105 @@ export default function CourseViewerPage() {
                         {enrollmentCount} học viên
                     </span>
                 </div>
-                <CardDescription
-                    className="text-base prose dark:prose-invert max-w-none pt-4"
-                    dangerouslySetInnerHTML={{ __html: course.description }}
-                  />
             </CardHeader>
-            <CardContent className="space-y-8">
-                <div className="mb-6 space-y-4">
-                    <div className="flex justify-between items-center text-sm text-muted-foreground">
-                        <span>Tiến độ khóa học</span>
-                        <span>{completedModules} / {totalModules} {t('modules')}</span>
-                    </div>
-                    <Progress value={progressPercentage} className="w-full" />
-                    {nextLessonData.slug && (
-                        <div className="flex justify-center">
-                            <Button asChild>
-                                <Link href={`/courses/${id}/lessons/${nextLessonData.slug}`}>
-                                    <PlayCircle className="mr-2 h-5 w-5" />
-                                    {progressPercentage > 0 ? (nextLessonData.isCompleted ? t('review_course') : t('continue_lesson')) : t('start_lesson')}
-                                </Link>
-                            </Button>
-                        </div>
-                    )}
-                </div>
+            <CardContent>
+                <Tabs defaultValue="description" className="w-full">
+                    <TabsList>
+                        <TabsTrigger value="description">Mô tả</TabsTrigger>
+                        <TabsTrigger value="lessons">Bài học</TabsTrigger>
+                        <TabsTrigger value="reviews">Đánh giá</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="description" className="pt-6">
+                        <CardDescription
+                            className="text-base prose dark:prose-invert max-w-none"
+                            dangerouslySetInnerHTML={{ __html: course.description }}
+                        />
 
-                {progressPercentage === 100 && (
-                  <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                        <div className="flex items-center">
-                            <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
-                            <div>
-                                <h4 className="font-bold text-green-800 dark:text-green-200">Chúc mừng!</h4>
-                                <p className="text-sm text-green-700 dark:text-green-300">Bạn đã hoàn thành khóa học này.</p>
+                        <div className="my-6 space-y-4">
+                            <div className="flex justify-between items-center text-sm text-muted-foreground">
+                                <span>Tiến độ khóa học</span>
+                                <span>{completedModules} / {totalModules} {t('modules')}</span>
                             </div>
+                            <Progress value={progressPercentage} className="w-full" />
+                            {nextLessonData.slug && (
+                                <div className="flex justify-center">
+                                    <Button asChild>
+                                        <Link href={`/courses/${id}/lessons/${nextLessonData.slug}`}>
+                                            <PlayCircle className="mr-2 h-5 w-5" />
+                                            {progressPercentage > 0 ? (nextLessonData.isCompleted ? t('review_course') : t('continue_lesson')) : t('start_lesson')}
+                                        </Link>
+                                    </Button>
+                                </div>
+                            )}
                         </div>
-                        <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                            <Link href={`/courses/${id}/certificate`}>
-                                <Award className="mr-2 h-4 w-4" />
-                                Lấy chứng chỉ
-                            </Link>
-                        </Button>
-                    </div>
-                )}
-                
-                <div className="my-6 p-4 bg-muted/50 rounded-lg">
-                    <h4 className="font-semibold text-center mb-2">Đánh giá khóa học này</h4>
-                    <div className="flex justify-center items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
-                        {[1,2,3,4,5].map(star => (
-                            <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
-                                <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
-                                    (hoverRating >= star || (userRating ?? 0) >= star) 
-                                    && "text-[#FFC700]"
-                                )}
-                                onMouseEnter={() => setHoverRating(star)}
-                                />
-                            </button>
-                        ))}
-                    </div>
-                    <p className="text-center text-xs text-muted-foreground mt-2">
-                        {userRating ? `Bạn đã đánh giá khóa học này ${userRating} sao.` : 'Chia sẻ ý kiến của bạn với những người học khác.'}
-                    </p>
-                </div>
-                
-                <div>
-                  <h3 className="text-2xl font-semibold mb-4 border-t pt-6">Nội dung khóa học</h3>
-                  <div className="border rounded-md">
-                      <ul className="divide-y">
-                          {course.modules.map((module, index) => {
-                              const lessonId = `${course.id}_${slugify(module.title)}`;
-                              const isCompleted = progress.get(lessonId)?.completed || false;
-                              return (
-                                  <li key={index} className="transition-colors hover:bg-muted/50">
-                                      <Link href={`/courses/${course.id}/lessons/${slugify(module.title)}`} className="flex items-center p-4">
-                                          {isCompleted ? <CheckCircle className="h-5 w-5 mr-4 text-green-500" /> : <Circle className="h-5 w-5 mr-4 text-muted-foreground" />}
-                                          <div className="flex-1">
-                                              <div className="flex items-center">
-                                                  {renderModuleIcon(module.type)}
-                                                  <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
-                                                      {`${t('module')} ${index + 1}: ${module.title}`}
-                                                  </span>
-                                              </div>
-                                          </div>
-                                          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                      </Link>
-                                  </li>
-                              )
-                          })}
-                      </ul>
-                  </div>
-                </div>
 
-                <div className="border-t pt-8">
-                  <CommentsSection courseId={id} />
-                </div>
+                        {progressPercentage === 100 && (
+                        <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div className="flex items-center">
+                                    <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
+                                    <div>
+                                        <h4 className="font-bold text-green-800 dark:text-green-200">Chúc mừng!</h4>
+                                        <p className="text-sm text-green-700 dark:text-green-300">Bạn đã hoàn thành khóa học này.</p>
+                                    </div>
+                                </div>
+                                <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                                    <Link href={`/courses/${id}/certificate`}>
+                                        <Award className="mr-2 h-4 w-4" />
+                                        Lấy chứng chỉ
+                                    </Link>
+                                </Button>
+                            </div>
+                        )}
+                        
+                        <div className="my-6 p-4 bg-muted/50 rounded-lg">
+                            <h4 className="font-semibold text-center mb-2">Đánh giá khóa học này</h4>
+                            <div className="flex justify-center items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
+                                {[1,2,3,4,5].map(star => (
+                                    <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
+                                        <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
+                                            (hoverRating >= star || (userRating ?? 0) >= star) 
+                                            && "text-[#FFC700]"
+                                        )}
+                                        onMouseEnter={() => setHoverRating(star)}
+                                        />
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="text-center text-xs text-muted-foreground mt-2">
+                                {userRating ? `Bạn đã đánh giá khóa học này ${userRating} sao.` : 'Chia sẻ ý kiến của bạn với những người học khác.'}
+                            </p>
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="lessons" className="pt-6">
+                        <div className="border rounded-md">
+                            <ul className="divide-y">
+                                {course.modules.map((module, index) => {
+                                    const lessonId = `${course.id}_${slugify(module.title)}`;
+                                    const isCompleted = progress.get(lessonId)?.completed || false;
+                                    return (
+                                        <li key={index} className="transition-colors hover:bg-muted/50">
+                                            <Link href={`/courses/${course.id}/lessons/${slugify(module.title)}`} className="flex items-center p-4">
+                                                {isCompleted ? <CheckCircle className="h-5 w-5 mr-4 text-green-500" /> : <Circle className="h-5 w-5 mr-4 text-muted-foreground" />}
+                                                <div className="flex-1">
+                                                    <div className="flex items-center">
+                                                        {renderModuleIcon(module.type)}
+                                                        <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
+                                                            {`${t('module')} ${index + 1}: ${module.title}`}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                            </Link>
+                                        </li>
+                                    )
+                                })}
+                            </ul>
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="reviews" className="pt-6">
+                        <CommentsSection courseId={id} />
+                    </TabsContent>
+                </Tabs>
             </CardContent>
         </Card>
     </div>
