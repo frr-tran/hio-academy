@@ -65,7 +65,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                                 <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
                             </div>
                         </div>
-                         <Progress value={course.progress} className="mt-1 w-full" />
+                         <Progress value={course.progress} className="mt-2 w-full" />
                     </div>
                 </div>
             </CardContent>
