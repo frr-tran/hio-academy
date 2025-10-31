@@ -39,38 +39,44 @@ export function UserDashboard() {
 
   const router = useRouter();
 
-  const findMatchingPath = (paths: LearningPath[], profileData: UserProfile): LearningPath | null => {
-      let bestMatch: { path: LearningPath; score: number } | null = null;
-  
-      for (const path of paths) {
-          let score = 0;
-          let specificity = 0;
-  
-          const checkMatch = (userValue: string | undefined, pathValues: string[] | undefined, allValues: string[]): boolean => {
-              if (!pathValues || pathValues.length === 0 || pathValues.length === allValues.length) {
-                  return true;
-              }
-              specificity++;
-              return !!userValue && pathValues.includes(userValue);
-          };
-  
-          if (
-              checkMatch(profileData.ageRange, path.targetCriteria.ageRanges, ageRanges) &&
-              checkMatch(profileData.experience, path.targetCriteria.experiences, experiences) &&
-              checkMatch(profileData.profession, path.targetCriteria.professions, professions)
-          ) {
-              let currentScore = specificity;
-              if (bestMatch === null || currentScore > bestMatch.score) {
-                  bestMatch = { path, score: currentScore };
-              }
+  // This is the correct logic for matching a learning path.
+  const findMatchingPath = useCallback((paths: LearningPath[], profileData: UserProfile | null): LearningPath | null => {
+    if (!profileData) return null;
+
+    for (const path of paths) {
+      const { targetCriteria } = path;
+      let isMatch = true;
+
+      const criteriaGroups = [
+        { userValue: profileData.ageRange, pathValues: targetCriteria.ageRanges, allValues: ageRanges },
+        { userValue: profileData.experience, pathValues: targetCriteria.experiences, allValues: experiences },
+        { userValue: profileData.profession, pathValues: targetCriteria.professions, allValues: professions },
+      ];
+
+      for (const group of criteriaGroups) {
+        // A criterion group is "active" if it's defined, not empty, and not selecting all available options.
+        const isCriterionActive = group.pathValues && group.pathValues.length > 0 && group.pathValues.length < group.allValues.length;
+
+        if (isCriterionActive) {
+          // If the user's profile value for this criterion is not in the path's list, it's not a match.
+          if (!group.userValue || !group.pathValues.includes(group.userValue)) {
+            isMatch = false;
+            break; // No need to check other criteria for this path.
           }
+        }
       }
-      return bestMatch?.path ?? null;
-  };
+
+      if (isMatch) {
+        return path; // Return the first path that matches all active criteria.
+      }
+    }
+
+    return null; // No path matched.
+  }, []);
 
   useEffect(() => {
     async function fetchAllData() {
-        if (!user || !profile) {
+        if (!user) {
           if (!authLoading) setLoading(false);
           return;
         };
@@ -122,19 +128,19 @@ export function UserDashboard() {
                   setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
               }
             }
-    
+
             // --- Learning Path Logic ---
             const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-            if (!learningPathDeclined && enrolledData.length === 0) {
-              const matchedPath = findMatchingPath(allPaths, profile);
-              if (matchedPath) {
-                  const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
-                  if (pathCourses.length > 0) {
-                      setSuggestedLearningPath(matchedPath);
-                      setLearningPathCourses(pathCourses);
-                      setShowLearningPath(true);
-                  }
-              }
+            if (!learningPathDeclined && enrolledData.length === 0 && profile) {
+                const matchedPath = findMatchingPath(allPaths, profile);
+                if (matchedPath) {
+                    const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
+                    if (pathCourses.length > 0) {
+                        setSuggestedLearningPath(matchedPath);
+                        setLearningPathCourses(pathCourses);
+                        setShowLearningPath(true);
+                    }
+                }
             }
     
         } catch (error) {
@@ -149,12 +155,10 @@ export function UserDashboard() {
         }
     }
     
-    if (!authLoading && profile) {
+    if (!authLoading) {
       fetchAllData();
-    } else if (!authLoading) {
-      setLoading(false);
     }
-  }, [authLoading, profile, user, toast]);
+  }, [authLoading, user, toast, findMatchingPath, profile]);
 
 
   const handleDeclineLearningPath = () => {
@@ -181,7 +185,6 @@ export function UserDashboard() {
         setShowLearningPath(false);
 
         // Re-fetch data after enrollment
-        // Create a new function to just refetch enrollments and progress without everything else
         const enrolledData = await getEnrolledCoursesWithProgress(user.uid);
         setEnrolledCourses(enrolledData);
         
