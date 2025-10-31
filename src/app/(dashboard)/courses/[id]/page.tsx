@@ -3,12 +3,12 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse, getCourseRatingDetails, getAllRatingsForCourse, RatingWithUser } from '@/firebase/courses';
+import { getCourseById, Course, Module, checkEnrollment, withdrawFromCourse, getLessonProgressForCourse, LessonProgress, rateCourse, getUserRatingForCourse, getCourseRatingDetails, getAllRatingsForCourse, RatingWithUser, getEnrollmentCountForCourse } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -49,6 +49,7 @@ export default function CourseViewerPage() {
   const [userRating, setUserRating] = useState<number | null>(null);
   const [allRatings, setAllRatings] = useState<RatingWithUser[]>([]);
   const [ratingDetails, setRatingDetails] = useState({ averageRating: 0, ratingCount: 0});
+  const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRating, setIsRating] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
   const { t } = useTranslation();
@@ -79,11 +80,12 @@ export default function CourseViewerPage() {
 
     setLoading(true);
     try {
-        const [fetchedCourse, enrolled, details, ratings] = await Promise.all([
+        const [fetchedCourse, enrolled, details, ratings, enrollments] = await Promise.all([
             getCourseById(id),
             checkEnrollment(user.uid, id),
             getCourseRatingDetails(id),
             getAllRatingsForCourse(id),
+            getEnrollmentCountForCourse(id),
         ]);
 
         if (!fetchedCourse) {
@@ -95,6 +97,7 @@ export default function CourseViewerPage() {
         setCourse(fetchedCourse);
         setAllRatings(ratings);
         setRatingDetails(details);
+        setEnrollmentCount(enrollments);
 
         const canAccess = enrolled || role === 'admin' || (role === 'teacher' && fetchedCourse.createdBy === user.uid);
         setHasAccess(canAccess);
@@ -312,18 +315,24 @@ export default function CourseViewerPage() {
                 </div>
             )}
             <CardHeader>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2">
-                    <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
-                    <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1 hover:opacity-80 transition-opacity">
-                        <StarIcon />
-                        <span className="font-bold text-[10px] leading-[170%] text-foreground">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
-                        <span className="text-xs text-muted-foreground underline">({ratingDetails.ratingCount ?? 0} đánh giá)</span>
+                <CardTitle className="text-2xl font-bold capitalize">{course.title}</CardTitle>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-sm text-muted-foreground">
+                    <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                        <span className="font-bold text-base text-yellow-500">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        <div className="flex">
+                        {[...Array(5)].map((_, i) => (
+                            <StarIcon key={i} className={cn('w-5 h-5', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
+                        ))}
+                        </div>
+                        <span className="ml-1">({ratingDetails.ratingCount ?? 0} đánh giá)</span>
                     </button>
+                    <span className="flex items-center gap-1.5">
+                        <Users className="w-4 h-4" />
+                        {enrollmentCount} học viên
+                    </span>
                 </div>
-
-                <CardTitle className="text-lg font-bold leading-normal capitalize">{course.title}</CardTitle>
                 <CardDescription
-                    className="text-lg prose dark:prose-invert max-w-none"
+                    className="text-lg prose dark:prose-invert max-w-none pt-4"
                     dangerouslySetInnerHTML={{ __html: course.description }}
                   />
             </CardHeader>
@@ -451,3 +460,5 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
