@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import 'quill/dist/quill.snow.css';
 import { Inter } from 'next/font/google';
-import { Providers } from '@/components/providers';
+import { AppProviders } from '@/components/app-providers';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -23,7 +23,7 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <body className={`${inter.variable} font-body antialiased`}>
-        <Providers>{children}</Providers>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );
