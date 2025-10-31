@@ -39,7 +39,6 @@ export function UserDashboard() {
 
   const router = useRouter();
 
-  // This is the correct logic for matching a learning path.
   const findMatchingPath = useCallback((paths: LearningPath[], profileData: UserProfile | null): LearningPath | null => {
     if (!profileData) return null;
 
@@ -47,27 +46,26 @@ export function UserDashboard() {
       const { targetCriteria } = path;
       let isMatch = true;
 
-      const criteriaGroups = [
-        { userValue: profileData.ageRange, pathValues: targetCriteria.ageRanges, allValues: ageRanges },
-        { userValue: profileData.experience, pathValues: targetCriteria.experiences, allValues: experiences },
-        { userValue: profileData.profession, pathValues: targetCriteria.professions, allValues: professions },
+      const criteriaChecks = [
+        { userValue: profileData.ageRange, pathValues: targetCriteria.ageRanges },
+        { userValue: profileData.experience, pathValues: targetCriteria.experiences },
+        { userValue: profileData.profession, pathValues: targetCriteria.professions },
       ];
 
-      for (const group of criteriaGroups) {
-        // A criterion group is "active" if it's defined, not empty, and not selecting all available options.
-        const isCriterionActive = group.pathValues && group.pathValues.length > 0 && group.pathValues.length < group.allValues.length;
-
-        if (isCriterionActive) {
-          // If the user's profile value for this criterion is not in the path's list, it's not a match.
-          if (!group.userValue || !group.pathValues.includes(group.userValue)) {
-            isMatch = false;
-            break; // No need to check other criteria for this path.
+      for (const check of criteriaChecks) {
+        // If the path defines specific criteria for this group (i.e., it's not empty)...
+        if (check.pathValues && check.pathValues.length > 0) {
+          // ...then the user's profile value MUST be in that list of criteria.
+          if (!check.userValue || !check.pathValues.includes(check.userValue)) {
+            isMatch = false; // User doesn't meet this specific requirement.
+            break; // No need to check other criteria for this path, it's a fail.
           }
         }
+        // If pathValues is empty or undefined, it means this criterion group is not restrictive, so we don't check it.
       }
 
       if (isMatch) {
-        return path; // Return the first path that matches all active criteria.
+        return path; // Return the first path that matches all its defined criteria.
       }
     }
 
@@ -130,7 +128,7 @@ export function UserDashboard() {
             }
 
             // --- Learning Path Logic ---
-            const learningPathDeclined = localStorage.getItem('learningPathDeclined');
+             const learningPathDeclined = localStorage.getItem('learningPathDeclined');
             if (!learningPathDeclined && enrolledData.length === 0 && profile) {
                 const matchedPath = findMatchingPath(allPaths, profile);
                 if (matchedPath) {
@@ -155,8 +153,10 @@ export function UserDashboard() {
         }
     }
     
-    if (!authLoading) {
+    if (!authLoading && profile) { // Wait for profile to be loaded
       fetchAllData();
+    } else if (!authLoading) { // If not loading but no profile, we can still proceed
+        setLoading(false);
     }
   }, [authLoading, user, toast, findMatchingPath, profile]);
 
