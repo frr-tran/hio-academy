@@ -383,7 +383,7 @@ export default function CourseViewerPage() {
                         
                         <div className="my-6 p-4 bg-muted/50 rounded-lg">
                             <h4 className="font-semibold text-center mb-2">Đánh giá khóa học này</h4>
-                            <div className="flex justify-center items-center gap-1" onMouseLeave={() => setHoverRating(0)}>
+                            <div className="flex justify-center items-center gap-2" onMouseLeave={() => setHoverRating(0)}>
                                 {[1,2,3,4,5].map(star => (
                                     <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
                                         <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
