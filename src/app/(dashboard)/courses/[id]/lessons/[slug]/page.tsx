@@ -107,7 +107,7 @@ export default function LessonDetailPage() {
           }
 
           if (!currentProgress) {
-             await markLessonProgress(user.uid, courseId, lessonSlug, 'view', {});
+             await markLessonProgress(user.uid, courseId, foundLesson.title, 'view', {});
           }
         }
       }
@@ -169,12 +169,12 @@ export default function LessonDetailPage() {
     let isPlaying = false;
     
     const markCompletedSafely = async () => {
-        if (!user || !courseId || !lessonSlug || hasAutoCompleted || isCompleted) return;
+        if (!user || !courseId || !lesson.title || hasAutoCompleted || isCompleted) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
         
         try {
-            await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', { videoTimestamp: video.currentTime });
+            await markLessonProgress(user.uid, courseId, lesson.title, 'complete', { videoTimestamp: video.currentTime });
             updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
             showCompletionToast();
 
@@ -204,8 +204,8 @@ export default function LessonDetailPage() {
     const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || isCompleted || !isPlaying || video.currentTime === 0) return;
-      markLessonProgress(user.uid, courseId, lessonSlug, 'view', { videoTimestamp: video.currentTime });
+      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !lesson.title) return;
+      markLessonProgress(user.uid, courseId, lesson.title, 'view', { videoTimestamp: video.currentTime });
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
@@ -255,7 +255,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t, course]);
+  }, [lesson, user, courseId, isCompleted, allProgress, toast, lessonId, t, course]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
@@ -331,7 +331,7 @@ export default function LessonDetailPage() {
   }
   
   const handleSummaryGenerated = async (response: AssistantOutput) => {
-    if (!user || !courseId || !lessonSlug) return;
+    if (!user || !courseId || !lesson) return;
   
     const isError = response.type === 'error' || !response.content;
     
@@ -356,7 +356,7 @@ export default function LessonDetailPage() {
     // This is a permanent, successful summary
     setIsSummaryPermanent(true);
     try {
-      await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary: response.content });
+      await markLessonProgress(user.uid, courseId, lesson.title, 'view', { summary: response.content });
       updateProgressState(lessonId, { summary: response.content });
     } catch (error) {
       console.error("Failed to save summary to Firestore:", error);

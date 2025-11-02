@@ -526,19 +526,20 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 export function markLessonProgress(
     userId: string,
     courseId: string,
-    lessonId: string, // This is the slug
+    lessonTitle: string, // Changed from lessonId to lessonTitle for consistency
     status: ProgressStatus,
     payload: { videoTimestamp?: number; summary?: string } = {}
 ) {
     ensureFirebaseInitialized();
-    const progressDocId = `${userId}_${courseId}_${lessonId}`;
+    const lessonSlug = slugify(lessonTitle);
+    const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
 
     const data: any = {
       ...payload,
       userId,
       courseId,
-      lessonId,
+      lessonId: lessonTitle, // Store the original title as lessonId
       updatedAt: Timestamp.now(),
     };
 
