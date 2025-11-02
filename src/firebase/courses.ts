@@ -65,6 +65,7 @@ function ensureFirebaseInitialized() {
     createdBy: string;
     averageRating?: number;
     ratingCount?: number;
+    enrollmentCount?: number;
   }
   
   export interface Rating {
@@ -526,12 +527,11 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 export function markLessonProgress(
     userId: string,
     courseId: string,
-    lessonTitle: string, // Changed from lessonId to lessonTitle for consistency
+    lessonSlug: string,
     status: ProgressStatus,
     payload: { videoTimestamp?: number; summary?: string } = {}
 ) {
     ensureFirebaseInitialized();
-    const lessonSlug = slugify(lessonTitle);
     const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
     const progressDocRef = doc(db, 'progress', progressDocId);
 
@@ -539,8 +539,8 @@ export function markLessonProgress(
       ...payload,
       userId,
       courseId,
-      lessonId: lessonTitle, // Store the original title as lessonId
-      updatedAt: Timestamp.now(),
+      lessonId: lessonSlug, 
+      updatedAt: serverTimestamp(),
     };
 
     if (status === 'complete' || status === 'incomplete') {
@@ -550,7 +550,7 @@ export function markLessonProgress(
     return setDoc(progressDocRef, data, { merge: true }).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
             path: progressDocRef.path,
-            operation: 'update',
+            operation: 'update', // Using 'update' as it merges data
             requestResourceData: data,
         });
         errorEmitter.emit('permission-error', permissionError);
