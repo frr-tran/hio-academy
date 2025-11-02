@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -209,22 +210,21 @@ export default function CourseViewerPage() {
     if (!course || !course.modules || course.modules.length === 0) {
       return { slug: null, isCompleted: false };
     }
-  
+    
     // Find the first module that is NOT completed
     const firstUncompletedModule = course.modules.find(module => {
       const lessonId = `${course.id}_${slugify(module.title)}`;
       return !progress.get(lessonId)?.completed;
     });
   
+    // If we found an uncompleted lesson, that's our next lesson.
     if (firstUncompletedModule) {
-      // If we found an uncompleted lesson, that's our next lesson.
       return { slug: slugify(firstUncompletedModule.title), isCompleted: false };
-    } else {
-      // If all lessons are completed, the course is finished.
-      // Point to the first lesson as a review starting point.
-      const firstModule = course.modules[0];
-      return { slug: slugify(firstModule.title), isCompleted: true };
     }
+  
+    // If all lessons are completed, the course is finished.
+    // Point to the first lesson as a review starting point.
+    return { slug: slugify(course.modules[0].title), isCompleted: true };
   }, [progress, course]);
 
 
@@ -319,7 +319,7 @@ export default function CourseViewerPage() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-sm text-muted-foreground">
                     <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
                         <span className="font-bold text-base text-[#FFC700]">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
-                        <div className="flex">
+                        <div className="flex gap-2">
                         {[...Array(5)].map((_, i) => (
                             <StarIcon key={i} className={cn('w-5 h-5', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
                         ))}
