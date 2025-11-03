@@ -3,7 +3,6 @@
 import { forwardRef } from 'react';
 import { Award } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { HioAcademySymbol } from '../icons/hio-academy-symbol';
 import { useTranslation } from '@/hooks/use-translation';
 
 interface CertificateProps {
@@ -20,8 +19,7 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
       <div ref={ref} className="bg-white dark:bg-card border-4 border-yellow-500 rounded-lg shadow-2xl p-8 relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-blue-50 to-purple-50 dark:from-gray-800/20 dark:to-gray-900/20 opacity-50 z-0"></div>
           <div className="relative z-10 flex flex-col items-center text-center space-y-6 text-gray-800 dark:text-gray-200">
-              <HioAcademySymbol className="w-20 h-20 text-primary" />
-              <h2 className="text-3xl font-bold tracking-wider">hioAcademy</h2>
+              <Logo className="max-w-[300px] !p-0" />
               
               <div className="space-y-2">
                   <p className="text-lg font-medium tracking-wider text-muted-foreground">{t('certificate_of_completion')}</p>
