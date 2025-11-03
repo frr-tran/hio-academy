@@ -55,7 +55,7 @@
     "welcome_back_teacher": "Welcome back, {name}! Manage your courses and see your impact.",
     "total_courses": "Total Courses",
     "courses_created": "courses created",
-    "published": "Published",
+    "published": "Completed",
     "live_courses": "live courses",
     "drafts": "Drafts",
     "courses_in_development": "courses in development",
@@ -283,5 +283,3 @@
     "no_notifications_yet": "You have no notifications yet.",
     "mark_all_as_read": "Mark all as read"
   }
-
-    

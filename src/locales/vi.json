@@ -55,7 +55,7 @@
     "welcome_back_teacher": "Chào mừng trở lại, {name}! Quản lý các khóa học của bạn và xem tác động của bạn.",
     "total_courses": "Tổng số khóa học",
     "courses_created": "khóa học đã tạo",
-    "published": "Đã xuất bản",
+    "published": "Hoàn thành",
     "live_courses": "khóa học đang hoạt động",
     "drafts": "Bản nháp",
     "courses_in_development": "khóa học đang phát triển",
@@ -207,7 +207,7 @@
     "number_of_students_in_each_progress_bracket": "Số lượng học viên trong mỗi khung tiến độ.",
     "number_of_students": "Số lượng học viên",
     "enrolled_students": "Học viên đã đăng ký",
-    "showing_enrolled_students": "Hiển thị {count} học viên đã đăng ký.",
+    "showing_enrolled_students": "Hiển thị {count} học viên đã đăng ký, sắp xếp theo tiến độ.",
     "student": "Học viên",
     "enrollment_date": "Ngày đăng ký",
     "progress_header": "Tiến độ",
@@ -283,5 +283,3 @@
     "no_notifications_yet": "Bạn chưa có thông báo nào.",
     "mark_all_as_read": "Đánh dấu tất cả là đã đọc"
   }
-
-    

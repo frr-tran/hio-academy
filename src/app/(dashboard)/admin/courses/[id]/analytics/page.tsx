@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -22,6 +21,7 @@ import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
+import { useTranslation } from '@/hooks/use-translation';
 
 
 interface EnrolledUser extends UserProfile {
@@ -34,6 +34,7 @@ export default function CourseAnalyticsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const courseId = params.id as string;
 
   const [course, setCourse] = useState<Course | null>(null);
@@ -51,7 +52,7 @@ export default function CourseAnalyticsPage() {
         ]);
 
         if (!courseData) {
-          toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
+          toast({ variant: 'destructive', title: t('error'), description: t('course_not_found') });
           router.replace('/admin/courses');
           return;
         }
@@ -60,7 +61,7 @@ export default function CourseAnalyticsPage() {
 
       } catch (error) {
         console.error('Không thể tìm nạp dữ liệu phân tích:', error);
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải dữ liệu phân tích.' });
+        toast({ variant: 'destructive', title: t('error'), description: t('ci_error_loading_analytics') });
       } finally {
         setLoading(false);
       }
@@ -68,7 +69,7 @@ export default function CourseAnalyticsPage() {
     if (!authLoading) {
       fetchData();
     }
-  }, [courseId, user, authLoading, router, toast]);
+  }, [courseId, user, authLoading, router, toast, t]);
 
   const { totalEnrollments, completedCount, averageProgress } = useMemo(() => {
     if (enrolledUsers.length === 0) {
@@ -117,7 +118,7 @@ export default function CourseAnalyticsPage() {
   }
 
   if (!course) {
-    return <div>Không tìm thấy khóa học.</div>;
+    return <div>{t('course_not_found')}</div>;
   }
 
   return (
@@ -125,53 +126,53 @@ export default function CourseAnalyticsPage() {
       <div className="flex items-center justify-between">
         <div>
             <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
-            <p className="text-muted-foreground">Tổng quan phân tích</p>
+            <p className="text-muted-foreground">{t('course_analytics_overview')}</p>
         </div>
         <Button variant="outline" onClick={() => router.push('/admin/courses')}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Trở lại các khóa học
+          {t('back_to_course_list')}
         </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Tổng số lượt đăng ký</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('total_enrollments')}</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalEnrollments}</div>
-            <p className="text-xs text-muted-foreground">học viên</p>
+            <p className="text-xs text-muted-foreground">{t('students')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Hoàn thành</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('published')}</CardTitle>
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{completedCount}</div>
              <p className="text-xs text-muted-foreground">
-                {totalEnrollments > 0 ? `${((completedCount / totalEnrollments) * 100).toFixed(0)}% tỷ lệ hoàn thành` : 'Chưa có lượt đăng ký nào'}
+                {totalEnrollments > 0 ? t('csc_completion_rate', {rate: ((completedCount / totalEnrollments) * 100).toFixed(0)}) : t('no_enrollments_yet')}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Tiến độ trung bình</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('average_progress')}</CardTitle>
             <Percent className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{averageProgress.toFixed(1)}%</div>
-            <p className="text-xs text-muted-foreground">trên tất cả học viên</p>
+            <p className="text-xs text-muted-foreground">{t('across_all_students')}</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Phân phối tiến độ học viên</CardTitle>
-          <CardDescription>Số lượng học viên trong mỗi khung tiến độ.</CardDescription>
+          <CardTitle>{t('student_progress_distribution')}</CardTitle>
+          <CardDescription>{t('number_of_students_in_each_progress_bracket')}</CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
@@ -181,7 +182,7 @@ export default function CourseAnalyticsPage() {
               <YAxis allowDecimals={false} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="count" fill="hsl(var(--primary))" name="Số lượng học viên" />
+              <Bar dataKey="count" fill="hsl(var(--primary))" name={t('number_of_students')} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
@@ -189,9 +190,9 @@ export default function CourseAnalyticsPage() {
       
       <Card>
         <CardHeader>
-          <CardTitle>Học viên đã đăng ký</CardTitle>
+          <CardTitle>{t('enrolled_students')}</CardTitle>
            <CardDescription>
-                Hiển thị {enrolledUsers.length} học viên đã đăng ký, sắp xếp theo tiến độ.
+                {t('showing_enrolled_students', {count: enrolledUsers.length})}
            </CardDescription>
         </CardHeader>
         <CardContent>
@@ -199,9 +200,9 @@ export default function CourseAnalyticsPage() {
             <Table>
                 <TableHeader>
                 <TableRow>
-                    <TableHead>Học viên</TableHead>
-                    <TableHead>Ngày đăng ký</TableHead>
-                    <TableHead className="text-right">Tiến độ</TableHead>
+                    <TableHead>{t('student')}</TableHead>
+                    <TableHead>{t('enrollment_date')}</TableHead>
+                    <TableHead className="text-right">{t('progress_header')}</TableHead>
                 </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -233,7 +234,7 @@ export default function CourseAnalyticsPage() {
                 ) : (
                     <TableRow>
                     <TableCell colSpan={3} className="h-24 text-center">
-                        Chưa có học viên nào đăng ký khóa học này.
+                        {t('no_students_enrolled')}
                     </TableCell>
                     </TableRow>
                 )}
