@@ -15,6 +15,7 @@ export async function generateCertificate(input: GenerateCertificateInput): Prom
 
 const prompt = ai.definePrompt({
   name: 'generateCertificatePrompt',
+  model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateCertificateInputSchema },
   output: { schema: GenerateCertificateOutputSchema },
   prompt: `You are an academic advisor at HioAcademy. Your role is to generate a brief, unique, and inspiring congratulatory message for a student who has completed a course.
