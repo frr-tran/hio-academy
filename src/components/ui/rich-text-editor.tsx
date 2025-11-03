@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
 import { cn } from '@/lib/utils';
+import { useTranslation } from '@/hooks/use-translation';
 
 // Define the props for the RichTextEditor component
 interface RichTextEditorProps {
@@ -15,9 +16,11 @@ interface RichTextEditorProps {
 }
 
 export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorProps>(
-  ({ value, onChange, placeholder = "Viết một cái gì đó tuyệt vời...", className, ...props }, ref) => {
+  ({ value, onChange, placeholder, className, ...props }, ref) => {
     const editorRef = useRef<HTMLDivElement>(null);
     const quillRef = useRef<Quill | null>(null);
+    const { t } = useTranslation();
+    const translatedPlaceholder = placeholder ? t(placeholder) : t('write_something_great');
 
     // Initialize Quill
     useEffect(() => {
@@ -33,7 +36,7 @@ export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorPro
               ['clean'],
             ],
           },
-          placeholder,
+          placeholder: translatedPlaceholder,
         });
         quillRef.current = quill;
 
@@ -55,7 +58,7 @@ export const RichTextEditor = React.forwardRef<HTMLDivElement, RichTextEditorPro
           }
         });
       }
-    }, [onChange, placeholder, value]);
+    }, [onChange, translatedPlaceholder, value]);
 
     // Handle external value changes (e.g., from react-hook-form's reset)
     useEffect(() => {
