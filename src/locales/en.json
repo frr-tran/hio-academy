@@ -217,7 +217,7 @@
     "number_of_students_in_each_progress_bracket": "Number of students in each progress bracket.",
     "number_of_students": "Number of Students",
     "enrolled_students": "Enrolled Students",
-    "showing_enrolled_students": "Showing {count} enrolled students.",
+    "showing_enrolled_students": "Showing {count} enrolled students, sorted by progress.",
     "student": "Student",
     "enrollment_date": "Enrollment Date",
     "progress_header": "Progress",
@@ -293,5 +293,11 @@
     "no_notifications_yet": "You have no notifications yet.",
     "mark_all_as_read": "Mark all as read",
     "error_loading_course_data": "Could not load course data.",
-    "create_course": "Create Course"
+    "create_course": "Create Course",
+    "eg_intro_to_nextjs_vi": "e.g., Introduction to Next.js",
+    "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
+    "describe_course_content_vi": "Describe the course content, objectives, and target audience.",
+    "describe_course_content_en": "Describe the course content, objectives, and target audience."
   }
+
+    

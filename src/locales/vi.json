@@ -293,5 +293,11 @@
     "no_notifications_yet": "Bạn chưa có thông báo nào.",
     "mark_all_as_read": "Đánh dấu tất cả là đã đọc",
     "error_loading_course_data": "Không thể tải dữ liệu khóa học.",
-    "create_course": "Tạo khóa học"
+    "create_course": "Tạo khóa học",
+    "eg_intro_to_nextjs_vi": "ví dụ: Giới thiệu về Next.js",
+    "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
+    "describe_course_content_vi": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
+    "describe_course_content_en": "Mô tả nội dung, mục tiêu và đối tượng của khóa học."
   }
+
+    
