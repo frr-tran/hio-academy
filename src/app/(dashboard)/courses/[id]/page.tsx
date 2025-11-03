@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -7,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -317,33 +318,31 @@ export default function CourseViewerPage() {
                 </div>
             )}
             <CardHeader>
-                <CardTitle className="text-lg font-bold leading-normal capitalize">{displayTitle}</CardTitle>
+                <CardTitle className="text-3xl font-bold tracking-tight">{displayTitle}</CardTitle>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-sm text-muted-foreground">
                     <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-                        <span className="font-bold text-base text-[#FFC700]">{ratingDetails.averageRating?.toFixed(1) ?? t('new_rating')}</span>
-                        <div className="flex gap-2">
+                        <span className="font-bold text-base text-yellow-500">{ratingDetails.averageRating?.toFixed(1) ?? t('new_rating')}</span>
+                        <div className="flex items-center gap-0.5">
                         {[...Array(5)].map((_, i) => (
-                            <StarIcon key={i} className={cn('w-5 h-5', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
+                            <StarIcon key={i} className={cn('w-4 h-4', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
                         ))}
                         </div>
                         <span className="ml-1">({ratingDetails.ratingCount ?? 0} {t('reviews')})</span>
                     </button>
-                    <span className="flex items-center gap-1.5">
-                        <Users className="w-4 h-4" />
-                        {enrollmentCount} {t('students')}
-                    </span>
+                    <span className="flex items-center gap-1.5"><Users className="w-4 h-4" /> {enrollmentCount} {t('students')}</span>
+                    <span className="flex items-center gap-1.5"><ListOrdered className="w-4 h-4" /> {course.modules.length} {t('modules')}</span>
                 </div>
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
-                    <TabsList>
+                    <TabsList className="grid w-full grid-cols-3">
                         <TabsTrigger value="description">{t('description')}</TabsTrigger>
                         <TabsTrigger value="lessons">{t('lessons')}</TabsTrigger>
                         <TabsTrigger value="reviews">{t('reviews')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
-                        <CardDescription
-                            className="text-base prose dark:prose-invert max-w-none"
+                        <div
+                            className="prose dark:prose-invert max-w-none"
                             dangerouslySetInnerHTML={{ __html: displayDescription }}
                         />
 
@@ -390,7 +389,7 @@ export default function CourseViewerPage() {
                                     <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
                                         <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
                                             (hoverRating >= star || (userRating ?? 0) >= star) 
-                                            && "text-[#FFC700]"
+                                            && "text-yellow-500"
                                         )}
                                         onMouseEnter={() => setHoverRating(star)}
                                         />
@@ -469,5 +468,7 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
 
     
