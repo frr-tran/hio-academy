@@ -6,6 +6,7 @@ import { getCourseById, Course } from '@/firebase/courses';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import dynamic from 'next/dynamic';
+import { useTranslation } from '@/hooks/use-translation';
 
 const CourseForm = dynamic(() => import('@/components/admin/course-form').then(mod => mod.CourseForm), {
     ssr: false,
@@ -26,6 +27,7 @@ export default function CourseDetailPage() {
   const [course, setCourse] = useState<Course | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const isNewCourse = id === 'new';
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!isNewCourse) {
@@ -48,9 +50,9 @@ export default function CourseDetailPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{isNewCourse ? 'Tạo khóa học mới' : 'Chỉnh sửa khóa học'}</CardTitle>
+        <CardTitle>{isNewCourse ? t('ci_create_new_course') : t('edit_course')}</CardTitle>
         <CardDescription>
-          {isNewCourse ? 'Điền vào các chi tiết để tạo một khóa học mới.' : 'Cập nhật chi tiết cho khóa học này.'}
+          {isNewCourse ? t('ci_fill_details_to_create') : t('update_this_course_details')}
         </CardDescription>
       </CardHeader>
       <CardContent>

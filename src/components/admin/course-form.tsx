@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -36,6 +34,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { useTranslation } from '@/hooks/use-translation';
 
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
@@ -79,6 +78,7 @@ export function CourseForm({ course }: CourseFormProps) {
   const [moduleUploadProgress, setModuleUploadProgress] = useState<Record<number, number>>({});
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
+  const { t } = useTranslation();
 
   const defaultModule: z.infer<typeof moduleSchema> = {
     title: '',
@@ -162,7 +162,7 @@ export function CourseForm({ course }: CourseFormProps) {
 
   async function onSubmit(values: CourseFormValues) {
     if (!user) {
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Bạn phải đăng nhập để tạo hoặc cập nhật khóa học.'});
+        toast({ variant: 'destructive', title: t('error'), description: 'Bạn phải đăng nhập để tạo hoặc cập nhật khóa học.'});
         return;
     }
     setIsLoading(true);
@@ -228,8 +228,8 @@ export function CourseForm({ course }: CourseFormProps) {
 
         await updateCourse(course.id, courseData);
         toast({
-          title: 'Đã cập nhật khóa học!',
-          description: 'Khóa học đã được cập nhật thành công.',
+          title: t('course_updated_success'),
+          description: t('course_updated_desc'),
         });
       } else {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = {
@@ -244,8 +244,8 @@ export function CourseForm({ course }: CourseFormProps) {
         };
         await createCourse(courseData);
         toast({
-          title: 'Đã tạo khóa học!',
-          description: 'Khóa học mới đã được tạo thành công.',
+          title: t('course_created_success'),
+          description: t('course_created_desc'),
         });
       }
       router.push('/admin/courses');
@@ -253,8 +253,8 @@ export function CourseForm({ course }: CourseFormProps) {
       console.error('Lỗi gửi khóa học:', error);
       toast({
         variant: 'destructive',
-        title: 'Gửi thất bại',
-        description: 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.',
+        title: t('submission_failed'),
+        description: t('unexpected_error_try_again'),
       });
     } finally {
       setIsLoading(false);
@@ -275,7 +275,7 @@ export function CourseForm({ course }: CourseFormProps) {
                     name={`modules.${index}.content`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Nội dung chính</FormLabel>
+                            <FormLabel>{t('content')}</FormLabel>
                             <FormControl>
                                 <RichTextEditor {...field} />
                             </FormControl>
@@ -291,11 +291,10 @@ export function CourseForm({ course }: CourseFormProps) {
                     name={`modules.${index}.content`} // Use content to store the URL
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>URL Video</FormLabel>
+                            <FormLabel>{t('video_url')}</FormLabel>
                             <FormControl>
                                 <Input placeholder="https://example.com/video.mp4" {...field} value={field.value || ''} disabled={isLoading} />
                             </FormControl>
-                            <FormDescription>Dán URL video công khai vào đây.</FormDescription>
                             <FormMessage />
                         </FormItem>
                     )}
@@ -305,7 +304,7 @@ export function CourseForm({ course }: CourseFormProps) {
         case 'file':
              return (
                 <FormItem>
-                    <FormLabel>{moduleType === 'videoUpload' ? 'Tệp video' : 'Tệp'}</FormLabel>
+                    <FormLabel>{moduleType === 'videoUpload' ? t('video_header') : t('upload_file')}</FormLabel>
                     <FormControl>
                          <Input
                             type="file"
@@ -324,10 +323,10 @@ export function CourseForm({ course }: CourseFormProps) {
                         disabled={isLoading}
                     >
                         <Upload className="mr-2 h-4 w-4" />
-                        {currentModule.fileName ? 'Thay đổi tệp' : 'Tải tệp lên'}
+                        {currentModule.fileName ? t('change_file') : t('upload_file')}
                     </Button>
-                    {(currentModule.fileName) && <FormDescription>Tệp đã chọn: {currentModule.fileName}</FormDescription>}
-                    {currentModule.fileUrl && !currentModule.file && <FormDescription>Tệp hiện tại đã được tải lên. Tải lên tệp mới để thay thế.</FormDescription>}
+                    {(currentModule.fileName) && <FormDescription>{t('selected_file', { fileName: currentModule.fileName })}</FormDescription>}
+                    {currentModule.fileUrl && !currentModule.file && <FormDescription>{t('current_file_uploaded')}</FormDescription>}
                     {moduleUploadProgress[index] > 0 && <Progress value={moduleUploadProgress[index]} className="w-full mt-2" />}
                     <FormMessage>{form.formState.errors.modules?.[index]?.file?.message as string}</FormMessage>
                 </FormItem>
@@ -343,9 +342,9 @@ export function CourseForm({ course }: CourseFormProps) {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Tabs defaultValue="info" className="w-full">
             <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="info">Thông tin khóa học</TabsTrigger>
-                <TabsTrigger value="modules">Các mô-đun</TabsTrigger>
-                <TabsTrigger value="settings">Cài đặt</TabsTrigger>
+                <TabsTrigger value="info">{t('course_info')}</TabsTrigger>
+                <TabsTrigger value="modules">{t('modules')}</TabsTrigger>
+                <TabsTrigger value="settings">{t('settings')}</TabsTrigger>
             </TabsList>
             <TabsContent value="info" className="mt-6">
                 <div className="space-y-6">
@@ -361,9 +360,9 @@ export function CourseForm({ course }: CourseFormProps) {
                                     name="title.vi"
                                     render={({ field }) => (
                                         <FormItem>
-                                        <FormLabel>Tiêu đề khóa học</FormLabel>
+                                        <FormLabel>{t('course_title')}</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="ví dụ: Giới thiệu về Next.js" {...field} />
+                                            <Input placeholder={t('eg_intro_to_nextjs')} {...field} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -374,7 +373,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                     name="description.vi"
                                     render={({ field }) => (
                                         <FormItem>
-                                        <FormLabel>Mô tả khóa học</FormLabel>
+                                        <FormLabel>{t('course_description')}</FormLabel>
                                         <FormControl>
                                             <RichTextEditor {...field} />
                                         </FormControl>
@@ -423,17 +422,17 @@ export function CourseForm({ course }: CourseFormProps) {
                         name="level"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Cấp độ</FormLabel>
+                            <FormLabel>{t('level')}</FormLabel>
                             <Select onValueChange={field.onChange} defaultValue={field.value}>
                                 <FormControl>
                                 <SelectTrigger>
-                                    <SelectValue placeholder="Chọn một cấp độ khóa học" />
+                                    <SelectValue placeholder={t('select_course_level')} />
                                 </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                <SelectItem value="beginner">Sơ cấp</SelectItem>
-                                <SelectItem value="intermediate">Trung cấp</SelectItem>
-                                <SelectItem value="advanced">Nâng cao</SelectItem>
+                                <SelectItem value="beginner">{t('beginner_level')}</SelectItem>
+                                <SelectItem value="intermediate">{t('intermediate_level')}</SelectItem>
+                                <SelectItem value="advanced">{t('advanced_level')}</SelectItem>
                                 </SelectContent>
                             </Select>
                             <FormMessage />
@@ -441,7 +440,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         )}
                     />
                     <FormItem>
-                        <FormLabel>Ảnh thumbnail khóa học</FormLabel>
+                        <FormLabel>{t('thumbnail_image')}</FormLabel>
                         <FormControl>
                             <Button
                                 type="button"
@@ -451,7 +450,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                 disabled={isLoading}
                             >
                                 <ImageIcon className="mr-2 h-4 w-4" />
-                                {thumbnailFile ? 'Thay đổi ảnh thumbnail' : 'Tải ảnh thumbnail lên'}
+                                {thumbnailFile ? t('change_thumbnail') : t('upload_thumbnail')}
                             </Button>
                         </FormControl>
                         <Input
@@ -462,11 +461,11 @@ export function CourseForm({ course }: CourseFormProps) {
                             onChange={handleThumbnailSelect}
                             disabled={isLoading}
                         />
-                        {thumbnailFile && <FormDescription>Tệp đã chọn: {thumbnailFile.name}</FormDescription>}
-                        {course?.thumbnailUrl && !thumbnailFile && <FormDescription>Thumbnail hiện tại đã được tải lên. Tải lên ảnh mới để thay thế.</FormDescription>}
+                        {thumbnailFile && <FormDescription>{t('selected_file', { fileName: thumbnailFile.name })}</FormDescription>}
+                        {course?.thumbnailUrl && !thumbnailFile && <FormDescription>{t('current_thumbnail_uploaded')}</FormDescription>}
                     </FormItem>
                      <FormItem>
-                        <FormLabel>Video giới thiệu khóa học</FormLabel>
+                        <FormLabel>{t('intro_video')}</FormLabel>
                         <FormControl>
                             <Button
                                 type="button"
@@ -476,7 +475,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                 disabled={isLoading}
                             >
                                 <Upload className="mr-2 h-4 w-4" />
-                                {videoFile ? 'Thay đổi video' : 'Tải video lên'}
+                                {videoFile ? t('change_video') : t('upload_video')}
                             </Button>
                         </FormControl>
                         <Input
@@ -487,8 +486,8 @@ export function CourseForm({ course }: CourseFormProps) {
                             onChange={handleVideoSelect}
                             disabled={isLoading}
                         />
-                        {videoFile && <FormDescription>Tệp đã chọn: {videoFile.name}</FormDescription>}
-                        {course?.videoUrl && !videoFile && <FormDescription>Video hiện tại đã được tải lên. Tải lên video mới để thay thế.</FormDescription>}
+                        {videoFile && <FormDescription>{t('selected_file', { fileName: videoFile.name })}</FormDescription>}
+                        {course?.videoUrl && !videoFile && <FormDescription>{t('current_video_uploaded')}</FormDescription>}
                         {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full mt-2" />}
                     </FormItem>
                 </div>
@@ -496,8 +495,8 @@ export function CourseForm({ course }: CourseFormProps) {
             <TabsContent value="modules" className="mt-6">
                  <div className="space-y-4">
                     <div>
-                        <h3 className="text-lg font-medium">Các mô-đun khóa học</h3>
-                        <p className="text-sm text-muted-foreground">Xác định các mô-đun cho khóa học này.</p>
+                        <h3 className="text-lg font-medium">{t('course_modules')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('define_course_modules')}</p>
                     </div>
                     <Accordion type="multiple" className="w-full space-y-4" defaultValue={['item-0']}>
                         {fields.map((field, index) => (
@@ -505,7 +504,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                 <div className="p-4 bg-muted/50 relative">
                                 <AccordionTrigger className="p-0 hover:no-underline flex items-center w-full">
                                     <div className="flex-1 text-left font-semibold">
-                                        Mô-đun {index + 1}: {form.watch(`modules.${index}.title`) || 'Mô-đun mới'}
+                                        {t('module_title', { index: index + 1 })}: {form.watch(`modules.${index}.title`) || t('new_module')}
                                     </div>
                                 </AccordionTrigger>
                                  <Button
@@ -516,7 +515,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             if (fields.length > 1) remove(index);
-                                            else toast({ variant: 'destructive', title: 'Không thể xóa', description: 'Khóa học phải có ít nhất một mô-đun.' });
+                                            else toast({ variant: 'destructive', title: t('cannot_delete'), description: t('at_least_one_module') });
                                         }}
                                         disabled={isLoading}
                                     >
@@ -530,9 +529,9 @@ export function CourseForm({ course }: CourseFormProps) {
                                             name={`modules.${index}.title`}
                                             render={({ field }) => (
                                                 <FormItem>
-                                                <FormLabel>Tiêu đề mô-đun</FormLabel>
+                                                <FormLabel>{t('module_title_label')}</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder="ví dụ: Bắt đầu" {...field} disabled={isLoading} />
+                                                    <Input placeholder={t('eg_getting_started')} {...field} disabled={isLoading} />
                                                 </FormControl>
                                                 <FormMessage />
                                                 </FormItem>
@@ -543,18 +542,18 @@ export function CourseForm({ course }: CourseFormProps) {
                                             name={`modules.${index}.type`}
                                             render={({ field }) => (
                                                 <FormItem>
-                                                <FormLabel>Loại mô-đun</FormLabel>
+                                                <FormLabel>{t('module_type')}</FormLabel>
                                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                                     <FormControl>
                                                         <SelectTrigger>
-                                                            <SelectValue placeholder="Chọn một loại mô-đun" />
+                                                            <SelectValue placeholder={t('select_module_type')} />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />Văn bản</SelectItem>
-                                                        <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />URL Video</SelectItem>
-                                                        <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />Tải video lên</SelectItem>
-                                                        <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />Tải tệp lên</SelectItem>
+                                                        <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />{t('text')}</SelectItem>
+                                                        <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />{t('video_url')}</SelectItem>
+                                                        <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />{t('upload_video')}</SelectItem>
+                                                        <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />{t('upload_file')}</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                                 <FormMessage />
@@ -569,9 +568,9 @@ export function CourseForm({ course }: CourseFormProps) {
                                             name={`modules.${index}.transcript`}
                                             render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Nội dung văn bản (Transcript)</FormLabel>
+                                                    <FormLabel>{t('transcript_content')}</FormLabel>
                                                     <FormDescription>
-                                                        Nhập nội dung văn bản của bài học tại đây. Nội dung này sẽ được AI sử dụng để tóm tắt, ngay cả đối với các mô-đun video/tệp.
+                                                        {t('transcript_desc')}
                                                     </FormDescription>
                                                     <FormControl>
                                                         <RichTextEditor {...field} />
@@ -595,7 +594,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         disabled={isLoading}
                         >
                         <PlusCircle className="mr-2 h-4 w-4" />
-                        Thêm mô-đun
+                        {t('add_module')}
                     </Button>
                 </div>
             </TabsContent>
@@ -607,9 +606,9 @@ export function CourseForm({ course }: CourseFormProps) {
                         render={({ field }) => (
                             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                                 <div className="space-y-0.5">
-                                    <FormLabel>Xuất bản khóa học</FormLabel>
+                                    <FormLabel>{t('publish_course')}</FormLabel>
                                     <FormDescription>
-                                       Sau khi xuất bản, khóa học sẽ hiển thị cho tất cả người dùng. Nếu không, nó sẽ là bản nháp.
+                                       {t('publish_course_desc')}
                                     </FormDescription>
                                 </div>
                                 <FormControl>
@@ -634,7 +633,7 @@ export function CourseForm({ course }: CourseFormProps) {
             disabled={isLoading}
             >
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {course ? 'Cập nhật khóa học' : 'Tạo khóa học'}
+            {course ? t('update_course') : t('create_course')}
             </Button>
             <Button
                 type="button"
@@ -642,7 +641,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 onClick={() => router.back()}
                 disabled={isLoading}
             >
-                Hủy
+                {t('cancel')}
             </Button>
         </div>
       </form>
