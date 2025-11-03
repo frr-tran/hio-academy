@@ -47,9 +47,14 @@ const moduleSchema = z.object({
     fileName: z.string().optional(),
 });
 
+const bilingualSchema = z.object({
+    vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
+    en: z.string().min(1, { message: 'Nội dung tiếng Anh không được để trống.' }),
+});
+
 const courseFormSchema = z.object({
-  title: z.string().min(3, { message: 'Tiêu đề phải có ít nhất 3 ký tự.' }),
-  description: z.string().min(10, { message: 'Mô tả phải có ít nhất 10 ký tự.' }),
+  title: bilingualSchema,
+  description: bilingualSchema,
   level: z.enum(['beginner', 'intermediate', 'advanced'], {
     required_error: "Bạn cần chọn một cấp độ khóa học.",
   }),
@@ -82,13 +87,23 @@ export function CourseForm({ course }: CourseFormProps) {
     transcript: '',
   };
 
+  const getBilingualDefault = (field: any) => {
+    if (typeof field === 'object' && field.vi && field.en) {
+        return field;
+    }
+    if (typeof field === 'string') {
+        return { vi: field, en: field };
+    }
+    return { vi: '', en: '' };
+  }
+
   const form = useForm<CourseFormValues>({
     resolver: zodResolver(courseFormSchema),
     defaultValues: {
-      title: course?.title || '',
-      description: course?.description || '',
+      title: getBilingualDefault(course?.title),
+      description: getBilingualDefault(course?.description),
       level: course?.level || 'beginner',
-      isPublic: course?.isPublic === undefined ? false : course.isPublic, // Default to Draft
+      isPublic: course?.isPublic === undefined ? false : course.isPublic,
       modules: course?.modules.map(m => ({...m, file: undefined})) || [defaultModule],
     },
   });
@@ -101,16 +116,16 @@ export function CourseForm({ course }: CourseFormProps) {
   useEffect(() => {
     if(course) {
         form.reset({
-            title: course.title || '',
-            description: course.description || '',
+            title: getBilingualDefault(course.title),
+            description: getBilingualDefault(course.description),
             level: course.level || 'beginner',
             isPublic: course.isPublic === undefined ? false : course.isPublic,
             modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined})) : [defaultModule],
         });
     } else {
         form.reset({
-            title: '',
-            description: '',
+            title: { vi: '', en: '' },
+            description: { vi: '', en: '' },
             level: 'beginner',
             isPublic: false,
             modules: [defaultModule],
@@ -334,32 +349,75 @@ export function CourseForm({ course }: CourseFormProps) {
             </TabsList>
             <TabsContent value="info" className="mt-6">
                 <div className="space-y-6">
-                    <FormField
-                        control={form.control}
-                        name="title"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Tiêu đề khóa học</FormLabel>
-                            <FormControl>
-                                <Input placeholder="ví dụ: Giới thiệu về Next.js" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Mô tả khóa học</FormLabel>
-                            <FormControl>
-                                <RichTextEditor {...field} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
+                    <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                            <TabsTrigger value="en">English</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4">
+                            <div className="space-y-4">
+                                <FormField
+                                    control={form.control}
+                                    name="title.vi"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Tiêu đề khóa học</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="ví dụ: Giới thiệu về Next.js" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="description.vi"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Mô tả khóa học</FormLabel>
+                                        <FormControl>
+                                            <RichTextEditor {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4">
+                             <div className="space-y-4">
+                                <FormField
+                                    control={form.control}
+                                    name="title.en"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Course Title</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="e.g., Introduction to Next.js" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="description.en"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                        <FormLabel>Course Description</FormLabel>
+                                        <FormControl>
+                                            <RichTextEditor {...field} placeholder="Describe the course content..." />
+                                        </FormControl>
+                                        <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </TabsContent>
+                    </Tabs>
+
+                    <Separator />
+                    
                     <FormField
                         control={form.control}
                         name="level"
