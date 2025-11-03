@@ -43,7 +43,7 @@ export default function LearningPathsPage() {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   const { user } = useAuth();
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
   const fetchData = useCallback(async () => {
@@ -57,13 +57,13 @@ export default function LearningPathsPage() {
       console.error('Không thể tìm nạp lộ trình học tập:', error);
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
-        description: 'Không thể tải dữ liệu lộ trình học tập.',
+        title: t('error'),
+        description: t('lp_load_error_desc'),
       });
     } finally {
       setLoading(false);
     }
-  }, [toast, user]);
+  }, [toast, user, t]);
 
   useEffect(() => {
     fetchData();
@@ -73,16 +73,16 @@ export default function LearningPathsPage() {
     try {
       await deleteLearningPath(id);
       toast({
-        title: "Đã xóa Lộ trình học tập",
-        description: "Lộ trình học tập đã được xóa thành công.",
+        title: t('lp_deleted_title'),
+        description: t('lp_deleted_desc'),
       });
       fetchData();
     } catch (error) {
       console.error("Không thể xóa lộ trình học tập:", error);
       toast({
         variant: "destructive",
-        title: "Lỗi",
-        description: "Không thể xóa lộ trình học tập.",
+        title: t('error'),
+        description: t('lp_delete_error_desc'),
       });
     }
   };
@@ -92,13 +92,13 @@ export default function LearningPathsPage() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Quản lý Lộ trình học tập</CardTitle>
-            <CardDescription>Tạo và quản lý các lộ trình học tập được tuyển chọn cho người dùng.</CardDescription>
+            <CardTitle>{t('lp_manage_title')}</CardTitle>
+            <CardDescription>{t('lp_manage_desc')}</CardDescription>
           </div>
           <Button asChild>
             <Link href="/admin/learning-paths/new">
               <PlusCircle className="mr-2 h-4 w-4" />
-              Tạo Lộ trình mới
+              {t('lp_create_new')}
             </Link>
           </Button>
         </div>
@@ -108,10 +108,10 @@ export default function LearningPathsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Tiêu đề</TableHead>
-                <TableHead>Số khóa học</TableHead>
-                <TableHead>Cập nhật lần cuối</TableHead>
-                <TableHead><span className="sr-only">Hành động</span></TableHead>
+                <TableHead>{t('title_header')}</TableHead>
+                <TableHead>{t('lp_courses_count_header')}</TableHead>
+                <TableHead>{t('last_updated_header')}</TableHead>
+                <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -138,36 +138,36 @@ export default function LearningPathsPage() {
                           <DropdownMenuTrigger asChild>
                             <Button aria-haspopup="true" size="icon" variant="ghost">
                               <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Mở menu</span>
+                              <span className="sr-only">{t('open_menu')}</span>
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem asChild>
                               <Link href={`/admin/learning-paths/${path.id}`}>
-                                <Edit className="mr-2 h-4 w-4" /> Chỉnh sửa
+                                <Edit className="mr-2 h-4 w-4" /> {t('edit')}
                               </Link>
                             </DropdownMenuItem>
                             <AlertDialogTrigger asChild>
                               <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" /> Xóa
+                                <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                               </DropdownMenuItem>
                             </AlertDialogTrigger>
                           </DropdownMenuContent>
                         </DropdownMenu>
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
+                            <AlertDialogTitle>{t('are_you_sure')}</AlertDialogTitle>
                             <AlertDialogDescription>
-                              Hành động này không thể được hoàn tác. Điều này sẽ xóa vĩnh viễn lộ trình học tập.
+                              {t('lp_delete_confirm_desc')}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Hủy</AlertDialogCancel>
+                            <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handleDelete(path.id)}
                               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                             >
-                              Xóa
+                              {t('delete')}
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
@@ -178,7 +178,7 @@ export default function LearningPathsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={4} className="h-24 text-center">
-                    Không tìm thấy lộ trình học tập nào.
+                    {t('lp_not_found')}
                   </TableCell>
                 </TableRow>
               )}

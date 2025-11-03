@@ -205,7 +205,7 @@
     "latest_users_on_platform": "Những người dùng mới nhất đã tham gia nền tảng.",
     "view_all_users": "Xem tất cả người dùng",
     "course_analytics_overview": "Tổng quan phân tích",
-    "back_to_course_list": "Trở lại các khóa học",
+    "back_to_course_list": "Trở lại danh sách khóa học",
     "students": "học viên",
     "csc_completion_rate": "{rate}% tỷ lệ hoàn thành",
     "no_enrollments_yet": "Chưa có lượt đăng ký nào",
@@ -230,7 +230,7 @@
     "withdraw_failed": "Hủy đăng ký thất bại",
     "withdraw_failed_desc": "Không thể hủy đăng ký khỏi khóa học.",
     "course_progress": "Tiến độ khóa học",
-    "modules_completed": "{completed} / {total} bài",
+    "modules_completed": "{completed} / {total} Bài",
     "continue_lesson": "Tiếp tục bài học",
     "start_lesson": "Bắt đầu bài học",
     "review_course": "Ôn tập khóa học",
@@ -293,10 +293,18 @@
     "error_loading_course_data": "Không thể tải dữ liệu khóa học.",
     "create_course": "Tạo khóa học",
     "eg_intro_to_nextjs_vi": "ví dụ: Giới thiệu về Next.js",
-    "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
+    "eg_intro_to_nextjs_en": "ví dụ: Giới thiệu về Next.js",
     "describe_course_content_vi": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
     "describe_course_content_en": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
-    "write_something_great": "Viết gì đó thật hay..."
-  }
-
-    
+    "write_something_great": "Viết gì đó thật hay...",
+    "lp_manage_title": "Quản lý Lộ trình học tập",
+    "lp_manage_desc": "Tạo và quản lý các lộ trình học tập được tuyển chọn cho người dùng.",
+    "lp_create_new": "Tạo Lộ trình mới",
+    "lp_courses_count_header": "Số khóa học",
+    "lp_delete_confirm_desc": "Hành động này không thể được hoàn tác. Điều này sẽ xóa vĩnh viễn lộ trình học tập.",
+    "lp_not_found": "Không tìm thấy lộ trình học tập nào.",
+    "lp_load_error_desc": "Không thể tải dữ liệu lộ trình học tập.",
+    "lp_deleted_title": "Đã xóa Lộ trình học tập",
+    "lp_deleted_desc": "Lộ trình học tập đã được xóa thành công.",
+    "lp_delete_error_desc": "Không thể xóa lộ trình học tập."
+}

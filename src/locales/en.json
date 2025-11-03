@@ -296,7 +296,15 @@
     "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
     "describe_course_content_vi": "Describe the course content, objectives, and target audience.",
     "describe_course_content_en": "Describe the course content, objectives, and target audience.",
-    "write_something_great": "Write something great..."
+    "write_something_great": "Write something great...",
+    "lp_manage_title": "Learning Path Management",
+    "lp_manage_desc": "Create and manage curated learning paths for users.",
+    "lp_create_new": "Create New Path",
+    "lp_courses_count_header": "Courses Count",
+    "lp_delete_confirm_desc": "This action cannot be undone. This will permanently delete the learning path.",
+    "lp_not_found": "No learning paths found.",
+    "lp_load_error_desc": "Could not load learning path data.",
+    "lp_deleted_title": "Learning Path Deleted",
+    "lp_deleted_desc": "The learning path has been successfully deleted.",
+    "lp_delete_error_desc": "Could not delete the learning path."
   }
-
-    
