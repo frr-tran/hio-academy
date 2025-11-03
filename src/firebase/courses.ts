@@ -21,6 +21,7 @@ import {
     runTransaction,
     Firestore,
     serverTimestamp,
+    limit,
   } from 'firebase/firestore';
   import { getStorage, ref, uploadBytesResumable, getDownloadURL, Storage } from "firebase/storage";
   import { initializeFirebase } from '@/firebase';
@@ -539,7 +540,7 @@ export function markLessonProgress(
       ...payload,
       userId,
       courseId,
-      lessonId: lessonSlug, 
+      lessonId: lessonSlug,
       updatedAt: serverTimestamp(),
     };
 
@@ -561,27 +562,33 @@ export function markLessonProgress(
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
-    const certId = `${userId}_${courseId}`;
-    const certRef = doc(db, 'certificates', certId);
+    const certsCol = collection(db, 'certificates');
+    const q = query(
+        certsCol,
+        where('userId', '==', userId),
+        where('courseId', '==', courseId),
+        limit(1)
+    );
 
     try {
-        const docSnap = await getDoc(certRef);
-        if (docSnap.exists()) {
-            const data = docSnap.data();
-            return {
-                id: docSnap.id,
-                ...data
-            } as CertificateData;
+        const snapshot = await getDocs(q);
+        if (!snapshot.empty) {
+            const doc = snapshot.docs[0];
+            return { id: doc.id, ...doc.data() } as CertificateData;
         }
         return null;
     } catch (err: any) {
         console.error('[getCertificate error]', err);
+        // Avoid throwing a visible error if it's just a permission issue on a query,
+        // as the logic will proceed to create the certificate.
+        // A create error will be caught and displayed later if it fails.
         if (err.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: certRef.path,
-                operation: 'get',
+             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: certsCol.path,
+                operation: 'list',
             }));
         }
+        // Return null to allow creation flow to proceed.
         return null;
     }
 }
@@ -599,11 +606,11 @@ export async function saveCertificate(userId: string, courseId: string, certific
   };
 
   // Only set createdAt on initial creation, otherwise set updatedAt
-  const docSnap = await getDoc(certRef);
-  if (!docSnap.exists()) {
-    dataToSave.createdAt = Timestamp.now();
+  const docSnap = await getDoc(certRef).catch(() => null); // Catch potential permission error on read
+  if (!docSnap || !docSnap.exists()) {
+    dataToSave.createdAt = serverTimestamp();
   } else {
-    dataToSave.updatedAt = Timestamp.now();
+    dataToSave.updatedAt = serverTimestamp();
   }
 
 

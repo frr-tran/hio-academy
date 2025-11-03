@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -52,7 +53,7 @@ export default function CertificatePage() {
 
     setLoading(true);
     try {
-      // 1. Check for existing certificate
+      // 1. Check for existing certificate using the new query-based method
       const existingCert = await getCertificate(user.uid, courseId);
       if (existingCert) {
         setCertificateData(existingCert);
