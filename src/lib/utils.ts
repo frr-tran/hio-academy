@@ -6,6 +6,9 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function slugify(text: string) {
+  if (!text) {
+    return '';
+  }
   return text
     .toString()
     .toLowerCase()
