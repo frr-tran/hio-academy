@@ -9,7 +9,7 @@ type Language = 'en' | 'vi';
 interface LanguageContextType {
   language: Language;
   setLanguage: (language: Language) => void;
-  t: (key: string) => string;
+  t: (key: string, values?: Record<string, string | number>) => string;
 }
 
 const translations: Record<Language, Record<string, string>> = { en, vi };
@@ -31,8 +31,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLanguageState(lang);
   };
 
-  const t = (key: string): string => {
-    return translations[language][key] || key;
+  const t = (key: string, values?: Record<string, string | number>): string => {
+    let translation = translations[language][key] || key;
+    if (values) {
+      Object.keys(values).forEach(valueKey => {
+        translation = translation.replace(`{${valueKey}}`, String(values[valueKey]));
+      });
+    }
+    return translation;
   };
 
   const value = { language, setLanguage, t };
