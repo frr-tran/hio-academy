@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -53,7 +52,7 @@ export default function CourseViewerPage() {
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRating, setIsRating] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   
   const [isRatingDialogOpen, setRatingDialogOpen] = useState(false);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
@@ -147,10 +146,10 @@ export default function CourseViewerPage() {
       setRatingDetails(details);
       setAllRatings(ratings);
 
-      toast({ title: "Cảm ơn bạn đã đánh giá!", description: `Bạn đã đánh giá khóa học này ${pendingRating} sao.` });
+      toast({ title: t('rating_thank_you'), description: t('rating_thank_you_desc', {rating: pendingRating}) });
     } catch (error) {
       console.error("Rating failed:", error);
-      toast({ variant: "destructive", title: "Đánh giá thất bại", description: "Không thể gửi đánh giá của bạn." });
+      toast({ variant: "destructive", title: t('rating_failed'), description: t('rating_failed_desc') });
     } finally {
       setIsRating(false);
       setPendingRating(null);
@@ -164,16 +163,16 @@ export default function CourseViewerPage() {
     try {
         await withdrawFromCourse(user.uid, id);
         toast({
-            title: "Đã hủy đăng ký",
-            description: "Bạn đã hủy đăng ký khỏi khóa học thành công.",
+            title: t('withdrawn_success'),
+            description: t('withdrawn_success_desc'),
         });
         router.push('/courses');
     } catch (error) {
         console.error("Rút lui thất bại:", error);
         toast({
             variant: "destructive",
-            title: "Hủy đăng ký thất bại",
-            description: "Không thể hủy đăng ký khỏi khóa học.",
+            title: t('withdraw_failed'),
+            description: t('withdraw_failed_desc'),
         });
     }
   };
@@ -227,6 +226,9 @@ export default function CourseViewerPage() {
     return { slug: slugify(course.modules[0].title), isCompleted: true };
   }, [progress, course]);
 
+  const displayTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
+  const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
+
 
   if (loading || authLoading) {
     return (
@@ -245,9 +247,9 @@ export default function CourseViewerPage() {
   if (!course) {
     return (
         <div className="text-center">
-          <p>Không tìm thấy khóa học.</p>
+          <p>{t('course_not_found')}</p>
           <Button onClick={() => router.push('/courses')} className="mt-4">
-              Trở lại các khóa học
+              {t('back_to_courses')}
           </Button>
         </div>
       );
@@ -258,11 +260,11 @@ export default function CourseViewerPage() {
       <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
-            <CardTitle className="text-2xl mb-2">Truy cập bị từ chối</CardTitle>
-            <CardDescription className="mb-6">Bạn phải đăng ký khóa học này để xem nội dung của nó.</CardDescription>
+            <CardTitle className="text-2xl mb-2">{t('access_denied')}</CardTitle>
+            <CardDescription className="mb-6">{t('must_be_enrolled')}</CardDescription>
             <Button onClick={() => router.push('/courses')}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Trở lại các khóa học
+                {t('back_to_courses')}
             </Button>
         </Card>
       </div>
@@ -275,30 +277,30 @@ export default function CourseViewerPage() {
         <div className="flex justify-between items-center mb-4">
             <Button variant="ghost" onClick={() => router.push('/courses')}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Trở lại tất cả các khóa học
+                {t('back_to_courses')}
             </Button>
             
             {hasAccess && role ==='user' && (
               <AlertDialog>
                   <AlertDialogTrigger asChild>
                       <Button variant="destructive">
-                          <LogOut className="mr-2 h-4 w-4" /> Hủy đăng ký
+                          <LogOut className="mr-2 h-4 w-4" /> {t('withdraw')}
                       </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                       <AlertDialogHeader>
-                      <AlertDialogTitle>Bạn có chắc chắn muốn hủy đăng ký?</AlertDialogTitle>
+                      <AlertDialogTitle>{t('are_you_sure_withdraw')}</AlertDialogTitle>
                       <AlertDialogDescription>
-                          Bạn sẽ mất quyền truy cập vào nội dung khóa học này. Bạn có thể đăng ký lại sau nếu muốn.
+                          {t('withdraw_description')}
                       </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                      <AlertDialogCancel>Hủy</AlertDialogCancel>
+                      <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                       <AlertDialogAction
                           onClick={handleWithdraw}
                           className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                       >
-                          Xác nhận
+                          {t('confirm_withdraw')}
                       </AlertDialogAction>
                       </AlertDialogFooter>
                   </AlertDialogContent>
@@ -310,45 +312,45 @@ export default function CourseViewerPage() {
             {course.videoUrl && (
                 <div className="aspect-video w-full bg-black">
                     <video controls src={course.videoUrl} className="w-full h-full object-contain">
-                        Trình duyệt của bạn không hỗ trợ thẻ video.
+                        {t('video_not_supported')}
                     </video>
                 </div>
             )}
             <CardHeader>
-                <CardTitle className="text-lg font-bold leading-normal capitalize">{course.title}</CardTitle>
+                <CardTitle className="text-lg font-bold leading-normal capitalize">{displayTitle}</CardTitle>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-sm text-muted-foreground">
                     <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-                        <span className="font-bold text-base text-[#FFC700]">{ratingDetails.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                        <span className="font-bold text-base text-[#FFC700]">{ratingDetails.averageRating?.toFixed(1) ?? t('new_rating')}</span>
                         <div className="flex gap-2">
                         {[...Array(5)].map((_, i) => (
                             <StarIcon key={i} className={cn('w-5 h-5', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
                         ))}
                         </div>
-                        <span className="ml-1">({ratingDetails.ratingCount ?? 0} đánh giá)</span>
+                        <span className="ml-1">({ratingDetails.ratingCount ?? 0} {t('reviews')})</span>
                     </button>
                     <span className="flex items-center gap-1.5">
                         <Users className="w-4 h-4" />
-                        {enrollmentCount} học viên
+                        {enrollmentCount} {t('students')}
                     </span>
                 </div>
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
                     <TabsList>
-                        <TabsTrigger value="description">Mô tả</TabsTrigger>
-                        <TabsTrigger value="lessons">Bài học</TabsTrigger>
-                        <TabsTrigger value="reviews">Đánh giá</TabsTrigger>
+                        <TabsTrigger value="description">{t('description')}</TabsTrigger>
+                        <TabsTrigger value="lessons">{t('lessons')}</TabsTrigger>
+                        <TabsTrigger value="reviews">{t('reviews')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <CardDescription
                             className="text-base prose dark:prose-invert max-w-none"
-                            dangerouslySetInnerHTML={{ __html: course.description }}
+                            dangerouslySetInnerHTML={{ __html: displayDescription }}
                         />
 
                         <div className="my-6 space-y-4">
                             <div className="flex justify-between items-center text-sm text-muted-foreground">
-                                <span>Tiến độ khóa học</span>
-                                <span>{completedModules} / {totalModules} {t('modules')}</span>
+                                <span>{t('course_progress')}</span>
+                                <span>{t('modules_completed', {completed: completedModules, total: totalModules})}</span>
                             </div>
                             <Progress value={progressPercentage} className="w-full" />
                             {nextLessonData.slug && (
@@ -368,21 +370,21 @@ export default function CourseViewerPage() {
                                 <div className="flex items-center">
                                     <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
                                     <div>
-                                        <h4 className="font-bold text-green-800 dark:text-green-200">Chúc mừng!</h4>
-                                        <p className="text-sm text-green-700 dark:text-green-300">Bạn đã hoàn thành khóa học này.</p>
+                                        <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
+                                        <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
                                     </div>
                                 </div>
                                 <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
                                     <Link href={`/courses/${id}/certificate`}>
                                         <Award className="mr-2 h-4 w-4" />
-                                        Lấy chứng chỉ
+                                        {t('get_your_certificate')}
                                     </Link>
                                 </Button>
                             </div>
                         )}
                         
                         <div className="my-6 p-4 bg-muted/50 rounded-lg">
-                            <h4 className="font-semibold text-center mb-2">Đánh giá khóa học này</h4>
+                            <h4 className="font-semibold text-center mb-2">{t('rate_this_course')}</h4>
                             <div className="flex justify-center items-center gap-2" onMouseLeave={() => setHoverRating(0)}>
                                 {[1,2,3,4,5].map(star => (
                                     <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
@@ -396,7 +398,7 @@ export default function CourseViewerPage() {
                                 ))}
                             </div>
                             <p className="text-center text-xs text-muted-foreground mt-2">
-                                {userRating ? `Bạn đã đánh giá khóa học này ${userRating} sao.` : 'Chia sẻ ý kiến của bạn với những người học khác.'}
+                                {userRating ? t('you_rated_this_course', {rating: userRating}) : t('share_your_opinion')}
                             </p>
                         </div>
                     </TabsContent>
@@ -414,7 +416,7 @@ export default function CourseViewerPage() {
                                                     <div className="flex items-center">
                                                         {renderModuleIcon(module.type)}
                                                         <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
-                                                            {`${t('module')} ${index + 1}: ${module.title}`}
+                                                            {t('module')} {index + 1}: {module.title}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -437,29 +439,29 @@ export default function CourseViewerPage() {
         isOpen={isRatingsListOpen}
         onOpenChange={setRatingsListOpen}
         ratings={allRatings}
-        courseTitle={course.title}
+        courseTitle={displayTitle}
       />
     <AlertDialog open={isRatingDialogOpen} onOpenChange={setRatingDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Để lại bình luận</AlertDialogTitle>
+            <AlertDialogTitle>{t('leave_a_comment')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Cảm ơn bạn đã đánh giá {pendingRating} sao. Vui lòng để lại bình luận chi tiết để giúp chúng tôi cải thiện.
+              {t('thank_you_for_rating', {rating: pendingRating})}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid w-full gap-1.5">
-            <Label htmlFor="rating-comment">Bình luận của bạn</Label>
+            <Label htmlFor="rating-comment">{t('your_comment')}</Label>
             <Textarea
               id="rating-comment"
-              placeholder="Suy nghĩ của bạn về khóa học này là gì?"
+              placeholder={t('what_are_your_thoughts')}
               value={ratingComment}
               onChange={(e) => setRatingComment(e.target.value)}
               className="min-h-[100px]"
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>Bỏ qua</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmRating}>Gửi đánh giá</AlertDialogAction>
+            <AlertDialogCancel>{t('skip')}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmRating}>{t('submit_rating')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
@@ -467,3 +469,5 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    

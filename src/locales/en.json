@@ -1,4 +1,3 @@
-
 {
     "welcome_back": "Welcome Back!",
     "login_to_your_account": "Login to your HioAcademy account.",
@@ -225,6 +224,7 @@
     "modules_completed": "{completed} / {total} Modules",
     "continue_lesson": "Continue Lesson",
     "start_lesson": "Start Lesson",
+    "review_course": "Review Course",
     "congratulations": "Congratulations!",
     "course_complete": "You have completed this course.",
     "get_your_certificate": "Get Your Certificate",
@@ -259,7 +259,25 @@
     "well_done_move_on": "Well done! Moving on to the next lesson.",
     "ci_error_loading_analytics": "Could not load analytics data.",
     "public_toggle": "Public",
-    "private_toggle": "Private"
+    "private_toggle": "Private",
+    "confirm_withdraw": "Confirm Withdraw",
+    "new_rating": "New",
+    "reviews": "reviews",
+    "description": "Description",
+    "lessons": "Lessons",
+    "rate_this_course": "Rate this course",
+    "you_rated_this_course": "You have rated this course {rating} stars.",
+    "share_your_opinion": "Share your opinion with other learners.",
+    "leave_a_comment": "Leave a comment",
+    "thank_you_for_rating": "Thank you for rating {rating} stars. Please leave a detailed comment to help us improve.",
+    "your_comment": "Your comment",
+    "what_are_your_thoughts": "What are your thoughts on this course?",
+    "skip": "Skip",
+    "submit_rating": "Submit Rating",
+    "rating_thank_you": "Thank you for your rating!",
+    "rating_thank_you_desc": "You have rated this course {rating} stars.",
+    "rating_failed": "Rating Failed",
+    "rating_failed_desc": "Could not submit your rating."
   }
 
     
