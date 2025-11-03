@@ -45,7 +45,7 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
                       <p className="text-xs text-muted-foreground mt-1">Ngày hoàn thành</p>
                   </div>
                    <div className="flex flex-col items-center">
-                      <p className="font-bold border-b-2 border-foreground pb-1 px-4">Nhân viên HioAcademy</p>
+                      <p className="font-bold border-b-2 border-foreground pb-1 px-4">Đội ngũ HioAcademy</p>
                       <p className="text-xs text-muted-foreground mt-1">Chữ ký được ủy quyền</p>
                   </div>
               </div>
