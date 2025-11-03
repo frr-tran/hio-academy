@@ -12,6 +12,7 @@ import { z } from 'zod';
 export const GenerateCertificateInputSchema = z.object({
   courseTitle: z.string().describe('The title of the course completed.'),
   userName: z.string().describe('The name of the user who completed the course.'),
+  language: z.enum(['en', 'vi']).describe('The language for the generated message.'),
 });
 export type GenerateCertificateInput = z.infer<typeof GenerateCertificateInputSchema>;
 

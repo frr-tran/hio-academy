@@ -16,6 +16,7 @@ import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
+import { useTranslation } from '@/hooks/use-translation';
 
 // Since we are removing html-to-image, we need a way to handle downloads.
 // A simple solution is to open the print dialog and let the user "Save as PDF".
@@ -35,6 +36,7 @@ export default function CertificatePage() {
   const params = useParams();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { t, language } = useTranslation();
   const { toast } = useToast();
 
   const courseId = (params.id as string).replace(/\.+$/, '');
@@ -70,7 +72,7 @@ export default function CertificatePage() {
       ]);
 
       if (!fetchedCourse) {
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
+        toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
         router.push('/courses');
         return;
       }
@@ -102,6 +104,7 @@ export default function CertificatePage() {
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: fetchedCourse.title,
+          language: language,
       });
 
       // 4. Find completion date
@@ -144,12 +147,12 @@ export default function CertificatePage() {
 
     } catch (error) {
       console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
-      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải hoặc tạo chứng chỉ của bạn.' });
+      toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải hoặc tạo chứng chỉ của bạn.' });
     } finally {
       setLoading(false);
       setGenerating(false);
     }
-  }, [user, courseId, toast, router]);
+  }, [user, courseId, toast, router, language, t]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -168,12 +171,12 @@ export default function CertificatePage() {
       // Since html-to-image is removed, this will trigger the browser's print dialog.
       // The user can then choose to "Save as PDF".
       await toPng(certificateRef.current);
-      toast({ title: 'Đang chuẩn bị tải xuống', description: 'Vui lòng sử dụng hộp thoại in để lưu chứng chỉ dưới dạng PDF.' });
+      toast({ title: t('preparing_download'), description: t('use_print_dialog_to_save') });
     } catch (error) {
        console.error('Tải xuống không thành công:', error);
-       toast({ variant: 'destructive', title: 'Tải xuống không thành công', description: 'Không thể chuẩn bị chứng chỉ để tải xuống.' });
+       toast({ variant: 'destructive', title: t('download_failed'), description: t('could_not_prepare_download') });
     }
-  }, [course, toast]);
+  }, [course, toast, t]);
 
 
   if (loading || authLoading || generating) {
@@ -199,12 +202,12 @@ export default function CertificatePage() {
        <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
-            <CardTitle className="text-2xl mb-2">Khóa học chưa hoàn thành</CardTitle>
-            <CardDescription className="mb-6">Bạn phải hoàn thành 100% khóa học để nhận được chứng chỉ.</CardDescription>
+            <CardTitle className="text-2xl mb-2">{t('course_not_completed')}</CardTitle>
+            <CardDescription className="mb-6">{t('must_complete_100_to_get_certificate')}</CardDescription>
             <Button asChild>
                 <Link href={`/courses/${courseId}`}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Trở lại khóa học
+                    {t('back_to_course')}
                 </Link>
             </Button>
         </Card>
@@ -217,12 +220,12 @@ export default function CertificatePage() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Trở lại khóa học
+                {t('back_to_course')}
             </Button>
             <div className="flex items-center gap-2">
                 <Button onClick={handleDownload}>
                     <Download className="mr-2 h-4 w-4" />
-                    Tải xuống
+                    {t('download')}
                 </Button>
             </div>
         </div>
