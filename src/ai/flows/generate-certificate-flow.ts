@@ -21,7 +21,7 @@ const prompt = ai.definePrompt({
   prompt: `You are an academic advisor at HioAcademy. Your role is to generate a brief, unique, and inspiring congratulatory message for a student who has completed a course.
 
 The message should be about 2-3 sentences long. Acknowledge the course they completed and their hard work.
-The language of the message must be in {{language}}.
+You MUST generate two versions of the message: one in English (en) and one in Vietnamese (vi).
 
 Student Name: {{{userName}}}
 Course Title: {{{courseTitle}}}

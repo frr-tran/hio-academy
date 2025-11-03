@@ -55,8 +55,32 @@ export default function CertificatePage() {
 
     setLoading(true);
     try {
-      // 1. Check for existing certificate using the new query-based method
+      // 1. Check for existing certificate
       const existingCert = await getCertificate(user.uid, courseId);
+
+      // Data migration logic: if message is a string, regenerate it
+      if (existingCert && typeof existingCert.congratulatoryMessage === 'string') {
+        setGenerating(true);
+        const fetchedCourse = await getCourseById(courseId);
+        if (!fetchedCourse) throw new Error("Course not found for regeneration.");
+        
+        const result = await generateCertificate({
+            userName: user.displayName || 'Student',
+            courseTitle: fetchedCourse.title,
+        });
+
+        await saveCertificate(user.uid, courseId, { congratulatoryMessage: result.congratulatoryMessage });
+        const updatedCert = await getCertificate(user.uid, courseId); // Re-fetch
+        if (updatedCert) {
+            setCertificateData(updatedCert);
+            setCourse(fetchedCourse);
+            setIsCompleted(true);
+        }
+        setGenerating(false);
+        setLoading(false);
+        return;
+      }
+
       if (existingCert) {
         setCertificateData(existingCert);
         setCourse(await getCourseById(courseId)); // Still need course title
@@ -104,7 +128,6 @@ export default function CertificatePage() {
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: fetchedCourse.title,
-          language: language,
       });
 
       // 4. Find completion date
@@ -141,7 +164,7 @@ export default function CertificatePage() {
             ...newCertificateData,
             id: `${user.uid}_${courseId}`,
             createdAt: Timestamp.now(),
-        });
+        } as CertificateData);
       }
 
 
@@ -152,7 +175,7 @@ export default function CertificatePage() {
       setLoading(false);
       setGenerating(false);
     }
-  }, [user, courseId, toast, router, language, t]);
+  }, [user, courseId, toast, router, t]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -214,6 +237,10 @@ export default function CertificatePage() {
       </div>
     )
   }
+  
+  const message = certificateData?.congratulatoryMessage;
+  const displayMessage = typeof message === 'object' ? message[language] : message;
+
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -229,13 +256,13 @@ export default function CertificatePage() {
                 </Button>
             </div>
         </div>
-        {certificateData && (
+        {certificateData && displayMessage && (
             <Certificate 
                 ref={certificateRef}
                 courseTitle={certificateData.courseTitle}
                 userName={certificateData.userName}
                 completionDate={certificateData.completionDate.toDate()}
-                congratulatoryMessage={certificateData.congratulatoryMessage}
+                congratulatoryMessage={displayMessage}
             />
         )}
     </div>

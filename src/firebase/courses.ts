@@ -102,7 +102,7 @@ function ensureFirebaseInitialized() {
     courseTitle: string;
     userName: string;
     completionDate: Timestamp;
-    congratulatoryMessage: string;
+    congratulatoryMessage: string | { en: string; vi: string };
     createdAt: Timestamp;
     certificateImageUrl: string | null;
     storagePath?: string;
@@ -269,7 +269,7 @@ function ensureFirebaseInitialized() {
     }
   }
 
-  export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt'>>) {
+  export async function updateCourse(id: string, courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>>) {
     ensureFirebaseInitialized();
     const courseDoc = doc(db, 'courses', id);
     const updateData: any = {
@@ -537,12 +537,14 @@ export function markLessonProgress(
     const progressDocRef = doc(db, 'progress', progressDocId);
 
     const data: any = {
-      ...payload,
       userId,
       courseId,
       lessonId: lessonSlug,
       updatedAt: serverTimestamp(),
     };
+    
+    if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
+    if (payload.summary) data.summary = payload.summary;
 
     if (status === 'complete' || status === 'incomplete') {
         data.completed = status === 'complete';
@@ -551,7 +553,7 @@ export function markLessonProgress(
     return setDoc(progressDocRef, data, { merge: true }).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
             path: progressDocRef.path,
-            operation: 'update', // Using 'update' as it merges data
+            operation: 'write', 
             requestResourceData: data,
         });
         errorEmitter.emit('permission-error', permissionError);

@@ -12,11 +12,13 @@ import { z } from 'zod';
 export const GenerateCertificateInputSchema = z.object({
   courseTitle: z.string().describe('The title of the course completed.'),
   userName: z.string().describe('The name of the user who completed the course.'),
-  language: z.enum(['en', 'vi']).describe('The language for the generated message.'),
 });
 export type GenerateCertificateInput = z.infer<typeof GenerateCertificateInputSchema>;
 
 export const GenerateCertificateOutputSchema = z.object({
-  congratulatoryMessage: z.string().describe('A unique, encouraging, and congratulatory message for the certificate.'),
+  congratulatoryMessage: z.object({
+    en: z.string().describe('A unique, encouraging, and congratulatory message in English.'),
+    vi: z.string().describe('A unique, encouraging, and congratulatory message in Vietnamese.'),
+  }).describe('The congratulatory messages in both English and Vietnamese.'),
 });
 export type GenerateCertificateOutput = z.infer<typeof GenerateCertificateOutputSchema>;
