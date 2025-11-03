@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -36,11 +37,16 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
 
+const bilingualOptionalSchema = z.object({
+    vi: z.string().optional(),
+    en: z.string().optional(),
+  }).optional();
+
 const moduleSchema = z.object({
     title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
     content: z.string().optional(), // For 'text' type and 'videoUrl'
-    transcript: z.string().optional(), // For text description of any module type
+    transcript: bilingualOptionalSchema,
     fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
     fileName: z.string().optional(),
@@ -80,15 +86,8 @@ export function CourseForm({ course }: CourseFormProps) {
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation();
 
-  const defaultModule: z.infer<typeof moduleSchema> = {
-    title: '',
-    type: 'text',
-    content: '',
-    transcript: '',
-  };
-
   const getBilingualDefault = (field: any) => {
-    if (typeof field === 'object' && field.vi && field.en) {
+    if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
         return field;
     }
     if (typeof field === 'string') {
@@ -96,6 +95,23 @@ export function CourseForm({ course }: CourseFormProps) {
     }
     return { vi: '', en: '' };
   }
+  
+  const getBilingualTranscriptDefault = (field: any) => {
+    if (typeof field === 'object' && field !== null && ('vi' in field || 'en' in field)) {
+        return { vi: field.vi || '', en: field.en || ''};
+    }
+    if (typeof field === 'string') {
+        return { vi: field, en: field };
+    }
+    return { vi: '', en: '' };
+  }
+
+  const defaultModule: z.infer<typeof moduleSchema> = {
+    title: '',
+    type: 'text',
+    content: '',
+    transcript: { vi: '', en: '' },
+  };
 
   const form = useForm<CourseFormValues>({
     resolver: zodResolver(courseFormSchema),
@@ -104,7 +120,11 @@ export function CourseForm({ course }: CourseFormProps) {
       description: getBilingualDefault(course?.description),
       level: course?.level || 'beginner',
       isPublic: course?.isPublic === undefined ? false : course.isPublic,
-      modules: course?.modules.map(m => ({...m, file: undefined})) || [defaultModule],
+      modules: course?.modules.map(m => ({
+          ...m, 
+          transcript: getBilingualTranscriptDefault(m.transcript), 
+          file: undefined
+        })) || [defaultModule],
     },
   });
 
@@ -120,7 +140,11 @@ export function CourseForm({ course }: CourseFormProps) {
             description: getBilingualDefault(course.description),
             level: course.level || 'beginner',
             isPublic: course.isPublic === undefined ? false : course.isPublic,
-            modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({...m, file: undefined})) : [defaultModule],
+            modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({
+                ...m,
+                transcript: getBilingualTranscriptDefault(m.transcript),
+                file: undefined
+            })) : [defaultModule],
         });
     } else {
         form.reset({
@@ -162,7 +186,7 @@ export function CourseForm({ course }: CourseFormProps) {
 
   async function onSubmit(values: CourseFormValues) {
     if (!user) {
-        toast({ variant: 'destructive', title: t('error'), description: 'Bạn phải đăng nhập để tạo hoặc cập nhật khóa học.'});
+        toast({ variant: 'destructive', title: t('error'), description: t('must_login_to_manage_course') });
         return;
     }
     setIsLoading(true);
@@ -277,7 +301,7 @@ export function CourseForm({ course }: CourseFormProps) {
                         <FormItem>
                             <FormLabel>{t('content')}</FormLabel>
                             <FormControl>
-                                <RichTextEditor {...field} />
+                                <RichTextEditor {...field} placeholder={t('ci_module_content')}/>
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -362,7 +386,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         <FormItem>
                                         <FormLabel>{t('course_title')}</FormLabel>
                                         <FormControl>
-                                            <Input placeholder={t('eg_intro_to_nextjs')} {...field} />
+                                            <Input placeholder={t('eg_intro_to_nextjs_vi')} {...field} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -375,7 +399,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         <FormItem>
                                         <FormLabel>{t('course_description')}</FormLabel>
                                         <FormControl>
-                                            <RichTextEditor {...field} />
+                                            <RichTextEditor {...field} placeholder={t('describe_course_content_vi')} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -392,7 +416,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         <FormItem>
                                         <FormLabel>Course Title</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="e.g., Introduction to Next.js" {...field} />
+                                            <Input placeholder={t('eg_intro_to_nextjs_en')} {...field} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -405,7 +429,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                         <FormItem>
                                         <FormLabel>Course Description</FormLabel>
                                         <FormControl>
-                                            <RichTextEditor {...field} placeholder="Describe the course content..." />
+                                            <RichTextEditor {...field} placeholder={t('describe_course_content_en')} />
                                         </FormControl>
                                         <FormMessage />
                                         </FormItem>
@@ -563,22 +587,46 @@ export function CourseForm({ course }: CourseFormProps) {
 
                                         {renderModuleContentInput(index)}
 
-                                        <FormField
-                                            control={form.control}
-                                            name={`modules.${index}.transcript`}
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>{t('transcript_content')}</FormLabel>
-                                                    <FormDescription>
-                                                        {t('transcript_desc')}
-                                                    </FormDescription>
-                                                    <FormControl>
-                                                        <RichTextEditor {...field} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
+                                        <div className="space-y-2">
+                                            <FormLabel>{t('transcript_content')}</FormLabel>
+                                            <FormDescription>
+                                                {t('transcript_desc')}
+                                            </FormDescription>
+                                            <Tabs defaultValue="vi" className="w-full">
+                                                <TabsList className="grid w-full grid-cols-2">
+                                                    <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                                                    <TabsTrigger value="en">English</TabsTrigger>
+                                                </TabsList>
+                                                <TabsContent value="vi" className="mt-4">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name={`modules.${index}.transcript.vi`}
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormControl>
+                                                                    <RichTextEditor {...field} />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </TabsContent>
+                                                <TabsContent value="en" className="mt-4">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name={`modules.${index}.transcript.en`}
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormControl>
+                                                                    <RichTextEditor {...field} />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </TabsContent>
+                                            </Tabs>
+                                        </div>
                                    </div>
                                </AccordionContent>
                            </AccordionItem>
@@ -648,3 +696,6 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+
+    

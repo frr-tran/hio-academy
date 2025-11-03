@@ -46,15 +46,15 @@ function ensureFirebaseInitialized() {
     title: string;
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text'
-    transcript: string | null; // For text description of any module
+    transcript: { vi: string, en: string } | string | null;
     fileUrl: string | null; // For 'videoUrl', 'videoUpload', and 'file'
     fileName: string | null; // To display the name of the uploaded file
   }
 
   export interface Course {
     id: string;
-    title:string;
-    description: string;
+    title: string | { vi: string, en: string };
+    description: string | { vi: string, en: string };
     level: 'beginner' | 'intermediate' | 'advanced';
     videoUrl?: string | null;
     thumbnailUrl?: string | null;
@@ -982,6 +982,8 @@ export async function addCourseComment({
         const course = await getCourseById(courseId);
         if (!course) return;
 
+        const courseTitle = typeof course.title === 'object' ? course.title.vi : course.title;
+
         const link = lessonSlug
             ? `/courses/${courseId}/lessons/${lessonSlug}#comment-${docRef.id}`
             : `/courses/${courseId}#comment-${docRef.id}`;
@@ -992,7 +994,7 @@ export async function addCourseComment({
                 userId: course.createdBy,
                 senderId: userId,
                 title: "Bình luận mới trong khóa học của bạn",
-                message: `${userName} đã bình luận về "${course.title}".`,
+                message: `${userName} đã bình luận về "${courseTitle}".`,
                 link: link,
             });
         }
@@ -1009,7 +1011,7 @@ export async function addCourseComment({
                         userId: parent.userId,
                         senderId: userId,
                         title: "Có người đã trả lời bình luận của bạn",
-                        message: `${userName} đã trả lời bình luận của bạn trong khóa học "${course.title}".`,
+                        message: `${userName} đã trả lời bình luận của bạn trong khóa học "${courseTitle}".`,
                         link: link,
                     });
                 }
@@ -1133,3 +1135,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    
