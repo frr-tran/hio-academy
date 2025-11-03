@@ -32,6 +32,7 @@ export function UserDashboard() {
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isAiLoading, setIsAiLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<Course[]>([]);
@@ -80,6 +81,7 @@ export function UserDashboard() {
         };
 
         setLoading(true);
+        setIsAiLoading(true);
         try {
             const [enrolledData, allCoursesData, allPaths] = await Promise.all([
                 getEnrolledCoursesWithProgress(user.uid),
@@ -137,7 +139,11 @@ export function UserDashboard() {
                   console.error("AI recommendation failed:", aiError);
                   // Fallback to simple recommendation
                   setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
+              }).finally(() => {
+                setIsAiLoading(false);
               });
+            } else {
+                setIsAiLoading(false);
             }
     
         } catch (error) {
@@ -147,6 +153,7 @@ export function UserDashboard() {
                 title: 'Lỗi tải bảng điều khiển',
                 description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
             });
+            setIsAiLoading(false);
         } finally {
             setLoading(false);
         }
@@ -329,20 +336,41 @@ export function UserDashboard() {
         </div>
        )}
 
-       {aiRecommendedCourses.length > 0 && (
-        <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {aiRecommendedCourses.map(course => (
-                    <DiscoveryCourseCard 
-                        key={course.id} 
-                        course={course} 
-                        onEnroll={handleEnroll} 
-                        isEnrolling={enrolling === course.id} 
-                    />
-                ))}
+       {isAiLoading ? (
+            <div className="space-y-4">
+                <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <Card key={i} className="h-full flex flex-col">
+                            <CardContent className="p-0 flex flex-col flex-grow">
+                                <Skeleton className="aspect-video w-full" />
+                                <div className="p-4 flex-grow space-y-2">
+                                    <Skeleton className="h-5 w-3/4" />
+                                    <Skeleton className="h-4 w-full" />
+                                    <Skeleton className="h-4 w-5/6" />
+                                </div>
+                            </CardContent>
+                            <div className="p-4 pt-0">
+                                <Skeleton className="h-9 w-full" />
+                            </div>
+                        </Card>
+                    ))}
+                </div>
             </div>
-        </div>
+        ) : aiRecommendedCourses.length > 0 && (
+            <div className="space-y-4">
+                <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {aiRecommendedCourses.map(course => (
+                        <DiscoveryCourseCard 
+                            key={course.id} 
+                            course={course} 
+                            onEnroll={handleEnroll} 
+                            isEnrolling={enrolling === course.id} 
+                        />
+                    ))}
+                </div>
+            </div>
        )}
         
        {recommendedCourses.length > 0 && (
