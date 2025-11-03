@@ -281,5 +281,7 @@
     "rating_failed_desc": "Không thể gửi đánh giá của bạn.",
     "notifications": "Thông báo",
     "no_notifications_yet": "Bạn chưa có thông báo nào.",
-    "mark_all_as_read": "Đánh dấu tất cả là đã đọc"
+    "mark_all_as_read": "Đánh dấu tất cả là đã đọc",
+    "error_loading_course_data": "Không thể tải dữ liệu khóa học.",
+    "create_course": "Tạo khóa học"
   }

@@ -281,5 +281,7 @@
     "rating_failed_desc": "Could not submit your rating.",
     "notifications": "Notifications",
     "no_notifications_yet": "You have no notifications yet.",
-    "mark_all_as_read": "Mark all as read"
+    "mark_all_as_read": "Mark all as read",
+    "error_loading_course_data": "Could not load course data.",
+    "create_course": "Create Course"
   }

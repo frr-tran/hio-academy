@@ -56,7 +56,7 @@ export default function CourseManagementPage() {
 
   const { toast } = useToast();
   const { user, role } = useAuth();
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -79,13 +79,13 @@ export default function CourseManagementPage() {
       console.error('Không thể tìm nạp dữ liệu:', error);
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
-        description: 'Không thể tải dữ liệu khóa học.',
+        title: t('error'),
+        description: t('error_loading_course_data'),
       });
     } finally {
       setLoading(false);
     }
-  }, [toast, user, role]);
+  }, [toast, user, role, t]);
 
   useEffect(() => {
     fetchData();
@@ -146,16 +146,16 @@ export default function CourseManagementPage() {
     try {
         await deleteCourse(id);
         toast({
-            title: "Đã xóa khóa học",
-            description: "Khóa học đã được xóa thành công.",
+            title: t('course_deleted'),
+            description: t('course_deleted_desc'),
         });
         fetchData();
     } catch(error) {
         console.error("Không thể xóa khóa học:", error);
         toast({
             variant: "destructive",
-            title: "Lỗi",
-            description: "Không thể xóa khóa học.",
+            title: t('error'),
+            description: t('delete_course_error'),
         });
     }
   }
@@ -175,13 +175,13 @@ export default function CourseManagementPage() {
         <CardHeader>
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-              <CardTitle>Quản lý khóa học</CardTitle>
-              <CardDescription>Tạo, chỉnh sửa và quản lý tất cả các khóa học cho HioAcademy.</CardDescription>
+              <CardTitle>{t('course_management')}</CardTitle>
+              <CardDescription>{t('course_management_description')}</CardDescription>
               </div>
               <Button asChild>
                   <Link href="/admin/courses/new">
                       <PlusCircle />
-                      Tạo khóa học
+                      {t('create_course')}
                   </Link>
               </Button>
           </div>
@@ -191,7 +191,7 @@ export default function CourseManagementPage() {
               <div className="relative flex-grow sm:flex-grow-0 sm:w-64">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                      placeholder="Tìm kiếm theo tiêu đề..."
+                      placeholder={t('search_by_title')}
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className="pl-10"
@@ -200,35 +200,35 @@ export default function CourseManagementPage() {
               <div className="flex flex-wrap gap-4">
                   <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as any)}>
                       <SelectTrigger className="w-[160px]">
-                          <SelectValue placeholder="Lọc theo trạng thái" />
+                          <SelectValue placeholder={t('filter_by_status')} />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="all">Tất cả trạng thái</SelectItem>
-                          <SelectItem value="published">Đã xuất bản</SelectItem>
-                          <SelectItem value="draft">Bản nháp</SelectItem>
+                          <SelectItem value="all">{t('all_statuses')}</SelectItem>
+                          <SelectItem value="published">{t('published_status')}</SelectItem>
+                          <SelectItem value="draft">{t('draft_status')}</SelectItem>
                       </SelectContent>
                   </Select>
                   <Select value={levelFilter} onValueChange={(value) => setLevelFilter(value as any)}>
                       <SelectTrigger className="w-[160px]">
-                          <SelectValue placeholder="Lọc theo cấp độ" />
+                          <SelectValue placeholder={t('filter_by_level')} />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="all">Tất cả cấp độ</SelectItem>
-                          <SelectItem value="beginner">Sơ cấp</SelectItem>
-                          <SelectItem value="intermediate">Trung cấp</SelectItem>
-                          <SelectItem value="advanced">Nâng cao</SelectItem>
+                          <SelectItem value="all">{t('all_levels')}</SelectItem>
+                          <SelectItem value="beginner">{t('beginner_level')}</SelectItem>
+                          <SelectItem value="intermediate">{t('intermediate_level')}</SelectItem>
+                          <SelectItem value="advanced">{t('advanced_level')}</SelectItem>
                       </SelectContent>
                   </Select>
                   <Select value={sortBy} onValueChange={(value) => setSortBy(value as any)}>
                       <SelectTrigger className="w-[180px]">
                           <ArrowDownUp className="mr-2 h-4 w-4" />
-                          <SelectValue placeholder="Sắp xếp theo" />
+                          <SelectValue placeholder={t('sort_by')} />
                       </SelectTrigger>
                       <SelectContent>
-                          <SelectItem value="updatedAt-desc">Cập nhật mới nhất</SelectItem>
-                          <SelectItem value="updatedAt-asc">Cập nhật cũ nhất</SelectItem>
-                          <SelectItem value="title-asc">Tiêu đề (A-Z)</SelectItem>
-                          <SelectItem value="title-desc">Tiêu đề (Z-A)</SelectItem>
+                          <SelectItem value="updatedAt-desc">{t('latest_update')}</SelectItem>
+                          <SelectItem value="updatedAt-asc">{t('oldest_update')}</SelectItem>
+                          <SelectItem value="title-asc">{t('title_asc')}</SelectItem>
+                          <SelectItem value="title-desc">{t('title_desc')}</SelectItem>
                       </SelectContent>
                   </Select>
               </div>
@@ -238,12 +238,12 @@ export default function CourseManagementPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Tiêu đề</TableHead>
-                  <TableHead>Cấp độ</TableHead>
-                  <TableHead className="hidden md:table-cell">Video</TableHead>
-                  <TableHead className="hidden md:table-cell">Trạng thái</TableHead>
-                  <TableHead className="hidden sm:table-cell">Cập nhật lần cuối</TableHead>
-                  <TableHead><span className="sr-only">Hành động</span></TableHead>
+                  <TableHead>{t('title_header')}</TableHead>
+                  <TableHead>{t('level_header')}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t('video_header')}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t('status_header')}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t('last_updated_header')}</TableHead>
+                  <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -291,10 +291,10 @@ export default function CourseManagementPage() {
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
                                   <div className="flex flex-col gap-1 items-start">
-                                      <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{course.status}</Badge>
+                                      <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{t(`${course.status}_status`)}</Badge>
                                       <Badge variant={course.isPublic ? 'outline' : 'secondary'} className="capitalize flex items-center gap-1">
                                           {course.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                                          {course.isPublic ? 'Công khai' : 'Riêng tư'}
+                                          {course.isPublic ? t('public_toggle') : t('private_toggle')}
                                       </Badge>
                                   </div>
                               </TableCell>
@@ -308,42 +308,42 @@ export default function CourseManagementPage() {
                                           <DropdownMenuTrigger asChild>
                                           <Button aria-haspopup="true" size="icon" variant="ghost">
                                               <MoreHorizontal className="h-4 w-4" />
-                                              <span className="sr-only">Mở menu</span>
+                                              <span className="sr-only">{t('open_menu')}</span>
                                           </Button>
                                           </DropdownMenuTrigger>
                                           <DropdownMenuContent align="end">
                                           <DropdownMenuItem asChild>
                                               <Link href={`/admin/courses/${course.id}/analytics`}>
-                                                  <BarChart className="mr-2 h-4 w-4" /> Phân tích
+                                                  <BarChart className="mr-2 h-4 w-4" /> {t('analytics')}
                                               </Link>
                                           </DropdownMenuItem>
                                           <DropdownMenuItem asChild>
                                               <Link href={`/admin/courses/${course.id}`}>
-                                                  <Edit className="mr-2 h-4 w-4" /> Chỉnh sửa
+                                                  <Edit className="mr-2 h-4 w-4" /> {t('edit')}
                                               </Link>
                                           </DropdownMenuItem>
                                           <DropdownMenuSeparator />
                                           <AlertDialogTrigger asChild>
                                               <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                                  <Trash2 className="mr-2 h-4 w-4" /> Xóa
+                                                  <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                                               </DropdownMenuItem>
                                           </AlertDialogTrigger>
                                           </DropdownMenuContent>
                                       </DropdownMenu>
                                       <AlertDialogContent>
                                           <AlertDialogHeader>
-                                          <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
+                                          <AlertDialogTitle>{t('are_you_sure')}</AlertDialogTitle>
                                           <AlertDialogDescription>
-                                              Hành động này không thể được hoàn tác. Điều này sẽ xóa vĩnh viễn khóa học.
+                                              {t('cannot_be_undone')}
                                           </AlertDialogDescription>
                                           </AlertDialogHeader>
                                           <AlertDialogFooter>
-                                          <AlertDialogCancel>Hủy</AlertDialogCancel>
+                                          <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                                           <AlertDialogAction
                                               onClick={() => handleDelete(course.id)}
                                               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                                           >
-                                              Xóa
+                                              {t('delete')}
                                           </AlertDialogAction>
                                           </AlertDialogFooter>
                                       </AlertDialogContent>
@@ -356,7 +356,7 @@ export default function CourseManagementPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center">
-                      Không tìm thấy khóa học. Bắt đầu bằng cách tạo một khóa học.
+                      {t('no_courses_found_create_one')}
                     </TableCell>
                   </TableRow>
                 )}
@@ -369,12 +369,12 @@ export default function CourseManagementPage() {
           <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
                   <DialogTitle>{selectedCourse?.title}</DialogTitle>
-                  <DialogDescription>Video khóa học</DialogDescription>
+                  <DialogDescription>{t('course_video')}</DialogDescription>
               </DialogHeader>
               {videoUrl && (
                   <div className="aspect-video w-full">
                       <video controls src={videoUrl} className="w-full h-full rounded-lg bg-black">
-                          Trình duyệt của bạn không hỗ trợ thẻ video.
+                          {t('video_not_supported')}
                       </video>
                   </div>
               )}
