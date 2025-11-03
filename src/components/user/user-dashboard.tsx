@@ -106,27 +106,6 @@ export function UserDashboard() {
             const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
             setRecommendedCourses(availableForRecommendation);
             
-            if (availableForRecommendation.length > 0) {
-              const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-              const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-              
-              try {
-                const aiResults = await recommendCourses({
-                  enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
-                  allCourses: allForAI,
-                  count: 4,
-                });
-    
-                const aiResultIds = new Set(aiResults.map(r => r.id));
-                const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
-                setAiRecommendedCourses(fullAiCourses);
-    
-              } catch(aiError) {
-                  console.error("AI recommendation failed:", aiError);
-                  setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
-              }
-            }
-
             // --- Learning Path Logic ---
              const learningPathDeclined = localStorage.getItem('learningPathDeclined');
             if (!learningPathDeclined && enrolledData.length === 0 && profile) {
@@ -139,6 +118,26 @@ export function UserDashboard() {
                         setShowLearningPath(true);
                     }
                 }
+            }
+
+            // AI recommendations are now fetched asynchronously after initial render
+            if (availableForRecommendation.length > 0) {
+              const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+              const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+              
+              recommendCourses({
+                enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
+                allCourses: allForAI,
+                count: 4,
+              }).then(aiResults => {
+                const aiResultIds = new Set(aiResults.map(r => r.id));
+                const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
+                setAiRecommendedCourses(fullAiCourses);
+              }).catch(aiError => {
+                  console.error("AI recommendation failed:", aiError);
+                  // Fallback to simple recommendation
+                  setAiRecommendedCourses(availableForRecommendation.slice(0, 4));
+              });
             }
     
         } catch (error) {
