@@ -277,7 +277,10 @@
     "rating_thank_you": "Cảm ơn bạn đã đánh giá!",
     "rating_thank_you_desc": "Bạn đã đánh giá khóa học này {rating} sao.",
     "rating_failed": "Đánh giá thất bại",
-    "rating_failed_desc": "Không thể gửi đánh giá của bạn."
+    "rating_failed_desc": "Không thể gửi đánh giá của bạn.",
+    "notifications": "Thông báo",
+    "no_notifications_yet": "Bạn chưa có thông báo nào.",
+    "mark_all_as_read": "Đánh dấu tất cả là đã đọc"
   }
 
     

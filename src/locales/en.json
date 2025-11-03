@@ -277,7 +277,10 @@
     "rating_thank_you": "Thank you for your rating!",
     "rating_thank_you_desc": "You have rated this course {rating} stars.",
     "rating_failed": "Rating Failed",
-    "rating_failed_desc": "Could not submit your rating."
+    "rating_failed_desc": "Could not submit your rating.",
+    "notifications": "Notifications",
+    "no_notifications_yet": "You have no notifications yet.",
+    "mark_all_as_read": "Mark all as read"
   }
 
     

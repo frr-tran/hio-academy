@@ -12,9 +12,11 @@ import { getUserNotifications, Notification } from '@/firebase/notifications';
 import { NotificationsPopoverContent } from './notifications-popover';
 import { Skeleton } from '../ui/skeleton';
 import { SidebarMenuButton } from '../ui/sidebar';
+import { useTranslation } from '@/hooks/use-translation';
 
 export function NotificationBell() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -56,9 +58,9 @@ export function NotificationBell() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <SidebarMenuButton tooltip="Thông báo" className="relative justify-start w-full">
+        <SidebarMenuButton tooltip={t('notifications')} className="relative justify-start w-full">
            <Bell />
-           <span>Thông báo</span>
+           <span>{t('notifications')}</span>
           {unreadCount > 0 && (
             <span className="ml-auto inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-100 bg-red-600 rounded-full">
               {unreadCount}

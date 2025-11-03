@@ -6,6 +6,7 @@ import { NotificationItem } from './notification-item';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '../ui/button';
 import { BellOff } from 'lucide-react';
+import { useTranslation } from '@/hooks/use-translation';
 
 interface NotificationsPopoverContentProps {
   notifications: Notification[];
@@ -17,6 +18,7 @@ export function NotificationsPopoverContent({
   onNotificationsRead,
 }: NotificationsPopoverContentProps) {
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const handleItemClick = async (notification: Notification) => {
     if (!notification.isRead && user) {
@@ -45,7 +47,7 @@ export function NotificationsPopoverContent({
   return (
     <div>
       <div className="p-4 border-b">
-        <h4 className="text-lg font-medium leading-none">Thông báo</h4>
+        <h4 className="text-lg font-medium leading-none">{t('notifications')}</h4>
       </div>
       <ScrollArea className="h-80">
         {notifications.length > 0 ? (
@@ -59,13 +61,13 @@ export function NotificationsPopoverContent({
         ) : (
           <div className="flex flex-col items-center justify-center h-full p-8 text-center text-muted-foreground">
             <BellOff className="h-8 w-8 mb-4" />
-            <p>Bạn chưa có thông báo nào.</p>
+            <p>{t('no_notifications_yet')}</p>
           </div>
         )}
       </ScrollArea>
       <div className="p-2 border-t">
         <Button variant="link" size="sm" className="w-full" onClick={handleMarkAllRead} disabled={!notifications.some(n => !n.isRead)}>
-            Đánh dấu tất cả là đã đọc
+            {t('mark_all_as_read')}
         </Button>
       </div>
     </div>
