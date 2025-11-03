@@ -140,9 +140,7 @@
     "course_info": "Thông tin khóa học",
     "settings": "Cài đặt",
     "course_title": "Tiêu đề khóa học",
-    "eg_intro_to_nextjs": "ví dụ: Giới thiệu về Next.js",
     "course_description": "Mô tả khóa học",
-    "describe_course_content": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
     "level": "Cấp độ",
     "select_course_level": "Chọn một cấp độ khóa học",
     "thumbnail_image": "Ảnh thumbnail",
@@ -297,7 +295,8 @@
     "eg_intro_to_nextjs_vi": "ví dụ: Giới thiệu về Next.js",
     "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
     "describe_course_content_vi": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
-    "describe_course_content_en": "Mô tả nội dung, mục tiêu và đối tượng của khóa học."
+    "describe_course_content_en": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
+    "write_something_great": "Viết gì đó thật hay..."
   }
 
     
