@@ -352,5 +352,9 @@
     "login_with_google": "Sign in with Google",
     "signup_with_google": "Sign up with Google",
     "continue_with": "Or continue with",
-    "signup_with_email": "Or sign up with email"
+    "signup_with_email": "Or sign up with email",
+    "create_account_button": "Create Account",
+    "signup_success_title": "Account Created!",
+    "signup_success_description": "You have successfully signed up.",
+    "signup_failed_title": "Sign-up Failed"
   }

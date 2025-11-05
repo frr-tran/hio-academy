@@ -352,5 +352,9 @@
     "login_with_google": "Đăng nhập với Google",
     "signup_with_google": "Đăng ký với Google",
     "continue_with": "Hoặc tiếp tục với",
-    "signup_with_email": "Hoặc đăng ký bằng email"
+    "signup_with_email": "Hoặc đăng ký bằng email",
+    "create_account_button": "Tạo tài khoản",
+    "signup_success_title": "Tài khoản đã được tạo!",
+    "signup_success_description": "Bạn đã đăng ký thành công.",
+    "signup_failed_title": "Đăng ký thất bại"
   }

@@ -20,20 +20,22 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { signUpWithEmail } from '@/firebase/auth';
 import { Loader2 } from 'lucide-react';
-
-const formSchema = z.object({
-  name: z.string().min(2, { message: 'Tên phải có ít nhất 2 ký tự.' }),
-  email: z.string().email({ message: 'Vui lòng nhập một email hợp lệ.' }),
-  password: z.string().min(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự.' }),
-  role: z.enum(['user', 'teacher'], {
-    required_error: 'Bạn cần chọn một vai trò.',
-  }),
-});
+import { useTranslation } from '@/hooks/use-translation';
 
 export function SignupForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const { t } = useTranslation();
+
+  const formSchema = z.object({
+    name: z.string().min(2, { message: t('name_min_2_chars') }),
+    email: z.string().email({ message: t('email_invalid') }),
+    password: z.string().min(6, { message: t('password_min_6_chars') }),
+    role: z.enum(['user', 'teacher'], {
+      required_error: t('select_a_role_error'),
+    }),
+  });
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -50,8 +52,8 @@ export function SignupForm() {
     try {
       await signUpWithEmail(values.name, values.email, values.password, values.role);
       toast({
-        title: 'Tài khoản đã được tạo!',
-        description: 'Bạn đã đăng ký thành công.',
+        title: t('signup_success_title'),
+        description: t('signup_success_description'),
       });
       if (values.role === 'user') {
         router.push('/onboarding');
@@ -60,13 +62,13 @@ export function SignupForm() {
       }
     } catch (error: any) {
       console.error('Lỗi đăng ký:', error);
-      let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
+      let errorMessage = t('create_user_error_generic');
       if (error.code === 'auth/email-already-in-use') {
-        errorMessage = 'Email này đã được đăng ký. Vui lòng đăng nhập.';
+        errorMessage = t('create_user_error_email_exists');
       }
       toast({
         variant: 'destructive',
-        title: 'Đăng ký thất bại',
+        title: t('signup_failed_title'),
         description: errorMessage,
       });
     } finally {
@@ -82,7 +84,7 @@ export function SignupForm() {
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Họ và tên</FormLabel>
+              <FormLabel>{t('full_name')}</FormLabel>
               <FormControl>
                 <Input placeholder="John Doe" {...field} />
               </FormControl>
@@ -95,7 +97,7 @@ export function SignupForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>{t('email')}</FormLabel>
               <FormControl>
                 <Input placeholder="name@example.com" {...field} />
               </FormControl>
@@ -108,7 +110,7 @@ export function SignupForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Mật khẩu</FormLabel>
+              <FormLabel>{t('password')}</FormLabel>
               <FormControl>
                 <Input type="password" placeholder="••••••••" {...field} />
               </FormControl>
@@ -121,7 +123,7 @@ export function SignupForm() {
           name="role"
           render={({ field }) => (
             <FormItem className="space-y-3">
-              <FormLabel>Chọn vai trò của bạn</FormLabel>
+              <FormLabel>{t('choose_your_role')}</FormLabel>
               <FormControl>
                 <RadioGroup
                   onValueChange={field.onChange}
@@ -132,13 +134,13 @@ export function SignupForm() {
                     <FormControl>
                       <RadioGroupItem value="user" />
                     </FormControl>
-                    <FormLabel className="font-normal">Người dùng</FormLabel>
+                    <FormLabel className="font-normal">{t('user')}</FormLabel>
                   </FormItem>
                   <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>
                       <RadioGroupItem value="teacher" />
                     </FormControl>
-                    <FormLabel className="font-normal">Giáo viên</FormLabel>
+                    <FormLabel className="font-normal">{t('teacher')}</FormLabel>
                   </FormItem>
                 </RadioGroup>
               </FormControl>
@@ -152,7 +154,7 @@ export function SignupForm() {
           disabled={isLoading}
         >
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Tạo tài khoản
+          {t('create_account_button')}
         </Button>
       </form>
     </Form>
