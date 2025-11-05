@@ -29,7 +29,7 @@ export function CourseRatingsDialog({
   ratings,
   courseTitle,
 }: CourseRatingsDialogProps) {
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
   const renderStars = (value: number) => {
@@ -45,9 +45,9 @@ export function CourseRatingsDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl bg-white dark:bg-card">
         <DialogHeader>
-          <DialogTitle>Đánh giá cho {courseTitle}</DialogTitle>
+          <DialogTitle>{t('ratings_for_course', { courseTitle })}</DialogTitle>
           <DialogDescription>
-            Xem những gì người học khác nói về khóa học này.
+            {t('see_what_other_learners_say')}
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="h-[60vh] pr-6">
@@ -79,7 +79,7 @@ export function CourseRatingsDialog({
               ))
             ) : (
               <div className="flex items-center justify-center h-48 text-muted-foreground">
-                <p>Chưa có đánh giá nào cho khóa học này.</p>
+                <p>{t('no_ratings_yet')}</p>
               </div>
             )}
           </div>

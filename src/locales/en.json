@@ -397,5 +397,8 @@
     "write_your_comment_here": "Write your comment here...",
     "send": "Send",
     "reply": "Reply",
-    "comment_delete_confirm": "This action cannot be undone. The comment will be permanently deleted."
+    "comment_delete_confirm": "This action cannot be undone. The comment will be permanently deleted.",
+    "ratings_for_course": "Ratings for {courseTitle}",
+    "see_what_other_learners_say": "See what other learners are saying about this course.",
+    "no_ratings_yet": "No ratings for this course yet."
 }

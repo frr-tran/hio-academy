@@ -397,5 +397,8 @@
     "write_your_comment_here": "Viết bình luận của bạn ở đây...",
     "send": "Gửi",
     "reply": "Trả lời",
-    "comment_delete_confirm": "Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn."
+    "comment_delete_confirm": "Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.",
+    "ratings_for_course": "Đánh giá cho {courseTitle}",
+    "see_what_other_learners_say": "Xem những gì người học khác nói về khóa học này.",
+    "no_ratings_yet": "Chưa có đánh giá nào cho khóa học này."
 }
