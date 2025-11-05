@@ -53,16 +53,16 @@ export default function SignupPage() {
   return (
     <Card>
       <CardHeader className="text-center">
-        <CardTitle>Tạo tài khoản</CardTitle>
+        <CardTitle>{t('create_account')}</CardTitle>
         <CardDescription>
-          Tham gia HioAcademy ngay hôm nay!
+          {t('join_hioacademy_today')}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
             <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isGoogleLoading}>
                 {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <GoogleIcon className="mr-2 h-4 w-4" />}
-                Đăng ký với Google
+                {t('signup_with_google')}
             </Button>
 
             <div className="relative">
@@ -71,7 +71,7 @@ export default function SignupPage() {
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
                     <span className="bg-background px-2 text-muted-foreground">
-                        Hoặc đăng ký bằng email
+                        {t('signup_with_email')}
                     </span>
                 </div>
             </div>
@@ -82,9 +82,9 @@ export default function SignupPage() {
         <Separator className="my-6" />
         <div className="text-center">
             <p className="text-sm text-muted-foreground">
-                Đã có tài khoản?{' '}
+                {t('already_have_account')}{' '}
                 <Button variant="link" asChild className="p-0">
-                    <Link href="/login">Đăng nhập</Link>
+                    <Link href="/login">{t('logIn')}</Link>
                 </Button>
             </p>
         </div>

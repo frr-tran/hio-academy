@@ -293,7 +293,7 @@
     "error_loading_course_data": "Không thể tải dữ liệu khóa học.",
     "create_course": "Tạo khóa học",
     "eg_intro_to_nextjs_vi": "ví dụ: Giới thiệu về Next.js",
-    "eg_intro_to_nextjs_en": "ví dụ: Introduction to Next.js",
+    "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
     "describe_course_content_vi": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
     "describe_course_content_en": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
     "write_something_great": "Viết gì đó thật hay...",
@@ -348,5 +348,9 @@
     "lp_form_selected_courses": "Các khóa học đã chọn",
     "lp_form_remove_button": "Xóa",
     "lp_form_update_button": "Cập nhật Lộ trình",
-    "lp_form_create_button": "Tạo Lộ trình"
+    "lp_form_create_button": "Tạo Lộ trình",
+    "login_with_google": "Đăng nhập với Google",
+    "signup_with_google": "Đăng ký với Google",
+    "continue_with": "Hoặc tiếp tục với",
+    "signup_with_email": "Hoặc đăng ký bằng email"
   }

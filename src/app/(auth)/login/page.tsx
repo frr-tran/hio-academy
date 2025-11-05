@@ -57,7 +57,7 @@ export default function LoginPage() {
         <div className="space-y-4">
             <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isGoogleLoading}>
                 {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <GoogleIcon className="mr-2 h-4 w-4" />}
-                Đăng nhập với Google
+                {t('login_with_google')}
             </Button>
 
             <div className="relative">
@@ -66,7 +66,7 @@ export default function LoginPage() {
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
                     <span className="bg-background px-2 text-muted-foreground">
-                        Hoặc tiếp tục với
+                        {t('continue_with')}
                     </span>
                 </div>
             </div>

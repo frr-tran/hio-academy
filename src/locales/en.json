@@ -292,9 +292,9 @@
     "mark_all_as_read": "Mark all as read",
     "error_loading_course_data": "Could not load course data.",
     "create_course": "Create Course",
-    "eg_intro_to_nextjs_vi": "e.g., Giới thiệu về Next.js",
+    "eg_intro_to_nextjs_vi": "e.g., Introduction to Next.js",
     "eg_intro_to_nextjs_en": "e.g., Introduction to Next.js",
-    "describe_course_content_vi": "Mô tả nội dung, mục tiêu và đối tượng của khóa học.",
+    "describe_course_content_vi": "Describe the course content, objectives, and target audience.",
     "describe_course_content_en": "Describe the course content, objectives, and target audience.",
     "write_something_great": "Write something great...",
     "lp_manage_title": "Learning Path Management",
@@ -348,5 +348,9 @@
     "lp_form_selected_courses": "Selected Courses",
     "lp_form_remove_button": "Remove",
     "lp_form_update_button": "Update Path",
-    "lp_form_create_button": "Create Path"
+    "lp_form_create_button": "Create Path",
+    "login_with_google": "Sign in with Google",
+    "signup_with_google": "Sign up with Google",
+    "continue_with": "Or continue with",
+    "signup_with_email": "Or sign up with email"
   }
