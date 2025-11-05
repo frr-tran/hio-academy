@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
 import { StarIcon } from '@/components/icons/star-icon';
+import { useTranslation } from '@/hooks/use-translation';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -28,6 +29,7 @@ export default function CoursesPage() {
   const [enrolling, setEnrolling] = useState<string | null>(null);
   
   const { user, loading: authLoading } = useAuth();
+  const { t, language } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -84,14 +86,19 @@ export default function CoursesPage() {
     }
   }, [authLoading, fetchEnrollments]);
 
+  const getTranslation = (field: string | { vi: string, en: string }) => {
+    if (typeof field === 'string') return field;
+    return field[language] || field.vi;
+  };
+
   const filteredCourses = useMemo(() => {
     const lowercasedQuery = searchTerm.toLowerCase();
     return allCourses.filter(course =>
-      course.title.toLowerCase().includes(lowercasedQuery) ||
-      course.description.toLowerCase().includes(lowercasedQuery) ||
+      getTranslation(course.title).toLowerCase().includes(lowercasedQuery) ||
+      getTranslation(course.description).toLowerCase().includes(lowercasedQuery) ||
       course.level.toLowerCase().includes(lowercasedQuery)
     );
-  }, [searchTerm, allCourses]);
+  }, [searchTerm, allCourses, language]);
 
   const myCourses = useMemo(() => {
     return filteredCourses.filter(course => enrolledCourseIds.has(course.id));
@@ -161,50 +168,54 @@ export default function CoursesPage() {
 
     return (
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {courses.map((course) => (
-            <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
-                <CardHeader className="p-0">
-                  <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center relative">
-                    <Image
-                        src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
-                        alt={course.title}
-                        fill
-                        className="object-cover"
-                        data-ai-hint="online course"
-                    />
-                  </div>
-                </CardHeader>
-                <CardContent className="flex flex-col flex-1 p-4">
-                    <div className="flex items-center justify-between mb-2">
-                        <Badge variant={getLevelVariant(course.level)} className="capitalize w-fit">{course.level}</Badge>
-                        <div className="flex items-center gap-1">
-                            <StarIcon />
-                            <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
-                            <span className="text-xs text-muted-foreground">({course.ratingCount ?? 0})</span>
-                        </div>
+        {courses.map((course) => {
+            const title = getTranslation(course.title);
+            const description = getTranslation(course.description);
+            return (
+              <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
+                  <CardHeader className="p-0">
+                    <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center relative">
+                      <Image
+                          src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
+                          alt={title}
+                          fill
+                          className="object-cover"
+                          data-ai-hint="online course"
+                      />
                     </div>
-                  <h3 className="font-normal text-sm leading-snug transition-colors line-clamp-2 mb-2">{course.title}</h3>
-                  <div
-                    className="mt-1 line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none text-muted-foreground"
-                    dangerouslySetInnerHTML={{ __html: course.description }}
-                  />
-                </CardContent>
-                <CardFooter>
-                    {enrolledCourseIds.has(course.id) ? (
-                        <Button asChild className="w-full" variant="outline">
-                            <Link href={`/courses/${course.id}`}>
-                                <CheckCircle className="mr-2 h-4 w-4" /> Xem khóa học
-                            </Link>
-                        </Button>
-                    ) : (
-                        <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
-                            {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
-                            Đăng ký
-                        </Button>
-                    )}
-                </CardFooter>
-            </Card>
-          ))}
+                  </CardHeader>
+                  <CardContent className="flex flex-col flex-1 p-4">
+                      <div className="flex items-center justify-between mb-2">
+                          <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
+                          <div className="flex items-center gap-1">
+                              <StarIcon />
+                              <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                              <span className="text-xs text-muted-foreground">({course.ratingCount ?? 0})</span>
+                          </div>
+                      </div>
+                    <h3 className="font-normal text-sm leading-snug transition-colors line-clamp-2 mb-2">{title}</h3>
+                    <div
+                      className="mt-1 line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none text-muted-foreground"
+                      dangerouslySetInnerHTML={{ __html: description }}
+                    />
+                  </CardContent>
+                  <CardFooter>
+                      {enrolledCourseIds.has(course.id) ? (
+                          <Button asChild className="w-full" variant="outline">
+                              <Link href={`/courses/${course.id}`}>
+                                  <CheckCircle className="mr-2 h-4 w-4" /> Xem khóa học
+                              </Link>
+                          </Button>
+                      ) : (
+                          <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
+                              {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
+                              Đăng ký
+                          </Button>
+                      )}
+                  </CardFooter>
+              </Card>
+            )
+        })}
         </div>
     )
   }
