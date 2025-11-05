@@ -242,7 +242,7 @@ export default function CourseManagementPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('title_header')}</TableHead>
-                  <TableHead>{t('level_header')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('level_header')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('video_header')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('status_header')}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t('last_updated_header')}</TableHead>
@@ -277,7 +277,7 @@ export default function CourseManagementPage() {
                                 dangerouslySetInnerHTML={{ __html: description }}
                               />
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="whitespace-nowrap">
                               <Badge variant={getLevelVariant(course.level)}>{t(`${course.level}_level`)}</Badge>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
