@@ -20,7 +20,7 @@ export function TeacherDashboard() {
   const { toast } = useToast();
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const welcomeImage = PlaceHolderImages.find(p => p.id === 'user-dashboard-welcome');
 
 
@@ -125,22 +125,25 @@ export function TeacherDashboard() {
                 </div>
             ) : courses.length > 0 ? (
                 <div className="space-y-4">
-                    {courses.slice(0, 5).map(course => (
+                    {courses.slice(0, 5).map(course => {
+                        const title = typeof course.title === 'object' ? course.title[language] : course.title;
+                        const description = typeof course.description === 'object' ? course.description[language] : course.description;
+                        return (
                         <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
                             <div className="flex items-center gap-4 min-w-0">
                                 <div className="hidden sm:block relative aspect-video w-24 rounded-md overflow-hidden bg-muted flex-shrink-0">
                                     <Image 
                                         src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/160/90`}
-                                        alt={course.title}
+                                        alt={title}
                                         fill
                                         className="object-cover"
                                     />
                                 </div>
                                 <div className="min-w-0">
-                                    <h4 className="font-semibold line-clamp-1">{course.title}</h4>
+                                    <h4 className="font-semibold line-clamp-1">{title}</h4>
                                     <div
                                         className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
-                                        dangerouslySetInnerHTML={{ __html: course.description }}
+                                        dangerouslySetInnerHTML={{ __html: description }}
                                     />
                                 </div>
                             </div>
@@ -158,7 +161,7 @@ export function TeacherDashboard() {
                                 </Button>
                             </div>
                         </div>
-                    ))}
+                    )})}
                 </div>
             ) : (
                 <div className="text-center py-10">

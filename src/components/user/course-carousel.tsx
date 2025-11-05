@@ -32,7 +32,9 @@ interface CourseCarouselProps {
 }
 
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
+    const { language } = useTranslation();
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
+    const title = typeof course.title === 'object' ? course.title[language] : course.title;
 
     return (
         <Card className="h-full overflow-hidden flex flex-col group bg-[rgba(255,255,255,0.5)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
@@ -41,7 +43,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                     <div className="relative aspect-video w-full overflow-hidden">
                         <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
-                            alt={course.title}
+                            alt={title}
                             fill
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
@@ -57,7 +59,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                     </div>
                 </Link>
                 <div className="p-4 flex flex-col flex-grow">
-                    <h3 className="font-normal text-sm leading-snug mb-2 group-hover:text-primary line-clamp-2">{course.title}</h3>
+                    <h3 className="font-normal text-sm leading-snug mb-2 group-hover:text-primary line-clamp-2">{title}</h3>
                     <div className="mt-auto">
                         <div className="flex items-end justify-between">
                             <p className="text-xs font-normal text-[#666666] leading-[170%]">{course.progress.toFixed(0)}%</p>
@@ -75,7 +77,10 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
 }
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const title = typeof course.title === 'object' ? course.title[language] : course.title;
+    const description = typeof course.description === 'object' ? course.description[language] : course.description;
+
     return (
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-[rgba(255,255,255,0.5)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
             <CardContent className="p-0 flex flex-col flex-grow">
@@ -83,15 +88,15 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                     <div className="relative aspect-video w-full overflow-hidden">
                         <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
-                            alt={course.title}
+                            alt={title}
                             fill
                             className="object-cover group-hover:scale-105 transition-transform duration-300 w-full h-full"
                             data-ai-hint="online course"
                         />
                     </div>
                     <div className="p-4 flex-grow">
-                        <h3 className="font-normal text-sm leading-snug group-hover:text-primary line-clamp-2 mb-2">{course.title}</h3>
-                        <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: course.description }} />
+                        <h3 className="font-normal text-sm leading-snug group-hover:text-primary line-clamp-2 mb-2">{title}</h3>
+                        <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: description }} />
                     </div>
                     <div className="px-4 pb-4 flex items-center gap-1">
                         <StarIcon />

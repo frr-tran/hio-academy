@@ -408,15 +408,16 @@ export default function CourseViewerPage() {
                                 {course.modules.map((module, index) => {
                                     const lessonId = `${course.id}_${slugify(module.title)}`;
                                     const isCompleted = progress.get(lessonId)?.completed || false;
+                                    const lessonTitle = typeof module.title === 'object' ? module.title[language] : module.title;
                                     return (
                                         <li key={index} className="transition-colors hover:bg-muted/50">
-                                            <Link href={`/courses/${course.id}/lessons/${slugify(module.title)}`} className="flex items-center p-4">
+                                            <Link href={`/courses/${course.id}/lessons/${slugify(lessonTitle)}`} className="flex items-center p-4">
                                                 {isCompleted ? <CheckCircle className="h-5 w-5 mr-4 text-green-500" /> : <Circle className="h-5 w-5 mr-4 text-muted-foreground" />}
                                                 <div className="flex-1">
                                                     <div className="flex items-center">
                                                         {renderModuleIcon(module.type)}
                                                         <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
-                                                            {t('module')} {index + 1}: {module.title}
+                                                            {t('module')} {index + 1}: {lessonTitle}
                                                         </span>
                                                     </div>
                                                 </div>
