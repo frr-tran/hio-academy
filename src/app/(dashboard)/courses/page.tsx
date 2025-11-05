@@ -186,7 +186,7 @@ export default function CoursesPage() {
                   </CardHeader>
                   <CardContent className="flex flex-col flex-1 p-4">
                       <div className="flex items-center justify-between mb-2">
-                          <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
+                          <Badge variant={getLevelVariant(course.level)} className="capitalize">{t(`${course.level}_level`)}</Badge>
                           <div className="flex items-center gap-1">
                               <StarIcon />
                               <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
