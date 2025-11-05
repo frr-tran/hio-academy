@@ -71,7 +71,7 @@
     "email_address": "Địa chỉ Email",
     "role": "Vai trò",
     "update_role_success": "Đã cập nhật vai trò",
-    "user_role_updated_to": "Vai trò của {name} đã được cập nhật thành {role}.",
+    "user_role_updated_to": "Vai trò của {displayName} đã được cập nhật thành {newRole}.",
     "update_role_error": "Không thể cập nhật vai trò của người dùng.",
     "select_a_role": "Chọn một vai trò",
     "user": "Người dùng",

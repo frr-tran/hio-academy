@@ -16,12 +16,14 @@ import {
     SelectValue,
   } from "@/components/ui/select"
 import { useState } from 'react';
+import { useTranslation } from '@/hooks/use-translation';
 
 
 export default function ProfilePage() {
     const { user, role, loading } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
+    const { t } = useTranslation();
     const [selectedRole, setSelectedRole] = useState(role);
 
     const getInitials = (name?: string | null) => {
@@ -38,15 +40,15 @@ export default function ProfilePage() {
         try {
           await signOut();
           toast({
-            title: 'Đã đăng xuất',
-            description: 'Bạn đã đăng xuất thành công.',
+            title: t('signOut_success_title'),
+            description: t('signOut_success_description'),
           });
           router.push('/login');
         } catch (error) {
           toast({
             variant: 'destructive',
-            title: 'Lỗi',
-            description: 'Không thể đăng xuất. Vui lòng thử lại.',
+            title: t('error'),
+            description: t('signOut_error_description'),
           });
         }
       };
@@ -57,16 +59,15 @@ export default function ProfilePage() {
             await updateUserRole(user.uid, newRole);
             setSelectedRole(newRole);
             toast({
-                title: "Đã cập nhật vai trò",
-                description: `Vai trò của ${user.displayName} đã được cập nhật thành ${newRole}.`,
+                title: t('update_role_success'),
+                description: t('user_role_updated_to', {displayName: user.displayName || 'User', newRole: t(newRole)}),
             });
-            // Note: A page refresh might be needed for all context to update everywhere.
         } catch(error) {
             console.error("Không thể cập nhật vai trò:", error);
             toast({
                 variant: "destructive",
-                title: "Lỗi",
-                description: "Không thể cập nhật vai trò của người dùng.",
+                title: t('error'),
+                description: t('update_role_error'),
             });
         }
     }
@@ -96,42 +97,42 @@ export default function ProfilePage() {
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <User className="mr-3 h-5 w-5" />
-                                <span className="text-sm font-medium">Họ và tên</span>
+                                <span className="text-sm font-medium">{t('full_name')}</span>
                             </div>
                             <span className="text-sm">{user.displayName}</span>
                         </div>
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <Mail className="mr-3 h-5 w-5" />
-                                <span className="text-sm font-medium">Email</span>
+                                <span className="text-sm font-medium">{t('email')}</span>
                             </div>
                             <span className="text-sm">{user.email}</span>
                         </div>
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <Shield className="mr-3 h-5 w-5" />
-                                <span className="text-sm font-medium">Vai trò</span>
+                                <span className="text-sm font-medium">{t('role')}</span>
                             </div>
                             {role === 'admin' ? (
                                 <Select value={selectedRole ?? ''} onValueChange={handleRoleChange}>
                                     <SelectTrigger className="w-[180px]">
-                                        <SelectValue placeholder="Chọn một vai trò" />
+                                        <SelectValue placeholder={t('select_a_role')} />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="user">Người dùng</SelectItem>
-                                        <SelectItem value="teacher">Giáo viên</SelectItem>
-                                        <SelectItem value="admin">Quản trị viên</SelectItem>
+                                        <SelectItem value="user">{t('user')}</SelectItem>
+                                        <SelectItem value="teacher">{t('teacher')}</SelectItem>
+                                        <SelectItem value="admin">{t('admin')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                             ) : (
-                                <span className="text-sm capitalize">{role}</span>
+                                <span className="text-sm capitalize">{t(role || 'user')}</span>
                             )}
                         </div>
                     </div>
                     <Separator className="my-6" />
                     <Button variant="outline" className="w-full" onClick={handleSignOut}>
                         <LogOut className="mr-2 h-4 w-4" />
-                        Đăng xuất
+                        {t('signOut')}
                     </Button>
                 </CardContent>
             </Card>
