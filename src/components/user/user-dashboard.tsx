@@ -17,6 +17,7 @@ import { ShapeDeco } from '../shape-deco';
 import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../ui/card';
 import type { UserProfile } from '@/firebase/auth';
+import { useTranslation } from '@/hooks/use-translation';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -27,6 +28,7 @@ const professions = ["nursing", "companion", "nanny", "doctor", "other"];
 export function UserDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
@@ -150,8 +152,8 @@ export function UserDashboard() {
             console.error("Không thể tìm nạp dữ liệu khóa học:", error);
             toast({
                 variant: 'destructive',
-                title: 'Lỗi tải bảng điều khiển',
-                description: 'Đã xảy ra sự cố khi tìm nạp dữ liệu khóa học của bạn.',
+                title: t('dashboard_load_error_title'),
+                description: t('dashboard_load_error_desc'),
             });
             setIsAiLoading(false);
         } finally {
@@ -164,14 +166,14 @@ export function UserDashboard() {
     } else if (!authLoading) { // If not loading but no profile, we can still proceed
         setLoading(false);
     }
-  }, [authLoading, user, toast, findMatchingPath, profile]);
+  }, [authLoading, user, toast, findMatchingPath, profile, t]);
 
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
     setShowLearningPath(false);
     toast({
-        description: "Bạn luôn có thể tìm thấy các khóa học được đề xuất trong trang tổng quan của mình."
+        description: t('lp_decline_toast')
     });
   };
 
@@ -184,8 +186,8 @@ export function UserDashboard() {
         await Promise.all(coursesToEnroll.map(course => enrollInCourse(user.uid, course.id)));
         
         toast({
-            title: "Tuyệt vời!",
-            description: `Bạn đã đăng ký ${coursesToEnroll.length} khóa học mới.`,
+            title: t('lp_accept_success_title'),
+            description: t('lp_accept_success_desc', {count: coursesToEnroll.length}),
         });
         localStorage.setItem('learningPathDeclined', 'true');
         setShowLearningPath(false);
@@ -197,8 +199,8 @@ export function UserDashboard() {
     } catch(error) {
         toast({
             variant: 'destructive',
-            title: 'Đăng ký không thành công',
-            description: 'Đã xảy ra lỗi khi đăng ký các khóa học được đề xuất.'
+            title: t('enroll_failed'),
+            description: t('lp_enroll_failed_desc')
         });
     } finally {
         setEnrolling(null);
@@ -207,7 +209,7 @@ export function UserDashboard() {
   
   const handleEnroll = async (courseId: string) => {
     if (!user) {
-        toast({ variant: "destructive", title: "Chưa đăng nhập", description: "Bạn phải đăng nhập để đăng ký." });
+        toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
         return;
     }
     setEnrolling(courseId);
@@ -221,7 +223,7 @@ export function UserDashboard() {
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
-        toast({ variant: "destructive", title: "Đăng ký không thành công", description: "Không thể đăng ký vào khóa học." });
+        toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
     } finally {
         setEnrolling(null);
     }
@@ -291,13 +293,13 @@ export function UserDashboard() {
               }}
             />
             <div className="flex-1 space-y-4 z-10">
-                <h1 className="text-xl font-semibold capitalize leading-snug text-white">Chào mừng, {user?.displayName || user?.email}!</h1>
+                <h1 className="text-xl font-semibold capitalize leading-snug text-white">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</h1>
                 <p className="text-white/80 max-w-2xl">
-                    Học tập là một hành trình khám phá. Hãy tiếp tục xây dựng các kỹ năng để biến ngày mai của bạn trở nên tốt đẹp hơn.
+                    {t('dashboard_welcome_message')}
                 </p>
                  <Button asChild className="bg-white text-black hover:bg-gray-200">
                     <Link href="/courses">
-                        Khám phá các khóa học <ArrowRight className="ml-2 h-4 w-4" />
+                        {t('explore_courses')} <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                 </Button>
             </div>
@@ -322,16 +324,16 @@ export function UserDashboard() {
                 </CardContent>
                 <CardFooter className="gap-4">
                     <Button onClick={handleAcceptLearningPath} disabled={enrolling === 'learning-path'}>
-                        {enrolling === 'learning-path' ? "Đang đăng ký..." : "Bắt đầu học"}
+                        {enrolling === 'learning-path' ? t('enrolling') : t('start_learning_path')}
                     </Button>
-                    <Button variant="ghost" onClick={handleDeclineLearningPath}>Để sau</Button>
+                    <Button variant="ghost" onClick={handleDeclineLearningPath}>{t('maybe_later')}</Button>
                 </CardFooter>
             </Card>
         )}
 
        {recentCourses.length > 0 && (
         <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Hãy bắt đầu học nào</h2>
+            <h2 className="text-xl font-semibold">{t('lets_start_learning')}</h2>
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {recentCourses.map(course => (
                     <EnrolledCourseCard key={course.id} course={course} />
@@ -342,7 +344,7 @@ export function UserDashboard() {
 
        {isAiLoading ? (
             <div className="space-y-4">
-                <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
+                <h2 className="text-xl font-semibold">{t('skills_for_you')}</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {Array.from({ length: 4 }).map((_, i) => (
                         <Card key={i} className="h-full flex flex-col">
@@ -363,7 +365,7 @@ export function UserDashboard() {
             </div>
         ) : aiRecommendedCourses.length > 0 && (
             <div className="space-y-4">
-                <h2 className="text-xl font-semibold">Những kỹ năng đúng với chất của bạn</h2>
+                <h2 className="text-xl font-semibold">{t('skills_for_you')}</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {aiRecommendedCourses.map(course => (
                         <DiscoveryCourseCard 
@@ -379,7 +381,7 @@ export function UserDashboard() {
         
        {recommendedCourses.length > 0 && (
             <div className="space-y-4">
-                <h2 className="text-xl font-semibold">Những gì cần học tiếp theo</h2>
+                <h2 className="text-xl font-semibold">{t('what_to_learn_next')}</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {recommendedCourses.map(course => (
                         <DiscoveryCourseCard 

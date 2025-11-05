@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { enrollInCourse } from "@/firebase/courses";
 import Image from 'next/image';
 import { StarIcon } from "../icons/star-icon";
+import { useTranslation } from "@/hooks/use-translation";
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -74,6 +75,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
 }
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
+    const { t } = useTranslation();
     return (
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-[rgba(255,255,255,0.5)] dark:bg-gray-900/80 border-white shadow-[0_-4px_10px_rgba(37,73,150,0.1)]">
             <CardContent className="p-0 flex flex-col flex-grow">
@@ -100,7 +102,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
             </CardContent>
              <div className="p-4 pt-0">
                 <Button className="w-full" size="sm" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
-                    {isEnrolling ? "Đang đăng ký..." : "Đăng ký khóa học"}
+                    {isEnrolling ? t('enrolling') : t('enroll_in_course')}
                 </Button>
             </div>
         </Card>
