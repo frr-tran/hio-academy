@@ -11,6 +11,7 @@ import { Course, Module } from '@/firebase/courses';
 import { addDoc, collection, serverTimestamp, getFirestore, updateDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
+import { useTranslation } from '@/hooks/use-translation';
 
 // --------- Internal AssistantPanel Logic ---------
 
@@ -43,9 +44,12 @@ interface AssistantPanelProps {
   onSummaryGenerated?: (response: AssistantOutput) => void;
 }
 
-const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module): Message => {
+const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module, language?: 'vi' | 'en'): Message => {
     let content = 'Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay?';
     let suggestions: Message['suggestions'] = [];
+
+    const courseTitle = course ? (typeof course.title === 'object' ? course.title[language || 'vi'] : course.title) : '';
+    const lessonTitle = lesson ? (typeof lesson.title === 'object' ? lesson.title[language || 'vi'] : lesson.title) : '';
 
     switch(contextType) {
         case 'dashboard':
@@ -53,13 +57,13 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
             suggestions = [{ title: "Gợi ý khóa học cho tôi", action: 'suggestion' }];
             break;
         case 'course':
-            content = `Chúng ta đang ở khóa học "${course?.title}". Hãy chọn một hành động:`;
+            content = `Chúng ta đang ở khóa học "${courseTitle}". Hãy chọn một hành động:`;
             suggestions = [
                 { title: "Hỏi đáp về nội dung khóa học", action: 'clarification' },
             ];
             break;
         case 'lesson':
-            content = `Chúng ta đang ở bài học "${lesson?.title}". Hãy chọn một hành động:`;
+            content = `Chúng ta đang ở bài học "${lessonTitle}". Hãy chọn một hành động:`;
             suggestions = [
                 { title: "Tóm tắt bài học này", action: 'summary' },
                 { title: "Tạo câu hỏi ôn tập", action: 'quiz' }
@@ -78,6 +82,7 @@ const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', cours
 
 function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleExternalSubmit, onSummaryGenerated }: AssistantPanelProps) {
   const { user, role } = useAuth();
+  const { language } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -96,12 +101,12 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
   useEffect(() => {
     // Only reset if context changes, not on open/close
     setCurrentThreadId(null);
-    setMessages([getInitialMessage(contextType, course, lesson)]);
-  }, [contextType, course, lesson]);
+    setMessages([getInitialMessage(contextType, course, lesson, language)]);
+  }, [contextType, course, lesson, language]);
 
   useEffect(() => {
     if (!user || !currentThreadId) {
-        setMessages([getInitialMessage(contextType, course, lesson)]);
+        setMessages([getInitialMessage(contextType, course, lesson, language)]);
         return;
     }
 
@@ -111,13 +116,13 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const fetchedMessages: Message[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
-        setMessages([getInitialMessage(contextType, course, lesson), ...fetchedMessages]);
+        setMessages([getInitialMessage(contextType, course, lesson, language), ...fetchedMessages]);
     }, (error) => {
         console.error("Failed to fetch messages:", error);
     });
 
     return () => unsubscribe();
-  }, [user, currentThreadId, contextType, course, lesson]);
+  }, [user, currentThreadId, contextType, course, lesson, language]);
 
   const createNewThread = async (firstMessage: string): Promise<string | null> => {
     if (!user) return null;

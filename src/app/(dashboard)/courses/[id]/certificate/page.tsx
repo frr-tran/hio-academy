@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -64,9 +62,10 @@ export default function CertificatePage() {
         const fetchedCourse = await getCourseById(courseId);
         if (!fetchedCourse) throw new Error("Course not found for regeneration.");
         
+        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
         const result = await generateCertificate({
             userName: user.displayName || 'Student',
-            courseTitle: fetchedCourse.title,
+            courseTitle: courseTitleForAI,
         });
 
         await saveCertificate(user.uid, courseId, { congratulatoryMessage: result.congratulatoryMessage });
@@ -125,9 +124,10 @@ export default function CertificatePage() {
       setGenerating(true);
 
       // 3. Generate certificate message
+      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
-          courseTitle: fetchedCourse.title,
+          courseTitle: courseTitleForAI,
       });
 
       // 4. Find completion date
@@ -145,7 +145,7 @@ export default function CertificatePage() {
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
         userId: user.uid,
         courseId: courseId,
-        courseTitle: fetchedCourse.title,
+        courseTitle: courseTitleForAI,
         userName: user.displayName || 'Student',
         completionDate: completionDate,
         congratulatoryMessage: result.congratulatoryMessage,
@@ -175,7 +175,7 @@ export default function CertificatePage() {
       setLoading(false);
       setGenerating(false);
     }
-  }, [user, courseId, toast, router, t]);
+  }, [user, courseId, toast, router, t, language]);
 
   useEffect(() => {
     if (!authLoading) {

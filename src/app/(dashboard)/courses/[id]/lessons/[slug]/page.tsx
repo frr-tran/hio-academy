@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -31,7 +30,7 @@ export default function LessonDetailPage() {
   const searchParams = useSearchParams();
 
   const { user, loading: authLoading } = useAuth();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { toast } = useToast();
 
   const courseId = params.id as string;
@@ -391,6 +390,9 @@ export default function LessonDetailPage() {
       );
   }
   
+  const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
+  const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
+
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -415,8 +417,8 @@ export default function LessonDetailPage() {
                     {renderModuleIcon(lesson.type)}
                     <span>{t('module')} {course?.modules.findIndex(m => m.title === lesson.title) + 1}</span>
                 </div>
-                <CardTitle className="text-4xl font-bold font-headline">{lesson.title}</CardTitle>
-                {course && <CardDescription>{t('from_course')} {course.title}</CardDescription>}
+                <CardTitle className="text-4xl font-bold font-headline">{lessonTitle}</CardTitle>
+                {course && <CardDescription>{t('from_course')} {courseTitle}</CardDescription>}
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}

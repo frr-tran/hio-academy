@@ -34,7 +34,7 @@ export default function CourseAnalyticsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const courseId = params.id as string;
 
   const [course, setCourse] = useState<Course | null>(null);
@@ -121,11 +121,13 @@ export default function CourseAnalyticsPage() {
     return <div>{t('course_not_found')}</div>;
   }
 
+  const displayTitle = typeof course.title === 'object' ? course.title[language] : course.title;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-            <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
+            <h1 className="text-3xl font-bold tracking-tight">{displayTitle}</h1>
             <p className="text-muted-foreground">{t('course_analytics_overview')}</p>
         </div>
         <Button variant="outline" onClick={() => router.push('/admin/courses')}>
