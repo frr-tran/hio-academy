@@ -244,7 +244,7 @@ export default function CourseManagementPage() {
                   <TableHead>{t('title_header')}</TableHead>
                   <TableHead className="whitespace-nowrap">{t('level_header')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('video_header')}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t('status_header')}</TableHead>
+                  <TableHead className="hidden md:table-cell whitespace-nowrap">{t('status_header')}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t('last_updated_header')}</TableHead>
                   <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
                 </TableRow>
@@ -294,7 +294,7 @@ export default function CourseManagementPage() {
                                   </div>
                               )}
                               </TableCell>
-                              <TableCell className="hidden md:table-cell">
+                              <TableCell className="hidden md:table-cell whitespace-nowrap">
                                   <div className="flex flex-col gap-1 items-start">
                                       <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className="capitalize">{t(`${course.status}_status`)}</Badge>
                                       <Badge variant={course.isPublic ? 'outline' : 'secondary'} className="capitalize flex items-center gap-1">
