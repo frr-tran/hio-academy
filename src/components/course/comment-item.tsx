@@ -50,7 +50,7 @@ const SingleComment = ({
   onReply: (userName: string, parentId: string) => void;
 }) => {
   const { user, role } = useAuth();
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
   const canDelete = user?.uid === comment.userId || role === 'admin' || role === 'teacher';
 
@@ -74,31 +74,31 @@ const SingleComment = ({
                     <DropdownMenuTrigger asChild>
                     <Button aria-haspopup="true" size="icon" variant="ghost" className="h-7 w-7">
                         <MoreHorizontal className="h-4 w-4" />
-                        <span className="sr-only">Mở menu</span>
+                        <span className="sr-only">{t('open_menu')}</span>
                     </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <AlertDialogTrigger asChild>
                             <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" /> Xóa
+                                <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                             </DropdownMenuItem>
                         </AlertDialogTrigger>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                    <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
+                    <AlertDialogTitle>{t('are_you_sure')}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.
+                       {t('comment_delete_confirm')}
                     </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                    <AlertDialogCancel>Hủy</AlertDialogCancel>
+                    <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         onClick={() => onDelete(comment.id)}
                         className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                     >
-                        Xóa
+                        {t('delete')}
                     </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -120,7 +120,7 @@ const SingleComment = ({
         <div className="mt-1">
           <Button variant="ghost" size="sm" onClick={() => onReply(comment.userName, comment.parentId || comment.id)}>
             <MessageSquare className="mr-2 h-4 w-4" />
-            Trả lời
+            {t('reply')}
           </Button>
         </div>
         

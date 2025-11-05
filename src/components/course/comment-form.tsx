@@ -17,12 +17,7 @@ import { Loader2, Send } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { addCourseComment } from '@/firebase/courses';
-
-const commentSchema = z.object({
-  content: z.string().min(1, 'Bình luận không được để trống').max(1000, 'Bình luận quá dài'),
-});
-
-type CommentFormValues = z.infer<typeof commentSchema>;
+import { useTranslation } from '@/hooks/use-translation';
 
 interface CommentFormProps {
   courseId: string;
@@ -41,7 +36,14 @@ export function CommentForm({
 }: CommentFormProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
+  
+  const commentSchema = z.object({
+    content: z.string().min(1, t('comment_not_empty')).max(1000, t('comment_too_long')),
+  });
+
+  type CommentFormValues = z.infer<typeof commentSchema>;
 
   const form = useForm<CommentFormValues>({
     resolver: zodResolver(commentSchema),
@@ -54,8 +56,8 @@ export function CommentForm({
     if (!user) {
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
-        description: 'Bạn phải đăng nhập để bình luận.',
+        title: t('error'),
+        description: t('must_log_in_to_comment'),
       });
       return;
     }
@@ -76,13 +78,17 @@ export function CommentForm({
       console.error('Không thể gửi bình luận:', error);
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
-        description: 'Không thể gửi bình luận của bạn. Vui lòng thử lại.',
+        title: t('error'),
+        description: t('comment_submit_error'),
       });
     } finally {
       setIsLoading(false);
     }
   }
+  
+  const placeholderText = parentId 
+    ? t('reply_to_user', { userName: replyToUserName || '' })
+    : t('write_your_comment_here');
 
   return (
     <Form {...form}>
@@ -94,7 +100,7 @@ export function CommentForm({
             <FormItem className="flex-1">
               <FormControl>
                 <Textarea
-                  placeholder={parentId ? `Trả lời ${replyToUserName}...` : "Viết bình luận của bạn ở đây..."}
+                  placeholder={placeholderText}
                   className="resize-none"
                   {...field}
                   autoFocus={!!parentId}
@@ -110,7 +116,7 @@ export function CommentForm({
           ) : (
             <Send className="h-4 w-4" />
           )}
-          <span className="sr-only">Gửi</span>
+          <span className="sr-only">{t('send')}</span>
         </Button>
       </form>
     </Form>

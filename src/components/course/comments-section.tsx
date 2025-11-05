@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CommentForm } from './comment-form';
 import { CommentItem } from './comment-item';
 import { MessageSquare } from 'lucide-react';
+import { useTranslation } from '@/hooks/use-translation';
 
 interface CommentsSectionProps {
   courseId: string;
@@ -17,6 +18,7 @@ interface CommentsSectionProps {
 export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [comments, setComments] = useState<CommentWithUserAndReplies[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -29,13 +31,13 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
       console.error('Không thể tải bình luận:', error);
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
-        description: 'Không thể tải bình luận. Vui lòng thử lại sau.',
+        title: t('error'),
+        description: t('comments_load_error'),
       });
     } finally {
       setLoading(false);
     }
-  }, [courseId, lessonSlug, toast]);
+  }, [courseId, lessonSlug, toast, t]);
 
   useEffect(() => {
     if (user) {
@@ -50,11 +52,11 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
   const handleDeleteComment = async (commentId: string) => {
     try {
         await deleteCourseComment(courseId, commentId);
-        toast({ title: 'Đã xóa bình luận' });
+        toast({ title: t('comment_deleted') });
         fetchComments(); // Refresh comments
     } catch (error) {
         console.error("Không thể xóa bình luận:", error);
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể xóa bình luận.' });
+        toast({ variant: 'destructive', title: t('error'), description: t('comment_delete_error') });
     }
   };
 
@@ -83,7 +85,7 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
     <div className="space-y-6">
       <h3 className="text-2xl font-semibold flex items-center gap-2">
         <MessageSquare />
-        Thảo luận ({commentCount})
+        {t('discussion')} ({commentCount})
       </h3>
       
       <CommentForm
@@ -105,7 +107,7 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
             />
           ))
         ) : (
-          <p className="text-center text-muted-foreground">Chưa có bình luận nào. Hãy là người đầu tiên bắt đầu cuộc thảo luận!</p>
+          <p className="text-center text-muted-foreground">{t('no_comments_yet')}</p>
         )}
       </div>
     </div>
