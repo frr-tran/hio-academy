@@ -373,5 +373,15 @@
     "lp_decline_toast": "You can always find recommended courses in your dashboard.",
     "lp_accept_success_title": "Awesome!",
     "lp_accept_success_desc": "You have been enrolled in {count} new courses.",
-    "lp_enroll_failed_desc": "There was an error enrolling you in the recommended courses."
-  }
+    "lp_enroll_failed_desc": "There was an error enrolling you in the recommended courses.",
+    "lesson_summary": "Lesson Summary",
+    "lesson_summary_desc": "Use AI to quickly summarize the key points of this lesson.",
+    "summarize_with_ai": "Summarize with AI",
+    "try_again": "Try Again",
+    "effective_learning_tips": "Effective Learning Tips",
+    "effective_learning_tips_desc": "Make the most of the tools available to enhance your knowledge.",
+    "use_ai_assistant": "Use the AI Assistant",
+    "use_ai_assistant_desc": "Don't hesitate to ask HioTutor! Click the assistant button in the bottom right corner for deeper explanations, review questions, or to summarize content at any time.",
+    "join_discussion": "Join the Discussion",
+    "join_discussion_desc": "Learning together is more effective. Scroll down to the discussion section below to ask questions, share your thoughts, or reply to other learners."
+}

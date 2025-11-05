@@ -373,5 +373,15 @@
     "lp_decline_toast": "Bạn luôn có thể tìm thấy các khóa học được đề xuất trong trang tổng quan của mình.",
     "lp_accept_success_title": "Tuyệt vời!",
     "lp_accept_success_desc": "Bạn đã đăng ký {count} khóa học mới.",
-    "lp_enroll_failed_desc": "Đã xảy ra lỗi khi đăng ký các khóa học được đề xuất."
-  }
+    "lp_enroll_failed_desc": "Đã xảy ra lỗi khi đăng ký các khóa học được đề xuất.",
+    "lesson_summary": "Tóm tắt bài học",
+    "lesson_summary_desc": "Sử dụng AI để tóm tắt nhanh các điểm chính của bài học này.",
+    "summarize_with_ai": "Tóm tắt với AI",
+    "try_again": "Thử lại",
+    "effective_learning_tips": "Mẹo học tập hiệu quả",
+    "effective_learning_tips_desc": "Tận dụng tối đa các công cụ có sẵn để củng cố kiến thức của bạn.",
+    "use_ai_assistant": "Sử dụng Trợ lý AI",
+    "use_ai_assistant_desc": "Đừng ngần ngại hỏi HioTutor! Nhấp vào nút trợ lý ở góc dưới bên phải để được giải thích sâu hơn, tạo câu hỏi ôn tập, hoặc tóm tắt nội dung bất cứ lúc nào.",
+    "join_discussion": "Tham gia Thảo luận",
+    "join_discussion_desc": "Học cùng nhau sẽ hiệu quả hơn. Kéo xuống phần thảo luận bên dưới để đặt câu hỏi, chia sẻ suy nghĩ của bạn, hoặc trả lời các học viên khác."
+}

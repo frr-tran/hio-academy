@@ -403,7 +403,7 @@ export default function LessonDetailPage() {
             <div className="mb-4 space-y-2">
                 <div className="flex justify-between items-center text-sm text-muted-foreground">
                     <span>{t('course_progress')}</span>
-                    <span>{`${completedModules} / ${totalModules} ${t('modules')}`}</span>
+                    <span>{t('modules_completed', {completed: completedModules, total: totalModules})}</span>
                 </div>
                 <Progress value={courseProgressPercentage} />
             </div>
@@ -413,7 +413,7 @@ export default function LessonDetailPage() {
             <CardHeader>
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
-                    <span>{`${t('module')} ${course?.modules.findIndex(m => m.title === lesson.title) + 1}`}</span>
+                    <span>{t('module')} {course?.modules.findIndex(m => m.title === lesson.title) + 1}</span>
                 </div>
                 <CardTitle className="text-4xl font-bold font-headline">{lesson.title}</CardTitle>
                 {course && <CardDescription>{t('from_course')} {course.title}</CardDescription>}
@@ -448,8 +448,8 @@ export default function LessonDetailPage() {
 
         <Card className="mt-8">
             <CardHeader>
-                <CardTitle>Tóm tắt bài học</CardTitle>
-                <CardDescription>Sử dụng AI để tóm tắt nhanh các điểm chính của bài học này.</CardDescription>
+                <CardTitle>{t('lesson_summary')}</CardTitle>
+                <CardDescription>{t('lesson_summary_desc')}</CardDescription>
             </CardHeader>
             <CardContent>
                 {summaryContent && isSummaryPermanent ? (
@@ -463,7 +463,7 @@ export default function LessonDetailPage() {
                          )}
                         <Button onClick={handleAISummary}>
                             <Sparkles className="mr-2 h-4 w-4" />
-                            {summaryContent && !isSummaryPermanent ? 'Thử lại' : 'Tóm tắt với AI'}
+                            {summaryContent && !isSummaryPermanent ? t('try_again') : t('summarize_with_ai')}
                         </Button>
                     </div>
                 )}
@@ -474,9 +474,9 @@ export default function LessonDetailPage() {
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                     <Lightbulb className="text-yellow-400" />
-                    Mẹo học tập hiệu quả
+                    {t('effective_learning_tips')}
                 </CardTitle>
-                <CardDescription>Tận dụng tối đa các công cụ có sẵn để củng cố kiến thức của bạn.</CardDescription>
+                <CardDescription>{t('effective_learning_tips_desc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                  <div className="flex items-start gap-4">
@@ -484,9 +484,9 @@ export default function LessonDetailPage() {
                         <Sparkles className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                        <h4 className="font-semibold">Sử dụng Trợ lý AI</h4>
+                        <h4 className="font-semibold">{t('use_ai_assistant')}</h4>
                         <p className="text-sm text-muted-foreground">
-                            Đừng ngần ngại hỏi HioTutor! Nhấp vào nút trợ lý ở góc dưới bên phải để được giải thích sâu hơn, tạo câu hỏi ôn tập, hoặc tóm tắt nội dung bất cứ lúc nào.
+                            {t('use_ai_assistant_desc')}
                         </p>
                     </div>
                 </div>
@@ -495,9 +495,9 @@ export default function LessonDetailPage() {
                          <MessageSquare className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                        <h4 className="font-semibold">Tham gia Thảo luận</h4>
+                        <h4 className="font-semibold">{t('join_discussion')}</h4>
                         <p className="text-sm text-muted-foreground">
-                            Học cùng nhau sẽ hiệu quả hơn. Kéo xuống phần thảo luận bên dưới để đặt câu hỏi, chia sẻ suy nghĩ của bạn, hoặc trả lời các học viên khác.
+                            {t('join_discussion_desc')}
                         </p>
                     </div>
                 </div>
