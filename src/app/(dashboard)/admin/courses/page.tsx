@@ -95,13 +95,16 @@ export default function CourseManagementPage() {
 
   const filteredAndSortedCourses = useMemo(() => {
     let filtered = courses;
+    
+    const getTitle = (course: Course) => typeof course.title === 'object' ? course.title[language] : course.title;
 
     // Search
     if (searchTerm) {
-        filtered = filtered.filter(course => 
-            course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            course.description.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+        filtered = filtered.filter(course => {
+            const title = getTitle(course).toLowerCase();
+            const description = typeof course.description === 'object' ? course.description[language] : course.description;
+            return title.includes(searchTerm.toLowerCase()) || description.toLowerCase().includes(searchTerm.toLowerCase());
+        });
     }
 
     // Filter by status
@@ -120,8 +123,8 @@ export default function CourseManagementPage() {
         let valA, valB;
 
         if (sortKey === 'title') {
-            valA = a.title.toLowerCase();
-            valB = b.title.toLowerCase();
+            valA = getTitle(a).toLowerCase();
+            valB = getTitle(b).toLowerCase();
         } else { // updatedAt
             valA = a.updatedAt.toMillis();
             valB = b.updatedAt.toMillis();
@@ -133,7 +136,7 @@ export default function CourseManagementPage() {
     });
 
     return filtered;
-  }, [courses, searchTerm, statusFilter, levelFilter, sortBy]);
+  }, [courses, searchTerm, statusFilter, levelFilter, sortBy, language]);
 
   const handleViewVideo = async (course: Course) => {
     if (!course.videoUrl) return;
@@ -261,15 +264,17 @@ export default function CourseManagementPage() {
                 ) : filteredAndSortedCourses.length > 0 ? (
                   filteredAndSortedCourses.map((course) => {
                       const canManage = role === 'admin' || course.createdBy === user?.uid;
+                      const title = typeof course.title === 'object' ? course.title[language] : course.title;
+                      const description = typeof course.description === 'object' ? course.description[language] : course.description;
                       return (
                           <TableRow key={course.id}>
                               <TableCell>
                               <div className="font-normal text-sm leading-snug">
-                                  {course.title}
+                                  {title}
                               </div>
                               <div
                                 className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
-                                dangerouslySetInnerHTML={{ __html: course.description }}
+                                dangerouslySetInnerHTML={{ __html: description }}
                               />
                               </TableCell>
                               <TableCell>
@@ -281,7 +286,7 @@ export default function CourseManagementPage() {
                                     onClick={() => handleViewVideo(course)}
                                     className="w-24 h-16 rounded-md overflow-hidden relative"
                                     >
-                                    <Image src={course.thumbnailUrl} alt={course.title} fill className="object-cover" />
+                                    <Image src={course.thumbnailUrl} alt={title} fill className="object-cover" />
                                   </button>
                               ) : (
                                   <div className="w-24 h-16 rounded-md bg-muted flex items-center justify-center">
@@ -368,7 +373,7 @@ export default function CourseManagementPage() {
       <Dialog open={isVideoDialogOpen} onOpenChange={setVideoDialogOpen}>
           <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
-                  <DialogTitle>{selectedCourse?.title}</DialogTitle>
+                  <DialogTitle>{typeof selectedCourse?.title === 'object' ? selectedCourse.title[language] : selectedCourse?.title}</DialogTitle>
                   <DialogDescription>{t('course_video')}</DialogDescription>
               </DialogHeader>
               {videoUrl && (
