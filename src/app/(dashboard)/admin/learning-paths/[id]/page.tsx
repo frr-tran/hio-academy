@@ -7,6 +7,7 @@ import { getAllCourses, Course } from '@/firebase/courses';
 import { LearningPathForm } from '@/components/admin/learning-path-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/hooks/use-translation';
 
 export default function LearningPathDetailPage() {
   const params = useParams();
@@ -15,6 +16,7 @@ export default function LearningPathDetailPage() {
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const isNew = id === 'new';
+  const { t } = useTranslation();
 
   useEffect(() => {
     async function fetchData() {
@@ -39,9 +41,9 @@ export default function LearningPathDetailPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{isNew ? 'Tạo Lộ trình học tập mới' : 'Chỉnh sửa Lộ trình học tập'}</CardTitle>
+        <CardTitle>{isNew ? t('lp_form_create_title') : t('lp_form_edit_title')}</CardTitle>
         <CardDescription>
-          {isNew ? 'Điền thông tin chi tiết để tạo một lộ trình học tập mới.' : 'Cập nhật chi tiết cho lộ trình học tập này.'}
+          {isNew ? t('lp_form_create_desc') : t('lp_form_edit_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>

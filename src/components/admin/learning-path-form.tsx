@@ -25,20 +25,21 @@ import { LearningPath, createLearningPath, updateLearningPath } from '@/firebase
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { ScrollArea } from '../ui/scroll-area';
 import { Badge } from '../ui/badge';
+import { useTranslation } from '@/hooks/use-translation';
 
 const ageRanges = ["under-25", "25-35", "over-35"];
 const experiences = ["under-1", "1-2", "3", "over-3"];
 const professions = ["nursing", "companion", "nanny", "doctor", "other"];
 
 const learningPathFormSchema = z.object({
-  title: z.string().min(3, { message: 'Tiêu đề phải có ít nhất 3 ký tự.' }),
-  description: z.string().min(10, { message: 'Mô tả phải có ít nhất 10 ký tự.' }),
+  title: z.string().min(3, { message: 'lp_form_error_title_min' }),
+  description: z.string().min(10, { message: 'lp_form_error_desc_min' }),
   targetCriteria: z.object({
     ageRanges: z.array(z.string()),
     experiences: z.array(z.string()),
     professions: z.array(z.string()),
   }),
-  courseIds: z.array(z.string()).min(1, 'Bạn phải chọn ít nhất một khóa học.'),
+  courseIds: z.array(z.string()).min(1, 'lp_form_error_courses_min'),
 });
 
 type LearningPathFormValues = z.infer<typeof learningPathFormSchema>;
@@ -53,6 +54,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
   const router = useRouter();
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+  const { t } = useTranslation();
 
   const form = useForm<LearningPathFormValues>({
     resolver: zodResolver(learningPathFormSchema),
@@ -70,30 +72,28 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
 
   async function onSubmit(values: LearningPathFormValues) {
     if (!user) {
-      toast({ variant: 'destructive', title: 'Lỗi', description: 'Bạn phải đăng nhập.' });
+      toast({ variant: 'destructive', title: t('error'), description: t('must_login_to_manage_lp') });
       return;
     }
     setIsLoading(true);
 
     try {
       if (learningPath) {
-        // Update existing learning path
         await updateLearningPath(learningPath.id, {
           ...values,
         });
-        toast({ title: 'Đã cập nhật!', description: 'Lộ trình học tập đã được cập nhật.' });
+        toast({ title: t('lp_form_update_success_title'), description: t('lp_form_update_success_desc') });
       } else {
-        // Create new learning path
         await createLearningPath({
           ...values,
           createdBy: user.uid,
         });
-        toast({ title: 'Đã tạo!', description: 'Lộ trình học tập mới đã được tạo.' });
+        toast({ title: t('lp_form_create_success_title'), description: t('lp_form_create_success_desc') });
       }
       router.push('/admin/learning-paths');
     } catch (error) {
       console.error('Lỗi gửi lộ trình học tập:', error);
-      toast({ variant: 'destructive', title: 'Thất bại', description: 'Không thể lưu lộ trình học tập.' });
+      toast({ variant: 'destructive', title: t('submission_failed'), description: t('lp_form_submit_error_desc') });
     } finally {
       setIsLoading(false);
     }
@@ -109,11 +109,11 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
           name="title"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tiêu đề Lộ trình học tập</FormLabel>
+              <FormLabel>{t('lp_form_title_label')}</FormLabel>
               <FormControl>
-                <Input placeholder="ví dụ: Lộ trình cho người mới bắt đầu điều dưỡng" {...field} />
+                <Input placeholder={t('lp_form_title_placeholder')} {...field} />
               </FormControl>
-              <FormMessage />
+              <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message)}</FormMessage>
             </FormItem>
           )}
         />
@@ -122,27 +122,26 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Mô tả</FormLabel>
+              <FormLabel>{t('description')}</FormLabel>
               <FormControl>
                 <RichTextEditor {...field} />
               </FormControl>
-              <FormMessage />
+              <FormMessage>{form.formState.errors.description?.message && t(form.formState.errors.description.message)}</FormMessage>
             </FormItem>
           )}
         />
 
         <div>
-          <h3 className="mb-4 text-lg font-medium">Tiêu chí đối tượng</h3>
+          <h3 className="mb-4 text-lg font-medium">{t('lp_form_criteria_title')}</h3>
           <div className="space-y-4">
-            {/* Age Ranges */}
             <FormField
               control={form.control}
               name="targetCriteria.ageRanges"
               render={() => (
                 <FormItem>
                   <div className="mb-4">
-                    <FormLabel className="text-base">Độ tuổi</FormLabel>
-                    <FormDescription>Chọn tất cả độ tuổi áp dụng.</FormDescription>
+                    <FormLabel className="text-base">{t('lp_form_age_label')}</FormLabel>
+                    <FormDescription>{t('lp_form_age_desc')}</FormDescription>
                   </div>
                   <div className="flex flex-wrap gap-4">
                   {ageRanges.map((item) => (
@@ -162,7 +161,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                               }}
                             />
                           </FormControl>
-                          <FormLabel className="font-normal capitalize">{item.replace('-', ' ')}</FormLabel>
+                          <FormLabel className="font-normal capitalize">{t(item)}</FormLabel>
                         </FormItem>
                       )}
                     />
@@ -172,15 +171,14 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                 </FormItem>
               )}
             />
-            {/* Experiences */}
             <FormField
               control={form.control}
               name="targetCriteria.experiences"
               render={() => (
                 <FormItem>
                    <div className="mb-4">
-                    <FormLabel className="text-base">Kinh nghiệm</FormLabel>
-                     <FormDescription>Chọn tất cả kinh nghiệm áp dụng.</FormDescription>
+                    <FormLabel className="text-base">{t('lp_form_exp_label')}</FormLabel>
+                     <FormDescription>{t('lp_form_exp_desc')}</FormDescription>
                   </div>
                    <div className="flex flex-wrap gap-4">
                   {experiences.map((item) => (
@@ -200,7 +198,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                               }}
                             />
                           </FormControl>
-                          <FormLabel className="font-normal capitalize">{item.replace('-', ' ')}</FormLabel>
+                          <FormLabel className="font-normal capitalize">{t(item)}</FormLabel>
                         </FormItem>
                       )}
                     />
@@ -210,15 +208,14 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                 </FormItem>
               )}
             />
-            {/* Professions */}
             <FormField
               control={form.control}
               name="targetCriteria.professions"
               render={() => (
                 <FormItem>
                    <div className="mb-4">
-                    <FormLabel className="text-base">Ngành nghề</FormLabel>
-                     <FormDescription>Chọn tất cả ngành nghề áp dụng.</FormDescription>
+                    <FormLabel className="text-base">{t('lp_form_prof_label')}</FormLabel>
+                     <FormDescription>{t('lp_form_prof_desc')}</FormDescription>
                   </div>
                   <div className="flex flex-wrap gap-4">
                   {professions.map((item) => (
@@ -238,7 +235,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                               }}
                             />
                           </FormControl>
-                          <FormLabel className="font-normal capitalize">{item}</FormLabel>
+                          <FormLabel className="font-normal capitalize">{t(item)}</FormLabel>
                         </FormItem>
                       )}
                     />
@@ -252,8 +249,8 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
         </div>
 
         <div>
-          <h3 className="mb-2 text-lg font-medium">Các khóa học trong Lộ trình</h3>
-           <p className="text-sm text-muted-foreground mb-4">Chọn các khóa học để đưa vào lộ trình học tập này. Bạn có thể kéo và thả để sắp xếp lại thứ tự.</p>
+          <h3 className="mb-2 text-lg font-medium">{t('lp_form_courses_title')}</h3>
+           <p className="text-sm text-muted-foreground mb-4">{t('lp_form_courses_desc')}</p>
           <FormField
             control={form.control}
             name="courseIds"
@@ -261,7 +258,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
               <FormItem>
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Các khóa học có sẵn</FormLabel>
+                        <FormLabel>{t('lp_form_available_courses')}</FormLabel>
                         <ScrollArea className="h-72 w-full rounded-md border">
                           <div className="p-4 space-y-2">
                           {allCourses.filter(c => !form.watch('courseIds').includes(c.id)).map((course) => (
@@ -275,7 +272,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                                         form.setValue('courseIds', [...currentIds, course.id]);
                                     }}
                                 >
-                                    Thêm
+                                    {t('lp_form_add_button')}
                                 </Button>
                             </div>
                           ))}
@@ -283,7 +280,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                         </ScrollArea>
                     </div>
                     <div>
-                        <FormLabel>Các khóa học đã chọn</FormLabel>
+                        <FormLabel>{t('lp_form_selected_courses')}</FormLabel>
                          <ScrollArea className="h-72 w-full rounded-md border">
                             <div className="p-4 space-y-2">
                                {selectedCourses.map((course) => (
@@ -298,7 +295,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                                            form.setValue('courseIds', currentIds.filter(id => id !== course.id));
                                         }}
                                     >
-                                        Xóa
+                                        {t('lp_form_remove_button')}
                                     </Button>
                                 </div>
                                ))}
@@ -306,7 +303,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                         </ScrollArea>
                     </div>
                 </div>
-                <FormMessage />
+                <FormMessage>{form.formState.errors.courseIds?.message && t(form.formState.errors.courseIds.message)}</FormMessage>
               </FormItem>
             )}
           />
@@ -315,10 +312,10 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={isLoading}>
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {learningPath ? 'Cập nhật Lộ trình' : 'Tạo Lộ trình'}
+            {learningPath ? t('lp_form_update_button') : t('lp_form_create_button')}
           </Button>
           <Button type="button" variant="outline" onClick={() => router.back()} disabled={isLoading}>
-            Hủy
+            {t('cancel')}
           </Button>
         </div>
       </form>
