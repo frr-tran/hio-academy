@@ -28,7 +28,7 @@ const professions = ["nursing", "companion", "nanny", "doctor", "other"];
 export function UserDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
@@ -126,8 +126,18 @@ export function UserDashboard() {
 
             // AI recommendations are now fetched asynchronously after initial render
             if (availableForRecommendation.length > 0) {
-              const enrolledForAI = enrolledData.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
-              const allForAI = availableForRecommendation.map(c => ({ id: c.id, title: c.title, description: c.description, level: c.level }));
+                const enrolledForAI = enrolledData.map(c => ({ 
+                    id: c.id, 
+                    title: typeof c.title === 'object' ? c.title[language] : c.title, 
+                    description: typeof c.description === 'object' ? c.description[language] : c.description, 
+                    level: c.level 
+                }));
+                const allForAI = availableForRecommendation.map(c => ({ 
+                    id: c.id, 
+                    title: typeof c.title === 'object' ? c.title[language] : c.title, 
+                    description: typeof c.description === 'object' ? c.description[language] : c.description, 
+                    level: c.level 
+                }));
               
               recommendCourses({
                 enrolledCourses: enrolledForAI.length > 0 ? enrolledForAI : [],
@@ -166,7 +176,7 @@ export function UserDashboard() {
     } else if (!authLoading) { // If not loading but no profile, we can still proceed
         setLoading(false);
     }
-  }, [authLoading, user, toast, findMatchingPath, profile, t]);
+  }, [authLoading, user, toast, findMatchingPath, profile, t, language]);
 
 
   const handleDeclineLearningPath = () => {
