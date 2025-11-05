@@ -278,7 +278,7 @@ export default function CourseManagementPage() {
                               />
                               </TableCell>
                               <TableCell>
-                              <Badge variant={getLevelVariant(course.level)} className="capitalize">{course.level}</Badge>
+                              <Badge variant={getLevelVariant(course.level)}>{t(`${course.level}_level`)}</Badge>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
                               {course.thumbnailUrl ? (
