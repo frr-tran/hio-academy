@@ -998,8 +998,12 @@ export async function addCourseComment({
             await createNotification({
                 userId: course.createdBy,
                 senderId: userId,
-                title: "Bình luận mới trong khóa học của bạn",
-                message: `${userName} đã bình luận về "${courseTitle}".`,
+                titleKey: "notif_new_comment_title",
+                messageKey: "notif_new_comment_message",
+                messageParams: {
+                  userName,
+                  courseTitle,
+                },
                 link: link,
             });
         }
@@ -1015,8 +1019,12 @@ export async function addCourseComment({
                     await createNotification({
                         userId: parent.userId,
                         senderId: userId,
-                        title: "Có người đã trả lời bình luận của bạn",
-                        message: `${userName} đã trả lời bình luận của bạn trong khóa học "${courseTitle}".`,
+                        titleKey: "notif_reply_comment_title",
+                        messageKey: "notif_reply_comment_message",
+                        messageParams: {
+                          userName,
+                          courseTitle,
+                        },
                         link: link,
                     });
                 }

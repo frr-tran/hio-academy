@@ -418,7 +418,11 @@
     "quiz_check_answer": "Check Answer",
     "assistant_thinking": "HioTutor is thinking...",
     "assistant_placeholder": "Ask HioTutor something...",
-    "assistant_open_button_sr": "Open AI Assistant"
+    "assistant_open_button_sr": "Open AI Assistant",
+    "notif_new_comment_title": "New Comment on Your Course",
+    "notif_new_comment_message": "{userName} commented on \"{courseTitle}\".",
+    "notif_reply_comment_title": "New Reply to Your Comment",
+    "notif_reply_comment_message": "{userName} replied to your comment in \"{courseTitle}\"."
 }
 
     

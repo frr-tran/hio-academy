@@ -31,8 +31,11 @@ function ensureFirebaseInitialized() {
 export interface Notification {
     id: string;
     userId: string;
-    title: string;
-    message: string;
+    title: string; // Fallback for old notifications
+    message: string; // Fallback for old notifications
+    titleKey?: string;
+    messageKey?: string;
+    messageParams?: Record<string, string>;
     link: string;
     isRead: boolean;
     createdAt: Timestamp;
@@ -42,8 +45,9 @@ export interface Notification {
 export interface CreateNotificationData {
     userId: string; // The recipient's UID
     senderId: string; // The sender's UID
-    title: string;
-    message: string;
+    titleKey: string;
+    messageKey: string;
+    messageParams: Record<string, string>;
     link: string;
 }
 
@@ -54,8 +58,12 @@ export async function createNotification(data: CreateNotificationData): Promise<
     const notificationData = {
         userId: data.userId,
         senderId: data.senderId,
-        title: data.title,
-        message: data.message,
+        titleKey: data.titleKey,
+        messageKey: data.messageKey,
+        messageParams: data.messageParams,
+        // Keep old fields for fallback compatibility, though they are now unused for new notifs
+        title: 'Notification',
+        message: 'You have a new notification.',
         link: data.link,
         isRead: false,
         createdAt: serverTimestamp(),

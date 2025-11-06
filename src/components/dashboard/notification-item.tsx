@@ -14,7 +14,7 @@ interface NotificationItemProps {
 }
 
 export function NotificationItem({ notification, onClick }: NotificationItemProps) {
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
   // Function to dynamically fix old, broken notification links
@@ -41,6 +41,13 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
   const correctedLink = getCorrectedLink(notification.link);
 
+  const translatedTitle = notification.titleKey
+    ? t(notification.titleKey)
+    : notification.title;
+  const translatedMessage = notification.messageKey
+    ? t(notification.messageKey, notification.messageParams)
+    : notification.message;
+
   return (
     <Link
       href={correctedLink}
@@ -53,8 +60,8 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
       <div className="flex items-start gap-3">
         {!notification.isRead && <Circle className="h-2 w-2 mt-1.5 fill-current text-blue-500" />}
         <div className={cn("flex-1", notification.isRead && 'pl-5')}>
-          <p className="font-semibold">{notification.title}</p>
-          <p className="text-sm text-muted-foreground">{notification.message}</p>
+          <p className="font-semibold">{translatedTitle}</p>
+          <p className="text-sm text-muted-foreground">{translatedMessage}</p>
           <p className="text-xs text-muted-foreground mt-1">
             {formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true, locale })}
           </p>
