@@ -30,7 +30,7 @@ type Message = {
   content: string;
   type?: 'summary' | 'suggestion' | 'quiz' | 'clarification' | 'error';
   quiz?: QuizQuestion[];
-  suggestions?: { title: string; link?: string; action?: string }[];
+  suggestions?: { title: string; link?: string; action?: string, prompt?: string }[];
   status?: 'submitted' | 'processing' | 'completed' | 'error';
   tokenUsage?: { prompt: number, completion: number } | null;
 };
@@ -61,17 +61,17 @@ const getInitialMessage = (
   switch (contextType) {
     case 'dashboard':
       content = t('assistant_greeting_dashboard');
-      suggestions = [{ title: t('assistant_suggestion_recommend_courses'), action: 'suggestion' }];
+      suggestions = [{ title: t('assistant_suggestion_recommend_courses'), action: 'suggestion', prompt: "What course should I learn next?" }];
       break;
     case 'course':
       content = t('assistant_greeting_course', { courseTitle });
-      suggestions = [{ title: t('assistant_suggestion_ask_about_course'), action: 'clarification' }];
+      suggestions = [{ title: t('assistant_suggestion_ask_about_course'), action: 'clarification', prompt: "What is this course about?" }];
       break;
     case 'lesson':
       content = t('assistant_greeting_lesson', { lessonTitle });
       suggestions = [
-        { title: t('assistant_suggestion_summarize_lesson'), action: 'summary' },
-        { title: t('assistant_suggestion_create_quiz'), action: 'quiz' }
+        { title: t('assistant_suggestion_summarize_lesson'), action: 'summary', prompt: "Summarize this lesson for me." },
+        { title: t('assistant_suggestion_create_quiz'), action: 'quiz', prompt: "Create a quiz for this lesson." }
       ];
       break;
   }
@@ -324,7 +324,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                         <a href={sug.link}>{sug.title}</a>
                                     </Button>
                                 ) : (
-                                    <Button key={i} variant="outline" size="sm" onClick={() => handleSubmit(sug.title, sug.action as AssistantInput['forcedIntent'])}>
+                                    <Button key={i} variant="outline" size="sm" onClick={() => handleSubmit(sug.prompt || sug.title, sug.action as AssistantInput['forcedIntent'])}>
                                         {sug.title}
                                     </Button>
                                 )
