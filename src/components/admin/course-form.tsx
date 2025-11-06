@@ -42,8 +42,13 @@ const bilingualOptionalSchema = z.object({
     en: z.string().optional(),
   }).optional();
 
+const bilingualSchema = z.object({
+    vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
+    en: z.string().min(1, { message: 'Nội dung tiếng Anh không được để trống.' }),
+});
+
 const moduleSchema = z.object({
-    title: z.string().min(3, { message: 'Tiêu đề mô-đun phải có ít nhất 3 ký tự.' }),
+    title: bilingualSchema,
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
     content: z.string().optional(), // For 'text' type and 'videoUrl'
     transcript: bilingualOptionalSchema,
@@ -52,10 +57,6 @@ const moduleSchema = z.object({
     fileName: z.string().optional(),
 });
 
-const bilingualSchema = z.object({
-    vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
-    en: z.string().min(1, { message: 'Nội dung tiếng Anh không được để trống.' }),
-});
 
 const courseFormSchema = z.object({
   title: bilingualSchema,
@@ -84,7 +85,7 @@ export function CourseForm({ course }: CourseFormProps) {
   const [moduleUploadProgress, setModuleUploadProgress] = useState<Record<number, number>>({});
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const getBilingualDefault = (field: any) => {
     if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
@@ -107,7 +108,7 @@ export function CourseForm({ course }: CourseFormProps) {
   }
 
   const defaultModule: z.infer<typeof moduleSchema> = {
-    title: '',
+    title: { vi: '', en: '' },
     type: 'text',
     content: '',
     transcript: { vi: '', en: '' },
@@ -121,7 +122,8 @@ export function CourseForm({ course }: CourseFormProps) {
       level: course?.level || 'beginner',
       isPublic: course?.isPublic === undefined ? false : course.isPublic,
       modules: course?.modules.map(m => ({
-          ...m, 
+          ...m,
+          title: getBilingualDefault(m.title), 
           transcript: getBilingualTranscriptDefault(m.transcript), 
           file: undefined
         })) || [defaultModule],
@@ -142,6 +144,7 @@ export function CourseForm({ course }: CourseFormProps) {
             isPublic: course.isPublic === undefined ? false : course.isPublic,
             modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({
                 ...m,
+                title: getBilingualDefault(m.title),
                 transcript: getBilingualTranscriptDefault(m.transcript),
                 file: undefined
             })) : [defaultModule],
@@ -523,76 +526,38 @@ export function CourseForm({ course }: CourseFormProps) {
                         <p className="text-sm text-muted-foreground">{t('define_course_modules')}</p>
                     </div>
                     <Accordion type="multiple" className="w-full space-y-4" defaultValue={['item-0']}>
-                        {fields.map((field, index) => (
-                           <AccordionItem value={`item-${index}`} key={field.id} className="border rounded-lg overflow-hidden">
-                                <div className="p-4 bg-muted/50 relative">
-                                <AccordionTrigger className="p-0 hover:no-underline flex items-center w-full">
-                                    <div className="flex-1 text-left font-semibold">
-                                        {t('module_title', { index: index + 1 })}: {form.watch(`modules.${index}.title`) || t('new_module')}
-                                    </div>
-                                </AccordionTrigger>
-                                 <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="absolute top-2 right-2 h-8 w-8 z-10"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            if (fields.length > 1) remove(index);
-                                            else toast({ variant: 'destructive', title: t('cannot_delete'), description: t('at_least_one_module') });
-                                        }}
-                                        disabled={isLoading}
-                                    >
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
-                               </div>
-                               <AccordionContent className="p-4 pt-2">
-                                   <div className="space-y-4">
-                                       <FormField
-                                            control={form.control}
-                                            name={`modules.${index}.title`}
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                <FormLabel>{t('module_title_label')}</FormLabel>
-                                                <FormControl>
-                                                    <Input placeholder={t('eg_getting_started')} {...field} disabled={isLoading} />
-                                                </FormControl>
-                                                <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                        <FormField
-                                            control={form.control}
-                                            name={`modules.${index}.type`}
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                <FormLabel>{t('module_type')}</FormLabel>
-                                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                    <FormControl>
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder={t('select_module_type')} />
-                                                        </SelectTrigger>
-                                                    </FormControl>
-                                                    <SelectContent>
-                                                        <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />{t('text')}</SelectItem>
-                                                        <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />{t('video_url')}</SelectItem>
-                                                        <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />{t('upload_video')}</SelectItem>
-                                                        <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />{t('upload_file')}</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                                <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
+                        {fields.map((field, index) => {
+                            const watchedTitle = form.watch(`modules.${index}.title`);
+                            const displayTitle = typeof watchedTitle === 'object' 
+                                ? watchedTitle[language] || watchedTitle.vi 
+                                : watchedTitle;
 
-                                        {renderModuleContentInput(index)}
-
-                                        <div className="space-y-2">
-                                            <FormLabel>{t('transcript_content')}</FormLabel>
-                                            <FormDescription>
-                                                {t('transcript_desc')}
-                                            </FormDescription>
-                                            <Tabs defaultValue="vi" className="w-full">
+                            return (
+                               <AccordionItem value={`item-${index}`} key={field.id} className="border rounded-lg overflow-hidden">
+                                   <div className="p-4 bg-muted/50 relative">
+                                   <AccordionTrigger className="p-0 hover:no-underline flex items-center w-full">
+                                       <div className="flex-1 text-left font-semibold">
+                                           {t('module_title', { index: index + 1 })}: {displayTitle || t('new_module')}
+                                       </div>
+                                   </AccordionTrigger>
+                                    <Button
+                                           type="button"
+                                           variant="ghost"
+                                           size="icon"
+                                           className="absolute top-2 right-2 h-8 w-8 z-10"
+                                           onClick={(e) => {
+                                               e.stopPropagation();
+                                               if (fields.length > 1) remove(index);
+                                               else toast({ variant: 'destructive', title: t('cannot_delete'), description: t('at_least_one_module') });
+                                           }}
+                                           disabled={isLoading}
+                                       >
+                                           <Trash2 className="h-4 w-4 text-destructive" />
+                                       </Button>
+                                   </div>
+                                   <AccordionContent className="p-4 pt-2">
+                                       <div className="space-y-4">
+                                           <Tabs defaultValue="vi" className="w-full">
                                                 <TabsList className="grid w-full grid-cols-2">
                                                     <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
                                                     <TabsTrigger value="en">English</TabsTrigger>
@@ -600,13 +565,14 @@ export function CourseForm({ course }: CourseFormProps) {
                                                 <TabsContent value="vi" className="mt-4">
                                                     <FormField
                                                         control={form.control}
-                                                        name={`modules.${index}.transcript.vi`}
+                                                        name={`modules.${index}.title.vi`}
                                                         render={({ field }) => (
                                                             <FormItem>
-                                                                <FormControl>
-                                                                    <RichTextEditor {...field} />
-                                                                </FormControl>
-                                                                <FormMessage />
+                                                            <FormLabel>{t('module_title_label')}</FormLabel>
+                                                            <FormControl>
+                                                                <Input placeholder={t('eg_getting_started')} {...field} disabled={isLoading} />
+                                                            </FormControl>
+                                                            <FormMessage />
                                                             </FormItem>
                                                         )}
                                                     />
@@ -614,23 +580,90 @@ export function CourseForm({ course }: CourseFormProps) {
                                                 <TabsContent value="en" className="mt-4">
                                                     <FormField
                                                         control={form.control}
-                                                        name={`modules.${index}.transcript.en`}
+                                                        name={`modules.${index}.title.en`}
                                                         render={({ field }) => (
                                                             <FormItem>
-                                                                <FormControl>
-                                                                    <RichTextEditor {...field} />
-                                                                </FormControl>
-                                                                <FormMessage />
+                                                            <FormLabel>Module Title</FormLabel>
+                                                            <FormControl>
+                                                                <Input placeholder="e.g., Getting Started" {...field} disabled={isLoading} />
+                                                            </FormControl>
+                                                            <FormMessage />
                                                             </FormItem>
                                                         )}
                                                     />
                                                 </TabsContent>
-                                            </Tabs>
-                                        </div>
-                                   </div>
-                               </AccordionContent>
-                           </AccordionItem>
-                        ))}
+                                           </Tabs>
+                                            <FormField
+                                                control={form.control}
+                                                name={`modules.${index}.type`}
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                    <FormLabel>{t('module_type')}</FormLabel>
+                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                        <FormControl>
+                                                            <SelectTrigger>
+                                                                <SelectValue placeholder={t('select_module_type')} />
+                                                            </SelectTrigger>
+                                                        </FormControl>
+                                                        <SelectContent>
+                                                            <SelectItem value="text"><Type className="inline-block mr-2 h-4 w-4" />{t('text')}</SelectItem>
+                                                            <SelectItem value="videoUrl"><LinkIcon className="inline-block mr-2 h-4 w-4" />{t('video_url')}</SelectItem>
+                                                            <SelectItem value="videoUpload"><Upload className="inline-block mr-2 h-4 w-4" />{t('upload_video')}</SelectItem>
+                                                            <SelectItem value="file"><FileIcon className="inline-block mr-2 h-4 w-4" />{t('upload_file')}</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+
+                                            {renderModuleContentInput(index)}
+
+                                            <div className="space-y-2">
+                                                <FormLabel>{t('transcript_content')}</FormLabel>
+                                                <FormDescription>
+                                                    {t('transcript_desc')}
+                                                </FormDescription>
+                                                <Tabs defaultValue="vi" className="w-full">
+                                                    <TabsList className="grid w-full grid-cols-2">
+                                                        <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                                                        <TabsTrigger value="en">English</TabsTrigger>
+                                                    </TabsList>
+                                                    <TabsContent value="vi" className="mt-4">
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`modules.${index}.transcript.vi`}
+                                                            render={({ field }) => (
+                                                                <FormItem>
+                                                                    <FormControl>
+                                                                        <RichTextEditor {...field} />
+                                                                    </FormControl>
+                                                                    <FormMessage />
+                                                                </FormItem>
+                                                            )}
+                                                        />
+                                                    </TabsContent>
+                                                    <TabsContent value="en" className="mt-4">
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`modules.${index}.transcript.en`}
+                                                            render={({ field }) => (
+                                                                <FormItem>
+                                                                    <FormControl>
+                                                                        <RichTextEditor {...field} />
+                                                                    </FormControl>
+                                                                    <FormMessage />
+                                                                </FormItem>
+                                                            )}
+                                                        />
+                                                    </TabsContent>
+                                                </Tabs>
+                                            </div>
+                                       </div>
+                                   </AccordionContent>
+                               </AccordionItem>
+                           )
+                        })}
                     </Accordion>
                     <FormMessage>{form.formState.errors.modules?.message}</FormMessage>
 

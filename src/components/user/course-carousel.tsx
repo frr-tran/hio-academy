@@ -33,7 +33,8 @@ interface CourseCarouselProps {
 
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const { language } = useTranslation();
-    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(course.modules[0].title) : '');
+    const firstModuleTitle = course.modules.length > 0 ? (typeof course.modules[0].title === 'object' ? course.modules[0].title[language] : course.modules[0].title) : '';
+    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(firstModuleTitle) : '');
     const title = typeof course.title === 'object' ? course.title[language] : course.title;
 
     return (

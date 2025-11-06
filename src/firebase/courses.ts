@@ -43,7 +43,7 @@ function ensureFirebaseInitialized() {
 }
 
   export interface Module {
-    title: string;
+    title: string | { vi: string, en: string };
     type: 'text' | 'videoUrl' | 'videoUpload' | 'file';
     content: string; // For 'text'
     transcript: { vi: string, en: string } | string | null;
@@ -498,12 +498,13 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
             // The document ID is now `${userId}_${courseId}_${lessonId}`
             // The key for the map on the client side should probably be just the lessonId for simplicity.
-            const clientKey = `${courseId}_${slugify(data.lessonId)}`;
+            const lessonTitle = typeof data.lessonId === 'object' ? (data.lessonId as any).vi : data.lessonId;
+            const clientKey = `${courseId}_${slugify(lessonTitle)}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
                 courseId: data.courseId,
-                lessonId: data.lessonId,
+                lessonId: lessonTitle,
                 completed: !!data.completed,
                 updatedAt: data.updatedAt.toDate(),
                 progress: data.progress,
@@ -679,12 +680,14 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             const mostRecentProgress = courseProgressDocs.reduce((latest, current) => {
                 return latest.updatedAt > current.updatedAt ? latest : current;
             });
-            lastViewedLessonSlug = slugify(mostRecentProgress.lessonId);
+            const lessonTitle = typeof mostRecentProgress.lessonId === 'object' ? (mostRecentProgress.lessonId as any).vi : mostRecentProgress.lessonId;
+            lastViewedLessonSlug = slugify(lessonTitle);
             lastViewedAt = mostRecentProgress.updatedAt;
         } else {
             // If no progress, but enrolled, default to the first lesson
             if(course.modules.length > 0) {
-                lastViewedLessonSlug = slugify(course.modules[0].title);
+                const firstModuleTitle = typeof course.modules[0].title === 'object' ? course.modules[0].title.vi : course.modules[0].title;
+                lastViewedLessonSlug = slugify(firstModuleTitle);
             }
         }
 
@@ -1031,11 +1034,20 @@ export async function addCourseComment({
 
 function matchLesson(comment: Comment, targetSlug?: string | null) {
   if (!targetSlug) return false;
+  
+  const lessonTitle = typeof comment.lessonSlug === 'object' 
+    ? (comment.lessonSlug as any).vi || '' 
+    : comment.lessonSlug;
+
+  const legacyLessonTitle = typeof comment.lessonId === 'object'
+    ? (comment.lessonId as any).vi || ''
+    : comment.lessonId;
+
   // ưu tiên lessonSlug mới
-  if (comment.lessonSlug) return comment.lessonSlug === targetSlug;
+  if (lessonTitle) return lessonTitle === targetSlug;
   // fallback legacy: lessonId có thể là slug cũ → so sánh trực tiếp hoặc slugify
-  if (comment.lessonId) {
-    return comment.lessonId === targetSlug || slugify(comment.lessonId) === targetSlug;
+  if (legacyLessonTitle) {
+    return legacyLessonTitle === targetSlug || slugify(legacyLessonTitle) === targetSlug;
   }
   return false;
 }

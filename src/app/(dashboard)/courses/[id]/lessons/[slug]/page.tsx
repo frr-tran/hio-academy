@@ -89,7 +89,10 @@ export default function LessonDetailPage() {
       ]);
 
       if (fetchedCourse) {
-        const foundLesson = fetchedCourse.modules.find(m => slugify(m.title) === lessonSlug);
+        const foundLesson = fetchedCourse.modules.find(m => {
+            const title = typeof m.title === 'object' ? m.title[language] : m.title;
+            return slugify(title) === lessonSlug;
+        });
         setCourse(fetchedCourse);
         setLesson(foundLesson);
         setAllProgress(allProgressData);
@@ -116,7 +119,7 @@ export default function LessonDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast, t]);
+  }, [user, courseId, lessonSlug, toast, t, language]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -301,18 +304,28 @@ export default function LessonDetailPage() {
   
   const getPreviousLessonSlug = () => {
     if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => m.title === lesson.title);
+    const currentIndex = course.modules.findIndex(m => {
+        const title = typeof m.title === 'object' ? m.title[language] : m.title;
+        const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
+        return title === lessonTitle;
+    });
     if (currentIndex > 0) {
-        return slugify(course.modules[currentIndex - 1].title);
+        const prevModuleTitle = typeof course.modules[currentIndex - 1].title === 'object' ? course.modules[currentIndex - 1].title[language] : course.modules[currentIndex - 1].title;
+        return slugify(prevModuleTitle);
     }
     return null;
   }
 
   const getNextLessonSlug = () => {
     if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => m.title === lesson.title);
+    const currentIndex = course.modules.findIndex(m => {
+        const title = typeof m.title === 'object' ? m.title[language] : m.title;
+        const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
+        return title === lessonTitle;
+    });
     if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
-        return slugify(course.modules[currentIndex + 1].title);
+        const nextModuleTitle = typeof course.modules[currentIndex + 1].title === 'object' ? course.modules[currentIndex + 1].title[language] : course.modules[currentIndex + 1].title;
+        return slugify(nextModuleTitle);
     }
     return null;
   }
@@ -415,7 +428,7 @@ export default function LessonDetailPage() {
             <CardHeader>
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
-                    <span>{t('module')} {course?.modules.findIndex(m => m.title === lesson.title) + 1}</span>
+                    <span>{t('module')} {course?.modules.findIndex(m => (typeof m.title === 'object' ? m.title[language] : m.title) === lessonTitle) + 1}</span>
                 </div>
                 <CardTitle className="text-4xl font-bold font-headline">{lessonTitle}</CardTitle>
                 {course && <CardDescription>{t('from_course')} {courseTitle}</CardDescription>}

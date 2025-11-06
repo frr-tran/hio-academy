@@ -203,7 +203,10 @@ export default function CourseViewerPage() {
     }
   }
   
-  const completedModules = course ? course.modules.filter(m => progress.get(`${course.id}_${slugify(m.title)}`)?.completed).length : 0;
+  const completedModules = course ? course.modules.filter(m => {
+    const title = typeof m.title === 'object' ? m.title[language] : m.title;
+    return progress.get(`${course.id}_${slugify(title)}`)?.completed
+  }).length : 0;
   const totalModules = course ? course.modules.length : 0;
   const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 
@@ -214,19 +217,22 @@ export default function CourseViewerPage() {
     
     // Find the first module that is NOT completed
     const firstUncompletedModule = course.modules.find(module => {
-      const lessonId = `${course.id}_${slugify(module.title)}`;
+      const title = typeof module.title === 'object' ? module.title[language] : module.title;
+      const lessonId = `${course.id}_${slugify(title)}`;
       return !progress.get(lessonId)?.completed;
     });
   
     // If we found an uncompleted lesson, that's our next lesson.
     if (firstUncompletedModule) {
-      return { slug: slugify(firstUncompletedModule.title), isCompleted: false };
+      const title = typeof firstUncompletedModule.title === 'object' ? firstUncompletedModule.title[language] : firstUncompletedModule.title;
+      return { slug: slugify(title), isCompleted: false };
     }
   
     // If all lessons are completed, the course is finished.
     // Point to the first lesson as a review starting point.
-    return { slug: slugify(course.modules[0].title), isCompleted: true };
-  }, [progress, course]);
+    const firstModuleTitle = typeof course.modules[0].title === 'object' ? course.modules[0].title[language] : course.modules[0].title;
+    return { slug: slugify(firstModuleTitle), isCompleted: true };
+  }, [progress, course, language]);
 
   const displayTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
   const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
@@ -338,7 +344,7 @@ export default function CourseViewerPage() {
                 <Tabs defaultValue="description" className="w-full">
                     <TabsList className="grid w-full grid-cols-3">
                         <TabsTrigger value="description">{t('description')}</TabsTrigger>
-                        <TabsTrigger value="lessons">{t('lessons')}</TabsTrigger>
+                        <TabsTrigger value="lessons">{t('modules')}</TabsTrigger>
                         <TabsTrigger value="reviews">{t('reviews')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
@@ -406,18 +412,19 @@ export default function CourseViewerPage() {
                         <div className="border rounded-md">
                             <ul className="divide-y">
                                 {course.modules.map((module, index) => {
-                                    const lessonId = `${course.id}_${slugify(module.title)}`;
+                                    const title = typeof module.title === 'object' ? module.title[language] : module.title;
+                                    const lessonSlug = slugify(title);
+                                    const lessonId = `${course.id}_${lessonSlug}`;
                                     const isCompleted = progress.get(lessonId)?.completed || false;
-                                    const lessonTitle = typeof module.title === 'object' ? module.title[language] : module.title;
                                     return (
                                         <li key={index} className="transition-colors hover:bg-muted/50">
-                                            <Link href={`/courses/${course.id}/lessons/${slugify(lessonTitle)}`} className="flex items-center p-4">
+                                            <Link href={`/courses/${course.id}/lessons/${lessonSlug}`} className="flex items-center p-4">
                                                 {isCompleted ? <CheckCircle className="h-5 w-5 mr-4 text-green-500" /> : <Circle className="h-5 w-5 mr-4 text-muted-foreground" />}
                                                 <div className="flex-1">
                                                     <div className="flex items-center">
                                                         {renderModuleIcon(module.type)}
                                                         <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
-                                                            {t('module')} {index + 1}: {lessonTitle}
+                                                            {t('module')} {index + 1}: {title}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -474,3 +481,4 @@ export default function CourseViewerPage() {
     
 
     
+
