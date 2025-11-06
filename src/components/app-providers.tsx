@@ -1,17 +1,27 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { LanguageProvider } from '@/context/language-context';
-import { FirebaseClientProvider } from '@/firebase';
+import { FirebaseProvider } from '@/firebase/provider';
+import { initializeFirebase } from '@/firebase';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+  const firebaseServices = useMemo(() => {
+    // Initialize Firebase on the client side, once per component mount.
+    return initializeFirebase();
+  }, []); // Empty dependency array ensures this runs only once on mount
+
   return (
     <LanguageProvider>
-      <FirebaseClientProvider>
+      <FirebaseProvider
+        firebaseApp={firebaseServices.firebaseApp}
+        auth={firebaseServices.auth}
+        firestore={firebaseServices.firestore}
+      >
         {children}
         <Toaster />
-      </FirebaseClientProvider>
+      </FirebaseProvider>
     </LanguageProvider>
   );
 }
