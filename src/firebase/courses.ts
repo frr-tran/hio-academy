@@ -90,7 +90,10 @@ function ensureFirebaseInitialized() {
     progress?: number;
     videoTimestamp?: number;
     quizScore?: number;
-    summary?: string;
+    summary?: {
+        vi?: string;
+        en?: string;
+    };
   }
 
   export type ProgressStatus = 'view' | 'complete' | 'incomplete';
@@ -530,7 +533,7 @@ export function markLessonProgress(
     courseId: string,
     lessonSlug: string,
     status: ProgressStatus,
-    payload: { videoTimestamp?: number; summary?: string } = {}
+    payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
 ) {
     ensureFirebaseInitialized();
     const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
@@ -1146,5 +1149,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    

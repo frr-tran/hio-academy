@@ -17,6 +17,7 @@ import { CommentsSection } from '@/components/course/comments-section';
 import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 import { AssistantOutput } from '@/ai/flows/assistant-schemas';
 import type { AssistantInput } from '@/ai/flows/assistant-schemas';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 
 type AssistantRef = {
@@ -42,6 +43,7 @@ export default function LessonDetailPage() {
   const [loading, setLoading] = useState(true);
   const [summaryContent, setSummaryContent] = useState<string | null>(null);
   const [isSummaryPermanent, setIsSummaryPermanent] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
 
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -57,10 +59,11 @@ export default function LessonDetailPage() {
   useEffect(() => {
     // Set summary from Firestore progress data when it loads
     if (lessonProgress?.summary) {
-        setSummaryContent(lessonProgress.summary);
-        setIsSummaryPermanent(true);
+        const currentSummary = lessonProgress.summary[language];
+        setSummaryContent(currentSummary || null);
+        setIsSummaryPermanent(!!currentSummary);
     }
-  }, [lessonProgress]);
+  }, [lessonProgress, language]);
 
 
   useEffect(() => {
@@ -104,14 +107,10 @@ export default function LessonDetailPage() {
         if (foundLesson) {
           const consistentSlug = slugify(typeof foundLesson.title === 'object' ? foundLesson.title.vi : foundLesson.title);
           const currentProgress = allProgressData.get(`${courseId}_${consistentSlug}`);
-          // Set initial summary content from fetched data
-          if (currentProgress?.summary) {
-            setSummaryContent(currentProgress.summary);
-            setIsSummaryPermanent(true);
-          } else {
-            setSummaryContent(null);
-            setIsSummaryPermanent(false);
-          }
+          const currentSummary = currentProgress?.summary?.[language];
+
+          setSummaryContent(currentSummary || null);
+          setIsSummaryPermanent(!!currentSummary);
 
           if (!currentProgress) {
              await markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
@@ -124,13 +123,54 @@ export default function LessonDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast, t]);
+  }, [user, courseId, lessonSlug, toast, t, language]);
 
   useEffect(() => {
     if (!authLoading) {
       fetchLessonData();
     }
   }, [authLoading, fetchLessonData]);
+
+  // Auto-translation logic
+  useEffect(() => {
+    const autoTranslateSummary = async () => {
+        if (loading || authLoading || !lessonProgress?.summary || isTranslating) return;
+
+        const sourceLang = language === 'vi' ? 'en' : 'vi';
+        const targetLang = language;
+        const targetLanguageName = language === 'vi' ? 'Vietnamese' : 'English';
+
+        const hasSource = !!lessonProgress.summary[sourceLang];
+        const hasTarget = !!lessonProgress.summary[targetLang];
+
+        if (hasSource && !hasTarget) {
+            setIsTranslating(true);
+            try {
+                const result = await translateText({
+                    textToTranslate: lessonProgress.summary[sourceLang]!,
+                    targetLanguage: targetLanguageName,
+                });
+                
+                const newSummaryContent = result.translatedText;
+                setSummaryContent(newSummaryContent);
+                setIsSummaryPermanent(true);
+                
+                // Save the new translation to Firestore
+                const newSummaryObject = { ...lessonProgress.summary, [targetLang]: newSummaryContent };
+                await markLessonProgress(user!.uid, courseId, consistentLessonSlug, 'view', { summary: newSummaryObject });
+                updateProgressState(lessonId, { summary: newSummaryObject });
+                
+            } catch (error) {
+                console.error("Auto-translation failed:", error);
+                toast({ variant: "destructive", title: "Translation Failed", description: "Could not automatically translate the summary." });
+            } finally {
+                setIsTranslating(false);
+            }
+        }
+    };
+    autoTranslateSummary();
+  }, [language, lessonProgress, loading, authLoading, isTranslating, user, courseId, consistentLessonSlug, lessonId, toast]);
+
 
   const showCompletionToast = () => {
     if (!course) return;
@@ -356,13 +396,10 @@ export default function LessonDetailPage() {
     if (!user || !courseId || !consistentLessonSlug) return;
   
     const isError = response.type === 'error' || !response.content;
-    
-    // Heuristic to check for a "soft failure" message vs a real summary
     const isFallbackMessage = response.content?.includes("hệ thống chưa có phiên bản văn bản");
   
     setSummaryContent(response.content || "Có lỗi xảy ra, không thể tạo tóm tắt.");
   
-    // If it's a hard error or a temporary fallback, don't save it permanently.
     if (isError || isFallbackMessage) {
       setIsSummaryPermanent(false);
        if (!isFallbackMessage) {
@@ -375,18 +412,19 @@ export default function LessonDetailPage() {
       return;
     }
   
-    // This is a permanent, successful summary
     setIsSummaryPermanent(true);
     try {
-      await markLessonProgress(user.uid, courseId, consistentLessonSlug, 'view', { summary: response.content });
-      updateProgressState(lessonId, { summary: response.content });
+        const currentSummary = lessonProgress?.summary || {};
+        const newSummary = { ...currentSummary, [language]: response.content };
+        await markLessonProgress(user.uid, courseId, consistentLessonSlug, 'view', { summary: newSummary });
+        updateProgressState(lessonId, { summary: newSummary });
     } catch (error) {
-      console.error("Failed to save summary to Firestore:", error);
-      toast({
-        variant: "destructive",
-        title: "Lỗi",
-        description: "Không thể lưu tóm tắt của bạn."
-      });
+        console.error("Failed to save summary to Firestore:", error);
+        toast({
+            variant: "destructive",
+            title: "Lỗi",
+            description: "Không thể lưu tóm tắt của bạn."
+        });
     }
   };
 
@@ -477,7 +515,12 @@ export default function LessonDetailPage() {
                 <CardDescription>{t('lesson_summary_desc')}</CardDescription>
             </CardHeader>
             <CardContent>
-                {summaryContent && isSummaryPermanent ? (
+                {isTranslating ? (
+                     <div className="flex items-center gap-2 text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Translating summary...</span>
+                    </div>
+                ) : summaryContent && isSummaryPermanent ? (
                     <div className="space-y-4">
                         <div className="prose dark:prose-invert max-w-none text-sm" dangerouslySetInnerHTML={{ __html: summaryContent }} />
                     </div>
