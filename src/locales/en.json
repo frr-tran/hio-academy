@@ -400,5 +400,25 @@
     "comment_delete_confirm": "This action cannot be undone. The comment will be permanently deleted.",
     "ratings_for_course": "Ratings for {courseTitle}",
     "see_what_other_learners_say": "See what other learners are saying about this course.",
-    "no_ratings_yet": "No ratings for this course yet."
+    "no_ratings_yet": "No ratings for this course yet.",
+    "assistant_greeting_default": "Hello! I'm HioTutor. How can I help you today?",
+    "assistant_greeting_dashboard": "Welcome to HioAcademy! What would you like me to help with?",
+    "assistant_greeting_course": "We are in the course '{courseTitle}'. Choose an action:",
+    "assistant_greeting_lesson": "We are in the lesson '{lessonTitle}'. Choose an action:",
+    "assistant_suggestion_recommend_courses": "Suggest courses for me",
+    "assistant_suggestion_ask_about_course": "Ask about the course content",
+    "assistant_suggestion_summarize_lesson": "Summarize this lesson",
+    "assistant_suggestion_create_quiz": "Create a review quiz",
+    "assistant_new_conversation_title": "New Conversation",
+    "assistant_error_message": "I'm sorry, an error occurred. Details: {error}",
+    "assistant_description": "Your personal learning assistant.",
+    "quiz_correct": "Correct!",
+    "quiz_incorrect": "Not quite!",
+    "quiz_correct_answer_is": "The correct answer is: {answer}",
+    "quiz_check_answer": "Check Answer",
+    "assistant_thinking": "HioTutor is thinking...",
+    "assistant_placeholder": "Ask HioTutor something...",
+    "assistant_open_button_sr": "Open AI Assistant"
 }
+
+    

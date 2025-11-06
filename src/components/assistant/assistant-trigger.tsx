@@ -44,45 +44,49 @@ interface AssistantPanelProps {
   onSummaryGenerated?: (response: AssistantOutput) => void;
 }
 
-const getInitialMessage = (contextType: 'dashboard' | 'lesson' | 'course', course?: Course, lesson?: Module, language?: 'vi' | 'en'): Message => {
-    let content = 'Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay?';
-    let suggestions: Message['suggestions'] = [];
+const getInitialMessage = (
+  t: (key: string, values?: any) => string,
+  contextType: 'dashboard' | 'lesson' | 'course',
+  course?: Course,
+  lesson?: Module,
+  language: 'vi' | 'en' = 'vi'
+): Message => {
+  let content = t('assistant_greeting_default');
+  let suggestions: Message['suggestions'] = [];
 
-    const courseTitle = course ? (typeof course.title === 'object' ? course.title[language || 'vi'] : course.title) : '';
-    const lessonTitle = lesson ? (typeof lesson.title === 'object' ? lesson.title[language || 'vi'] : lesson.title) : '';
+  const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
+  const lessonTitle = lesson ? (typeof lesson.title === 'object' ? lesson.title[language] : lesson.title) : '';
 
-    switch(contextType) {
-        case 'dashboard':
-            content = 'Chào mừng đến với HioAcademy! Bạn muốn tôi giúp gì?';
-            suggestions = [{ title: "Gợi ý khóa học cho tôi", action: 'suggestion' }];
-            break;
-        case 'course':
-            content = `Chúng ta đang ở khóa học "${courseTitle}". Hãy chọn một hành động:`;
-            suggestions = [
-                { title: "Hỏi đáp về nội dung khóa học", action: 'clarification' },
-            ];
-            break;
-        case 'lesson':
-            content = `Chúng ta đang ở bài học "${lessonTitle}". Hãy chọn một hành động:`;
-            suggestions = [
-                { title: "Tóm tắt bài học này", action: 'summary' },
-                { title: "Tạo câu hỏi ôn tập", action: 'quiz' }
-            ];
-            break;
-    }
+  switch (contextType) {
+    case 'dashboard':
+      content = t('assistant_greeting_dashboard');
+      suggestions = [{ title: t('assistant_suggestion_recommend_courses'), action: 'suggestion' }];
+      break;
+    case 'course':
+      content = t('assistant_greeting_course', { courseTitle });
+      suggestions = [{ title: t('assistant_suggestion_ask_about_course'), action: 'clarification' }];
+      break;
+    case 'lesson':
+      content = t('assistant_greeting_lesson', { lessonTitle });
+      suggestions = [
+        { title: t('assistant_suggestion_summarize_lesson'), action: 'summary' },
+        { title: t('assistant_suggestion_create_quiz'), action: 'quiz' }
+      ];
+      break;
+  }
 
-    return {
-        id: 'initial',
-        role: 'assistant',
-        content,
-        type: 'suggestion',
-        suggestions,
-    };
+  return {
+    id: 'initial',
+    role: 'assistant',
+    content,
+    type: 'suggestion',
+    suggestions,
+  };
 };
 
 function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleExternalSubmit, onSummaryGenerated }: AssistantPanelProps) {
   const { user, role } = useAuth();
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -101,12 +105,12 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
   useEffect(() => {
     // Only reset if context changes, not on open/close
     setCurrentThreadId(null);
-    setMessages([getInitialMessage(contextType, course, lesson, language)]);
-  }, [contextType, course, lesson, language]);
+    setMessages([getInitialMessage(t, contextType, course, lesson, language)]);
+  }, [contextType, course, lesson, language, t]);
 
   useEffect(() => {
     if (!user || !currentThreadId) {
-        setMessages([getInitialMessage(contextType, course, lesson, language)]);
+        setMessages([getInitialMessage(t, contextType, course, lesson, language)]);
         return;
     }
 
@@ -116,13 +120,13 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const fetchedMessages: Message[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
-        setMessages([getInitialMessage(contextType, course, lesson, language), ...fetchedMessages]);
+        setMessages([getInitialMessage(t, contextType, course, lesson, language), ...fetchedMessages]);
     }, (error) => {
         console.error("Failed to fetch messages:", error);
     });
 
     return () => unsubscribe();
-  }, [user, currentThreadId, contextType, course, lesson, language]);
+  }, [user, currentThreadId, contextType, course, lesson, language, t]);
 
   const createNewThread = async (firstMessage: string): Promise<string | null> => {
     if (!user) return null;
@@ -130,7 +134,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     const threadsCol = collection(firestore, 'users', user.uid, 'assistantThreads');
     const newThreadDoc = await addDoc(threadsCol, {
       ownerId: user.uid,
-      title: firstMessage.slice(0, 60) || 'Cuộc hội thoại mới',
+      title: firstMessage.slice(0, 60) || t('assistant_new_conversation_title'),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       archived: false,
@@ -243,7 +247,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
       if (currentThread) {
         await addAssistantMessage(currentThread, {
             type: 'error',
-            content: `Rất tiếc, đã có lỗi xảy ra. Chi tiết: ${error.message}`,
+            content: t('assistant_error_message', { error: error.message }),
             quiz: [],
             suggestions: []
         });
@@ -251,7 +255,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     } finally {
       setIsLoading(false);
     }
-  }, [user, role, contextType, course, lesson, onSummaryGenerated, messages]);
+  }, [user, role, contextType, course, lesson, onSummaryGenerated, messages, t]);
 
   const handleFormSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -282,7 +286,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
             HioTutor Assistant
           </SheetTitle>
           <SheetDescription>
-            Trợ lý học tập cá nhân của bạn.
+            {t('assistant_description')}
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-6" ref={scrollAreaRef}>
@@ -360,12 +364,12 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                                         </div>
                                         {isChecked ? (
                                             <div className="mt-3 text-xs p-2 bg-muted rounded-md">
-                                                <strong>{isCorrect ? 'Đúng rồi!' : 'Chưa đúng!'}</strong>
-                                                <p>Đáp án đúng là: <strong>{q.correctAnswer}</strong></p>
+                                                <strong>{isCorrect ? t('quiz_correct') : t('quiz_incorrect')}</strong>
+                                                <p>{t('quiz_correct_answer_is', { answer: q.correctAnswer })}</p>
                                                 <p className="mt-1">{q.explanation}</p>
                                             </div>
                                         ) : (
-                                            selected && <Button size="sm" className="mt-3 w-full" onClick={() => handleCheckAnswer(q.quizId)}>Kiểm tra</Button>
+                                            selected && <Button size="sm" className="mt-3 w-full" onClick={() => handleCheckAnswer(q.quizId)}>{t('quiz_check_answer')}</Button>
                                         )}
                                     </div>
                                 )
@@ -379,7 +383,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
                 <div className="flex justify-start">
                     <div className="rounded-lg px-4 py-2 bg-muted flex items-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                        <span className="text-muted-foreground text-sm">HioTutor đang suy nghĩ...</span>
+                        <span className="text-muted-foreground text-sm">{t('assistant_thinking')}</span>
                     </div>
                 </div>
             )}
@@ -390,7 +394,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Hỏi HioTutor điều gì đó..."
+              placeholder={t('assistant_placeholder')}
               className="min-h-[40px] max-h-24 resize-none"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -421,6 +425,7 @@ interface AssistantFABProps {
 
 export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson, onSummaryGenerated }: AssistantFABProps, ref) {
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useTranslation();
   const quickActionFn = useRef<(prompt: string, intent?: AssistantInput['forcedIntent']) => Promise<void>>();
 
   useImperativeHandle(ref, () => ({
@@ -440,7 +445,7 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
         variant="secondary"
       >
         <Sparkles className="h-6 w-6" />
-        <span className="sr-only">Mở Trợ lý AI</span>
+        <span className="sr-only">{t('assistant_open_button_sr')}</span>
       </Button>
       <AssistantPanel
         isOpen={isOpen}
@@ -454,3 +459,5 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
     </>
   );
 });
+
+    

@@ -400,5 +400,25 @@
     "comment_delete_confirm": "Hành động này không thể hoàn tác. Bình luận sẽ bị xóa vĩnh viễn.",
     "ratings_for_course": "Đánh giá cho {courseTitle}",
     "see_what_other_learners_say": "Xem những gì người học khác nói về khóa học này.",
-    "no_ratings_yet": "Chưa có đánh giá nào cho khóa học này."
+    "no_ratings_yet": "Chưa có đánh giá nào cho khóa học này.",
+    "assistant_greeting_default": "Chào bạn! Tôi là HioTutor. Tôi có thể giúp gì cho bạn hôm nay?",
+    "assistant_greeting_dashboard": "Chào mừng đến với HioAcademy! Bạn muốn tôi giúp gì?",
+    "assistant_greeting_course": "Chúng ta đang ở khóa học \"{courseTitle}\". Hãy chọn một hành động:",
+    "assistant_greeting_lesson": "Chúng ta đang ở bài học \"{lessonTitle}\". Hãy chọn một hành động:",
+    "assistant_suggestion_recommend_courses": "Gợi ý khóa học cho tôi",
+    "assistant_suggestion_ask_about_course": "Hỏi đáp về nội dung khóa học",
+    "assistant_suggestion_summarize_lesson": "Tóm tắt bài học này",
+    "assistant_suggestion_create_quiz": "Tạo câu hỏi ôn tập",
+    "assistant_new_conversation_title": "Cuộc hội thoại mới",
+    "assistant_error_message": "Rất tiếc, đã có lỗi xảy ra. Chi tiết: {error}",
+    "assistant_description": "Trợ lý học tập cá nhân của bạn.",
+    "quiz_correct": "Đúng rồi!",
+    "quiz_incorrect": "Chưa đúng!",
+    "quiz_correct_answer_is": "Đáp án đúng là: {answer}",
+    "quiz_check_answer": "Kiểm tra",
+    "assistant_thinking": "HioTutor đang suy nghĩ...",
+    "assistant_placeholder": "Hỏi HioTutor điều gì đó...",
+    "assistant_open_button_sr": "Mở Trợ lý AI"
 }
+
+    
