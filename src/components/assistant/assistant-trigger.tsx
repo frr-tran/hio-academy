@@ -61,17 +61,17 @@ const getInitialMessage = (
   switch (contextType) {
     case 'dashboard':
       content = t('assistant_greeting_dashboard');
-      suggestions = [{ title: t('assistant_suggestion_recommend_courses'), action: 'suggestion', prompt: "What course should I learn next?" }];
+      suggestions = [{ title: t('assistant_suggestion_recommend_courses'), action: 'suggestion', prompt: t('assistant_suggestion_recommend_courses') }];
       break;
     case 'course':
       content = t('assistant_greeting_course', { courseTitle });
-      suggestions = [{ title: t('assistant_suggestion_ask_about_course'), action: 'clarification', prompt: "What is this course about?" }];
+      suggestions = [{ title: t('assistant_suggestion_ask_about_course'), action: 'clarification', prompt: t('assistant_suggestion_ask_about_course') }];
       break;
     case 'lesson':
       content = t('assistant_greeting_lesson', { lessonTitle });
       suggestions = [
-        { title: t('assistant_suggestion_summarize_lesson'), action: 'summary', prompt: "Summarize this lesson for me." },
-        { title: t('assistant_suggestion_create_quiz'), action: 'quiz', prompt: "Create a quiz for this lesson." }
+        { title: t('assistant_suggestion_summarize_lesson'), action: 'summary', prompt: t('assistant_suggestion_summarize_lesson') },
+        { title: t('assistant_suggestion_create_quiz'), action: 'quiz', prompt: t('assistant_suggestion_create_quiz') }
       ];
       break;
   }
