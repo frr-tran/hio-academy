@@ -313,9 +313,9 @@ export default function LessonDetailPage() {
   const getPreviousLessonSlug = () => {
     if (!course || !lesson) return null;
     const currentIndex = course.modules.findIndex(m => {
-        const title = typeof m.title === 'object' ? m.title[language] : m.title;
-        const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
-        return title === lessonTitle;
+        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
+        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title;
+        return titleVi === lessonTitleVi;
     });
     if (currentIndex > 0) {
         const prevModule = course.modules[currentIndex - 1];
@@ -328,9 +328,9 @@ export default function LessonDetailPage() {
   const getNextLessonSlug = () => {
     if (!course || !lesson) return null;
     const currentIndex = course.modules.findIndex(m => {
-        const title = typeof m.title === 'object' ? m.title[language] : m.title;
-        const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
-        return title === lessonTitle;
+        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
+        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title;
+        return titleVi === lessonTitleVi;
     });
     if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
         const nextModule = course.modules[currentIndex + 1];
@@ -348,7 +348,7 @@ export default function LessonDetailPage() {
 
   const handleAISummary = () => {
     if(quickActionRef.current) {
-        quickActionRef.current.handleQuickAction('Tóm tắt bài học này', 'summary');
+        quickActionRef.current.handleQuickAction('Summarize this lesson', 'summary');
     }
   }
   
