@@ -46,8 +46,10 @@ export default function LessonDetailPage() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
-  
-  const lessonId = `${courseId}_${lessonSlug}`;
+
+  // Use a consistent slug based on the Vietnamese title for progress tracking
+  const consistentLessonSlug = lesson ? slugify(typeof lesson.title === 'object' ? lesson.title.vi : lesson.title) : lessonSlug;
+  const lessonId = `${courseId}_${consistentLessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
   
@@ -90,15 +92,18 @@ export default function LessonDetailPage() {
 
       if (fetchedCourse) {
         const foundLesson = fetchedCourse.modules.find(m => {
-            const title = typeof m.title === 'object' ? m.title[language] : m.title;
-            return slugify(title) === lessonSlug;
+            // Find lesson by matching slug against either language title
+            const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
+            const titleEn = typeof m.title === 'object' ? m.title.en : m.title;
+            return slugify(titleVi) === lessonSlug || slugify(titleEn) === lessonSlug;
         });
         setCourse(fetchedCourse);
         setLesson(foundLesson);
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const currentProgress = allProgressData.get(`${courseId}_${lessonSlug}`);
+          const consistentSlug = slugify(typeof foundLesson.title === 'object' ? foundLesson.title.vi : foundLesson.title);
+          const currentProgress = allProgressData.get(`${courseId}_${consistentSlug}`);
           // Set initial summary content from fetched data
           if (currentProgress?.summary) {
             setSummaryContent(currentProgress.summary);
@@ -109,7 +114,7 @@ export default function LessonDetailPage() {
           }
 
           if (!currentProgress) {
-             await markLessonProgress(user.uid, courseId, lessonSlug, 'view', {});
+             await markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
           }
         }
       }
@@ -119,7 +124,7 @@ export default function LessonDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast, t, language]);
+  }, [user, courseId, lessonSlug, toast, t]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -156,7 +161,7 @@ export default function LessonDetailPage() {
   const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>) => {
     setAllProgress(prev => {
       const updated = new Map(prev);
-      const current = updated.get(lessonIdentifier) || { userId: user!.uid, courseId, lessonId: lessonSlug, completed: false, updatedAt: new Date() };
+      const current = updated.get(lessonIdentifier) || { userId: user!.uid, courseId, lessonId: lessonIdentifier.split('_').pop()!, completed: false, updatedAt: new Date() };
       updated.set(lessonIdentifier, { ...current, ...progressUpdate, updatedAt: new Date() });
       return updated;
     });
@@ -166,18 +171,21 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
+    const consistentSlug = slugify(typeof lesson.title === 'object' ? lesson.title.vi : lesson.title);
+    const consistentLessonId = `${courseId}_${consistentSlug}`;
+
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
     
     const markCompletedSafely = async () => {
-        if (!user || !courseId || !lessonSlug || hasAutoCompleted || isCompleted) return;
+        if (!user || !courseId || !consistentSlug || hasAutoCompleted || isCompleted) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
         
         try {
-            await markLessonProgress(user.uid, courseId, lessonSlug, 'complete', { videoTimestamp: video.currentTime });
-            updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
+            await markLessonProgress(user.uid, courseId, consistentSlug, 'complete', { videoTimestamp: video.currentTime });
+            updateProgressState(consistentLessonId, { completed: true, videoTimestamp: video.currentTime });
             showCompletionToast();
 
         } catch (e) {
@@ -190,7 +198,7 @@ export default function LessonDetailPage() {
       const duration = video.duration;
       if (!duration) return;
 
-      const savedProgress = allProgress.get(lessonId)?.videoTimestamp || 0;
+      const savedProgress = allProgress.get(consistentLessonId)?.videoTimestamp || 0;
       
       if (isCompleted) {
         video.currentTime = 0;
@@ -206,8 +214,8 @@ export default function LessonDetailPage() {
     const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !lessonSlug) return;
-      markLessonProgress(user.uid, courseId, lessonSlug, 'view', { videoTimestamp: video.currentTime });
+      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !consistentSlug) return;
+      markLessonProgress(user.uid, courseId, consistentSlug, 'view', { videoTimestamp: video.currentTime });
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
@@ -257,7 +265,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, lessonSlug, isCompleted, allProgress, toast, lessonId, t, course]);
+  }, [lesson, user, courseId, isCompleted, allProgress, toast, t, course]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
@@ -310,8 +318,9 @@ export default function LessonDetailPage() {
         return title === lessonTitle;
     });
     if (currentIndex > 0) {
-        const prevModuleTitle = typeof course.modules[currentIndex - 1].title === 'object' ? course.modules[currentIndex - 1].title[language] : course.modules[currentIndex - 1].title;
-        return slugify(prevModuleTitle);
+        const prevModule = course.modules[currentIndex - 1];
+        const prevTitleVi = typeof prevModule.title === 'object' ? prevModule.title.vi : prevModule.title;
+        return slugify(prevTitleVi);
     }
     return null;
   }
@@ -324,8 +333,9 @@ export default function LessonDetailPage() {
         return title === lessonTitle;
     });
     if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
-        const nextModuleTitle = typeof course.modules[currentIndex + 1].title === 'object' ? course.modules[currentIndex + 1].title[language] : course.modules[currentIndex + 1].title;
-        return slugify(nextModuleTitle);
+        const nextModule = course.modules[currentIndex + 1];
+        const nextTitleVi = typeof nextModule.title === 'object' ? nextModule.title.vi : nextModule.title;
+        return slugify(nextTitleVi);
     }
     return null;
   }
@@ -343,7 +353,7 @@ export default function LessonDetailPage() {
   }
   
   const handleSummaryGenerated = async (response: AssistantOutput) => {
-    if (!user || !courseId || !lessonSlug) return;
+    if (!user || !courseId || !consistentLessonSlug) return;
   
     const isError = response.type === 'error' || !response.content;
     
@@ -368,7 +378,7 @@ export default function LessonDetailPage() {
     // This is a permanent, successful summary
     setIsSummaryPermanent(true);
     try {
-      await markLessonProgress(user.uid, courseId, lessonSlug, 'view', { summary: response.content });
+      await markLessonProgress(user.uid, courseId, consistentLessonSlug, 'view', { summary: response.content });
       updateProgressState(lessonId, { summary: response.content });
     } catch (error) {
       console.error("Failed to save summary to Firestore:", error);
@@ -428,7 +438,7 @@ export default function LessonDetailPage() {
             <CardHeader>
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
-                    <span>{t('module')} {course?.modules.findIndex(m => (typeof m.title === 'object' ? m.title[language] : m.title) === lessonTitle) + 1}</span>
+                    <span>{t('module')} {course?.modules.findIndex(m => (typeof m.title === 'object' ? m.title.vi : m.title) === (typeof lesson.title === 'object' ? lesson.title.vi : lesson.title)) + 1}</span>
                 </div>
                 <CardTitle className="text-4xl font-bold font-headline">{lessonTitle}</CardTitle>
                 {course && <CardDescription>{t('from_course')} {courseTitle}</CardDescription>}
@@ -520,7 +530,7 @@ export default function LessonDetailPage() {
         </Card>
 
         <div className="mt-8">
-            <CommentsSection courseId={courseId} lessonSlug={lessonSlug} />
+            <CommentsSection courseId={courseId} lessonSlug={consistentLessonSlug} />
         </div>
         <AssistantFAB 
             ref={quickActionRef} 

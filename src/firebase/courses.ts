@@ -496,15 +496,14 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-            // The document ID is now `${userId}_${courseId}_${lessonId}`
-            // The key for the map on the client side should probably be just the lessonId for simplicity.
-            const lessonTitle = typeof data.lessonId === 'object' ? (data.lessonId as any).vi : data.lessonId;
-            const clientKey = `${courseId}_${slugify(lessonTitle)}`;
+            // The document ID is `${userId}_${courseId}_${lessonSlug}`
+            // The key for the map on the client side should be just `${courseId}_${lessonSlug}` for simplicity.
+            const clientKey = `${courseId}_${data.lessonId}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
                 courseId: data.courseId,
-                lessonId: lessonTitle,
+                lessonId: data.lessonId,
                 completed: !!data.completed,
                 updatedAt: data.updatedAt.toDate(),
                 progress: data.progress,
@@ -680,14 +679,14 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             const mostRecentProgress = courseProgressDocs.reduce((latest, current) => {
                 return latest.updatedAt > current.updatedAt ? latest : current;
             });
-            const lessonTitle = typeof mostRecentProgress.lessonId === 'object' ? (mostRecentProgress.lessonId as any).vi : mostRecentProgress.lessonId;
-            lastViewedLessonSlug = slugify(lessonTitle);
+            const lessonTitleVi = typeof mostRecentProgress.lessonId === 'object' ? (mostRecentProgress.lessonId as any).vi : mostRecentProgress.lessonId;
+            lastViewedLessonSlug = slugify(lessonTitleVi);
             lastViewedAt = mostRecentProgress.updatedAt;
         } else {
             // If no progress, but enrolled, default to the first lesson
             if(course.modules.length > 0) {
-                const firstModuleTitle = typeof course.modules[0].title === 'object' ? course.modules[0].title.vi : course.modules[0].title;
-                lastViewedLessonSlug = slugify(firstModuleTitle);
+                const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? course.modules[0].title.vi : course.modules[0].title;
+                lastViewedLessonSlug = slugify(firstModuleTitleVi);
             }
         }
 

@@ -204,8 +204,8 @@ export default function CourseViewerPage() {
   }
   
   const completedModules = course ? course.modules.filter(m => {
-    const title = typeof m.title === 'object' ? m.title[language] : m.title;
-    return progress.get(`${course.id}_${slugify(title)}`)?.completed
+    const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
+    return progress.get(`${course.id}_${slugify(titleVi)}`)?.completed
   }).length : 0;
   const totalModules = course ? course.modules.length : 0;
   const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
@@ -217,22 +217,22 @@ export default function CourseViewerPage() {
     
     // Find the first module that is NOT completed
     const firstUncompletedModule = course.modules.find(module => {
-      const title = typeof module.title === 'object' ? module.title[language] : module.title;
-      const lessonId = `${course.id}_${slugify(title)}`;
+      const titleVi = typeof module.title === 'object' ? module.title.vi : module.title;
+      const lessonId = `${course.id}_${slugify(titleVi)}`;
       return !progress.get(lessonId)?.completed;
     });
   
     // If we found an uncompleted lesson, that's our next lesson.
     if (firstUncompletedModule) {
-      const title = typeof firstUncompletedModule.title === 'object' ? firstUncompletedModule.title[language] : firstUncompletedModule.title;
-      return { slug: slugify(title), isCompleted: false };
+      const titleVi = typeof firstUncompletedModule.title === 'object' ? firstUncompletedModule.title.vi : firstUncompletedModule.title;
+      return { slug: slugify(titleVi), isCompleted: false };
     }
   
     // If all lessons are completed, the course is finished.
     // Point to the first lesson as a review starting point.
-    const firstModuleTitle = typeof course.modules[0].title === 'object' ? course.modules[0].title[language] : course.modules[0].title;
-    return { slug: slugify(firstModuleTitle), isCompleted: true };
-  }, [progress, course, language]);
+    const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? course.modules[0].title.vi : course.modules[0].title;
+    return { slug: slugify(firstModuleTitleVi), isCompleted: true };
+  }, [progress, course]);
 
   const displayTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
   const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
@@ -413,7 +413,8 @@ export default function CourseViewerPage() {
                             <ul className="divide-y">
                                 {course.modules.map((module, index) => {
                                     const title = typeof module.title === 'object' ? module.title[language] : module.title;
-                                    const lessonSlug = slugify(title);
+                                    const titleVi = typeof module.title === 'object' ? module.title.vi : module.title;
+                                    const lessonSlug = slugify(titleVi);
                                     const lessonId = `${course.id}_${lessonSlug}`;
                                     const isCompleted = progress.get(lessonId)?.completed || false;
                                     return (
@@ -481,4 +482,5 @@ export default function CourseViewerPage() {
     
 
     
+
 
