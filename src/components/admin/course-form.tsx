@@ -227,7 +227,7 @@ export function CourseForm({ course }: CourseFormProps) {
                     setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
                 });
             } else if (module.type === 'videoUrl') {
-                finalFileUrl = module.content || null; // Use content field for URL
+                finalFileUrl = module.content || null;
             }
 
             const newModule: Module = {
@@ -557,42 +557,6 @@ export function CourseForm({ course }: CourseFormProps) {
                                    </div>
                                    <AccordionContent className="p-4 pt-2">
                                        <div className="space-y-4">
-                                           <Tabs defaultValue="vi" className="w-full">
-                                                <TabsList className="grid w-full grid-cols-2">
-                                                    <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
-                                                    <TabsTrigger value="en">English</TabsTrigger>
-                                                </TabsList>
-                                                <TabsContent value="vi" className="mt-4">
-                                                    <FormField
-                                                        control={form.control}
-                                                        name={`modules.${index}.title.vi`}
-                                                        render={({ field }) => (
-                                                            <FormItem>
-                                                            <FormLabel>{t('module_title_label')}</FormLabel>
-                                                            <FormControl>
-                                                                <Input placeholder={t('eg_getting_started')} {...field} disabled={isLoading} />
-                                                            </FormControl>
-                                                            <FormMessage />
-                                                            </FormItem>
-                                                        )}
-                                                    />
-                                                </TabsContent>
-                                                <TabsContent value="en" className="mt-4">
-                                                    <FormField
-                                                        control={form.control}
-                                                        name={`modules.${index}.title.en`}
-                                                        render={({ field }) => (
-                                                            <FormItem>
-                                                            <FormLabel>Module Title</FormLabel>
-                                                            <FormControl>
-                                                                <Input placeholder="e.g., Getting Started" {...field} disabled={isLoading} />
-                                                            </FormControl>
-                                                            <FormMessage />
-                                                            </FormItem>
-                                                        )}
-                                                    />
-                                                </TabsContent>
-                                           </Tabs>
                                             <FormField
                                                 control={form.control}
                                                 name={`modules.${index}.type`}
@@ -616,49 +580,75 @@ export function CourseForm({ course }: CourseFormProps) {
                                                     </FormItem>
                                                 )}
                                             />
-
+                                            
                                             {renderModuleContentInput(index)}
 
-                                            <div className="space-y-2">
-                                                <FormLabel>{t('transcript_content')}</FormLabel>
-                                                <FormDescription>
-                                                    {t('transcript_desc')}
-                                                </FormDescription>
-                                                <Tabs defaultValue="vi" className="w-full">
-                                                    <TabsList className="grid w-full grid-cols-2">
-                                                        <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
-                                                        <TabsTrigger value="en">English</TabsTrigger>
-                                                    </TabsList>
-                                                    <TabsContent value="vi" className="mt-4">
-                                                        <FormField
-                                                            control={form.control}
-                                                            name={`modules.${index}.transcript.vi`}
-                                                            render={({ field }) => (
-                                                                <FormItem>
-                                                                    <FormControl>
-                                                                        <RichTextEditor {...field} />
-                                                                    </FormControl>
-                                                                    <FormMessage />
-                                                                </FormItem>
-                                                            )}
-                                                        />
-                                                    </TabsContent>
-                                                    <TabsContent value="en" className="mt-4">
-                                                        <FormField
-                                                            control={form.control}
-                                                            name={`modules.${index}.transcript.en`}
-                                                            render={({ field }) => (
-                                                                <FormItem>
-                                                                    <FormControl>
-                                                                        <RichTextEditor {...field} />
-                                                                    </FormControl>
-                                                                    <FormMessage />
-                                                                </FormItem>
-                                                            )}
-                                                        />
-                                                    </TabsContent>
-                                                </Tabs>
-                                            </div>
+                                            <Separator />
+
+                                           <Tabs defaultValue="vi" className="w-full pt-2">
+                                                <TabsList className="grid w-full grid-cols-2">
+                                                    <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                                                    <TabsTrigger value="en">English</TabsTrigger>
+                                                </TabsList>
+                                                <TabsContent value="vi" className="mt-4 space-y-4">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name={`modules.${index}.title.vi`}
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                            <FormLabel>{t('module_title_label')}</FormLabel>
+                                                            <FormControl>
+                                                                <Input placeholder={t('eg_getting_started')} {...field} disabled={isLoading} />
+                                                            </FormControl>
+                                                            <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                    <FormField
+                                                        control={form.control}
+                                                        name={`modules.${index}.transcript.vi`}
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormLabel>{t('transcript_content')}</FormLabel>
+                                                                <FormDescription>{t('transcript_desc')}</FormDescription>
+                                                                <FormControl>
+                                                                    <RichTextEditor {...field} />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </TabsContent>
+                                                <TabsContent value="en" className="mt-4 space-y-4">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name={`modules.${index}.title.en`}
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                            <FormLabel>Module Title</FormLabel>
+                                                            <FormControl>
+                                                                <Input placeholder="e.g., Getting Started" {...field} disabled={isLoading} />
+                                                            </FormControl>
+                                                            <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                     <FormField
+                                                        control={form.control}
+                                                        name={`modules.${index}.transcript.en`}
+                                                        render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormLabel>Transcript Content</FormLabel>
+                                                                 <FormDescription>{t('transcript_desc')}</FormDescription>
+                                                                <FormControl>
+                                                                    <RichTextEditor {...field} />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </TabsContent>
+                                           </Tabs>
                                        </div>
                                    </AccordionContent>
                                </AccordionItem>
@@ -729,6 +719,3 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
-
-
-    
