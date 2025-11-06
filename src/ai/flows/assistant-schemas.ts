@@ -53,6 +53,7 @@ export const AssistantInputSchema = z.object({
     .describe('The specific data related to the context, like course or lesson content.'),
   forcedIntent: z.enum(['summary', 'clarification', 'suggestion', 'quiz']).optional().describe('Bypass the intent classifier and force a specific intent.'),
   chatHistory: z.array(ChatHistoryItemSchema).optional().describe('The history of the conversation so far.'),
+  language: z.enum(['vi', 'en']).default('vi').describe('The language for the response.'),
 });
 export type AssistantInput = z.infer<typeof AssistantInputSchema>;
 

@@ -23,7 +23,7 @@ type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 const getCourseSuggestions = ai.defineTool(
     {
       name: 'getCourseSuggestions',
-      description: 'Lấy gợi ý khóa học cho người dùng dựa trên các khóa học họ đã đăng ký và các khóa học có sẵn.',
+      description: 'Get course suggestions for a user based on their enrolled courses and all available courses.',
       inputSchema: z.object({ userId: z.string() }),
       outputSchema: z.object({
         enrolledCourses: z.array(z.any()),
@@ -79,7 +79,9 @@ function safeLessonContext(lesson?: any) {
 
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
     // 1. Xác định intent, ưu tiên forcedIntent nếu có
-    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query, history: input.chatHistory });
+    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query, history: input.chatHistory, language: input.language });
+
+    const outputLanguage = input.language === 'vi' ? 'Vietnamese' : 'English';
 
     // 2. Chuẩn bị context chung
     const { title: lessonTitle, contentSnippet, fileUrl } = safeLessonContext(
@@ -87,16 +89,16 @@ export async function assistantFlow(input: AssistantInput): Promise<AssistantOut
     );
 
     const userProfileText = `
-Người dùng:
-- Vai trò: ${input.userProfile.role}
-- Độ tuổi: ${input.userProfile.ageRange || 'chưa rõ'}
-- Kinh nghiệm: ${input.userProfile.experience || 'chưa rõ'}
-- Nghề nghiệp: ${input.userProfile.profession || 'chua rõ'}
+User Profile:
+- Role: ${input.userProfile.role}
+- Age Range: ${input.userProfile.ageRange || 'not specified'}
+- Experience: ${input.userProfile.experience || 'not specified'}
+- Profession: ${input.userProfile.profession || 'not specified'}
 `.trim();
 
     const historyText = input.chatHistory && input.chatHistory.length > 0 
         ? `
-LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:
+PREVIOUS CONVERSATION HISTORY:
 ---
 ${input.chatHistory.map(h => `${h.role}: ${h.content}`).join('\n')}
 ---
@@ -110,24 +112,24 @@ ${input.chatHistory.map(h => `${h.role}: ${h.content}`).join('\n')}
             model: 'googleai/gemini-2.5-flash',
             tools: [getCourseSuggestions], // Provide the tool to the model
             prompt: `
-Bạn là HioTutor, trợ lý học tập của HioAcademy.
+You are HioTutor, a learning assistant for HioAcademy. Your response MUST be in ${outputLanguage}.
 
-NHIỆM VỤ:
-- Khi người dùng hỏi "nên học gì tiếp theo" hoặc các câu tương tự, hãy sử dụng công cụ "getCourseSuggestions" để lấy danh sách khóa học.
-- Dựa trên kết quả từ công cụ, hãy đề xuất một vài khóa học phù hợp từ danh sách "allAvailableCourses".
-- Trả về JSON đúng schema AssistantOutputSchema với:
+TASK:
+- When the user asks "what should I learn next" or similar, use the "getCourseSuggestions" tool to get course lists.
+- Based on the tool's results, suggest a few relevant courses from the "allAvailableCourses" list.
+- Return a JSON object following AssistantOutputSchema with:
   "type": "suggestion",
-  "content": "mô tả ngắn gọn lý do gợi ý",
+  "content": "a brief explanation for the suggestions",
   "quiz": [],
   "suggestions": [
     { "title": "...", "link": "/courses/<courseId>" }
   ]
 
-Nếu công cụ trả về "allAvailableCourses" rỗng, hãy trả lời một cách thân thiện và gợi mở để tiếp tục cuộc trò chuyện. Ví dụ: "Hiện tại mình chưa tìm thấy khóa học nào thực sự phù hợp với bạn. Bạn có muốn chia sẻ thêm về mục tiêu học tập hoặc chủ đề bạn quan tâm để mình gợi ý chính xác hơn không?". Trả về dưới dạng "type": "clarification" trong trường hợp này.
+If the tool returns an empty "allAvailableCourses" list, respond friendly and conversationally. For example: "I can't find any suitable courses for you right now. Would you like to share more about your learning goals or interests so I can provide better suggestions?". Return this as "type": "clarification" in that case.
 
 ${userProfileText}
 ${historyText}
-Câu hỏi người dùng hiện tại: "${input.query}"
+Current user query: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
             toolRequest: {
@@ -145,31 +147,31 @@ Câu hỏi người dùng hiện tại: "${input.query}"
             const { output } = await ai.generate({
                 model: 'googleai/gemini-2.5-flash',
                 prompt: `
-Bạn là HioTutor.
+You are HioTutor. Your response MUST be in ${outputLanguage}.
 
-NHIỆM VỤ:
-- Tóm tắt nội dung bài học hiện tại cho người dùng.
-- **Quan trọng**: Sử dụng thẻ HTML để định dạng câu trả lời (ví dụ: <strong>, <ul>, <li>).
-- Trả về JSON theo schema AssistantOutputSchema với:
-  "type": "summary", "content": "<nội dung tóm tắt đã định dạng HTML>"
+TASK:
+- Summarize the current lesson content for the user.
+- **Important**: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
+- Return a JSON object according to AssistantOutputSchema with:
+  "type": "summary", "content": "<HTML-formatted summary content>"
 
-VÍ DỤ ĐỊNH DẠNG ĐẦU RA:
-<strong>Bài học: "Tên bài học"</strong>
-<p>Bài học này tập trung vào các điểm chính sau:</p>
+EXAMPLE OUTPUT FORMAT:
+<strong>Lesson: "Lesson Title"</strong>
+<p>This lesson focuses on the following key points:</p>
 <ul>
-    <li><strong>Mục chính 1:</strong> Diễn giải ngắn gọn về mục này.</li>
-    <li><strong>Mục chính 2:</strong> Diễn giải ngắn gọn về mục này.</li>
+    <li><strong>Main Point 1:</strong> Brief explanation of this point.</li>
+    <li><strong>Main Point 2:</strong> Brief explanation of this point.</li>
 </ul>
-<p>→ <strong>Tóm lại,</strong> bài học giúp bạn đạt được [kỹ năng/kiến thức].</p>
+<p>→ <strong>In summary,</strong> this lesson helps you achieve [skill/knowledge].</p>
 
-THÔNG TIN BỐI CẢNH:
-- Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
-- Bài học hiện tại: ${lessonTitle || 'Không rõ'}
-- Nội dung bài học (rút gọn):
+CONTEXT:
+- Current Course: ${input.contextData?.course?.title || 'Unknown'}
+- Current Lesson: ${lessonTitle || 'Unknown'}
+- Lesson Content (snippet):
 ${contentSnippet}
 
 ${historyText}
-Câu hỏi người dùng hiện tại: "${input.query}"
+Current user query: "${input.query}"
                 `,
                 output: { schema: AssistantOutputSchema },
             });
@@ -203,20 +205,20 @@ Câu hỏi người dùng hiện tại: "${input.query}"
             const { output } = await ai.generate({
               model: 'googleai/gemini-2.5-flash',
               prompt: `
-Bạn là HioTutor.
-NHIỆM VỤ:
-- Nhìn vào các khung hình (nếu có) từ video bài học.
-- Dự đoán bài học này đang dạy điều gì cho học viên mới.
-- Giải thích ngắn gọn, tiếng Việt, thân thiện, dễ hiểu với người mới vào nghề chăm sóc.
-- **Quan trọng**: Sử dụng thẻ HTML để định dạng câu trả lời (ví dụ: <strong>, <ul>, <li>).
-- Tránh bịa chi tiết chuyên môn quá cụ thể nếu không thấy rõ trong ảnh. Thay vào đó mô tả mục tiêu kỹ năng / kiến thức mà người học sẽ nhận được.
+You are HioTutor. Your response MUST be in ${outputLanguage}.
+TASK:
+- Look at the provided frames from the lesson video.
+- Predict what this lesson is teaching a new student.
+- Explain briefly, in a friendly and easy-to-understand manner for someone new to the caregiving profession.
+- **Important**: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
+- Avoid making up specific technical details not visible in the images. Instead, describe the skill/knowledge goals the learner will achieve.
 
-Bối cảnh:
-- Khóa học: ${input.contextData?.course?.title || 'Không rõ'}
-- Bài học: ${lessonTitle || 'Không rõ'}
-- Người học hỏi: "${input.query}"
+Context:
+- Course: ${input.contextData?.course?.title || 'Unknown'}
+- Lesson: ${lessonTitle || 'Unknown'}
+- User query: "${input.query}"
 
-Trả về một chuỗi HTML chứa nội dung tóm tắt ngắn (3-5 câu), KHÔNG trả JSON.
+Return an HTML string containing a short summary (3-5 sentences), NOT a JSON object.
 `,
               input: [
                  ...imageParts,
@@ -230,10 +232,10 @@ Trả về một chuỗi HTML chứa nội dung tóm tắt ngắn (3-5 câu), KH
 
             // nếu model trả về rỗng -> fallback
             const fallbackSummary = `
-<p>Bài học <strong>"${lessonTitle || 'không rõ tiêu đề'}"</strong> thuộc khóa <strong>"${
-              input.contextData?.course?.title || 'không rõ khóa học'
-            }"</strong> tập trung giúp bạn hiểu nội dung cốt lõi và bối cảnh thực tế của công việc chăm sóc.</p> 
-<p>Bạn sẽ nắm được vai trò người chăm sóc, cách ứng xử chuyên nghiệp và vì sao kỹ năng giao tiếp, an toàn và tôn trọng người được chăm sóc là quan trọng.</p>
+<p>The lesson <strong>"${lessonTitle || 'untitled'}"</strong> in the <strong>"${
+              input.contextData?.course?.title || 'unknown course'
+            }"</strong> course focuses on helping you understand the core content and practical context of caregiving work.</p> 
+<p>You will grasp the role of a caregiver, how to behave professionally, and why communication, safety, and respect for the person being cared for are important.</p>
             `.trim();
 
             return {
@@ -246,11 +248,11 @@ Trả về một chuỗi HTML chứa nội dung tóm tắt ngắn (3-5 câu), KH
              console.error('Video summarize failed:', videoError);
             // thay vì trả type:error => vẫn trả type:summary với fallback
             const fallbackSummary = `
-<p>Bài học <strong>"${lessonTitle || 'không rõ tiêu đề'}"</strong> trong khóa <strong>"${
-              input.contextData?.course?.title || 'không rõ khóa học'
-            }"</strong> nói về các nguyên tắc nền tảng trong công việc chăm sóc:</p>
-<ul><li>Trách nhiệm nghề nghiệp, thái độ tôn trọng và kỹ năng giao tiếp.</li></ul>
-<p>Nội dung hướng tới giúp người học hiểu vai trò của mình và tạo sự an toàn, tin tưởng cho khách hàng.</p>
+<p>The lesson <strong>"${lessonTitle || 'untitled'}"</strong> in the <strong>"${
+              input.contextData?.course?.title || 'unknown course'
+            }"</strong> covers the fundamental principles of caregiving:</p>
+<ul><li>Professional responsibilities, an attitude of respect, and communication skills.</li></ul>
+<p>The content aims to help learners understand their role and create a safe, trusting environment for clients.</p>
             `.trim();
 
             return {
@@ -265,7 +267,7 @@ Trả về một chuỗi HTML chứa nội dung tóm tắt ngắn (3-5 câu), KH
         // Case 3: Không có gì để tóm tắt
         return {
             type: 'summary',
-            content: 'Rất tiếc, bài học này không có nội dung để tóm tắt.',
+            content: 'Sorry, this lesson has no content to summarize.',
             quiz: [],
             suggestions: [],
         };
@@ -277,34 +279,34 @@ Trả về một chuỗi HTML chứa nội dung tóm tắt ngắn (3-5 câu), KH
       const { output } = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
         prompt: `
-Bạn là HioTutor.
+You are HioTutor. Your response MUST be in ${outputLanguage}.
 
-NHIỆM VỤ:
-- Đầu tiên, hãy tóm tắt những điểm chính từ nội dung bài học được cung cấp.
-- Dựa trên bản tóm tắt đó, tạo 1-3 câu hỏi trắc nghiệm ngắn để kiểm tra sự hiểu biết.
-- Mỗi câu hỏi phải có định dạng:
+TASK:
+- First, summarize the key points from the provided lesson content.
+- Based on that summary, create 1-3 short multiple-choice questions to test understanding.
+- Each question must have the format:
   {
-    "quizId": "một-id-duy-nhất-cho-câu-hỏi",
+    "quizId": "a-unique-id-for-the-question",
     "question": "...",
     "options": ["A ...", "B ...", "C ...", "D ..."],
     "correctAnswer": "A",
-    "explanation": "Vì sao đáp án đó đúng"
+    "explanation": "Why that answer is correct"
   }
-- Trả về JSON theo schema AssistantOutputSchema với:
+- Return a JSON object according to AssistantOutputSchema with:
   "type": "quiz",
-  "content": "Đây là bài kiểm tra nhanh cho bài học '${lessonTitle || 'hiện tại'}'...",
-  "quiz": [ ...các câu hỏi... ],
+  "content": "Here is a quick quiz for the lesson '${lessonTitle || 'current'}'...",
+  "quiz": [ ...the questions... ],
   "suggestions": []
 
-Nếu không có nội dung (contentSnippet trống), đừng bịa ra câu hỏi. Thay vào đó, hãy tạo một câu hỏi tự đánh giá duy nhất.
+If there is no content (contentSnippet is empty), do not invent questions. Instead, create a single self-assessment question.
 
-NỘI DUNG BÀI HỌC ĐỂ TÓM TẮT VÀ TẠO QUIZ:
+LESSON CONTENT TO SUMMARIZE AND CREATE QUIZ FROM:
 ---
-${contentSnippet || '[KHÔNG CÓ NỘI DUNG VĂN BẢN]'}
+${contentSnippet || '[NO TEXT CONTENT PROVIDED]'}
 ---
 
 ${historyText}
-Câu hỏi của người dùng hiện tại: "${input.query}"
+Current user query: "${input.query}"
 `,
         output: { schema: AssistantOutputSchema },
       });
@@ -317,34 +319,34 @@ Câu hỏi của người dùng hiện tại: "${input.query}"
       const { output } = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
         prompt: `
-Bạn là HioTutor, trợ lý học tập thân thiện và luôn chủ động.
+You are HioTutor, a friendly and proactive learning assistant. Your response MUST be in ${outputLanguage}.
 
-NHIỆM VỤ:
-- **Ưu tiên hàng đầu**: Luôn cố gắng trả lời câu hỏi của người dùng dựa trên nội dung bài học được cung cấp và lịch sử hội thoại.
-- **Nếu câu hỏi có liên quan**: Hãy giải thích một cách đơn giản, ngắn gọn, tập trung vào những gì có trong tài liệu.
-- **Nếu câu hỏi KHÔNG liên quan (ví dụ: chỉ là lời chào, hỏi về thời tiết, v.v.)**: Đừng nói "Tôi không biết". Thay vào đó, hãy chủ động:
-  1. Chào lại một cách thân thiện.
-  2. Tóm tắt ngắn gọn (1-2 câu) về nội dung chính của bài học hiện tại.
-  3. Gợi ý một hành động, ví dụ: "Bạn có muốn mình tóm tắt kỹ hơn về bài học này không?".
-- **Quan trọng**: Luôn sử dụng thẻ HTML để định dạng câu trả lời nếu cần (ví dụ: <strong>, <ul>, <li>).
-- Trả về JSON đúng schema AssistantOutputSchema với:
+TASK:
+- **Top Priority**: Always try to answer the user's question based on the provided lesson content and conversation history.
+- **If the question is relevant**: Explain simply, concisely, focusing on what is in the material.
+- **If the question is NOT relevant (e.g., just a greeting, asking about the weather, etc.)**: Do not say "I don't know." Instead, be proactive:
+  1. Greet back in a friendly manner.
+  2. Briefly summarize (1-2 sentences) the main content of the current lesson.
+  3. Suggest an action, for example: "Would you like me to summarize this lesson in more detail?".
+- **Important**: Always use HTML tags for formatting if needed (e.g., <strong>, <ul>, <li>).
+- Return a JSON object according to AssistantOutputSchema with:
   "type": "clarification",
-  "content": "<câu trả lời của bạn đã được định dạng HTML>",
+  "content": "<your HTML-formatted answer>",
   "quiz": [],
   "suggestions": []
 
-BỐI CẢNH:
-- Người dùng: Vai trò ${input.userProfile.role}, tuổi ${input.userProfile.ageRange || 'không rõ'}, kinh nghiệm ${input.userProfile.experience || 'không rõ'}.
-- Khóa học hiện tại: ${input.contextData?.course?.title || 'Không rõ'}
-- Bài học hiện tại: ${lessonTitle || 'Không rõ'}
+CONTEXT:
+- User: Role ${input.userProfile.role}, age ${input.userProfile.ageRange || 'unknown'}, experience ${input.userProfile.experience || 'unknown'}.
+- Current Course: ${input.contextData?.course?.title || 'Unknown'}
+- Current Lesson: ${lessonTitle || 'Unknown'}
 
-NỘI DUNG BÀI HỌC ĐỂ THAM CHIẾU:
+LESSON CONTENT FOR REFERENCE:
 ---
-${contentSnippet || '[Không có nội dung văn bản để tham chiếu]'}
+${contentSnippet || '[No text content to reference]'}
 ---
 
 ${historyText}
-Câu hỏi của người dùng hiện tại: "${input.query}"
+Current user query: "${input.query}"
 `,
         output: { schema: AssistantOutputSchema },
       });

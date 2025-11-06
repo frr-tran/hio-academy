@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
@@ -205,6 +206,8 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
       }
       
       await addUserMessage(threadId, text);
+      
+      const getSafeTitle = (title: any) => typeof title === 'object' ? title[language] : title;
 
       const assistantInput: AssistantInput = {
         userId: user.uid,
@@ -212,13 +215,14 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
         query: text,
         contextType,
         contextData: {
-          course: course ? { id: course.id, title: course.title, description: course.description, level: course.level } : undefined,
-          lesson: lesson,
+          course: course ? { id: course.id, title: getSafeTitle(course.title), description: getSafeTitle(course.description), level: course.level } : undefined,
+          lesson: lesson ? { ...lesson, title: getSafeTitle(lesson.title), transcript: getSafeTitle(lesson.transcript || '') } as Module : undefined,
         },
         forcedIntent,
         chatHistory: messages
             .filter(m => m.id !== 'initial') // Exclude initial prompt
             .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+        language: language,
       };
 
       // Call the API route instead of the server action
@@ -255,7 +259,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     } finally {
       setIsLoading(false);
     }
-  }, [user, role, contextType, course, lesson, onSummaryGenerated, messages, t]);
+  }, [user, role, contextType, course, lesson, onSummaryGenerated, messages, t, language]);
 
   const handleFormSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();

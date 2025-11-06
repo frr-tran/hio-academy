@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     }
     
     // Add chatHistory to the input for the flow
-    const inputWithHistory = {
+    const inputWithHistory: AssistantInput = {
         ...body,
         chatHistory: history,
     };
