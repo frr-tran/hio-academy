@@ -66,24 +66,6 @@ export default function LessonDetailPage() {
   }, [lessonProgress, language]);
 
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const hash = window.location.hash;
-      if (hash.startsWith('#comment-')) {
-        const commentId = hash.substring(1); // Remove #
-        const el = document.getElementById(commentId);
-        if (el) {
-          // Use timeout to make sure the element is rendered and painted
-          setTimeout(() => {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('animate-pulse-once');
-          }, 500); // Adjust delay if necessary
-        }
-      }
-    }
-  }, [pathname, searchParams]); // Rerun when path or search params change, including hash
-
-
   const fetchLessonData = useCallback(async () => {
     if (!user || !courseId || !lessonSlug) return;
     setLoading(true);
@@ -388,7 +370,7 @@ export default function LessonDetailPage() {
 
   const handleAISummary = () => {
     if(quickActionRef.current) {
-        quickActionRef.current.handleQuickAction(t('assistant_suggestion_summarize_lesson'), 'summary');
+        quickActionRef.current.handleQuickAction("Summarize this lesson", 'summary');
     }
   }
   

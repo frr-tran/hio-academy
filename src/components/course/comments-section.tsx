@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { getCourseComments, deleteCourseComment, CommentWithUserAndReplies } from '@/firebase/courses';
@@ -21,6 +22,9 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
   const { t } = useTranslation();
   const [comments, setComments] = useState<CommentWithUserAndReplies[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const fetchComments = useCallback(async () => {
     setLoading(true);
@@ -44,6 +48,28 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
       fetchComments();
     }
   }, [user, fetchComments]);
+
+  // This effect handles scrolling to a comment from a URL hash.
+  // It runs when the comments data is loaded or when the URL changes.
+  useEffect(() => {
+    if (loading || typeof window === 'undefined') {
+      return;
+    }
+
+    const hash = window.location.hash;
+    if (hash.startsWith('#comment-')) {
+      const commentId = hash.substring(1);
+      const el = document.getElementById(commentId);
+      if (el) {
+        // Use a timeout to ensure the element is painted and ready for interaction.
+        // This is especially important for initial page loads.
+        setTimeout(() => {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('animate-pulse-once');
+        }, 100); // A short delay is often sufficient.
+      }
+    }
+  }, [comments, loading, pathname, searchParams]); // Depends on comments and loading status
   
   const handleCommentSuccess = () => {
     fetchComments(); // Re-fetch all comments to show the new comment/reply
