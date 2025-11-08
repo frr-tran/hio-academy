@@ -50,8 +50,14 @@ service cloud.firestore {
       return (resource != null)
         && ('parentId' in resource.data)
         && (resource.data.parentId != null)
+        && exists(/databases/$(database)/documents/courses/$(courseId)/comments/$(resource.data.parentId))
         && get(/databases/$(database)/documents/courses/$(courseId)/comments/$(resource.data.parentId)).data.userId == uid();
     }
+    function canReadComments(courseId) {
+      // cho phép đọc nếu đã đăng nhập (đỡ chặn UI), hoặc khóa học public
+      return isSignedIn() || courseIsPublic(courseId);
+    }
+
 
     /* ---------- Collection-group UNBLOCK ---------- */
     // progress: ALLOW doc của chính mình theo id hoặc field, + teacher/admin
@@ -193,26 +199,33 @@ service cloud.firestore {
         );
       }
 
-      /* ===== COMMENTS (unblock read for signed-in) ===== */
+      /* ===== COMMENTS ===== */
       match /comments/{commentId} {
-        // Mở read cho user đã đăng nhập (đỡ chặn UI), vẫn siết create/update/delete
-        allow read: if isSignedIn() || courseIsPublic(courseId);
 
+        // list/get
+        allow read: if canReadComments(courseId);
+
+        // create: mở cho admin, teacher, teacher của course, học viên đã enroll,
+        // hoặc course public. BẮT BUỘC userId phải là chính mình.
         allow create: if isSignedIn()
-          && (isAdmin() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId))
+          && (isAdmin() || isTeacher() || isTeacherOf(courseId) || isEnrolledIn(courseId) || courseIsPublic(courseId))
           && request.resource.data.userId == uid()
           && (request.resource.data.content is string)
           && (request.resource.data.content.size() > 0)
           && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId);
 
+        // update: chỉ đổi content/updatedAt, không đổi owner/course
         allow update: if isSignedIn()
           && (isAuthor() || isAdmin() || isTeacherOf(courseId))
           && (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId)
           && (!('courseId' in request.resource.data) || request.resource.data.courseId == courseId)
           && request.resource.data.diff(resource.data).changedKeys().hasOnly(['content','updatedAt']);
 
-        allow delete: if isSignedIn() && (isAuthor() || isParentAuthor(courseId) || isAdmin() || isTeacherOf(courseId));
+        // delete: tác giả, tác giả của parent (nếu là reply), teacherOf, hoặc admin
+        allow delete: if isSignedIn()
+          && (isAuthor() || isParentAuthor(courseId) || isTeacherOf(courseId) || isAdmin());
       }
+
     }
 
     /* ---------- PROGRESS top-level ---------- */

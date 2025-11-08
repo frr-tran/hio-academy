@@ -970,75 +970,72 @@ export async function addCourseComment({
       replyToUserName: null,
     };
     
+    // Step 1: Create the comment
+    let commentRef;
     try {
+        commentRef = await addDoc(commentsCol, newCommentData);
+        await updateDoc(commentRef, { id: commentRef.id }); // Add the ID to the document
+    } catch (err: any) {
+        // If creating the comment itself fails, this is a critical error.
+        // We can throw the original error or a permission error if applicable.
+        console.error("addDoc(comments) failed:", err);
+        if (err?.code === "permission-denied") {
+            const permissionError = new FirestorePermissionError({
+                path: commentsCol.path,
+                operation: 'create',
+                requestResourceData: newCommentData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw err; // Re-throw the original error to notify the caller
+    }
+
+    // Step 2: Handle notifications (non-blocking)
+    try {
+        const course = await getCourseById(courseId);
+        if (!course) return; // Can't send notifications without course context
+
+        const courseTitle = typeof course.title === 'object' ? course.title.vi : course.title;
+        const link = lessonSlug
+            ? `/courses/${courseId}/lessons/${lessonSlug}#comment-${commentRef.id}`
+            : `/courses/${courseId}#comment-${commentRef.id}`;
+        
+        let parentComment: Comment | null = null;
         if (parentId) {
             const parentCommentRef = doc(db, 'courses', courseId, 'comments', parentId);
             const parentSnap = await getDoc(parentCommentRef);
             if (parentSnap.exists()) {
-                const parent = parentSnap.data() as Comment;
-                newCommentData.replyToUserId = parent.userId;
-                newCommentData.replyToUserName = parent.userName;
+                parentComment = parentSnap.data() as Comment;
             }
         }
         
-        const docRef = await addDoc(commentsCol, newCommentData);
-        await updateDoc(docRef, { id: docRef.id });
-
-        const course = await getCourseById(courseId);
-        if (!course) return;
-
-        const courseTitle = typeof course.title === 'object' ? course.title.vi : course.title;
-
-        const link = lessonSlug
-            ? `/courses/${courseId}/lessons/${lessonSlug}#comment-${docRef.id}`
-            : `/courses/${courseId}#comment-${docRef.id}`;
-
-        // Notify course owner (teacher/admin)
+        // Notify course owner if they aren't the one commenting
         if (course.createdBy !== userId) {
             await createNotification({
                 userId: course.createdBy,
                 senderId: userId,
                 titleKey: "notif_new_comment_title",
                 messageKey: "notif_new_comment_message",
-                messageParams: {
-                  userName,
-                  courseTitle,
-                },
-                link: link,
+                messageParams: { userName, courseTitle },
+                link,
             });
         }
-        
-        // Notify original commenter if this is a reply
-        if (parentId) {
-            const parentCommentRef = doc(db, 'courses', courseId, 'comments', parentId);
-            const parentSnap = await getDoc(parentCommentRef);
-            if (parentSnap.exists()) {
-                const parent = parentSnap.data() as Comment;
-                // Avoid self-notification
-                if (parent.userId !== userId) {
-                    await createNotification({
-                        userId: parent.userId,
-                        senderId: userId,
-                        titleKey: "notif_reply_comment_title",
-                        messageKey: "notif_reply_comment_message",
-                        messageParams: {
-                          userName,
-                          courseTitle,
-                        },
-                        link: link,
-                    });
-                }
-            }
+      
+        // Notify the person being replied to
+        if (parentComment && parentComment.userId !== userId) {
+            await createNotification({
+                userId: parentComment.userId,
+                senderId: userId,
+                titleKey: "notif_reply_comment_title",
+                messageKey: "notif_reply_comment_message",
+                messageParams: { userName, courseTitle },
+                link,
+            });
         }
-
-    } catch (serverError: any) {
-        const permissionError = new FirestorePermissionError({
-            path: commentsCol.path,
-            operation: 'create',
-            requestResourceData: newCommentData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError || new Error('Failed to post comment.');
+    } catch (notifError) {
+        // IMPORTANT: If notification fails, just log it. The comment was successful.
+        // Don't throw an error here as it would wrongly indicate the whole operation failed.
+        console.warn("createNotification() failed but comment was created:", notifError);
     }
 }
 
