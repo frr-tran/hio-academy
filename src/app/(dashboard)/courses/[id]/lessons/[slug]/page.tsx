@@ -388,7 +388,7 @@ export default function LessonDetailPage() {
 
   const handleAISummary = () => {
     if(quickActionRef.current) {
-        quickActionRef.current.handleQuickAction('Summarize this lesson', 'summary');
+        quickActionRef.current.handleQuickAction(t('assistant_suggestion_summarize_lesson'), 'summary');
     }
   }
   

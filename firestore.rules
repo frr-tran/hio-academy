@@ -96,25 +96,33 @@ service cloud.firestore {
       }
 
       /* ===== Notifications (per-user subcollection) ===== */
+      function notifAllowedKeys() {
+        return [
+          'title', 'message', 'link', 'isRead', 'createdAt',
+          'senderId', 'userId', 'type', 'courseId',
+          // các key dùng cho i18n / template:
+          'titleKey', 'messageKey', 'messageParams'
+        ];
+      }
+
       match /notifications/{notifId} {
         // Read (get/list): owner hoặc admin
         allow read: if isSignedIn() && (uid() == userId || isAdmin());
 
         // Create: admin || owner || người khác có senderId == uid()
         allow create: if isSignedIn() && (
-            isAdmin() ||
-            uid() == userId ||
-            (('senderId' in request.resource.data) && request.resource.data.senderId == uid())
-          )
-          && request.resource.data.keys().hasOnly([
-            'title','message','link','isRead','createdAt','senderId','userId','type','courseId'
-          ])
-          && (request.resource.data.title is string)
-          && (request.resource.data.message is string)
-          && (request.resource.data.isRead is bool)
-          && request.resource.data.createdAt == request.time
-          && (!('userId' in request.resource.data) || request.resource.data.userId == userId)
-          && (!('type' in request.resource.data) || request.resource.data.type is string);
+              isAdmin() ||
+              uid() == userId ||
+              (('senderId' in request.resource.data) &&
+                request.resource.data.senderId == uid())
+            )
+            && request.resource.data.keys().hasOnly(notifAllowedKeys())
+            && (request.resource.data.title is string)
+            && (request.resource.data.message is string)
+            && (request.resource.data.isRead is bool)
+            && request.resource.data.createdAt == request.time
+            && (!('userId' in request.resource.data) || request.resource.data.userId == userId)
+            && (!('type' in request.resource.data) || request.resource.data.type is string);
 
         // Update: chỉ cho đổi isRead
         allow update: if isSignedIn() && (uid() == userId || isAdmin())

@@ -17,30 +17,6 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
   const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
-  // Function to dynamically fix old, broken notification links
-  const getCorrectedLink = (link: string): string => {
-    if (!link) return '#';
-    // If the link already has a hash, it's likely a new, correct link.
-    if (link.includes('#comment-')) {
-      return link;
-    }
-    // This is a legacy link. Try to fix it.
-    // e.g., /courses/.../lessons/some-slug/comment-xyz
-    const parts = link.split('/');
-    const lastPart = parts[parts.length - 1];
-
-    if (lastPart.startsWith('comment-')) {
-      // It's a comment link. We need to turn the last part into a hash.
-      const newPath = parts.slice(0, -1).join('/');
-      return `${newPath}#${lastPart}`;
-    }
-
-    // If it's not a recognizable old comment link, return it as is.
-    return link;
-  };
-
-  const correctedLink = getCorrectedLink(notification.link);
-
   const translatedTitle = notification.titleKey
     ? t(notification.titleKey)
     : notification.title;
@@ -50,7 +26,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
   return (
     <Link
-      href={correctedLink}
+      href={notification.link || '#'}
       onClick={onClick}
       className={cn(
         'block p-4 transition-colors hover:bg-muted/50',
