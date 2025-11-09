@@ -317,7 +317,7 @@ export default function CourseViewerPage() {
             )}
         </div>
 
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden bg-[rgba(255,255,255,0.5)] dark:bg-card/50">
             {course.videoUrl && (
                 <div className="aspect-video w-full bg-black">
                     <video controls src={course.videoUrl} className="w-full h-full object-contain">
@@ -489,6 +489,7 @@ export default function CourseViewerPage() {
     
 
     
+
 
 
 
