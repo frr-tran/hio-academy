@@ -493,7 +493,7 @@ export default function LessonDetailPage() {
 
         <Card className="mt-8">
             <CardHeader>
-                <CardTitle>{t('lesson_summary')}</CardTitle>
+                <CardTitle className="text-base">{t('lesson_summary')}</CardTitle>
                 <CardDescription>{t('lesson_summary_desc')}</CardDescription>
             </CardHeader>
             <CardContent>
@@ -522,8 +522,8 @@ export default function LessonDetailPage() {
 
         <Card className="mt-8">
             <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <Lightbulb className="text-yellow-400" />
+                <CardTitle className="flex items-center gap-2 text-base">
+                    <Lightbulb className="text-yellow-400 h-[14px] w-[14px]" />
                     {t('effective_learning_tips')}
                 </CardTitle>
                 <CardDescription>{t('effective_learning_tips_desc')}</CardDescription>
@@ -531,7 +531,7 @@ export default function LessonDetailPage() {
             <CardContent className="space-y-4">
                  <div className="flex items-start gap-4">
                     <div className="flex-shrink-0 mt-1">
-                        <Sparkles className="h-5 w-5 text-primary" />
+                        <Sparkles className="h-4 w-4 text-primary" />
                     </div>
                     <div>
                         <h4 className="font-semibold">{t('use_ai_assistant')}</h4>
@@ -542,7 +542,7 @@ export default function LessonDetailPage() {
                 </div>
                 <div className="flex items-start gap-4">
                     <div className="flex-shrink-0 mt-1">
-                         <MessageSquare className="h-5 w-5 text-primary" />
+                         <MessageSquare className="h-4 w-4 text-primary" />
                     </div>
                     <div>
                         <h4 className="font-semibold">{t('join_discussion')}</h4>
