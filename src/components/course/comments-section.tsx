@@ -109,8 +109,8 @@ export function CommentsSection({ courseId, lessonSlug }: CommentsSectionProps) 
 
   return (
     <div className="space-y-6">
-      <h3 className="text-2xl font-semibold flex items-center gap-2">
-        <MessageSquare />
+      <h3 className="text-lg font-semibold flex items-center gap-2">
+        <MessageSquare className="h-4 w-4" />
         {t('discussion')} ({commentCount})
       </h3>
       
