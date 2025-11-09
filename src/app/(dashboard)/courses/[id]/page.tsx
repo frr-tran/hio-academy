@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -61,6 +62,7 @@ export default function CourseViewerPage() {
   const [ratingComment, setRatingComment] = useState('');
 
   useEffect(() => {
+    if (loading) return; // Do not scroll while loading data
     if (typeof window !== 'undefined') {
       const hash = window.location.hash;
       if (hash.startsWith('#comment-')) {
@@ -74,7 +76,7 @@ export default function CourseViewerPage() {
         }
       }
     }
-  }, [pathname, searchParams]); // Rerun when page path or search params changes
+  }, [loading, pathname, searchParams]); // Rerun when page path or search params changes
 
   const fetchCourseData = useCallback(async () => {
     if (!user || !id) return;
@@ -342,9 +344,9 @@ export default function CourseViewerPage() {
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
                     <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="description">{t('description')}</TabsTrigger>
-                        <TabsTrigger value="lessons">{t('modules')}</TabsTrigger>
-                        <TabsTrigger value="reviews">{t('reviews')}</TabsTrigger>
+                        <TabsTrigger value="description" className="text-[8px] font-semibold uppercase leading-normal">{t('description')}</TabsTrigger>
+                        <TabsTrigger value="lessons" className="text-[8px] font-semibold uppercase leading-normal">{t('modules')}</TabsTrigger>
+                        <TabsTrigger value="reviews" className="text-[8px] font-semibold uppercase leading-normal">{t('reviews')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <div
@@ -477,5 +479,7 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
 
     
