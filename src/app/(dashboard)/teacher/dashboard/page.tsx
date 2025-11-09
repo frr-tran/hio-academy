@@ -19,7 +19,7 @@ export default function TeacherDashboardPage() {
   return (
     <>
       <TeacherDashboard />
-      <AssistantFAB contextType="dashboard" />
+      <AssistantFAB contextType="dashboard" className="bottom-20 md:bottom-6" />
     </>
   );
 }

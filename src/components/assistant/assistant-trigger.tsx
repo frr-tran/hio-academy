@@ -425,9 +425,10 @@ interface AssistantFABProps {
   course?: Course;
   lesson?: Module;
   onSummaryGenerated?: (response: AssistantOutput) => void;
+  className?: string;
 }
 
-export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson, onSummaryGenerated }: AssistantFABProps, ref) {
+export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, course, lesson, onSummaryGenerated, className }: AssistantFABProps, ref) {
   const [isOpen, setIsOpen] = useState(false);
   const { t } = useTranslation();
   const quickActionFn = useRef<(prompt: string, intent?: AssistantInput['forcedIntent']) => Promise<void>>();
@@ -444,7 +445,10 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
     <>
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-20 right-6 h-14 w-14 rounded-full shadow-lg z-20 md:bottom-6"
+        className={cn(
+            "fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-20 md:bottom-6",
+            className
+        )}
         size="icon"
         variant="secondary"
       >

@@ -32,7 +32,7 @@ export default function DashboardPage() {
   return (
     <>
       {dashboard}
-      <AssistantFAB contextType="dashboard" />
+      <AssistantFAB contextType="dashboard" className="bottom-20 md:bottom-6" />
     </>
   );
 }
