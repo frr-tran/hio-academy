@@ -422,7 +422,6 @@
     "notif_new_comment_title": "New Comment on Your Course",
     "notif_new_comment_message": "{userName} commented on \"{courseTitle}\".",
     "notif_reply_comment_title": "New Reply to Your Comment",
-    "notif_reply_comment_message": "{userName} replied to your comment in \"{courseTitle}\"."
+    "notif_reply_comment_message": "{userName} replied to your comment in \"{courseTitle}\".",
+    "home": "Home"
 }
-
-    

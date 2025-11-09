@@ -13,6 +13,9 @@ import { NotificationsPopoverContent } from './notifications-popover';
 import { Skeleton } from '../ui/skeleton';
 import { SidebarMenuButton } from '../ui/sidebar';
 import { useTranslation } from '@/hooks/use-translation';
+import { Button } from '../ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 
 export function NotificationBell() {
   const { user } = useAuth();
@@ -21,6 +24,7 @@ export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!user) {
@@ -54,6 +58,38 @@ export function NotificationBell() {
     );
     setUnreadCount(prev => Math.max(0, prev - readIds.length));
   };
+  
+  if(isMobile) {
+    return (
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
+            <PopoverTrigger asChild>
+                <button className="relative inline-flex flex-col items-center justify-center text-muted-foreground group-hover:text-primary">
+                    <Bell className="w-5 h-5 mb-1" />
+                    <span className="text-xs">{t('notifications')}</span>
+                    {unreadCount > 0 && (
+                        <div className="absolute inline-flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-red-500 border-2 border-white rounded-full -top-1 -right-1 dark:border-gray-900">
+                            {unreadCount}
+                        </div>
+                    )}
+                </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80 p-0 mb-4" align="end">
+            {loading ? (
+                <div className="p-4 space-y-4">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                </div>
+            ) : (
+                <NotificationsPopoverContent 
+                    notifications={notifications}
+                    onNotificationsRead={onNotificationsRead}
+                />
+            )}
+            </PopoverContent>
+        </Popover>
+    )
+  }
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>

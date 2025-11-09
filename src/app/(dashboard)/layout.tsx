@@ -23,6 +23,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { ShapeDeco } from '@/components/shape-deco';
 import { getUserOnboardingStatus } from '@/firebase/auth';
 import { NotificationBell } from '@/components/dashboard/notification-bell';
+import { MobileBottomNav } from '@/components/dashboard/mobile-bottom-nav';
 
 export default function DashboardLayout({
   children,
@@ -126,10 +127,11 @@ export default function DashboardLayout({
         </header>
         <div className="relative flex-1 overflow-hidden">
             <ShapeDeco />
-            <main className="relative flex-1 p-4 sm:p-6 h-full overflow-auto" style={{ zIndex: 1 }}>
+            <main className="relative flex-1 p-4 sm:p-6 h-full overflow-auto pb-24 md:pb-6" style={{ zIndex: 1 }}>
                 {children}
             </main>
         </div>
+        {role === 'user' && <MobileBottomNav />}
       </div>
     </SidebarProvider>
   );

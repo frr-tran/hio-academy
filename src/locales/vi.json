@@ -422,7 +422,6 @@
     "notif_new_comment_title": "Bình luận mới trong khóa học của bạn",
     "notif_new_comment_message": "{userName} đã bình luận về \"{courseTitle}\".",
     "notif_reply_comment_title": "Có người trả lời bình luận của bạn",
-    "notif_reply_comment_message": "{userName} đã trả lời bình luận của bạn trong khóa học \"{courseTitle}\"."
+    "notif_reply_comment_message": "{userName} đã trả lời bình luận của bạn trong khóa học \"{courseTitle}\".",
+    "home": "Trang chủ"
 }
-
-    
