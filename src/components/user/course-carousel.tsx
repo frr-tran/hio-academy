@@ -32,11 +32,16 @@ interface CourseCarouselProps {
     type: 'enrolled' | 'discovery';
 }
 
+const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
+    if (typeof field === 'string') return field;
+    return field[language] || field.vi;
+  };
+
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const { language } = useTranslation();
-    const firstModuleTitle = course.modules.length > 0 ? (typeof course.modules[0].title === 'object' ? course.modules[0].title[language] : course.modules[0].title) : '';
+    const firstModuleTitle = course.modules.length > 0 ? getTranslation(course.modules[0].title, language) : '';
     const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(firstModuleTitle) : '');
-    const title = typeof course.title === 'object' ? course.title[language] : course.title;
+    const title = getTranslation(course.title, language);
 
     return (
         <Card className="h-full overflow-hidden flex flex-col group bg-[rgba(255,255,255,0.5)] dark:bg-gray-900/80 border border-white shadow-tab-shadow">
@@ -80,8 +85,8 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
-    const title = typeof course.title === 'object' ? course.title[language] : course.title;
-    const description = typeof course.description === 'object' ? course.description[language] : course.description;
+    const title = getTranslation(course.title, language);
+    const description = getTranslation(course.description, language);
 
     return (
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-[rgba(255,255,255,0.5)] dark:bg-gray-900/80 border border-white shadow-tab-shadow">
