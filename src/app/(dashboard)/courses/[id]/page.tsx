@@ -343,10 +343,16 @@ export default function CourseViewerPage() {
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="description" className="text-[8px] font-semibold uppercase leading-normal px-2.5 py-2 h-auto">{t('description')}</TabsTrigger>
-                        <TabsTrigger value="lessons" className="text-[8px] font-semibold uppercase leading-normal px-2.5 py-2 h-auto">{t('modules')}</TabsTrigger>
-                        <TabsTrigger value="reviews" className="text-[8px] font-semibold uppercase leading-normal px-2.5 py-2 h-auto">{t('reviews')}</TabsTrigger>
+                    <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm">
+                        <TabsTrigger value="description" className="text-[8px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
+                            {t('description')}
+                        </TabsTrigger>
+                        <TabsTrigger value="lessons" className="text-[8px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
+                            {t('modules')}
+                        </TabsTrigger>
+                        <TabsTrigger value="reviews" className="text-[8px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
+                            {t('reviews')}
+                        </TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <div

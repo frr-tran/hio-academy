@@ -65,6 +65,10 @@ export default {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))',
         },
+        'tab-active-bg': 'rgba(255, 255, 255, 0.50)',
+      },
+      boxShadow: {
+        'tab-shadow': '0 4px 10px 0 rgba(37, 73, 150, 0.10)',
       },
       borderRadius: {
         lg: 'var(--radius)',
