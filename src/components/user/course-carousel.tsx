@@ -103,7 +103,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                     </div>
                     <div className="p-4 flex-grow">
                         <h3 className="font-normal text-sm leading-snug group-hover:text-primary line-clamp-2 mb-2">{title}</h3>
-                        <p className="text-xs text-muted-foreground line-clamp-2" dangerouslySetInnerHTML={{ __html: description }} />
+                        <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>
                     </div>
                     <div className="px-4 pb-4 flex items-center gap-1">
                         <StarIcon />
