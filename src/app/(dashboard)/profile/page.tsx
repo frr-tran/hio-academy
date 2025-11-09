@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { signOut, updateUserRole } from '@/firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { Loader2, Mail, User, Shield, LogOut } from 'lucide-react';
+import { Loader2, Mail, User, Shield, LogOut, Languages } from 'lucide-react';
 import {
     Select,
     SelectContent,
@@ -23,7 +23,7 @@ export default function ProfilePage() {
     const { user, role, loading } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
-    const { t } = useTranslation();
+    const { t, language, setLanguage } = useTranslation();
     const [selectedRole, setSelectedRole] = useState(role);
 
     const getInitials = (name?: string | null) => {
@@ -70,6 +70,10 @@ export default function ProfilePage() {
                 description: t('update_role_error'),
             });
         }
+    }
+    
+    const handleLanguageChange = (lang: 'vi' | 'en') => {
+        setLanguage(lang);
     }
 
     if (loading || !user) {
@@ -127,6 +131,21 @@ export default function ProfilePage() {
                             ) : (
                                 <span className="text-sm capitalize">{t(role || 'user')}</span>
                             )}
+                        </div>
+                        <div className="py-4 flex items-center justify-between">
+                            <div className="flex items-center text-muted-foreground">
+                                <Languages className="mr-3 h-5 w-5" />
+                                <span className="text-sm font-medium">{t('language')}</span>
+                            </div>
+                            <Select value={language} onValueChange={handleLanguageChange}>
+                                <SelectTrigger className="w-[180px]">
+                                    <SelectValue placeholder={t('language')} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="vi">Tiếng Việt</SelectItem>
+                                    <SelectItem value="en">English</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
                     <Separator className="my-6" />
