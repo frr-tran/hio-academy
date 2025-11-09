@@ -326,7 +326,7 @@ export default function CourseViewerPage() {
                 </div>
             )}
             <CardHeader>
-                <CardTitle className="text-3xl font-bold tracking-tight">{displayTitle}</CardTitle>
+                <CardTitle className="text-lg font-bold leading-snug capitalize">{displayTitle}</CardTitle>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2 text-sm text-muted-foreground">
                     <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
                         <span className="font-bold text-base text-yellow-500">{ratingDetails.averageRating?.toFixed(1) ?? t('new_rating')}</span>
@@ -489,3 +489,4 @@ export default function CourseViewerPage() {
     
 
     
+
