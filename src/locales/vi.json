@@ -247,7 +247,7 @@
     "enrolled_success_desc": "Bạn đã đăng ký thành công vào khóa học.",
     "enroll_failed": "Đăng ký không thành công",
     "enroll_failed_desc": "Không thể đăng ký vào khóa học.",
-    "no_courses_found_search": "Không tìm thấy khóa học nào phù hợp với tìm kiếm của bạn. Quay lại sau để xem nội dung mới!",
+    "no_courses_found_search": "Không tìm thấy khóa học nào phù hợp.",
     "certificate_of_completion": "CHỨNG NHẬN HOÀN THÀNH",
     "proudly_presented_to": "Trân trọng trao cho",
     "for_successfully_completing_the_course": "Vì đã hoàn thành xuất sắc khóa học",
@@ -423,5 +423,7 @@
     "notif_new_comment_message": "{userName} đã bình luận về \"{courseTitle}\".",
     "notif_reply_comment_title": "Có người trả lời bình luận của bạn",
     "notif_reply_comment_message": "{userName} đã trả lời bình luận của bạn trong khóa học \"{courseTitle}\".",
-    "home": "Trang chủ"
+    "home": "Trang chủ",
+    "all_courses": "Tất cả khóa học",
+    "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học."
 }

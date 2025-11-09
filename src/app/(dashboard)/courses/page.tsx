@@ -52,13 +52,13 @@ export default function CoursesPage() {
       console.error('Không thể tìm nạp khóa học:', error);
       toast({
         variant: 'destructive',
-        title: 'Lỗi tải khóa học',
-        description: 'Đã xảy ra sự cố khi tìm nạp danh mục khóa học.',
+        title: t('error_loading_course_data'),
+        description: t('error_loading_course_data_desc'),
       });
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, t]);
 
   const fetchEnrollments = useCallback(async () => {
     if (user) {
@@ -69,12 +69,12 @@ export default function CoursesPage() {
         console.error('Không thể tìm nạp các lượt đăng ký:', error);
         toast({
             variant: 'destructive',
-            title: 'Lỗi',
-            description: 'Không thể tải trạng thái đăng ký của bạn cho các khóa học.',
+            title: t('error'),
+            description: t('dashboard_load_error_desc'),
         });
       }
     }
-  }, [user, toast]);
+  }, [user, toast, t]);
 
   useEffect(() => {
     fetchCourses();
@@ -107,18 +107,18 @@ export default function CoursesPage() {
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
-        toast({ variant: "destructive", title: "Chưa đăng nhập", description: "Bạn phải đăng nhập để đăng ký." });
+        toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
         return;
     }
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
         setEnrolledCourseIds(prev => new Set(prev).add(courseId));
-        toast({ title: "Đã đăng ký!", description: "Bạn đã đăng ký thành công vào khóa học." });
+        toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
-        toast({ variant: "destructive", title: "Đăng ký không thành công", description: "Không thể đăng ký vào khóa học." });
+        toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
     } finally {
         setEnrolling(null);
     }
@@ -160,7 +160,7 @@ export default function CoursesPage() {
         return (
              <Card>
                 <CardContent className="h-48 flex items-center justify-center text-center">
-                    <p className="text-muted-foreground">Không tìm thấy khóa học nào phù hợp.</p>
+                    <p className="text-muted-foreground">{t('no_courses_found_search')}</p>
                 </CardContent>
             </Card>
         )
@@ -189,7 +189,7 @@ export default function CoursesPage() {
                           <Badge variant={getLevelVariant(course.level)} className="capitalize">{t(`${course.level}_level`)}</Badge>
                           <div className="flex items-center gap-1">
                               <StarIcon />
-                              <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? 'Mới'}</span>
+                              <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? t('new_rating')}</span>
                               <span className="text-xs text-muted-foreground">({course.ratingCount ?? 0})</span>
                           </div>
                       </div>
@@ -203,13 +203,13 @@ export default function CoursesPage() {
                       {enrolledCourseIds.has(course.id) ? (
                           <Button asChild className="w-full" variant="outline">
                               <Link href={`/courses/${course.id}`}>
-                                  <CheckCircle className="mr-2 h-4 w-4" /> Xem khóa học
+                                  <CheckCircle className="mr-2 h-4 w-4" /> {t('view_course')}
                               </Link>
                           </Button>
                       ) : (
                           <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
                               {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
-                              Đăng ký
+                              {t('enroll')}
                           </Button>
                       )}
                   </CardFooter>
@@ -224,14 +224,14 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-3xl font-headline">Khám phá các khóa học của chúng tôi</CardTitle>
-          <CardDescription>Duyệt qua danh mục các khóa học chất lượng cao của chúng tôi để mở rộng kiến thức của bạn.</CardDescription>
+          <CardTitle className="text-3xl font-headline">{t('discover_our_courses')}</CardTitle>
+          <CardDescription>{t('browse_course_catalog')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="relative mb-4 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Tìm kiếm khóa học..."
+              placeholder={t('search_courses')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10 w-full"
@@ -242,8 +242,8 @@ export default function CoursesPage() {
       
         <Tabs defaultValue="all" className="w-full">
             <TabsList className="grid w-full grid-cols-2 max-w-md bg-muted/80 backdrop-blur-sm rounded-[14px]">
-                <TabsTrigger value="all" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Tất cả khóa học</TabsTrigger>
-                <TabsTrigger value="my-courses" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Khóa học của tôi</TabsTrigger>
+                <TabsTrigger value="all" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('all_courses')}</TabsTrigger>
+                <TabsTrigger value="my-courses" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('my_courses')}</TabsTrigger>
             </TabsList>
             <TabsContent value="all" className="mt-6">
                 <CourseGrid courses={filteredCourses} />
