@@ -368,17 +368,17 @@ export function CourseForm({ course }: CourseFormProps) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Tabs defaultValue="info" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="info">{t('course_info')}</TabsTrigger>
-                <TabsTrigger value="modules">{t('modules')}</TabsTrigger>
-                <TabsTrigger value="settings">{t('settings')}</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+                <TabsTrigger value="info" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('course_info')}</TabsTrigger>
+                <TabsTrigger value="modules" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('modules')}</TabsTrigger>
+                <TabsTrigger value="settings" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('settings')}</TabsTrigger>
             </TabsList>
             <TabsContent value="info" className="mt-6">
                 <div className="space-y-6">
                     <Tabs defaultValue="vi" className="w-full">
-                        <TabsList className="grid w-full grid-cols-2">
-                            <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
-                            <TabsTrigger value="en">English</TabsTrigger>
+                        <TabsList className="grid w-full grid-cols-2 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+                            <TabsTrigger value="vi" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Tiếng Việt</TabsTrigger>
+                            <TabsTrigger value="en" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">English</TabsTrigger>
                         </TabsList>
                         <TabsContent value="vi" className="mt-4">
                             <div className="space-y-4">
@@ -586,9 +586,9 @@ export function CourseForm({ course }: CourseFormProps) {
                                             <Separator />
 
                                            <Tabs defaultValue="vi" className="w-full pt-2">
-                                                <TabsList className="grid w-full grid-cols-2">
-                                                    <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
-                                                    <TabsTrigger value="en">English</TabsTrigger>
+                                                <TabsList className="grid w-full grid-cols-2 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+                                                    <TabsTrigger value="vi" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Tiếng Việt</TabsTrigger>
+                                                    <TabsTrigger value="en" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">English</TabsTrigger>
                                                 </TabsList>
                                                 <TabsContent value="vi" className="mt-4 space-y-4">
                                                     <FormField

@@ -241,9 +241,9 @@ export default function CoursesPage() {
       </Card>
       
         <Tabs defaultValue="all">
-            <TabsList className="grid w-full grid-cols-2 max-w-md">
-                <TabsTrigger value="all">Tất cả khóa học</TabsTrigger>
-                <TabsTrigger value="my-courses">Khóa học của tôi</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 max-w-md bg-muted/80 backdrop-blur-sm rounded-[14px]">
+                <TabsTrigger value="all" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Tất cả khóa học</TabsTrigger>
+                <TabsTrigger value="my-courses" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Khóa học của tôi</TabsTrigger>
             </TabsList>
             <TabsContent value="all" className="mt-6">
                 <CourseGrid courses={filteredCourses} />
