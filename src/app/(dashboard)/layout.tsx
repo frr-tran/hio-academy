@@ -114,7 +114,7 @@ export default function DashboardLayout({
         </SidebarFooter>
       </Sidebar>
       <div className="relative flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
+        <header className="hidden md:flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <div className="w-full flex-1">
             {/* Header content can go here if needed */}
