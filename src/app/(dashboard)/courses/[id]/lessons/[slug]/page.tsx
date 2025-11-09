@@ -493,7 +493,7 @@ export default function LessonDetailPage() {
 
         <Card className="mt-8">
             <CardHeader>
-                <CardTitle className="text-base">{t('lesson_summary')}</CardTitle>
+                <CardTitle className="text-2xl">{t('lesson_summary')}</CardTitle>
                 <CardDescription>{t('lesson_summary_desc')}</CardDescription>
             </CardHeader>
             <CardContent>
@@ -522,8 +522,8 @@ export default function LessonDetailPage() {
 
         <Card className="mt-8">
             <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                    <Lightbulb className="text-yellow-400 h-[14px] w-[14px]" />
+                <CardTitle className="flex items-center gap-2 text-2xl">
+                    <Lightbulb className="text-yellow-400 h-5 w-5" />
                     {t('effective_learning_tips')}
                 </CardTitle>
                 <CardDescription>{t('effective_learning_tips_desc')}</CardDescription>
