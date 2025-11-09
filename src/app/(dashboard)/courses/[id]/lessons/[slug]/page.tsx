@@ -564,6 +564,7 @@ export default function LessonDetailPage() {
             course={course} 
             lesson={lesson}
             onSummaryGenerated={handleSummaryGenerated}
+            className="bottom-6 right-6"
         />
     </div>
   )

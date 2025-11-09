@@ -2,7 +2,6 @@
 import { useAuth } from '@/hooks/use-auth';
 import { TeacherDashboard } from '@/components/teacher/teacher-dashboard';
 import { Loader2 } from 'lucide-react';
-import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 
 
 export default function TeacherDashboardPage() {
@@ -19,7 +18,6 @@ export default function TeacherDashboardPage() {
   return (
     <>
       <TeacherDashboard />
-      <AssistantFAB contextType="dashboard" className="bottom-20 md:bottom-6" />
     </>
   );
 }

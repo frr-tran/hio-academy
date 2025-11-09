@@ -32,7 +32,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { CourseRatingsDialog } from '@/components/course/course-ratings';
 import { CommentsSection } from '@/components/course/comments-section';
-import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 export default function CourseViewerPage() {
@@ -484,7 +483,6 @@ export default function CourseViewerPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
-    {hasAccess && <AssistantFAB contextType="course" course={course} className="bottom-6 md:bottom-6" />}
     </>
   );
 }
@@ -492,6 +490,7 @@ export default function CourseViewerPage() {
     
 
     
+
 
 
 

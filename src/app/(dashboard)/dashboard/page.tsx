@@ -7,7 +7,6 @@ import { TeacherDashboard } from '@/components/teacher/teacher-dashboard';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 
 export default function DashboardPage() {
   const { role, loading, user } = useAuth();
@@ -32,7 +31,6 @@ export default function DashboardPage() {
   return (
     <>
       {dashboard}
-      <AssistantFAB contextType="dashboard" className="bottom-20 md:bottom-6" />
     </>
   );
 }
