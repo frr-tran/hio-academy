@@ -24,7 +24,7 @@
     "already_have_account": "Đã có tài khoản?",
     "logIn": "Đăng nhập",
     "dashboard": "Bảng điều khiển",
-    "courses": "Các khóa học",
+    "courses": "Khóa học",
     "users": "Người dùng",
     "course_management": "Quản lý khóa học",
     "learning_paths": "Lộ trình học tập",
@@ -427,3 +427,5 @@
     "all_courses": "Tất cả khóa học",
     "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học."
 }
+
+  
