@@ -431,7 +431,7 @@ export default function CourseViewerPage() {
                                                 <div className="flex-1">
                                                     <div className="flex items-center">
                                                         {renderModuleIcon(module.type)}
-                                                        <span className={cn('font-medium', isCompleted ? 'text-muted-foreground' : '')}>
+                                                        <span className={cn('font-medium text-sm', isCompleted ? 'text-muted-foreground' : '')}>
                                                             {t('module')} {index + 1}: {title}
                                                         </span>
                                                     </div>
@@ -489,6 +489,7 @@ export default function CourseViewerPage() {
     
 
     
+
 
 
 
