@@ -344,9 +344,9 @@ export default function CourseViewerPage() {
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
                     <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="description" className="text-[8px] font-semibold uppercase leading-normal">{t('description')}</TabsTrigger>
-                        <TabsTrigger value="lessons" className="text-[8px] font-semibold uppercase leading-normal">{t('modules')}</TabsTrigger>
-                        <TabsTrigger value="reviews" className="text-[8px] font-semibold uppercase leading-normal">{t('reviews')}</TabsTrigger>
+                        <TabsTrigger value="description" className="text-[8px] font-semibold uppercase leading-normal px-2.5 py-2 h-auto">{t('description')}</TabsTrigger>
+                        <TabsTrigger value="lessons" className="text-[8px] font-semibold uppercase leading-normal px-2.5 py-2 h-auto">{t('modules')}</TabsTrigger>
+                        <TabsTrigger value="reviews" className="text-[8px] font-semibold uppercase leading-normal px-2.5 py-2 h-auto">{t('reviews')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <div
