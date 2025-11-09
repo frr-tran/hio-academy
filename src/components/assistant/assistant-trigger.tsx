@@ -444,7 +444,7 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
     <>
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-20"
+        className="fixed bottom-20 right-6 h-14 w-14 rounded-full shadow-lg z-20 md:bottom-6"
         size="icon"
         variant="secondary"
       >
@@ -463,5 +463,3 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
     </>
   );
 });
-
-    
