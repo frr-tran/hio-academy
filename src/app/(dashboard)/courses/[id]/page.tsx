@@ -326,6 +326,9 @@ export default function CourseViewerPage() {
                 </div>
             )}
             <CardHeader>
+                <div className="flex items-center gap-2 mb-1">
+                    <Badge variant={getLevelVariant(course.level)}>{t(`${course.level}_level`)}</Badge>
+                </div>
                 <CardTitle className="text-lg font-bold leading-snug capitalize">{displayTitle}</CardTitle>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
                     <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
@@ -489,6 +492,7 @@ export default function CourseViewerPage() {
     
 
     
+
 
 
 
