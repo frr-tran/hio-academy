@@ -34,18 +34,18 @@ export function MobileBottomNav() {
                             key={item.href}
                             href={item.href}
                             className={cn(
-                                "inline-flex flex-col items-center justify-center px-5 hover:bg-gray-50 dark:hover:bg-gray-800 group",
+                                "inline-flex flex-col items-center justify-center px-2 text-center hover:bg-gray-50 dark:hover:bg-gray-800 group",
                                 isActive ? "text-primary" : "text-muted-foreground"
                             )}
                         >
                             <item.icon className="w-5 h-5 mb-1" />
-                            <span className="text-xs">{t(item.labelKey)}</span>
+                            <span className="text-xs whitespace-nowrap">{t(item.labelKey)}</span>
                         </Link>
                     )
                 })}
 
                 <div className={cn(
-                    "inline-flex flex-col items-center justify-center px-5 hover:bg-gray-50 dark:hover:bg-gray-800 group",
+                    "inline-flex flex-col items-center justify-center px-2 text-center hover:bg-gray-50 dark:hover:bg-gray-800 group",
                     isNotificationsActive() ? "text-primary" : "text-muted-foreground"
                 )}>
                     <NotificationBell />
@@ -58,12 +58,12 @@ export function MobileBottomNav() {
                             key={item.href}
                             href={item.href}
                             className={cn(
-                                "inline-flex flex-col items-center justify-center px-5 hover:bg-gray-50 dark:hover:bg-gray-800 group",
+                                "inline-flex flex-col items-center justify-center px-2 text-center hover:bg-gray-50 dark:hover:bg-gray-800 group",
                                 isActive ? "text-primary" : "text-muted-foreground"
                             )}
                         >
                             <item.icon className="w-5 h-5 mb-1" />
-                            <span className="text-xs">{t(item.labelKey)}</span>
+                            <span className="text-xs whitespace-nowrap">{t(item.labelKey)}</span>
                         </Link>
                     )
                 })}
