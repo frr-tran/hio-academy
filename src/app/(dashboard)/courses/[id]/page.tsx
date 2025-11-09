@@ -343,7 +343,7 @@ export default function CourseViewerPage() {
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm">
+                    <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm rounded-[14px]">
                         <TabsTrigger value="description" className="text-[8px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
                             {t('description')}
                         </TabsTrigger>
@@ -489,3 +489,4 @@ export default function CourseViewerPage() {
     
 
     
+
