@@ -484,7 +484,7 @@ export default function CourseViewerPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
-    {hasAccess && <AssistantFAB contextType="course" course={course} />}
+    {hasAccess && <AssistantFAB contextType="course" course={course} className="bottom-6 md:bottom-6" />}
     </>
   );
 }
@@ -492,6 +492,7 @@ export default function CourseViewerPage() {
     
 
     
+
 
 
 
