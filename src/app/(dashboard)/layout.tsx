@@ -78,6 +78,10 @@ export default function DashboardLayout({
     { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['teacher', 'admin'] },
   ];
 
+  const mainNavPaths = ['/dashboard', '/courses', '/profile'];
+  const showMobileNav = role === 'user' && mainNavPaths.includes(pathname);
+
+
   return (
     <SidebarProvider>
       <Sidebar>
@@ -131,7 +135,7 @@ export default function DashboardLayout({
                 {children}
             </main>
         </div>
-        {role === 'user' && <MobileBottomNav />}
+        {showMobileNav && <MobileBottomNav />}
       </div>
     </SidebarProvider>
   );
