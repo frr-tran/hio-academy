@@ -51,24 +51,47 @@ const generateCertificateFlow = ai.defineFlow(
     outputSchema: GenerateCertificateOutputSchema,
   },
   async (input) => {
-    // 1. Generate the English message
-    const { output: englishMessage } = await certificateEnglishPrompt(input);
+    let englishMessage: string | null = null;
+    
+    try {
+        const { output } = await certificateEnglishPrompt(input);
+        englishMessage = output;
+    } catch (e) {
+        console.warn("AI prompt for certificate failed, using fallback.", e);
+        // Do nothing, englishMessage is already null
+    }
+
+    const fallbackEnglish = `Congratulations on your outstanding achievement and dedication. Your hard work has paid off, and we wish you the best in your future endeavors.`;
+    const fallbackVietnamese = `Chúc mừng thành tích và sự cống hiến xuất sắc của bạn. Sự chăm chỉ của bạn đã được đền đáp, và chúng tôi chúc bạn những điều tốt đẹp nhất trong những nỗ lực trong tương lai.`;
 
     if (!englishMessage) {
-        throw new Error("Failed to generate the English certificate message.");
+        return {
+          congratulatoryMessage: {
+            en: fallbackEnglish,
+            vi: fallbackVietnamese,
+          },
+        };
     }
 
     // 2. Translate the English message to Vietnamese
-    const translationResult = await translateText({
-        textToTranslate: englishMessage,
-        targetLanguage: 'Vietnamese',
-    });
+    let vietnameseMessage = fallbackVietnamese;
+    try {
+        const translationResult = await translateText({
+            textToTranslate: englishMessage,
+            targetLanguage: 'Vietnamese',
+        });
+        vietnameseMessage = translationResult.translatedText;
+    } catch(e) {
+        console.warn("AI translation for certificate failed, using fallback.", e);
+        // Use fallback vietnameseMessage
+    }
+
 
     // 3. Combine and return the final object
     return {
       congratulatoryMessage: {
         en: englishMessage,
-        vi: translationResult.translatedText,
+        vi: vietnameseMessage,
       },
     };
   }
