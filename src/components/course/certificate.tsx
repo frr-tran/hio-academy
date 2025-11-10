@@ -19,7 +19,7 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
     return (
       <div ref={ref} className="bg-white dark:bg-card border-4 border-yellow-500 rounded-lg shadow-2xl p-4 sm:p-8 relative overflow-hidden">
           <Image
-            src="https://storage.googleapis.com/gweb-aip-dev.appspot.com/prompt_project/01J3P9V83N11W957P709E0A4E5.png"
+            src="https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/Blue%20Gradient%20Creative%20Recognition%20Certificate.png?alt=media&token=cc467857-5e72-4206-ae02-d5c8b1b4f6e1"
             alt="Certificate background"
             layout="fill"
             objectFit="cover"
