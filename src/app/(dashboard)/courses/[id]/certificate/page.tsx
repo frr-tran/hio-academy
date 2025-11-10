@@ -87,12 +87,11 @@ export default function CertificatePage() {
             courseTitle: courseTitleForAI,
         });
 
-        // CRITICAL FIX: Use the fetchedCourse.title (which is an object) for the new data, not the AI result.
+        // CRITICAL FIX: Merge new data with existing data to avoid losing fields.
         const newCertData = { 
-            congratulatoryMessage: result.congratulatoryMessage,
-            courseTitle: fetchedCourse.title, // CORRECT: Use the bilingual object from the original course data.
-            completionDate: existingCert?.completionDate || Timestamp.now(), // Preserve original date
-            userName: user.displayName || 'Student',
+            ...existingCert, // Preserve all old data like userName, completionDate, etc.
+            congratulatoryMessage: result.congratulatoryMessage, // Update message
+            courseTitle: fetchedCourse.title, // Update title to be bilingual
         };
         await saveCertificate(user.uid, courseId, newCertData);
 
@@ -255,15 +254,17 @@ export default function CertificatePage() {
   }
   
   const message = certificateData?.congratulatoryMessage;
-  const displayMessage = (typeof message === 'object' && message !== null)
-    ? (message as any)[language]
-    : message;
-  
   const certCourseTitle = certificateData?.courseTitle;
-  const displayCourseTitle = (typeof certCourseTitle === 'object' && certCourseTitle !== null)
-    ? (certCourseTitle as any)[language] || (certCourseTitle as any).vi
-    : certCourseTitle;
-
+  
+  const getDisplayValue = (field: any) => {
+    if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
+      return field[language] || field.vi; // Fallback to Vietnamese
+    }
+    return field || ''; // Fallback for strings or null/undefined
+  };
+  
+  const displayMessage = getDisplayValue(message);
+  const displayCourseTitle = getDisplayValue(certCourseTitle);
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -291,3 +292,5 @@ export default function CertificatePage() {
     </div>
   );
 }
+
+    
