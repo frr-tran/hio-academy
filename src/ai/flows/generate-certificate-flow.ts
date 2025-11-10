@@ -19,7 +19,7 @@ const certificateEnglishPrompt = ai.definePrompt({
   name: 'generateCertificateEnglishPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateCertificateInputSchema },
-  output: { schema: z.string() },
+  output: { schema: z.string().nullable() },
   prompt: `You are an academic advisor at HioAcademy. Your role is to generate a brief, unique, and inspiring congratulatory message for a student who has completed a course.
 The message MUST be in English.
 The message should be about 2-3 sentences long. Acknowledge the course they completed and their hard work.
