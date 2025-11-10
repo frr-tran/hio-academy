@@ -79,16 +79,17 @@ export default function CertificatePage() {
         return;
       }
 
-      if (needsRegeneration) {
+      if (needsRegeneration && existingCert) {
         setGenerating(true);
-        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
+        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any)[language] || (fetchedCourse.title as any).vi : fetchedCourse.title;
+
         const result = await generateCertificate({
             userName: user.displayName || 'Student',
             courseTitle: courseTitleForAI,
         });
 
         // CRITICAL FIX: Merge new data with existing data to avoid losing fields.
-        const newCertData = { 
+        const newCertData: CertificateData = { 
             ...existingCert, // Preserve all old data like userName, completionDate, etc.
             congratulatoryMessage: result.congratulatoryMessage, // Update message
             courseTitle: fetchedCourse.title, // Update title to be bilingual
@@ -118,7 +119,7 @@ export default function CertificatePage() {
       const completedModules = fetchedCourse.modules.filter(
         (m) => {
           // Use the VI title for slug consistency, which is used in the progress map key
-          const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
+          const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
           const lessonKey = `${courseId}_${slugify(titleVi)}`;
           return progressMap.get(lessonKey)?.completed;
         }
@@ -137,7 +138,7 @@ export default function CertificatePage() {
       setGenerating(true);
 
       // 4. Generate certificate message
-      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
+      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any)[language] || (fetchedCourse.title as any).vi : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: courseTitleForAI,
@@ -292,5 +293,7 @@ export default function CertificatePage() {
     </div>
   );
 }
+
+    
 
     
