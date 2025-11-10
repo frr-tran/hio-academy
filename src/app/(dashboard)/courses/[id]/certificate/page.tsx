@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -65,7 +66,7 @@ export default function CertificatePage() {
       // 2. Check for existing certificate
       const existingCert = await getCertificate(user.uid, courseId);
       
-      // Data migration logic: if congratulatoryMessage is a string, or courseTitle is a string, regenerate.
+      // Data migration logic: if congratulatoryMessage or courseTitle is a string, regenerate.
       const needsRegeneration = existingCert && (
         typeof existingCert.congratulatoryMessage !== 'object' ||
         typeof existingCert.courseTitle !== 'object'
@@ -86,9 +87,10 @@ export default function CertificatePage() {
             courseTitle: courseTitleForAI,
         });
 
+        // CRITICAL FIX: Use the fetchedCourse.title (which is an object) for the new data, not the AI result.
         const newCertData = { 
             congratulatoryMessage: result.congratulatoryMessage,
-            courseTitle: fetchedCourse.title, // Save the full title object
+            courseTitle: fetchedCourse.title, // CORRECT: Use the bilingual object from the original course data.
             completionDate: existingCert?.completionDate || Timestamp.now(), // Preserve original date
             userName: user.displayName || 'Student',
         };
@@ -259,7 +261,7 @@ export default function CertificatePage() {
   
   const certCourseTitle = certificateData?.courseTitle;
   const displayCourseTitle = (typeof certCourseTitle === 'object' && certCourseTitle !== null)
-    ? (certCourseTitle as any)[language]
+    ? (certCourseTitle as any)[language] || (certCourseTitle as any).vi
     : certCourseTitle;
 
 
