@@ -26,10 +26,9 @@ const experiences = ["under-1", "1-2", "3", "over-3"];
 const professions = ["nursing", "companion", "nanny", "doctor", "other"];
 
 export function UserDashboard() {
-  const { user, profile, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading, enrolledCourses, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const { t, language } = useTranslation();
-  const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
@@ -85,8 +84,7 @@ export function UserDashboard() {
         setLoading(true);
         setIsAiLoading(true);
         try {
-            const [enrolledData, allCoursesData, allPaths] = await Promise.all([
-                getEnrolledCoursesWithProgress(user.uid),
+            const [allCoursesData, allPaths] = await Promise.all([
                 getAllCourses(),
                 getPublicLearningPaths(),
             ]);
@@ -98,21 +96,15 @@ export function UserDashboard() {
               })
             );
     
-            const enrolledDataWithRatings = enrolledData.map(enrolledCourse => {
-                const ratingInfo = coursesWithRatings.find(c => c.id === enrolledCourse.id);
-                return { ...enrolledCourse, averageRating: ratingInfo?.averageRating ?? 0, ratingCount: ratingInfo?.ratingCount ?? 0 };
-            });
-    
-            setEnrolledCourses(enrolledDataWithRatings);
             setAllLearningPaths(allPaths);
     
-            const enrolledIds = new Set(enrolledData.map(c => c.id));
+            const enrolledIds = new Set(enrolledCourses.map(c => c.id));
             const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
             setRecommendedCourses(availableForRecommendation);
             
             // --- Learning Path Logic ---
              const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-            if (!learningPathDeclined && enrolledData.length === 0 && profile) {
+            if (!learningPathDeclined && enrolledCourses.length === 0 && profile) {
                 const matchedPath = findMatchingPath(allPaths, profile);
                 if (matchedPath) {
                     const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
@@ -126,7 +118,7 @@ export function UserDashboard() {
 
             // AI recommendations are now fetched asynchronously after initial render
             if (availableForRecommendation.length > 0) {
-                const enrolledForAI = enrolledData.map(c => ({ 
+                const enrolledForAI = enrolledCourses.map(c => ({ 
                     id: c.id, 
                     title: typeof c.title === 'object' ? c.title[language] : c.title, 
                     description: typeof c.description === 'object' ? c.description[language] : c.description, 
@@ -176,7 +168,7 @@ export function UserDashboard() {
     } else if (!authLoading) { // If not loading but no profile, we can still proceed
         setLoading(false);
     }
-  }, [authLoading, user, toast, findMatchingPath, profile, t, language]);
+  }, [authLoading, user, toast, findMatchingPath, profile, t, language, enrolledCourses]);
 
 
   const handleDeclineLearningPath = () => {
@@ -202,9 +194,7 @@ export function UserDashboard() {
         localStorage.setItem('learningPathDeclined', 'true');
         setShowLearningPath(false);
 
-        // Re-fetch data after enrollment
-        const enrolledData = await getEnrolledCoursesWithProgress(user.uid);
-        setEnrolledCourses(enrolledData);
+        await fetchEnrolledCourses(); // Refresh context
         
     } catch(error) {
         toast({
@@ -225,11 +215,7 @@ export function UserDashboard() {
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
-        
-        // Re-fetch enrollments to update the UI
-        const enrolledData = await getEnrolledCoursesWithProgress(user.uid);
-        setEnrolledCourses(enrolledData);
-
+        await fetchEnrolledCourses(); // Refresh context
         router.push(`/courses/${courseId}`);
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
@@ -328,7 +314,7 @@ export function UserDashboard() {
                     {learningPathCourses.map(course => (
                         <div key={course.id} className="flex items-center gap-3 p-2 rounded-md bg-background/50">
                             <BookCheck className="h-5 w-5 text-primary" />
-                            <span className="font-medium">{course.title}</span>
+                            <span className="font-medium">{typeof course.title === 'object' ? course.title[language] : course.title}</span>
                         </div>
                     ))}
                 </CardContent>

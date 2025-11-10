@@ -23,12 +23,11 @@ type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
 export default function CoursesPage() {
   const [allCourses, setAllCourses] = useState<CourseWithRating[]>([]);
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
+  const { user, loading: authLoading, enrolledCourseIds, fetchEnrolledCourseIds } = useAuth();
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [enrolling, setEnrolling] = useState<string | null>(null);
   
-  const { user, loading: authLoading } = useAuth();
   const { t, language } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();
@@ -60,31 +59,10 @@ export default function CoursesPage() {
     }
   }, [toast, t]);
 
-  const fetchEnrollments = useCallback(async () => {
-    if (user) {
-      try {
-        const enrolledIds = await getUserEnrolledCourses(user.uid);
-        setEnrolledCourseIds(new Set(enrolledIds));
-      } catch (error) {
-        console.error('Không thể tìm nạp các lượt đăng ký:', error);
-        toast({
-            variant: 'destructive',
-            title: t('error'),
-            description: t('dashboard_load_error_desc'),
-        });
-      }
-    }
-  }, [user, toast, t]);
-
   useEffect(() => {
     fetchCourses();
   }, [fetchCourses]);
 
-  useEffect(() => {
-    if (!authLoading) {
-      fetchEnrollments();
-    }
-  }, [authLoading, fetchEnrollments]);
 
   const getTranslation = (field: string | { vi: string, en: string }) => {
     if (typeof field === 'string') return field;
@@ -113,7 +91,7 @@ export default function CoursesPage() {
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
-        setEnrolledCourseIds(prev => new Set(prev).add(courseId));
+        await fetchEnrolledCourseIds(); // Refresh enrolled courses in context
         toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
         router.push(`/courses/${courseId}`);
     } catch (error) {
