@@ -7,27 +7,28 @@
 
 import { ai } from '@/ai/genkit';
 import { GenerateCertificateInput, GenerateCertificateInputSchema, GenerateCertificateOutput, GenerateCertificateOutputSchema } from './generate-certificate';
+import { translateText } from './translate-text-flow';
 
 
 export async function generateCertificate(input: GenerateCertificateInput): Promise<GenerateCertificateOutput> {
   return generateCertificateFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'generateCertificatePrompt',
+const certificateEnglishPrompt = ai.definePrompt({
+  name: 'generateCertificateEnglishPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateCertificateInputSchema },
-  output: { schema: GenerateCertificateOutputSchema },
+  output: { schema: z.string() },
   prompt: `You are an academic advisor at HioAcademy. Your role is to generate a brief, unique, and inspiring congratulatory message for a student who has completed a course.
-
+The message MUST be in English.
 The message should be about 2-3 sentences long. Acknowledge the course they completed and their hard work.
-You MUST generate two versions of the message: one in English (en) and one in Vietnamese (vi).
 
 Student Name: {{{userName}}}
 Course Title: {{{courseTitle}}}
 
-Generate a new, distinct message for each certificate.`,
+Generate a new, distinct message. Only return the message text, no JSON or other formatting.`,
 });
+
 
 const generateCertificateFlow = ai.defineFlow(
   {
@@ -36,7 +37,25 @@ const generateCertificateFlow = ai.defineFlow(
     outputSchema: GenerateCertificateOutputSchema,
   },
   async (input) => {
-    const { output } = await prompt(input);
-    return output!;
+    // 1. Generate the English message
+    const { output: englishMessage } = await certificateEnglishPrompt(input);
+
+    if (!englishMessage) {
+        throw new Error("Failed to generate the English certificate message.");
+    }
+
+    // 2. Translate the English message to Vietnamese
+    const translationResult = await translateText({
+        textToTranslate: englishMessage,
+        targetLanguage: 'Vietnamese',
+    });
+
+    // 3. Combine and return the final object
+    return {
+      congratulatoryMessage: {
+        en: englishMessage,
+        vi: translationResult.translatedText,
+      },
+    };
   }
 );
