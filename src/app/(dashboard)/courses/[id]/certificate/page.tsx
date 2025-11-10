@@ -66,7 +66,6 @@ export default function CertificatePage() {
       // 2. Check for existing certificate
       const existingCert = await getCertificate(user.uid, courseId);
       
-      // Data migration logic: if congratulatoryMessage or courseTitle is a string, regenerate.
       const needsRegeneration = existingCert && (
         typeof existingCert.congratulatoryMessage !== 'object' ||
         typeof existingCert.courseTitle !== 'object'
@@ -81,18 +80,18 @@ export default function CertificatePage() {
 
       if (needsRegeneration && existingCert) {
         setGenerating(true);
-        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any)[language] || (fetchedCourse.title as any).vi : fetchedCourse.title;
+        // ALWAYS use the English title for the AI flow to ensure consistent generation before translation.
+        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
 
         const result = await generateCertificate({
             userName: user.displayName || 'Student',
             courseTitle: courseTitleForAI,
         });
 
-        // CRITICAL FIX: Merge new data with existing data to avoid losing fields.
         const newCertData: CertificateData = { 
-            ...existingCert, // Preserve all old data like userName, completionDate, etc.
-            congratulatoryMessage: result.congratulatoryMessage, // Update message
-            courseTitle: fetchedCourse.title, // Update title to be bilingual
+            ...existingCert,
+            congratulatoryMessage: result.congratulatoryMessage,
+            courseTitle: fetchedCourse.title,
         };
         await saveCertificate(user.uid, courseId, newCertData);
 
@@ -118,7 +117,6 @@ export default function CertificatePage() {
 
       const completedModules = fetchedCourse.modules.filter(
         (m) => {
-          // Use the VI title for slug consistency, which is used in the progress map key
           const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
           const lessonKey = `${courseId}_${slugify(titleVi)}`;
           return progressMap.get(lessonKey)?.completed;
@@ -138,7 +136,7 @@ export default function CertificatePage() {
       setGenerating(true);
 
       // 4. Generate certificate message
-      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any)[language] || (fetchedCourse.title as any).vi : fetchedCourse.title;
+      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: courseTitleForAI,
@@ -160,7 +158,7 @@ export default function CertificatePage() {
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
         userId: user.uid,
         courseId: courseId,
-        courseTitle: fetchedCourse.title, // Save the full bilingual title object
+        courseTitle: fetchedCourse.title,
         userName: user.displayName || 'Student',
         completionDate: completionDate,
         congratulatoryMessage: result.congratulatoryMessage,
@@ -174,7 +172,6 @@ export default function CertificatePage() {
       if (savedCert) {
         setCertificateData(savedCert);
       } else {
-        // Fallback to local data if fetching fails, though it shouldn't.
         setCertificateData({
             ...newCertificateData,
             id: `${user.uid}_${courseId}`,
@@ -207,8 +204,6 @@ export default function CertificatePage() {
     if (!certificateRef.current || !course) return;
   
     try {
-      // Since html-to-image is removed, this will trigger the browser's print dialog.
-      // The user can then choose to "Save as PDF".
       await toPng(certificateRef.current);
       toast({ title: t('preparing_download'), description: t('use_print_dialog_to_save') });
     } catch (error) {
@@ -259,9 +254,9 @@ export default function CertificatePage() {
   
   const getDisplayValue = (field: any) => {
     if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
-      return field[language] || field.vi; // Fallback to Vietnamese
+      return field[language] || field.vi;
     }
-    return field || ''; // Fallback for strings or null/undefined
+    return field || '';
   };
   
   const displayMessage = getDisplayValue(message);
@@ -293,7 +288,3 @@ export default function CertificatePage() {
     </div>
   );
 }
-
-    
-
-    
