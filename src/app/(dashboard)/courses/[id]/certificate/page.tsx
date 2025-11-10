@@ -67,8 +67,8 @@ export default function CertificatePage() {
       
       // Data migration logic: if congratulatoryMessage is a string, or courseTitle is a string, regenerate.
       const needsRegeneration = existingCert && (
-        typeof existingCert.congratulatoryMessage === 'string' ||
-        typeof existingCert.courseTitle === 'string'
+        typeof existingCert.congratulatoryMessage !== 'object' ||
+        typeof existingCert.courseTitle !== 'object'
       );
 
       if (existingCert && !needsRegeneration) {
@@ -253,11 +253,13 @@ export default function CertificatePage() {
   }
   
   const message = certificateData?.congratulatoryMessage;
-  const displayMessage = typeof message === 'object' && message !== null ? message[language] || message.vi : message;
+  const displayMessage = (typeof message === 'object' && message !== null)
+    ? (message as any)[language]
+    : message;
   
   const certCourseTitle = certificateData?.courseTitle;
-  const displayCourseTitle = typeof certCourseTitle === 'object' && certCourseTitle !== null 
-    ? certCourseTitle[language] || certCourseTitle.vi 
+  const displayCourseTitle = (typeof certCourseTitle === 'object' && certCourseTitle !== null)
+    ? (certCourseTitle as any)[language]
     : certCourseTitle;
 
 
