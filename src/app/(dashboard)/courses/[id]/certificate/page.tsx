@@ -80,7 +80,6 @@ export default function CertificatePage() {
 
       if (needsRegeneration && existingCert) {
         setGenerating(true);
-        // ALWAYS use the English title for the AI flow to ensure consistent generation before translation.
         const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
 
         const result = await generateCertificate({
@@ -249,9 +248,6 @@ export default function CertificatePage() {
     )
   }
   
-  const message = certificateData?.congratulatoryMessage;
-  const certCourseTitle = certificateData?.courseTitle;
-  
   const getDisplayValue = (field: any) => {
     if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
       return field[language] || field.vi;
@@ -259,8 +255,8 @@ export default function CertificatePage() {
     return field || '';
   };
   
-  const displayMessage = getDisplayValue(message);
-  const displayCourseTitle = getDisplayValue(certCourseTitle);
+  const displayMessage = getDisplayValue(certificateData?.congratulatoryMessage);
+  const displayCourseTitle = getDisplayValue(certificateData?.courseTitle);
 
   return (
     <div className="max-w-4xl mx-auto">
