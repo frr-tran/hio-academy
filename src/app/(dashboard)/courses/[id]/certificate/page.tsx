@@ -53,10 +53,8 @@ export default function CertificatePage() {
 
     setLoading(true);
     try {
-      // 1. Check for existing certificate
-      const existingCert = await getCertificate(user.uid, courseId);
-      const fetchedCourse = await getCourseById(courseId); // Fetch course data regardless
-
+      // 1. Fetch course data first, it's always needed.
+      const fetchedCourse = await getCourseById(courseId);
       if (!fetchedCourse) {
         toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
         router.push('/courses');
@@ -64,11 +62,21 @@ export default function CertificatePage() {
       }
       setCourse(fetchedCourse);
 
-      // Data migration logic: if message is a string or courseTitle is a string, regenerate.
+      // 2. Check for existing certificate
+      const existingCert = await getCertificate(user.uid, courseId);
+      
+      // Data migration logic: if congratulatoryMessage is a string, or courseTitle is a string, regenerate.
       const needsRegeneration = existingCert && (
         typeof existingCert.congratulatoryMessage === 'string' ||
         typeof existingCert.courseTitle === 'string'
       );
+
+      if (existingCert && !needsRegeneration) {
+        setCertificateData(existingCert);
+        setIsCompleted(true);
+        setLoading(false);
+        return;
+      }
 
       if (needsRegeneration) {
         setGenerating(true);
@@ -78,11 +86,14 @@ export default function CertificatePage() {
             courseTitle: courseTitleForAI,
         });
 
-        // Save with bilingual title
-        await saveCertificate(user.uid, courseId, { 
+        const newCertData = { 
             congratulatoryMessage: result.congratulatoryMessage,
             courseTitle: fetchedCourse.title, // Save the full title object
-        });
+            completionDate: existingCert?.completionDate || Timestamp.now(), // Preserve original date
+            userName: user.displayName || 'Student',
+        };
+        await saveCertificate(user.uid, courseId, newCertData);
+
         const updatedCert = await getCertificate(user.uid, courseId); // Re-fetch
         if (updatedCert) {
             setCertificateData(updatedCert);
@@ -93,14 +104,7 @@ export default function CertificatePage() {
         return;
       }
 
-      if (existingCert) {
-        setCertificateData(existingCert);
-        setIsCompleted(true);
-        setLoading(false);
-        return;
-      }
-
-      // 2. If no cert, verify completion status
+      // 3. If no cert, verify completion status
       const progressMap = await getLessonProgressForCourse(user.uid, courseId);
 
       const totalModules = fetchedCourse.modules.length;
@@ -112,10 +116,13 @@ export default function CertificatePage() {
 
       const completedModules = fetchedCourse.modules.filter(
         (m) => {
+          // Use the VI title for slug consistency, which is used in the progress map key
           const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
-          return progressMap.get(`${courseId}_${slugify(titleVi)}`)?.completed;
+          const lessonKey = `${courseId}_${slugify(titleVi)}`;
+          return progressMap.get(lessonKey)?.completed;
         }
       ).length;
+      
 
       const progressPercentage = (completedModules / totalModules) * 100;
       
@@ -128,25 +135,26 @@ export default function CertificatePage() {
       setIsCompleted(true);
       setGenerating(true);
 
-      // 3. Generate certificate message
+      // 4. Generate certificate message
       const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: courseTitleForAI,
       });
 
-      // 4. Find completion date
+      // 5. Find completion date
       let latestCompletion: Date | null = null;
       progressMap.forEach(progress => {
-          if(progress.completed) {
-              if(!latestCompletion || progress.updatedAt > latestCompletion) {
-                  latestCompletion = progress.updatedAt;
+          if(progress.completed && progress.updatedAt) {
+              const progressDate = progress.updatedAt;
+              if(!latestCompletion || progressDate > latestCompletion) {
+                  latestCompletion = progressDate;
               }
           }
       });
       const completionDate = latestCompletion ? Timestamp.fromDate(latestCompletion) : Timestamp.now();
 
-      // 5. Save the new certificate data to Firestore
+      // 6. Save the new certificate data to Firestore
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
         userId: user.uid,
         courseId: courseId,
@@ -159,7 +167,7 @@ export default function CertificatePage() {
 
       await saveCertificate(user.uid, courseId, newCertificateData);
       
-      // 6. Set state to display the new certificate
+      // 7. Set state to display the new certificate
       const savedCert = await getCertificate(user.uid, courseId);
       if (savedCert) {
         setCertificateData(savedCert);
