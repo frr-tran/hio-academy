@@ -245,9 +245,12 @@ export default function CertificatePage() {
   }
   
   const message = certificateData?.congratulatoryMessage;
-  const displayMessage = typeof message === 'object' && message !== null ? message[language] : message;
+  const displayMessage = typeof message === 'object' && message !== null ? message[language] || message.vi : message;
+  
   const certCourseTitle = certificateData?.courseTitle;
-  const displayCourseTitle = typeof certCourseTitle === 'object' && certCourseTitle !== null ? certCourseTitle[language] : certCourseTitle;
+  const displayCourseTitle = typeof certCourseTitle === 'object' && certCourseTitle !== null 
+    ? certCourseTitle[language] || certCourseTitle.vi 
+    : certCourseTitle;
 
 
   return (
