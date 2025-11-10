@@ -26,16 +26,16 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
                   <p className="text-sm text-muted-foreground">{t('proudly_presented_to')}</p>
               </div>
 
-              <h1 className="text-5xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
+              <h1 className="text-2xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
 
               <p className="max-w-2xl text-center text-muted-foreground">
                   {t('for_successfully_completing_the_course')}
               </p>
-              <h2 className="text-3xl font-semibold text-foreground">{courseTitle}</h2>
+              <h2 className="text-xl font-semibold text-foreground">{courseTitle}</h2>
               
               <Award className="w-24 h-24 text-yellow-500 my-4" />
               
-              <blockquote className="max-w-2xl text-center text-lg italic border-l-4 border-primary pl-4">
+              <blockquote className="max-w-2xl text-center text-base italic border-l-4 border-primary pl-4">
                   {congratulatoryMessage || t('cw_congrats_message_default')}
               </blockquote>
 
