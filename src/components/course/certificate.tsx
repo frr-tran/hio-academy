@@ -4,6 +4,7 @@ import { forwardRef } from 'react';
 import { Award } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
+import Image from 'next/image';
 
 interface CertificateProps {
   courseTitle: string;
@@ -17,8 +18,15 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
     const { t } = useTranslation();
     return (
       <div ref={ref} className="bg-white dark:bg-card border-4 border-yellow-500 rounded-lg shadow-2xl p-4 sm:p-8 relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-blue-50 to-purple-50 dark:from-gray-800/20 dark:to-gray-900/20 opacity-50 z-0"></div>
-          <div className="relative z-10 flex flex-col items-center text-center space-y-4 sm:space-y-6 text-gray-800 dark:text-gray-200">
+          <Image
+            src="https://storage.googleapis.com/gweb-aip-dev.appspot.com/prompt_project/01J3P9V83N11W957P709E0A4E5.png"
+            alt="Certificate background"
+            layout="fill"
+            objectFit="cover"
+            quality={100}
+            className="absolute top-0 left-0 z-0"
+          />
+          <div className="relative z-10 flex flex-col items-center text-center space-y-4 sm:space-y-6 text-gray-800 dark:text-gray-800">
               <Logo className="max-w-[250px] sm:max-w-[300px] !p-0" />
               
               <div className="space-y-1 sm:space-y-2">
@@ -26,16 +34,16 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
                   <p className="text-xs sm:text-sm text-muted-foreground">{t('proudly_presented_to')}</p>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
+              <h1 className="text-3xl sm:text-4xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
 
               <p className="max-w-2xl text-center text-sm sm:text-base text-muted-foreground">
                   {t('for_successfully_completing_the_course')}
               </p>
-              <h2 className="text-xl sm:text-2xl font-semibold text-foreground">{courseTitle}</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold text-foreground">{courseTitle}</h2>
               
               <Award className="w-20 h-20 sm:w-24 sm:h-24 text-yellow-500 my-2 sm:my-4" />
               
-              <blockquote className="max-w-2xl text-center text-sm sm:text-base italic border-l-4 border-primary pl-4">
+              <blockquote className="max-w-2xl text-center text-lg sm:text-xl italic border-l-4 border-primary pl-4">
                   {congratulatoryMessage || t('cw_congrats_message_default')}
               </blockquote>
 
