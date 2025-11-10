@@ -67,8 +67,8 @@ export default function CertificatePage() {
       const existingCert = await getCertificate(user.uid, courseId);
       
       const needsRegeneration = existingCert && (
-        typeof existingCert.congratulatoryMessage !== 'object' ||
-        typeof existingCert.courseTitle !== 'object'
+        !existingCert.congratulatoryMessage || typeof existingCert.congratulatoryMessage !== 'object' ||
+        !existingCert.courseTitle || typeof existingCert.courseTitle !== 'object'
       );
 
       if (existingCert && !needsRegeneration) {
@@ -108,30 +108,29 @@ export default function CertificatePage() {
       const progressMap = await getLessonProgressForCourse(user.uid, courseId);
 
       const totalModules = fetchedCourse.modules.length;
+      
+      // Handle course with no modules as completed
       if (totalModules === 0) {
-        setIsCompleted(false);
-        setLoading(false);
-        return;
-      }
-
-      const completedModules = fetchedCourse.modules.filter(
-        (m) => {
-          const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
-          const lessonKey = `${courseId}_${slugify(titleVi)}`;
-          return progressMap.get(lessonKey)?.completed;
+        setIsCompleted(true);
+      } else {
+        const completedModules = fetchedCourse.modules.filter(
+          (m) => {
+            const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
+            const lessonKey = `${courseId}_${slugify(titleVi)}`;
+            return progressMap.get(lessonKey)?.completed;
+          }
+        ).length;
+        
+        const progressPercentage = (completedModules / totalModules) * 100;
+        
+        if (progressPercentage < 100) {
+          setIsCompleted(false);
+          setLoading(false);
+          return;
         }
-      ).length;
-      
-
-      const progressPercentage = (completedModules / totalModules) * 100;
-      
-      if (progressPercentage < 100) {
-        setIsCompleted(false);
-        setLoading(false);
-        return;
+        setIsCompleted(true);
       }
       
-      setIsCompleted(true);
       setGenerating(true);
 
       // 4. Generate certificate message
