@@ -80,6 +80,7 @@ export default function CertificatePage() {
 
       if (needsRegeneration && existingCert) {
         setGenerating(true);
+        // Always use English title for consistency in AI prompt generation
         const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
 
         const result = await generateCertificate({
@@ -87,10 +88,11 @@ export default function CertificatePage() {
             courseTitle: courseTitleForAI,
         });
 
+        // CRITICAL FIX: Preserve existing data and only update the necessary fields.
         const newCertData: CertificateData = { 
-            ...existingCert,
-            congratulatoryMessage: result.congratulatoryMessage,
-            courseTitle: fetchedCourse.title,
+            ...existingCert, // Keep all old data like userName, completionDate etc.
+            congratulatoryMessage: result.congratulatoryMessage, // Update the message
+            courseTitle: fetchedCourse.title, // Update the course title to the bilingual object
         };
         await saveCertificate(user.uid, courseId, newCertData);
 
@@ -115,6 +117,7 @@ export default function CertificatePage() {
       } else {
         const completedModules = fetchedCourse.modules.filter(
           (m) => {
+            // ALWAYS use Vietnamese slug for progress key consistency
             const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
             const lessonKey = `${courseId}_${slugify(titleVi)}`;
             return progressMap.get(lessonKey)?.completed;
@@ -134,6 +137,7 @@ export default function CertificatePage() {
       setGenerating(true);
 
       // 4. Generate certificate message
+      // Always use English title for consistency in AI prompt generation
       const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
@@ -185,7 +189,7 @@ export default function CertificatePage() {
       setLoading(false);
       setGenerating(false);
     }
-  }, [user, courseId, toast, router, t, language]);
+  }, [user, courseId, toast, router, t]);
 
 
   useEffect(() => {
