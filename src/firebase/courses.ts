@@ -1,5 +1,4 @@
 
-
 'use client';
 import {
     getFirestore,
@@ -667,6 +666,15 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
       id: doc.id,
       ...doc.data(),
     } as Course));
+
+    // Fetch ratings for all enrolled courses
+    const ratingDetailsPromises = enrolledCourses.map(course => getCourseRatingDetails(course.id));
+    const ratingDetails = await Promise.all(ratingDetailsPromises);
+
+    const ratingMap = new Map<string, { averageRating: number; ratingCount: number }>();
+    enrolledCourses.forEach((course, index) => {
+      ratingMap.set(course.id, ratingDetails[index]);
+    });
   
     // 4. Calculate progress and find last viewed lesson for each course
     const coursesWithProgress = enrolledCourses.map(course => {
@@ -692,12 +700,16 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
                 lastViewedLessonSlug = slugify(firstModuleTitleVi);
             }
         }
+        
+        const ratings = ratingMap.get(course.id) || { averageRating: 0, ratingCount: 0 };
 
         return {
             ...course,
             progress: progressPercentage,
             lastViewedLessonSlug,
             lastViewedAt,
+            averageRating: ratings.averageRating,
+            ratingCount: ratings.ratingCount,
         };
     });
   
@@ -1154,3 +1166,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    
