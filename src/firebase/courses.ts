@@ -101,7 +101,7 @@ function ensureFirebaseInitialized() {
     id: string;
     userId: string;
     courseId: string;
-    courseTitle: string;
+    courseTitle: string | { vi: string; en: string };
     userName: string;
     completionDate: Timestamp;
     congratulatoryMessage: string | { en: string; vi: string };
@@ -1166,5 +1166,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    

@@ -55,44 +55,7 @@ export default function CertificatePage() {
     try {
       // 1. Check for existing certificate
       const existingCert = await getCertificate(user.uid, courseId);
-
-      // Data migration logic: if message is a string, regenerate it
-      if (existingCert && typeof existingCert.congratulatoryMessage === 'string') {
-        setGenerating(true);
-        const fetchedCourse = await getCourseById(courseId);
-        if (!fetchedCourse) throw new Error("Course not found for regeneration.");
-        
-        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
-        const result = await generateCertificate({
-            userName: user.displayName || 'Student',
-            courseTitle: courseTitleForAI,
-        });
-
-        await saveCertificate(user.uid, courseId, { congratulatoryMessage: result.congratulatoryMessage });
-        const updatedCert = await getCertificate(user.uid, courseId); // Re-fetch
-        if (updatedCert) {
-            setCertificateData(updatedCert);
-            setCourse(fetchedCourse);
-            setIsCompleted(true);
-        }
-        setGenerating(false);
-        setLoading(false);
-        return;
-      }
-
-      if (existingCert) {
-        setCertificateData(existingCert);
-        setCourse(await getCourseById(courseId)); // Still need course title
-        setIsCompleted(true);
-        setLoading(false);
-        return;
-      }
-
-      // 2. If no cert, verify completion status
-      const [fetchedCourse, progressMap] = await Promise.all([
-        getCourseById(courseId),
-        getLessonProgressForCourse(user.uid, courseId),
-      ]);
+      const fetchedCourse = await getCourseById(courseId); // Fetch course data regardless
 
       if (!fetchedCourse) {
         toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
@@ -100,6 +63,45 @@ export default function CertificatePage() {
         return;
       }
       setCourse(fetchedCourse);
+
+      // Data migration logic: if message is a string or courseTitle is a string, regenerate.
+      const needsRegeneration = existingCert && (
+        typeof existingCert.congratulatoryMessage === 'string' ||
+        typeof existingCert.courseTitle === 'string'
+      );
+
+      if (needsRegeneration) {
+        setGenerating(true);
+        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? fetchedCourse.title[language] : fetchedCourse.title;
+        const result = await generateCertificate({
+            userName: user.displayName || 'Student',
+            courseTitle: courseTitleForAI,
+        });
+
+        // Save with bilingual title
+        await saveCertificate(user.uid, courseId, { 
+            congratulatoryMessage: result.congratulatoryMessage,
+            courseTitle: fetchedCourse.title, // Save the full title object
+        });
+        const updatedCert = await getCertificate(user.uid, courseId); // Re-fetch
+        if (updatedCert) {
+            setCertificateData(updatedCert);
+        }
+        setIsCompleted(true);
+        setGenerating(false);
+        setLoading(false);
+        return;
+      }
+
+      if (existingCert) {
+        setCertificateData(existingCert);
+        setIsCompleted(true);
+        setLoading(false);
+        return;
+      }
+
+      // 2. If no cert, verify completion status
+      const progressMap = await getLessonProgressForCourse(user.uid, courseId);
 
       const totalModules = fetchedCourse.modules.length;
       if (totalModules === 0) {
@@ -109,7 +111,10 @@ export default function CertificatePage() {
       }
 
       const completedModules = fetchedCourse.modules.filter(
-        (m) => progressMap.get(`${courseId}_${slugify(m.title)}`)?.completed
+        (m) => {
+          const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
+          return progressMap.get(`${courseId}_${slugify(titleVi)}`)?.completed;
+        }
       ).length;
 
       const progressPercentage = (completedModules / totalModules) * 100;
@@ -145,7 +150,7 @@ export default function CertificatePage() {
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
         userId: user.uid,
         courseId: courseId,
-        courseTitle: courseTitleForAI,
+        courseTitle: fetchedCourse.title, // Save the full bilingual title object
         userName: user.displayName || 'Student',
         completionDate: completionDate,
         congratulatoryMessage: result.congratulatoryMessage,
@@ -176,6 +181,7 @@ export default function CertificatePage() {
       setGenerating(false);
     }
   }, [user, courseId, toast, router, t, language]);
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -239,7 +245,9 @@ export default function CertificatePage() {
   }
   
   const message = certificateData?.congratulatoryMessage;
-  const displayMessage = typeof message === 'object' ? message[language] : message;
+  const displayMessage = typeof message === 'object' && message !== null ? message[language] : message;
+  const certCourseTitle = certificateData?.courseTitle;
+  const displayCourseTitle = typeof certCourseTitle === 'object' && certCourseTitle !== null ? certCourseTitle[language] : certCourseTitle;
 
 
   return (
@@ -256,10 +264,10 @@ export default function CertificatePage() {
                 </Button>
             </div>
         </div>
-        {certificateData && displayMessage && (
+        {certificateData && displayMessage && displayCourseTitle && (
             <Certificate 
                 ref={certificateRef}
-                courseTitle={certificateData.courseTitle}
+                courseTitle={displayCourseTitle}
                 userName={certificateData.userName}
                 completionDate={certificateData.completionDate.toDate()}
                 congratulatoryMessage={displayMessage}
