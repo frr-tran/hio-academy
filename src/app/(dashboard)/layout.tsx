@@ -131,7 +131,7 @@ export default function DashboardLayout({
         </header>
         <div className="relative flex-1 overflow-hidden">
             <ShapeDeco />
-            <main className="relative flex-1 p-4 sm:p-6 h-full overflow-auto pb-24 md:pb-6" style={{ zIndex: 1 }}>
+            <main className="relative flex-1 p-4 sm:p-6 h-full overflow-auto pb-24 md:pb-6 min-h-screen" style={{ zIndex: 1 }}>
                 {children}
             </main>
         </div>
