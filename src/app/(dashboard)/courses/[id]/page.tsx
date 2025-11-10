@@ -214,7 +214,7 @@ export default function CourseViewerPage() {
     if (!course || !course.modules || course.modules.length === 0) {
       return { slug: null, isCompleted: false };
     }
-    
+  
     // Find the first module that is NOT completed
     const firstUncompletedModule = course.modules.find(module => {
       const titleVi = typeof module.title === 'object' ? module.title.vi : module.title;
@@ -490,6 +490,7 @@ export default function CourseViewerPage() {
     
 
     
+
 
 
 
