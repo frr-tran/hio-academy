@@ -7,6 +7,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -14,7 +17,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { signOut } from '@/firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { LogOut, User as UserIcon, MoreHorizontal, Bell } from 'lucide-react';
+import { LogOut, User as UserIcon, MoreHorizontal, Bell, Languages, Check } from 'lucide-react';
 import Link from 'next/link';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -25,7 +28,7 @@ export function UserButton() {
   const router = useRouter();
   const { toast } = useToast();
   const { state } = useSidebar();
-  const { t } = useTranslation();
+  const { t, language, setLanguage } = useTranslation();
 
   const getInitials = (name?: string | null) => {
     if (!name) return <UserIcon className="h-5 w-5" />;
@@ -99,6 +102,22 @@ export function UserButton() {
                 <span>{t('profile')}</span>
             </Link>
         </DropdownMenuItem>
+         <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+                <Languages className="mr-2 h-4 w-4" />
+                <span>{t('language')}</span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+                <DropdownMenuItem onClick={() => setLanguage('vi')}>
+                    {language === 'vi' && <Check className="mr-2 h-4 w-4" />}
+                    Tiếng Việt
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLanguage('en')}>
+                    {language === 'en' && <Check className="mr-2 h-4 w-4" />}
+                    English
+                </DropdownMenuItem>
+            </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
