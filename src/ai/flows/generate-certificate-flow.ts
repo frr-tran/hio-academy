@@ -19,7 +19,7 @@ const certificateEnglishPrompt = ai.definePrompt({
   name: 'generateCertificateEnglishPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateCertificateInputSchema },
-  output: { schema: z.string() },
+  output: { schema: z.string().nullable() },
   config: {
     safetySettings: [
       {
