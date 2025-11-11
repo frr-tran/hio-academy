@@ -34,16 +34,22 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
                   <p className="text-xs sm:text-sm text-muted-foreground">{t('proudly_presented_to')}</p>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
+              <h1 className="text-3xl font-bold text-primary font-headline tracking-tight">{userName}</h1>
 
               <p className="max-w-2xl text-center text-sm sm:text-base text-muted-foreground">
                   {t('for_successfully_completing_the_course')}
               </p>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-foreground">{courseTitle}</h2>
+              <h2 className="text-2xl font-semibold text-foreground">{courseTitle}</h2>
               
-              <Award className="w-20 h-20 sm:w-24 sm:h-24 text-yellow-500 my-2 sm:my-4" />
+              <Image
+                src="https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/e2445879-f563-42d6-aaf6-9ad2b2cec0d7.png?alt=media&token=aa446995-3d83-4205-a9db-13fe49618be0"
+                alt="Medal"
+                width={80}
+                height={80}
+                className="my-2 sm:my-4"
+              />
               
-              <blockquote className="max-w-2xl text-center text-lg sm:text-xl italic border-l-4 border-primary pl-4">
+              <blockquote className="max-w-2xl text-center text-lg italic border-l-4 border-primary pl-4">
                   {congratulatoryMessage || t('cw_congrats_message_default')}
               </blockquote>
 
