@@ -17,16 +17,8 @@ export const Certificate = forwardRef<HTMLDivElement, CertificateProps>(
   ({ courseTitle, userName, completionDate, congratulatoryMessage }, ref) => {
     const { t } = useTranslation();
     return (
-      <div ref={ref} className="bg-white dark:bg-card border-4 border-yellow-500 rounded-lg shadow-2xl p-4 sm:p-8 relative overflow-hidden">
-          <Image
-            src="https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/Blue%20Gradient%20Creative%20Recognition%20Certificate.png?alt=media&token=cc467857-5e72-4206-ae02-d5c8b1b4f6e1"
-            alt="Certificate background"
-            layout="fill"
-            objectFit="cover"
-            quality={100}
-            className="absolute top-0 left-0 z-0"
-          />
-          <div className="relative z-10 flex flex-col items-center text-center space-y-4 sm:space-y-6 text-gray-800 dark:text-gray-800">
+      <div ref={ref} className="bg-card border-4 border-yellow-500 rounded-lg shadow-2xl p-4 sm:p-8 relative overflow-hidden">
+          <div className="relative z-10 flex flex-col items-center text-center space-y-2 sm:space-y-4 text-foreground">
               <Logo className="max-w-[250px] sm:max-w-[300px] !p-0" />
               
               <div className="space-y-1 sm:space-y-2">
