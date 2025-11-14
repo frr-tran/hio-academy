@@ -1,3 +1,4 @@
+'use server';
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import admin from "firebase-admin";
 admin.initializeApp();
