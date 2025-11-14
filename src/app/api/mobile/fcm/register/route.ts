@@ -24,6 +24,7 @@ const db = admin.apps.length ? admin.firestore() : null;
 
 export async function POST(req: NextRequest) {
     if (!db) {
+        console.error('FCM registration failed: Firebase Admin not initialized.');
         return NextResponse.json({ success: false, error: 'Firebase Admin not initialized' }, { status: 500 });
     }
 
