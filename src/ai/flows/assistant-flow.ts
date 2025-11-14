@@ -110,7 +110,6 @@ ${input.chatHistory.map(h => `${h.role}: ${h.content}`).join('\n')}
     if (intent === 'suggestion') {
         const { output } = await ai.generate({
             model: 'googleai/gemini-2.5-flash',
-            tools: [getCourseSuggestions], // Provide the tool to the model
             prompt: `
 You are HioTutor, a learning assistant for HioAcademy. Your response MUST be in ${outputLanguage}.
 
@@ -132,10 +131,10 @@ ${historyText}
 Current user query: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
-            toolRequest: {
-                tool: 'getCourseSuggestions',
-                input: { userId: input.userId },
-            },
+            tools: [{
+                tool: getCourseSuggestions,
+                toolRequest: { input: { userId: input.userId } },
+            }],
         }
       );
       return output!;
@@ -356,5 +355,3 @@ Current user query: "${input.query}"
       return output!;
     }
 }
-
-    
