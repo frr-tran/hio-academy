@@ -216,7 +216,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
         contextType,
         contextData: {
           course: course ? { id: course.id, title: getSafeTitle(course.title), description: getSafeTitle(course.description), level: course.level } : undefined,
-          lesson: lesson ? { ...lesson, title: getSafeTitle(lesson.title), transcript: getSafeTitle(lesson.transcript || '') } as Module : undefined,
+          lesson: lesson ? { ...lesson, title: getSafeTitle(lesson.title), transcript: lesson.transcript || '' } : undefined,
         },
         forcedIntent,
         chatHistory: messages

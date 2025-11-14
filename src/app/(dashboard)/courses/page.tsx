@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -23,7 +22,7 @@ type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
 export default function CoursesPage() {
   const [allCourses, setAllCourses] = useState<CourseWithRating[]>([]);
-  const { user, loading: authLoading, enrolledCourseIds, fetchEnrolledCourseIds } = useAuth();
+  const { user, loading: authLoading, enrolledCourseIds, fetchEnrolledCourses } = useAuth();
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [enrolling, setEnrolling] = useState<string | null>(null);
@@ -91,7 +90,7 @@ export default function CoursesPage() {
     setEnrolling(courseId);
     try {
         await enrollInCourse(user.uid, courseId);
-        await fetchEnrolledCourseIds(); // Refresh enrolled courses in context
+        await fetchEnrolledCourses(); // Refresh enrolled courses in context
         toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
         router.push(`/courses/${courseId}`);
     } catch (error) {

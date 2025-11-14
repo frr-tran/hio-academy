@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -358,7 +357,7 @@ export default function CourseViewerPage() {
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <div
-                            className="prose dark:prose-invert max-w-none text-base leading-[170%]"
+                            className="prose dark:prose-invert max-w-none text-base leading-[170%]",
                             dangerouslySetInnerHTML={{ __html: displayDescription }}
                         />
 
@@ -402,14 +401,15 @@ export default function CourseViewerPage() {
                             <h4 className="font-semibold text-center mb-2">{t('rate_this_course')}</h4>
                             <div className="flex justify-center items-center gap-2" onMouseLeave={() => setHoverRating(0)}>
                                 {[1,2,3,4,5].map(star => (
-                                    <button key={star} onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
-                                        <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
-                                            (hoverRating >= star || (userRating ?? 0) >= star) 
-                                            && "text-yellow-500"
-                                        )}
-                                        onMouseEnter={() => setHoverRating(star)}
-                                        />
-                                    </button>
+                                    <div key={star} onMouseEnter={() => setHoverRating(star)}>
+                                        <button onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
+                                            <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
+                                                (hoverRating >= star || (userRating ?? 0) >= star) 
+                                                && "text-yellow-500"
+                                            )}
+                                            />
+                                        </button>
+                                    </div>
                                 ))}
                             </div>
                             <p className="text-center text-xs text-muted-foreground mt-2">
@@ -464,7 +464,7 @@ export default function CourseViewerPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('leave_a_comment')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('thank_you_for_rating', {rating: pendingRating})}
+              {t('thank_you_for_rating', {rating: pendingRating || 0})}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid w-full gap-1.5">
@@ -486,19 +486,3 @@ export default function CourseViewerPage() {
     </>
   );
 }
-
-    
-
-    
-
-
-
-
-
-
-
-
-
-
-
-

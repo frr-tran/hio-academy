@@ -51,7 +51,10 @@ const moduleSchema = z.object({
     title: bilingualSchema,
     type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
     content: z.string().optional(), // For 'text' type and 'videoUrl'
-    transcript: bilingualOptionalSchema,
+    transcript: z.union([
+        z.string(),
+        z.object({ vi: z.string(), en: z.string() })
+    ]).nullable().optional(),
     fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
     fileName: z.string().optional(),
@@ -111,7 +114,7 @@ export function CourseForm({ course }: CourseFormProps) {
     title: { vi: '', en: '' },
     type: 'text',
     content: '',
-    transcript: { vi: '', en: '' },
+    transcript: '',
   };
 
   const form = useForm<CourseFormValues>({
@@ -124,8 +127,9 @@ export function CourseForm({ course }: CourseFormProps) {
       modules: course?.modules.map(m => ({
           ...m,
           title: getBilingualDefault(m.title), 
-          transcript: getBilingualTranscriptDefault(m.transcript), 
-          file: undefined
+          transcript: m.transcript, 
+          file: undefined,
+          fileUrl: m.fileUrl ?? undefined,
         })) || [defaultModule],
     },
   });
@@ -145,8 +149,9 @@ export function CourseForm({ course }: CourseFormProps) {
             modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({
                 ...m,
                 title: getBilingualDefault(m.title),
-                transcript: getBilingualTranscriptDefault(m.transcript),
-                file: undefined
+                transcript: m.transcript,
+                file: undefined,
+                fileUrl: m.fileUrl ?? undefined,
             })) : [defaultModule],
         });
     } else {
@@ -604,20 +609,20 @@ export function CourseForm({ course }: CourseFormProps) {
                                                             </FormItem>
                                                         )}
                                                     />
-                                                    <FormField
+                                                     <FormField
                                                         control={form.control}
                                                         name={`modules.${index}.transcript.vi`}
                                                         render={({ field }) => (
                                                             <FormItem>
-                                                                <FormLabel>{t('transcript_content')}</FormLabel>
-                                                                <FormDescription>{t('transcript_desc')}</FormDescription>
-                                                                <FormControl>
-                                                                    <RichTextEditor {...field} />
-                                                                </FormControl>
-                                                                <FormMessage />
+                                                            <FormLabel>{t('transcript_content')} (Tiếng Việt)</FormLabel>
+                                                            <FormDescription>{t('transcript_desc')}</FormDescription>
+                                                            <FormControl>
+                                                                <RichTextEditor {...field} value={field.value?.vi} onChange={(val) => field.onChange({ ...field.value, vi: val })}/>
+                                                            </FormControl>
+                                                            <FormMessage />
                                                             </FormItem>
                                                         )}
-                                                    />
+                                                        />
                                                 </TabsContent>
                                                 <TabsContent value="en" className="mt-4 space-y-4">
                                                     <FormField
@@ -638,10 +643,10 @@ export function CourseForm({ course }: CourseFormProps) {
                                                         name={`modules.${index}.transcript.en`}
                                                         render={({ field }) => (
                                                             <FormItem>
-                                                                <FormLabel>Transcript Content</FormLabel>
+                                                                <FormLabel>Transcript Content (English)</FormLabel>
                                                                  <FormDescription>{t('transcript_desc')}</FormDescription>
                                                                 <FormControl>
-                                                                    <RichTextEditor {...field} />
+                                                                     <RichTextEditor {...field} value={field.value?.en} onChange={(val) => field.onChange({ ...field.value, en: val })}/>
                                                                 </FormControl>
                                                                 <FormMessage />
                                                             </FormItem>

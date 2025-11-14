@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A flow for admins to create new users without affecting their own session.
@@ -26,6 +25,10 @@ const createUserFlow = ai.defineFlow(
     console.log(`Attempting to create user: ${email} with role ${role}`);
     const user = await signUpWithEmail(name, email, password, role as any);
     console.log(`Successfully created user: ${user.uid}`);
-    return user;
+    return {
+        uid: user.uid,
+        email: user.email ?? undefined,
+        displayName: user.displayName ?? undefined,
+    };
   }
 );
