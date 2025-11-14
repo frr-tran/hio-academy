@@ -18,7 +18,7 @@ export const CourseSchema = z.object({
 });
 
 export const ModuleSchema = z.object({
-  title: z.string(),
+  title: z.union([z.string(), z.object({ vi: z.string(), en: z.string() })]),
   type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
   content: z.string().optional(),
   transcript: z.string().optional().nullable(),
