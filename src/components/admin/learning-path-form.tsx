@@ -61,10 +61,10 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
     defaultValues: {
       title: learningPath?.title || '',
       description: learningPath?.description || '',
-      targetCriteria: {
-        ageRanges: learningPath?.targetCriteria.ageRanges || [],
-        experiences: learningPath?.targetCriteria.experiences || [],
-        professions: learningPath?.targetCriteria.professions || [],
+      targetCriteria: learningPath?.targetCriteria || {
+        ageRanges: [],
+        experiences: [],
+        professions: [],
       },
       courseIds: learningPath?.courseIds || [],
     },
