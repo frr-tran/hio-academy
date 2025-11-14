@@ -1,8 +1,6 @@
-
-
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, Module, markLessonProgress, getLessonProgressForCourse, LessonProgress } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
