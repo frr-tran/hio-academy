@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -50,8 +51,16 @@ export default function LessonDetailPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
 
-  // Use a consistent slug based on the Vietnamese title for progress tracking
-  const consistentLessonSlug = lesson ? slugify((typeof lesson.title === 'object' ? lesson.title.vi : lesson.title) || '') : lessonSlug;
+  const getViTitle = useCallback((m?: Module): string => {
+    if (!m || !m.title) return '';
+    return typeof m.title === 'object' ? m.title.vi : m.title;
+  }, []);
+
+  const consistentLessonSlug = useMemo(() => {
+    if (!lesson) return lessonSlug;
+    return slugify(getViTitle(lesson));
+  }, [lesson, lessonSlug, getViTitle]);
+
   const lessonId = `${courseId}_${consistentLessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
@@ -78,7 +87,6 @@ export default function LessonDetailPage() {
 
       if (fetchedCourse) {
         const foundLesson = fetchedCourse.modules.find(m => {
-            // Find lesson by matching slug against either language title
             const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
             const titleEn = typeof m.title === 'object' ? m.title.en : m.title || '';
             return slugify(titleVi) === lessonSlug || slugify(titleEn) === lessonSlug;
@@ -88,7 +96,7 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const consistentSlug = slugify(typeof foundLesson.title === 'object' ? foundLesson.title.vi : foundLesson.title || '');
+          const consistentSlug = slugify(getViTitle(foundLesson));
           const currentProgress = allProgressData.get(`${courseId}_${consistentSlug}`);
           const currentSummary = currentProgress?.summary?.[language];
 
@@ -106,7 +114,7 @@ export default function LessonDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast, t, language]);
+  }, [user, courseId, lessonSlug, toast, t, language, getViTitle]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -138,7 +146,6 @@ export default function LessonDetailPage() {
                 setSummaryContent(newSummaryContent);
                 setIsSummaryPermanent(true);
                 
-                // Save the new translation to Firestore
                 const newSummaryObject = { ...lessonProgress.summary, [targetLang]: newSummaryContent };
                 await markLessonProgress(user!.uid, courseId, consistentLessonSlug, 'view', { summary: newSummaryObject });
                 updateProgressState(lessonId, { summary: newSummaryObject });
@@ -194,7 +201,7 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
-    const consistentSlug = slugify(typeof lesson.title === 'object' ? lesson.title.vi : lesson.title || '');
+    const consistentSlug = getViTitle(lesson) ? slugify(getViTitle(lesson)) : '';
     const consistentLessonId = `${courseId}_${consistentSlug}`;
 
     let hasAutoCompleted = false;
@@ -288,7 +295,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, isCompleted, allProgress, toast, t, course]);
+  }, [lesson, user, courseId, isCompleted, allProgress, toast, t, course, getViTitle]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
@@ -386,43 +393,34 @@ export default function LessonDetailPage() {
         </div>
     )
   }
-  
+
   if (!lesson) {
     return (
-        <div className="text-center">
-          <p>{t('lesson_not_found')}</p>
-          <Button onClick={() => router.push(`/courses/${courseId}`)} className="mt-4">
-              {t('back_to_course')}
-          </Button>
-        </div>
-      );
+      <div className="text-center">
+        <p>{t('lesson_not_found')}</p>
+        <Button onClick={() => router.push(`/courses/${courseId}`)} className="mt-4">
+          {t('back_to_course')}
+        </Button>
+      </div>
+    );
   }
   
-  const getViTitle = (m: Module): string => {
-    if (!m || !m.title) return '';
-    return typeof m.title === 'object' ? m.title.vi : m.title;
-  };
+  // Safe to calculate these now that we know 'lesson' is defined.
   const currentLessonViTitle = getViTitle(lesson);
-  
+  const lessonIndex = course?.modules.findIndex(m => getViTitle(m) === currentLessonViTitle) ?? -1;
+
   const getPreviousLessonSlug = () => {
-    if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
-    if (currentIndex > 0) {
-        const prevModule = course.modules[currentIndex - 1];
-        return slugify(getViTitle(prevModule));
-    }
-    return null;
+    if (!course || lessonIndex < 1) return null;
+    const prevModule = course.modules[lessonIndex - 1];
+    return slugify(getViTitle(prevModule));
   }
 
   const getNextLessonSlug = () => {
-    if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
-    if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
-        const nextModule = course.modules[currentIndex + 1];
-        return slugify(getViTitle(nextModule));
-    }
-    return null;
+    if (!course || lessonIndex === -1 || lessonIndex >= course.modules.length - 1) return null;
+    const nextModule = course.modules[lessonIndex + 1];
+    return slugify(getViTitle(nextModule));
   }
+
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
@@ -455,7 +453,7 @@ export default function LessonDetailPage() {
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
                     <span>
-                      {t('module')} {course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) + 1}
+                      {t('module')} {lessonIndex + 1}
                     </span>
                 </div>
                 <CardTitle className="text-2xl font-bold font-headline">{lessonTitle}</CardTitle>
