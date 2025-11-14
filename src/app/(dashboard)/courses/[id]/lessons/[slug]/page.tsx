@@ -333,8 +333,10 @@ export default function LessonDetailPage() {
   }
 
   // Safe helpers for comparing titles
-  const getViTitle = (m?: Module) =>
-    (m && typeof m.title === 'object' ? m.title.vi : m?.title) || '';
+  const getViTitle = (m?: Module): string => {
+    if (!m || !m.title) return '';
+    return typeof m.title === 'object' ? m.title.vi : m.title;
+  };
   const currentLessonViTitle = getViTitle(lesson);
   
   const getPreviousLessonSlug = () => {
@@ -456,9 +458,7 @@ export default function LessonDetailPage() {
                     {renderModuleIcon(lesson.type)}
                     <span>
                       {t('module')}{' '}
-                      {course
-                        ? course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle) + 1
-                        : 0}
+                      {course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) + 1}
                     </span>
                 </div>
                 <CardTitle className="text-2xl font-bold font-headline">{lessonTitle}</CardTitle>
@@ -569,3 +569,5 @@ export default function LessonDetailPage() {
     </div>
   )
 }
+
+    
