@@ -93,21 +93,16 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
 export async function getPublicLearningPaths(): Promise<LearningPath[]> {
     ensureFirebaseInitialized();
     const colRef = collection(db, 'learning-paths');
-    // REMOVED: where('isPublic', '==', true) to fetch all paths
     const q = query(colRef, orderBy('createdAt', 'desc'), limit(50));
     try {
         const snapshot = await getDocs(q);
         return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LearningPath));
     } catch (serverError: any) {
-        // Handle potential composite index error gracefully in UI, but emit for debugging
         if (serverError.code === 'failed-precondition') {
             console.error("Firestore composite index for learning paths might be missing.", serverError.message);
         }
-        // It's possible this fails due to security rules if a user is not an admin,
-        // so we should not always throw a permission error overlay.
-        // The calling function should handle an empty array gracefully.
         console.error("getPublicLearningPaths failed:", serverError);
-        return []; // Return empty array on error
+        return [];
     }
 }
 
