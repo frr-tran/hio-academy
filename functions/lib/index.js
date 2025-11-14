@@ -1,8 +1,5 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendNotificationOnCreate = void 0;
-const firestore_1 = require("firebase-functions/v2/firestore");
-const admin = require("firebase-admin");
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import * as admin from "firebase-admin";
 admin.initializeApp();
 const db = admin.firestore();
 // A mapping of language codes to translation keys for notifications.
@@ -48,7 +45,7 @@ function localize(key, params, lang) {
     }
     return message;
 }
-exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notifications/{notificationId}", async (event) => {
+export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
     const snap = event.data;
     if (!snap) {
         console.log("No data associated with the event");
