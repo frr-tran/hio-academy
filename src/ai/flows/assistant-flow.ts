@@ -132,10 +132,7 @@ Current user query: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
             tools: [getCourseSuggestions],
-            toolRequest: {
-                tool: 'getCourseSuggestions',
-                input: { userId: input.userId },
-            },
+            toolRequest: 'getCourseSuggestions'
         });
         return output!;
     }
@@ -355,5 +352,3 @@ Current user query: "${input.query}"
       return output!;
     
 }
-
-    
