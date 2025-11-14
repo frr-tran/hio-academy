@@ -38,7 +38,7 @@ export function OnboardingForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const { user } = useAuth();
+  const { user, forceRefreshUserProfile } = useAuth();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -53,10 +53,15 @@ export function OnboardingForm() {
     setIsLoading(true);
     try {
       await updateUserOnboarding(user.uid, values);
+      
+      // Force refresh the user profile in the context
+      await forceRefreshUserProfile();
+      
       toast({
         title: 'Cảm ơn bạn!',
         description: 'Thông tin của bạn đã được lưu lại.',
       });
+
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Lỗi cập nhật onboarding:', error);

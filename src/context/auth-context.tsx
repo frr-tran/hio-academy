@@ -16,6 +16,7 @@ interface AuthContextType {
   enrolledCourses: CourseWithProgress[];
   enrolledCourseIds: Set<string>;
   fetchEnrolledCourses: () => Promise<void>;
+  forceRefreshUserProfile: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,6 +28,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+
+  const fetchUserProfile = useCallback(async (user: User | null) => {
+    if (user) {
+      const { firestore } = initializeFirebase();
+      const userDocRef = doc(firestore, 'users', user.uid);
+      try {
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
+          const userProfile = userDoc.data() as UserProfile;
+          setProfile(userProfile);
+          setRole(userProfile.role);
+        } else {
+          // Fallback if doc doesn't exist but user does
+          const userRole = await getUserRole(user.uid);
+          setRole(userRole);
+          setProfile(null);
+        }
+      } catch (error) {
+        console.error("Failed to fetch user profile:", error);
+        setProfile(null);
+        setRole(null);
+      }
+    } else {
+      setProfile(null);
+      setRole(null);
+    }
+  }, []);
+
+  const forceRefreshUserProfile = useCallback(async () => {
+    if (firebaseUser) {
+        setLoading(true);
+        await fetchUserProfile(firebaseUser);
+        setLoading(false);
+    }
+  }, [firebaseUser, fetchUserProfile]);
 
   const fetchEnrolledCourses = useCallback(async () => {
     if (firebaseUser) {
@@ -46,45 +82,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [firebaseUser]);
 
   useEffect(() => {
-    async function fetchUserData() {
-      if (firebaseUser) {
-        setLoading(true);
-        const { firestore } = initializeFirebase();
-        const userDocRef = doc(firestore, 'users', firebaseUser.uid);
-        
-        try {
-            const userDoc = await getDoc(userDocRef);
-            if (userDoc.exists()) {
-              const userProfile = userDoc.data() as UserProfile;
-              setProfile(userProfile);
-              setRole(userProfile.role);
-            } else {
-              const userRole = await getUserRole(firebaseUser.uid);
-              setRole(userRole);
-              setProfile(null);
-            }
-            // Fetch enrolled courses after user data is loaded
+    async function fetchAllData() {
+        if (firebaseUser) {
+            setLoading(true);
+            await fetchUserProfile(firebaseUser);
             await fetchEnrolledCourses();
-        } catch (error) {
-            console.error("Failed to fetch user data:", error);
+            setLoading(false);
+        } else {
             setProfile(null);
             setRole(null);
-        } finally {
+            setEnrolledCourses([]);
+            setEnrolledCourseIds(new Set());
             setLoading(false);
         }
-      } else {
-        setRole(null);
-        setProfile(null);
-        setEnrolledCourses([]);
-        setEnrolledCourseIds(new Set());
-        setLoading(false);
-      }
     }
-    
+
     if (!isUserLoading) {
-        fetchUserData();
+        fetchAllData();
     }
-  }, [firebaseUser, isUserLoading, fetchEnrolledCourses]);
+  }, [firebaseUser, isUserLoading, fetchUserProfile, fetchEnrolledCourses]);
 
   const value = {
     user: firebaseUser,
@@ -94,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enrolledCourses,
     enrolledCourseIds,
     fetchEnrolledCourses,
+    forceRefreshUserProfile,
   };
 
   return (
