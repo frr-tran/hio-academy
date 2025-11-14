@@ -613,7 +613,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                     />
                                                      <FormField
                                                         control={form.control}
-                                                        name={`modules.${index}.transcript.vi`}
+                                                        name={`modules.${index}.transcript`}
                                                         render={({ field }) => (
                                                             <FormItem>
                                                             <FormLabel>{t('transcript_content')} (Tiếng Việt)</FormLabel>
@@ -642,7 +642,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                     />
                                                      <FormField
                                                         control={form.control}
-                                                        name={`modules.${index}.transcript.en`}
+                                                        name={`modules.${index}.transcript`}
                                                         render={({ field }) => (
                                                             <FormItem>
                                                                 <FormLabel>Transcript Content (English)</FormLabel>
@@ -726,5 +726,7 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+    
 
     
