@@ -76,7 +76,7 @@ export function UserDashboard() {
 
   useEffect(() => {
     async function fetchAllData() {
-        if (!user) {
+        if (!user || !profile) { // Wait for profile to be loaded
           if (!authLoading) setLoading(false);
           return;
         };
@@ -104,7 +104,8 @@ export function UserDashboard() {
             
             // --- Learning Path Logic ---
              const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-            if (!learningPathDeclined && enrolledCourses.length === 0 && profile) {
+             // **FIX**: Only check for learning path if onboarding is completed
+            if (!learningPathDeclined && enrolledCourses.length === 0 && profile.onboardingCompleted) {
                 const matchedPath = findMatchingPath(allPaths, profile);
                 if (matchedPath) {
                     const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
@@ -163,12 +164,10 @@ export function UserDashboard() {
         }
     }
     
-    if (!authLoading && profile) { // Wait for profile to be loaded
+    if (!authLoading) {
       fetchAllData();
-    } else if (!authLoading) { // If not loading but no profile, we can still proceed
-        setLoading(false);
     }
-  }, [authLoading, user, toast, findMatchingPath, profile, t, language, enrolledCourses]);
+  }, [authLoading, user, profile, toast, findMatchingPath, t, language, enrolledCourses]);
 
 
   const handleDeclineLearningPath = () => {
