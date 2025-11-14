@@ -75,20 +75,44 @@ function safeLessonContext(lesson?: any) {
   };
 }
 
-// Helper to call ai.generate using parts[] and schema
-async function generateWithSchema(parts: Array<{ text?: string; media?: { url: string } }>, schema: typeof AssistantOutputSchema) {
-  // Genkit generate signature expects an options object with:
-  // { output: { schema }, parts: [...] }
-  const { output } = await ai.generate({
-    output: { schema },
-    parts,
-  });
-  // output is typed as zod inferred; return as-is
-  return output as AssistantOutput | null;
+// Helper: run generate returning plain text, then validate with Zod
+async function runAndParse(prompt: string): Promise<AssistantOutput> {
+  const res = await ai.generate(prompt); // overload 1: string
+  // res may be string or object depending on your wrapper; ensure stringification
+  const text = typeof res === 'string' ? res : JSON.stringify(res);
+  // Try JSON parse then zod-validate; if not JSON, wrap as clarification
+  try {
+    const json = JSON.parse(text);
+    return AssistantOutputSchema.parse(json);
+  } catch {
+    // If the model returned plain HTML/text, wrap safely
+    return AssistantOutputSchema.parse({
+      type: 'clarification',
+      content: text,
+      quiz: [],
+      suggestions: [],
+    });
+  }
+}
+
+// Helper: same but for multimodal parts
+async function runPartsAndParse(parts: Array<{ text?: string; media?: any }>): Promise<AssistantOutput> {
+  const res = await ai.generate(parts); // overload 2: parts[]
+  const text = typeof res === 'string' ? res : JSON.stringify(res);
+  try {
+    const json = JSON.parse(text);
+    return AssistantOutputSchema.parse(json);
+  } catch {
+    return AssistantOutputSchema.parse({
+      type: 'summary',
+      content: text,
+      quiz: [],
+      suggestions: [],
+    });
+  }
 }
 
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
-  // 1. Determine intent
   const intent =
     input.forcedIntent ??
     (await classifyIntent({
@@ -99,7 +123,6 @@ export async function assistantFlow(input: AssistantInput): Promise<AssistantOut
 
   const outputLanguage = input.language === 'vi' ? 'Vietnamese' : 'English';
 
-  // 2. Context
   const { title: lessonTitle, contentSnippet, fileUrl } = safeLessonContext(
     input.contextData?.lesson
   );
@@ -122,19 +145,16 @@ ${input.chatHistory.map((h) => `${h.role}: ${h.content}`).join('\n')}
 `.trim()
       : '';
 
-  // INTENT: suggestion
+  // suggestion
   if (intent === 'suggestion') {
-    // We instruct the model to invoke the tool using a structured call,
-    // then paste back the tool response to craft the final JSON per schema.
+    // Call the tool directly in TS, then hand the JSON to the model
+    const toolResult = await getCourseSuggestions({ userId: input.userId });
+
     const prompt = `
 You are HioTutor, a learning assistant for HioAcademy. Your response MUST be in ${outputLanguage}.
 
 TASK:
-- Use the "getCourseSuggestions" tool with userId="${input.userId}" to fetch:
-  - enrolledCourses
-  - allAvailableCourses
-  - learningPaths
-- Based on the tool's results, suggest a few relevant courses from "allAvailableCourses".
+- Based on the provided tool result JSON, suggest a few relevant courses from "allAvailableCourses".
 - Return JSON following AssistantOutputSchema:
   {
     "type": "suggestion",
@@ -145,7 +165,7 @@ TASK:
     ]
   }
 
-If "allAvailableCourses" is empty, respond friendly and conversationally, asking for more details,
+If "allAvailableCourses" is empty, respond friendly and conversationally asking for more details,
 and return:
   { "type": "clarification", "content": "<message>", "quiz": [], "suggestions": [] }
 
@@ -153,56 +173,34 @@ ${userProfileText}
 ${historyText}
 Current user query: "${input.query}"
 
-TOOL CALL (pseudo):
-- Invoke getCourseSuggestions({ userId: "${input.userId}" }).
-- Use its JSON result to construct the final AssistantOutput JSON.
-`;
+TOOL getCourseSuggestions RESULT (JSON):
+${JSON.stringify(toolResult)}
+`.trim();
 
-    // Execute tool explicitly, then give its JSON back to the model as context.
-    const toolResult = await getCourseSuggestions({ userId: input.userId });
+    const output = await runAndParse(prompt);
 
-    const parts = [
-      { text: '[model=googleai/gemini-2.5-flash]' },
-      { text: prompt },
-      {
-        text: `TOOL getCourseSuggestions RESULT:\n${JSON.stringify(toolResult, null, 2)}`,
-      },
-    ];
+    // Ensure suggestions have proper links if model responded correctly
+    if (output.type === 'suggestion' && Array.isArray(output.suggestions)) {
+      output.suggestions = output.suggestions.map((s: any) => ({
+        title: s.title,
+        link: s.link || (s.id ? `/courses/${s.id}` : '/courses'),
+      }));
+    }
 
-    const output = await generateWithSchema(parts, AssistantOutputSchema);
-    if (output) return output;
-
-    // Fallback
-    return {
-      type: 'clarification',
-      content:
-        "I couldn't generate suggestions at the moment. Could you share more about your learning goals?",
-      quiz: [],
-      suggestions: [],
-    };
+    return output;
   }
 
-  // INTENT: summary
+  // summary
   if (intent === 'summary') {
-    // Case 1: text content available
     if (contentSnippet) {
       const prompt = `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
 
 TASK:
 - Summarize the current lesson content for the user.
-- Important: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
+- Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
 - Return a JSON according to AssistantOutputSchema with:
-  "type": "summary", "content": "<HTML-formatted summary content>"
-
-EXAMPLE OUTPUT FORMAT:
-<strong>Lesson: "Lesson Title"</strong>
-<p>This lesson focuses on the following key points:</p>
-<ul>
-  <li><strong>Main Point 1:</strong> Brief explanation of this point.</li>
-  <li><strong>Main Point 2:</strong> Brief explanation of this point.</li>
-</ul>
-<p>→ <strong>In summary,</strong> this lesson helps you achieve [skill/knowledge].</p>
+  "type": "summary", "content": "<HTML-formatted summary content>", "quiz": [], "suggestions": []
 
 CONTEXT:
 - Current Course: ${input.contextData?.course?.title || 'Unknown'}
@@ -212,24 +210,11 @@ ${contentSnippet}
 
 ${historyText}
 Current user query: "${input.query}"
-      `.trim();
+`.trim();
 
-      const parts = [
-        { text: '[model=googleai/gemini-2.5-flash]' },
-        { text: prompt },
-      ];
-      const output = await generateWithSchema(parts, AssistantOutputSchema);
-      if (output) return output;
-
-      return {
-        type: 'summary',
-        content: 'Sorry, this lesson has no content to summarize.',
-        quiz: [],
-        suggestions: [],
-      };
+      return await runAndParse(prompt);
     }
 
-    // Case 2: video-only
     if (fileUrl) {
       try {
         let frames: string[] = [];
@@ -240,13 +225,11 @@ Current user query: "${input.query}"
           frames = [];
         }
 
-        // supply up to 4 images as parts with media.url (data URL)
         const imageParts = frames.slice(0, 4).map((dataUrl) => ({
-          media: { url: dataUrl },
+          media: { url: dataUrl }, // data URL allowed
         }));
 
         const parts = [
-          { text: '[model=googleai/gemini-2.5-flash]' },
           {
             text: `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
@@ -254,7 +237,7 @@ TASK:
 - Look at the provided frames from the lesson video.
 - Predict what this lesson is teaching a new student.
 - Explain briefly, in a friendly and easy-to-understand manner for someone new to the caregiving profession.
-- Important: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
+- Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
 - Avoid making up specific technical details not visible in the images. Instead, describe the skill/knowledge goals the learner will achieve.
 
 Context:
@@ -269,16 +252,15 @@ Return a JSON object conforming to AssistantOutputSchema with:
           ...imageParts,
         ];
 
-        const output = await generateWithSchema(parts, AssistantOutputSchema);
+        const output = await runPartsAndParse(parts);
         if (output?.content) return output;
 
-        // Fallback if content missing
         const fallbackSummary = `
 <p>The lesson <strong>"${lessonTitle || 'untitled'}"</strong> in the <strong>"${
           input.contextData?.course?.title || 'unknown course'
         }"</strong> course focuses on helping you understand the core content and practical context of caregiving work.</p>
 <p>You will grasp the role of a caregiver, how to behave professionally, and why communication, safety, and respect for the person being cared for are important.</p>
-        `.trim();
+`.trim();
 
         return {
           type: 'summary',
@@ -294,7 +276,7 @@ Return a JSON object conforming to AssistantOutputSchema with:
         }"</strong> covers the fundamental principles of caregiving:</p>
 <ul><li>Professional responsibilities, an attitude of respect, and communication skills.</li></ul>
 <p>The content aims to help learners understand their role and create a safe, trusting environment for clients.</p>
-        `.trim();
+`.trim();
 
         return {
           type: 'summary',
@@ -305,7 +287,6 @@ Return a JSON object conforming to AssistantOutputSchema with:
       }
     }
 
-    // Case 3: no content
     return {
       type: 'summary',
       content: 'Sorry, this lesson has no content to summarize.',
@@ -314,7 +295,7 @@ Return a JSON object conforming to AssistantOutputSchema with:
     };
   }
 
-  // INTENT: quiz
+  // quiz
   if (intent === 'quiz') {
     const prompt = `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
@@ -347,30 +328,22 @@ ${historyText}
 Current user query: "${input.query}"
 `.trim();
 
-    const parts = [{ text: '[model=googleai/gemini-2.5-flash]' }, { text: prompt }];
-    const output = await generateWithSchema(parts, AssistantOutputSchema);
-    if (output) return output;
-
-    return {
-      type: 'quiz',
-      content: 'Here is a quick self-assessment question.',
-      quiz: [],
-      suggestions: [],
-    };
+    const output = await runAndParse(prompt);
+    return output;
   }
 
-  // INTENT: clarification
+  // clarification
   const prompt = `
 You are HioTutor, a friendly and proactive learning assistant. Your response MUST be in ${outputLanguage}.
 
 TASK:
 - Top Priority: Always try to answer the user's question based on the provided lesson content and conversation history.
 - If the question is relevant: Explain simply, concisely, focusing on what is in the material.
-- If the question is NOT relevant (e.g., just a greeting, asking about the weather, etc.):
+- If the question is NOT relevant (e.g., just a greeting, asking about the weather, etc.)):
   1. Greet back in a friendly manner.
   2. Briefly summarize (1-2 sentences) the main content of the current lesson.
   3. Suggest an action, for example: "Would you like me to summarize this lesson in more detail?".
-- Important: Always use HTML tags for formatting if needed (e.g., <strong>, <ul>, <li>).
+- Use HTML tags for formatting when helpful (e.g., <strong>, <ul>, <li>).
 - Return a JSON object according to AssistantOutputSchema with:
   "type": "clarification",
   "content": "<your HTML-formatted answer>",
@@ -391,15 +364,6 @@ ${historyText}
 Current user query: "${input.query}"
 `.trim();
 
-  const parts = [{ text: '[model=googleai/gemini-2.5-flash]' }, { text: prompt }];
-  const output = await generateWithSchema(parts, AssistantOutputSchema);
-  if (output) return output;
-
-  return {
-    type: 'clarification',
-    content:
-      'Hello! How can I assist you with this lesson? Would you like me to summarize it or create a quick quiz?',
-    quiz: [],
-    suggestions: [],
-  };
+  const output = await runAndParse(prompt);
+  return output;
 }
