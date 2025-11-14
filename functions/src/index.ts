@@ -1,3 +1,4 @@
+'use server';
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import admin from "firebase-admin";
 import {QueryDocumentSnapshot} from "firebase-admin/firestore";
@@ -127,7 +128,7 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         console.log("Successfully sent message:", response);
 
         // Clean up invalid tokens
-        response.results.forEach((result, index) => {
+        response.results.forEach((result: admin.messaging.MessagingDeviceResult, index: number) => {
             const error = result.error;
             if (error) {
                 console.error(
@@ -142,7 +143,7 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
                     const invalidToken = tokens[index];
                     db.collection("fcmTokens").doc(invalidToken).delete()
                         .then(() => console.log("Deleted invalid token:", invalidToken))
-                        .catch((err) => console.error("Error deleting invalid token:", err));
+                        .catch((err: any) => console.error("Error deleting invalid token:", err));
                 }
             }
         });
