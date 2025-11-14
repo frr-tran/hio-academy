@@ -1,5 +1,5 @@
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
-import * as admin from "firebase-admin";
+import admin from "firebase-admin";
 import {QueryDocumentSnapshot} from "firebase-admin/firestore";
 
 admin.initializeApp();
