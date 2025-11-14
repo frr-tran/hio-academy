@@ -38,7 +38,7 @@ const getCourseSuggestions = ai.defineTool(
             getAllLearningPaths(),
         ]);
 
-        const enrolledIds = new Set(enrolledCourses.map((c: CourseWithProgress) => c.id));
+        const enrolledIds = new Set(enrolledCourses.map((c: any) => c.id));
         const availableCourses = allCourses
             .filter((c: Course) => !enrolledIds.has(c.id))
             .map((c: Course) => ({
@@ -133,7 +133,8 @@ Current user query: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
             toolRequest: {
-                getCourseSuggestions: { userId: input.userId },
+                tool: 'getCourseSuggestions',
+                input: { userId: input.userId },
             },
         }
       );
@@ -195,16 +196,17 @@ Current user query: "${input.query}"
               const [header, base64] = dataUrl.split(',');
               const mimeType = header.split(':')[1].split(';')[0]; // "image/jpeg"
               return {
-                inlineData: {
-                  mimeType,
-                  data: base64,
+                media: {
+                  url: dataUrl
                 },
               };
             });
             
             const { output } = await ai.generate({
               model: 'googleai/gemini-2.5-flash',
-              prompt: `
+              prompt: [
+                {
+                  text: `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
 TASK:
 - Look at the provided frames from the lesson video.
@@ -219,8 +221,8 @@ Context:
 - User query: "${input.query}"
 
 Return an HTML string containing a short summary (3-5 sentences), NOT a JSON object.
-`,
-              input: [
+`
+                },
                  ...imageParts,
               ],
                output: { schema: AssistantOutputSchema },
@@ -354,3 +356,5 @@ Current user query: "${input.query}"
       return output!;
     }
 }
+
+    
