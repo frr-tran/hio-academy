@@ -27,6 +27,7 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { ScrollArea } from '../ui/scroll-area';
 import { Badge } from '../ui/badge';
 import { useTranslation } from '@/hooks/use-translation';
+import { Switch } from '../ui/switch';
 
 const ageRanges = ["under-25", "25-35", "over-35"];
 const experiences = ["under-1", "1-2", "3", "over-3"];
@@ -35,6 +36,7 @@ const professions = ["nursing", "companion", "nanny", "doctor", "other"];
 const learningPathFormSchema = z.object({
   title: z.string().min(3, { message: 'lp_form_error_title_min' }),
   description: z.string().min(10, { message: 'lp_form_error_desc_min' }),
+  isPublic: z.boolean().default(true),
   targetCriteria: z.object({
     ageRanges: z.array(z.string()),
     experiences: z.array(z.string()),
@@ -69,6 +71,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
     defaultValues: {
       title: learningPath?.title || '',
       description: learningPath?.description || '',
+      isPublic: learningPath?.isPublic === undefined ? true : learningPath.isPublic,
       targetCriteria: learningPath?.targetCriteria || {
         ageRanges: [],
         experiences: [],
@@ -137,6 +140,27 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
               <FormMessage>{form.formState.errors.description?.message && t(form.formState.errors.description.message)}</FormMessage>
             </FormItem>
           )}
+        />
+        <FormField
+            control={form.control}
+            name="isPublic"
+            render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                    <div className="space-y-0.5">
+                        <FormLabel>{t('public_toggle')}</FormLabel>
+                        <FormDescription>
+                            {t('publish_course_desc')}
+                        </FormDescription>
+                    </div>
+                    <FormControl>
+                        <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            disabled={isLoading}
+                        />
+                    </FormControl>
+                </FormItem>
+            )}
         />
 
         <div>

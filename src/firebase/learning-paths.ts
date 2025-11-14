@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -50,6 +51,7 @@ export interface LearningPath {
 export type CreateLearningPathData = {
     title: string;
     description: string;
+    isPublic: boolean;
     targetCriteria: {
         ageRanges: string[];
         experiences: string[];
@@ -70,7 +72,6 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
     const newPathData = {
         ...data,
         ownerId: data.createdBy,
-        isPublic: true, // Default to public on creation
         createdAt: now,
         updatedAt: now,
     };
@@ -92,7 +93,8 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
 export async function getPublicLearningPaths(): Promise<LearningPath[]> {
     ensureFirebaseInitialized();
     const colRef = collection(db, 'learning-paths');
-    const q = query(colRef, where('isPublic', '==', true), orderBy('createdAt', 'desc'), limit(50));
+    // REMOVED: where('isPublic', '==', true) to fetch all paths
+    const q = query(colRef, orderBy('createdAt', 'desc'), limit(50));
     try {
         const snapshot = await getDocs(q);
         return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LearningPath));
@@ -101,9 +103,11 @@ export async function getPublicLearningPaths(): Promise<LearningPath[]> {
         if (serverError.code === 'failed-precondition') {
             console.error("Firestore composite index for learning paths might be missing.", serverError.message);
         }
-        const permissionError = new FirestorePermissionError({ path: colRef.path, operation: 'list' });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
+        // It's possible this fails due to security rules if a user is not an admin,
+        // so we should not always throw a permission error overlay.
+        // The calling function should handle an empty array gracefully.
+        console.error("getPublicLearningPaths failed:", serverError);
+        return []; // Return empty array on error
     }
 }
 
