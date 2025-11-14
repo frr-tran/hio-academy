@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   devIndicators: {
-    allowedDevOrigins: ['https://*.cloudworkstations.dev'],
   },
+  allowedDevOrigins: ['https://*.cloudworkstations.dev'],
   images: {
     remotePatterns: [
       {
