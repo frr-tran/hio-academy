@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -17,6 +18,9 @@ import { AssistantInput } from './assistant-schemas';
 import { extractFramesDirect } from '@/firebase/video-service';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
+type Part =
+  | { text: string }
+  | { media: { url: string; contentType?: string } };
 
 // Tool to get course suggestions
 const getCourseSuggestions = ai.defineTool(
@@ -77,39 +81,36 @@ function safeLessonContext(lesson?: any) {
 
 // Helper: run generate returning plain text, then validate with Zod
 async function runAndParse(prompt: string): Promise<AssistantOutput> {
-  const res = await ai.generate(prompt); // overload 1: string
-  // res may be string or object depending on your wrapper; ensure stringification
-  const text = typeof res === 'string' ? res : JSON.stringify(res);
-  // Try JSON parse then zod-validate; if not JSON, wrap as clarification
-  try {
-    const json = JSON.parse(text);
-    return AssistantOutputSchema.parse(json);
-  } catch {
-    // If the model returned plain HTML/text, wrap safely
-    return AssistantOutputSchema.parse({
+  const { output } = await ai.generate({
+    prompt: prompt,
+    output: { schema: AssistantOutputSchema },
+  });
+  if (!output) {
+     return {
       type: 'clarification',
-      content: text,
+      content: "I'm sorry, I couldn't generate a response.",
       quiz: [],
       suggestions: [],
-    });
+    };
   }
+  return output;
 }
 
 // Helper: same but for multimodal parts
-async function runPartsAndParse(parts: Array<{ text?: string; media?: any }>): Promise<AssistantOutput> {
-  const res = await ai.generate(parts); // overload 2: parts[]
-  const text = typeof res === 'string' ? res : JSON.stringify(res);
-  try {
-    const json = JSON.parse(text);
-    return AssistantOutputSchema.parse(json);
-  } catch {
-    return AssistantOutputSchema.parse({
+async function runPartsAndParse(parts: Part[]): Promise<AssistantOutput> {
+  const { output } = await ai.generate({
+    prompt: parts,
+    output: { schema: AssistantOutputSchema },
+  });
+   if (!output) {
+     return {
       type: 'summary',
-      content: text,
+      content: "I'm sorry, I couldn't generate a response from the provided content.",
       quiz: [],
       suggestions: [],
-    });
+    };
   }
+  return output;
 }
 
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
@@ -150,7 +151,7 @@ ${input.chatHistory.map((h) => `${h.role}: ${h.content}`).join('\n')}
     // Call the tool directly in TS, then hand the JSON to the model
     const toolResult = await getCourseSuggestions({ userId: input.userId });
 
-    const prompt = `
+     const prompt = `
 You are HioTutor, a learning assistant for HioAcademy. Your response MUST be in ${outputLanguage}.
 
 TASK:
@@ -225,11 +226,11 @@ Current user query: "${input.query}"
           frames = [];
         }
 
-        const imageParts = frames.slice(0, 4).map((dataUrl) => ({
+        const imageParts: Part[] = frames.slice(0, 4).map((dataUrl) => ({
           media: { url: dataUrl }, // data URL allowed
         }));
 
-        const parts = [
+        const parts: Part[] = [
           {
             text: `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
