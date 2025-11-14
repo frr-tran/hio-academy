@@ -357,7 +357,7 @@ export default function CourseViewerPage() {
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <div
-                            className="prose dark:prose-invert max-w-none text-base leading-[170%]",
+                            className="prose dark:prose-invert max-w-none text-base leading-[170%]"
                             dangerouslySetInnerHTML={{ __html: displayDescription }}
                         />
 

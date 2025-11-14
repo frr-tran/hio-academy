@@ -316,7 +316,7 @@ Current user query: "${input.query}"
 
     // ---- INTENT: clarification (giải thích / hỏi chung / chào hỏi)
     {
-      const { output } } await ai.generate({
+      const { output } = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
         prompt: `
 You are HioTutor, a friendly and proactive learning assistant. Your response MUST be in ${outputLanguage}.
