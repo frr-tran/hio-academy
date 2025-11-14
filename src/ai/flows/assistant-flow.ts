@@ -79,7 +79,7 @@ function safeLessonContext(lesson?: any) {
 
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
     // 1. Xác định intent, ưu tiên forcedIntent nếu có
-    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query, history: input.chatHistory, language: input.language });
+    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query, history: input.chatHistory || [], language: input.language });
 
     const outputLanguage = input.language === 'vi' ? 'Vietnamese' : 'English';
 

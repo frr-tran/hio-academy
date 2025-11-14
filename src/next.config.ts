@@ -1,3 +1,4 @@
+
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -8,8 +9,8 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   devIndicators: {
-    allowedDevOrigins: ['https://*.cloudworkstations.dev'],
   },
+  allowedDevOrigins: ['https://*.cloudworkstations.dev'],
   images: {
     remotePatterns: [
       {
