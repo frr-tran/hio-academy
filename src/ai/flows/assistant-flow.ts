@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -315,7 +316,7 @@ Current user query: "${input.query}"
     }
 
     // ---- INTENT: clarification (giải thích / hỏi chung / chào hỏi)
-    {
+    
       const { output } = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
         prompt: `
@@ -352,5 +353,7 @@ Current user query: "${input.query}"
       });
 
       return output!;
-    }
+    
 }
+
+    

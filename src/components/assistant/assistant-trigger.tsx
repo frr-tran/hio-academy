@@ -86,7 +86,7 @@ const getInitialMessage = (
 };
 
 function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, handleExternalSubmit, onSummaryGenerated }: AssistantPanelProps) {
-  const { user, role } = useAuth();
+  const { user, profile } = useAuth();
   const { t, language } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -190,7 +190,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
   }, [currentThreadId]);
 
   const handleSubmit = useCallback(async (text: string, forcedIntent?: AssistantInput['forcedIntent']) => {
-    if (!text.trim() || !user || !role) return;
+    if (!text.trim() || !user || !profile) return;
 
     setInput('');
     setIsLoading(true);
@@ -208,15 +208,27 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
       await addUserMessage(threadId, text);
       
       const getSafeTitle = (title: any) => typeof title === 'object' ? title[language] : title;
+      const getSafeTranscript = (transcript: any) => {
+          if (!transcript) return '';
+          if (typeof transcript === 'string') return transcript;
+          if (typeof transcript === 'object' && transcript.vi) return transcript.vi;
+          if (typeof transcript === 'object' && transcript.en) return transcript.en;
+          return '';
+      }
 
       const assistantInput: AssistantInput = {
         userId: user.uid,
-        userProfile: { role },
+        userProfile: { 
+            role: profile.role,
+            ageRange: profile.ageRange,
+            experience: profile.experience,
+            profession: profile.profession
+        },
         query: text,
         contextType,
         contextData: {
           course: course ? { id: course.id, title: getSafeTitle(course.title), description: getSafeTitle(course.description), level: course.level } : undefined,
-          lesson: lesson ? { ...lesson, title: getSafeTitle(lesson.title), transcript: lesson.transcript || '' } : undefined,
+          lesson: lesson ? { ...lesson, title: getSafeTitle(lesson.title), transcript: getSafeTranscript(lesson.transcript) } : undefined,
         },
         forcedIntent,
         chatHistory: messages
@@ -259,7 +271,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     } finally {
       setIsLoading(false);
     }
-  }, [user, role, contextType, course, lesson, onSummaryGenerated, messages, t, language]);
+  }, [user, profile, contextType, course, lesson, onSummaryGenerated, messages, t, language]);
 
   const handleFormSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -467,3 +479,5 @@ export const AssistantFAB = forwardRef(function AssistantFAB({ contextType, cour
     </>
   );
 });
+
+    

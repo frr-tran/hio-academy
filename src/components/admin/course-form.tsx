@@ -130,6 +130,7 @@ export function CourseForm({ course }: CourseFormProps) {
           transcript: m.transcript, 
           file: undefined,
           fileUrl: m.fileUrl ?? undefined,
+          fileName: m.fileName ?? undefined,
         })) || [defaultModule],
     },
   });
@@ -152,6 +153,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 transcript: m.transcript,
                 file: undefined,
                 fileUrl: m.fileUrl ?? undefined,
+                fileName: m.fileName ?? undefined,
             })) : [defaultModule],
         });
     } else {
@@ -617,7 +619,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                             <FormLabel>{t('transcript_content')} (Tiếng Việt)</FormLabel>
                                                             <FormDescription>{t('transcript_desc')}</FormDescription>
                                                             <FormControl>
-                                                                <RichTextEditor {...field} value={field.value?.vi} onChange={(val) => field.onChange({ ...field.value, vi: val })}/>
+                                                                <RichTextEditor {...field} value={typeof field.value === 'object' && field.value ? field.value.vi : (field.value || '')} onChange={(val: string) => field.onChange({ ...(typeof field.value === 'object' ? field.value : {}), vi: val })}/>
                                                             </FormControl>
                                                             <FormMessage />
                                                             </FormItem>
@@ -646,7 +648,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                                 <FormLabel>Transcript Content (English)</FormLabel>
                                                                  <FormDescription>{t('transcript_desc')}</FormDescription>
                                                                 <FormControl>
-                                                                     <RichTextEditor {...field} value={field.value?.en} onChange={(val) => field.onChange({ ...field.value, en: val })}/>
+                                                                     <RichTextEditor {...field} value={typeof field.value === 'object' && field.value ? field.value.en : ''} onChange={(val: string) => field.onChange({ ...(typeof field.value === 'object' ? field.value : {}), en: val })}/>
                                                                 </FormControl>
                                                                 <FormMessage />
                                                             </FormItem>
@@ -724,3 +726,5 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+    
