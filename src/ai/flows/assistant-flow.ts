@@ -132,7 +132,7 @@ Current user query: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
             tools: [getCourseSuggestions],
-            toolRequest: 'getCourseSuggestions'
+            toolRequest: 'auto'
         });
         return output!;
     }
