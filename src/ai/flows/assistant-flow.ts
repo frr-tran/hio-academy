@@ -38,7 +38,7 @@ const getCourseSuggestions = ai.defineTool(
             getAllLearningPaths(),
         ]);
 
-        const enrolledIds = new Set(enrolledCourses.map(c => c.id));
+        const enrolledIds = new Set(enrolledCourses.map((c: CourseWithProgress) => c.id));
         const availableCourses = allCourses
             .filter((c: Course) => !enrolledIds.has(c.id))
             .map((c: Course) => ({
