@@ -54,7 +54,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
   const router = useRouter();
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const form = useForm<LearningPathFormValues>({
     resolver: zodResolver(learningPathFormSchema),
@@ -98,6 +98,13 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
       setIsLoading(false);
     }
   }
+
+  const getCourseTitle = (course: Course) => {
+    if (typeof course.title === 'object' && course.title !== null) {
+      return course.title[language] || course.title.vi;
+    }
+    return course.title;
+  };
   
   const selectedCourses = allCourses.filter(c => form.watch('courseIds').includes(c.id));
 
@@ -263,7 +270,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                           <div className="p-4 space-y-2">
                           {allCourses.filter(c => !form.watch('courseIds').includes(c.id)).map((course) => (
                             <div key={course.id} className="flex items-center justify-between p-2 rounded-md border">
-                                <span className="text-sm">{course.title}</span>
+                                <span className="text-sm">{getCourseTitle(course)}</span>
                                 <Button
                                     type="button"
                                     size="sm"
@@ -285,7 +292,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
                             <div className="p-4 space-y-2">
                                {selectedCourses.map((course) => (
                                 <div key={course.id} className="flex items-center justify-between p-2 rounded-md border bg-muted/50">
-                                    <span className="text-sm">{course.title}</span>
+                                    <span className="text-sm">{getCourseTitle(course)}</span>
                                      <Button
                                         type="button"
                                         size="sm"
