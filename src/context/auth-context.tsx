@@ -7,6 +7,7 @@ import type { User } from 'firebase/auth';
 import { getDoc, doc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { CourseWithProgress, getEnrolledCoursesWithProgress } from '@/firebase/courses';
+import { setupFCM } from '@/firebase/fcm';
 
 interface AuthContextType {
   user: User | null;
@@ -20,6 +21,14 @@ interface AuthContextType {
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Define mobile bridge functions on the window object
+declare global {
+    interface Window {
+        onAndroidFcmToken?: (token: string) => void;
+        onIosFcmToken?: (token: string) => void;
+    }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { user: firebaseUser, isUserLoading } = useUser();
@@ -80,6 +89,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setEnrolledCourseIds(new Set());
     }
   }, [firebaseUser]);
+
+    // Setup Mobile Bridge and FCM on user authentication
+    useEffect(() => {
+        if (firebaseUser) {
+            // 1. Setup Web Push Notifications
+            setupFCM(firebaseUser.uid);
+
+            // 2. Setup Mobile to Web Bridge
+            const registerMobileToken = async (token: string, platform: 'android_webview' | 'ios_webview') => {
+                try {
+                    const idToken = await firebaseUser.getIdToken();
+                    await fetch('/api/mobile/fcm/register', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${idToken}`,
+                        },
+                        body: JSON.stringify({ token, platform }),
+                    });
+                } catch (error) {
+                    console.error(`Failed to register ${platform} token:`, error);
+                }
+            };
+
+            window.onAndroidFcmToken = (token) => registerMobileToken(token, 'android_webview');
+            window.onIosFcmToken = (token) => registerMobileToken(token, 'ios_webview');
+        } else {
+            // Clear bridge functions on sign-out
+            delete window.onAndroidFcmToken;
+            delete window.onIosFcmToken;
+        }
+
+        // Cleanup on component unmount
+        return () => {
+            delete window.onAndroidFcmToken;
+            delete window.onIosFcmToken;
+        };
+    }, [firebaseUser]);
 
   useEffect(() => {
     async function fetchAllData() {

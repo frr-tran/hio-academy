@@ -123,6 +123,33 @@
         },
         "required": ["userId", "title", "message", "isRead", "createdAt"]
     },
+    "FCMToken": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FCM Token",
+      "type": "object",
+      "description": "Represents a Firebase Cloud Messaging (FCM) token for a specific user device.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user this token belongs to."
+        },
+        "token": {
+          "type": "string",
+          "description": "The FCM registration token."
+        },
+        "osType": {
+          "type": "string",
+          "enum": ["Web", "Android", "iOS"],
+          "description": "The operating system of the device."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the token was registered."
+        }
+      },
+      "required": ["userId", "token", "osType", "createdAt"]
+    },
     "AssistantThread": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Assistant Thread",
@@ -239,6 +266,14 @@
           "entityName": "AssistantMessage",
           "schema": { "$ref": "#/backend/entities/AssistantMessage" },
           "description": "Stores messages within a specific AI assistant conversation thread."
+        }
+      },
+      {
+        "path": "/fcmTokens/{token}",
+        "definition": {
+            "entityName": "FCMToken",
+            "schema": { "$ref": "#/backend/entities/FCMToken" },
+            "description": "Stores FCM tokens for user devices to enable push notifications."
         }
       }
     ],
