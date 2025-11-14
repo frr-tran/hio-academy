@@ -136,9 +136,8 @@ Current user query: "${input.query}"
                 tool: 'getCourseSuggestions',
                 input: { userId: input.userId },
             },
-        }
-      );
-      return output!;
+        });
+        return output!;
     }
 
     // ---- INTENT: summary (tóm tắt bài học hiện tại)
