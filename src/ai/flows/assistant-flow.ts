@@ -131,10 +131,11 @@ ${historyText}
 Current user query: "${input.query}"
 `,
             output: { schema: AssistantOutputSchema },
-            tools: [{
-                tool: getCourseSuggestions,
-                toolRequest: { input: { userId: input.userId } },
-            }],
+            tools: [getCourseSuggestions],
+            toolRequest: {
+                tool: 'getCourseSuggestions',
+                input: { userId: input.userId },
+            },
         }
       );
       return output!;
