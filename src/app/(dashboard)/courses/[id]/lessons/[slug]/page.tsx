@@ -422,7 +422,7 @@ export default function LessonDetailPage() {
         </div>
     )
   }
-
+  
   if (!lesson) {
     return (
         <div className="text-center">
@@ -436,7 +436,6 @@ export default function LessonDetailPage() {
   
   const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
   const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
-  if (!lesson) return null;
 
   return (
     <div className="max-w-4xl mx-auto">
