@@ -1,4 +1,3 @@
-
 'use server';
 
 import { ai } from '@/ai/genkit';
@@ -13,7 +12,7 @@ import {
   AssistantInputSchema,
   AssistantOutputSchema,
 } from './assistant-schemas';
-import { Course, Module } from '@/firebase/courses';
+import { Course } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
 import { extractFramesDirect } from '@/firebase/video-service';
 
@@ -21,55 +20,54 @@ type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 
 // Tool to get course suggestions
 const getCourseSuggestions = ai.defineTool(
-    {
-      name: 'getCourseSuggestions',
-      description: 'Get course suggestions for a user based on their enrolled courses and all available courses.',
-      inputSchema: z.object({ userId: z.string() }),
-      outputSchema: z.object({
-        enrolledCourses: z.array(z.any()),
-        allAvailableCourses: z.array(z.any()),
-        learningPaths: z.array(z.any()),
-      }),
-    },
-    async ({ userId }) => {
-        const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
-            getEnrolledCoursesWithProgress(userId),
-            getAllCourses(),
-            getAllLearningPaths(),
-        ]);
+  {
+    name: 'getCourseSuggestions',
+    description:
+      'Get course suggestions for a user based on their enrolled courses and all available courses.',
+    inputSchema: z.object({ userId: z.string() }),
+    outputSchema: z.object({
+      enrolledCourses: z.array(z.any()),
+      allAvailableCourses: z.array(z.any()),
+      learningPaths: z.array(z.any()),
+    }),
+  },
+  async ({ userId }) => {
+    const [enrolledCourses, allCourses, learningPaths] = await Promise.all([
+      getEnrolledCoursesWithProgress(userId),
+      getAllCourses(),
+      getAllLearningPaths(),
+    ]);
 
-        const enrolledIds = new Set(enrolledCourses.map((c: any) => c.id));
-        const availableCourses = allCourses
-            .filter((c: Course) => !enrolledIds.has(c.id))
-            .map((c: Course) => ({
-                id: c.id,
-                title: c.title,
-                description: c.description,
-                level: c.level,
-            }));
-            
-        const enrolledSimplified = enrolledCourses.map((c: any) => ({
-            id: c.id,
-            title: c.title,
-            description: c.description,
-            level: c.level,
-            progress: c.progress,
-        }));
+    const enrolledIds = new Set(enrolledCourses.map((c: any) => c.id));
+    const availableCourses = allCourses
+      .filter((c: Course) => !enrolledIds.has(c.id))
+      .map((c: Course) => ({
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        level: c.level,
+      }));
 
-        return {
-            enrolledCourses: enrolledSimplified,
-            allAvailableCourses: availableCourses,
-            learningPaths,
-        };
-    }
+    const enrolledSimplified = enrolledCourses.map((c: any) => ({
+      id: c.id,
+      title: c.title,
+      description: c.description,
+      level: c.level,
+      progress: c.progress,
+    }));
+
+    return {
+      enrolledCourses: enrolledSimplified,
+      allAvailableCourses: availableCourses,
+      learningPaths,
+    };
+  }
 );
-
 
 function safeLessonContext(lesson?: any) {
   if (!lesson) return { title: null, contentSnippet: null, fileUrl: null };
-  // Ưu tiên transcript mới, nếu không có thì fallback về content cũ
   const raw = lesson.transcript || lesson.content || '';
-  const snippet = raw.slice(0, 2000); // tránh prompt quá dài
+  const snippet = raw.slice(0, 2000);
   return {
     title: lesson.title || null,
     contentSnippet: snippet.length ? snippet : null,
@@ -77,18 +75,36 @@ function safeLessonContext(lesson?: any) {
   };
 }
 
+// Helper to call ai.generate using parts[] and schema
+async function generateWithSchema(parts: Array<{ text?: string; media?: { url: string } }>, schema: typeof AssistantOutputSchema) {
+  // Genkit generate signature expects an options object with:
+  // { output: { schema }, parts: [...] }
+  const { output } = await ai.generate({
+    output: { schema },
+    parts,
+  });
+  // output is typed as zod inferred; return as-is
+  return output as AssistantOutput | null;
+}
+
 export async function assistantFlow(input: AssistantInput): Promise<AssistantOutput> {
-    // 1. Xác định intent, ưu tiên forcedIntent nếu có
-    const intent = input.forcedIntent ?? await classifyIntent({ query: input.query, history: input.chatHistory || [], language: input.language });
+  // 1. Determine intent
+  const intent =
+    input.forcedIntent ??
+    (await classifyIntent({
+      query: input.query,
+      history: input.chatHistory || [],
+      language: input.language,
+    }));
 
-    const outputLanguage = input.language === 'vi' ? 'Vietnamese' : 'English';
+  const outputLanguage = input.language === 'vi' ? 'Vietnamese' : 'English';
 
-    // 2. Chuẩn bị context chung
-    const { title: lessonTitle, contentSnippet, fileUrl } = safeLessonContext(
-      input.contextData?.lesson
-    );
+  // 2. Context
+  const { title: lessonTitle, contentSnippet, fileUrl } = safeLessonContext(
+    input.contextData?.lesson
+  );
 
-    const userProfileText = `
+  const userProfileText = `
 User Profile:
 - Role: ${input.userProfile.role}
 - Age Range: ${input.userProfile.ageRange || 'not specified'}
@@ -96,68 +112,95 @@ User Profile:
 - Profession: ${input.userProfile.profession || 'not specified'}
 `.trim();
 
-    const historyText = input.chatHistory && input.chatHistory.length > 0 
-        ? `
+  const historyText =
+    input.chatHistory && input.chatHistory.length > 0
+      ? `
 PREVIOUS CONVERSATION HISTORY:
 ---
-${input.chatHistory.map(h => `${h.role}: ${h.content}`).join('\n')}
+${input.chatHistory.map((h) => `${h.role}: ${h.content}`).join('\n')}
 ---
 `.trim()
-        : '';
+      : '';
 
-
-    // ---- INTENT: suggestion (gợi ý khóa tiếp theo)
-    if (intent === 'suggestion') {
-        const { output } = await ai.generate({
-            model: 'googleai/gemini-2.5-flash',
-            prompt: `
+  // INTENT: suggestion
+  if (intent === 'suggestion') {
+    // We instruct the model to invoke the tool using a structured call,
+    // then paste back the tool response to craft the final JSON per schema.
+    const prompt = `
 You are HioTutor, a learning assistant for HioAcademy. Your response MUST be in ${outputLanguage}.
 
 TASK:
-- When the user asks "what should I learn next" or similar, use the "getCourseSuggestions" tool to get course lists.
-- Based on the tool's results, suggest a few relevant courses from the "allAvailableCourses" list.
-- Return a JSON object following AssistantOutputSchema with:
-  "type": "suggestion",
-  "content": "a brief explanation for the suggestions",
-  "quiz": [],
-  "suggestions": [
-    { "title": "...", "link": "/courses/<courseId>" }
-  ]
+- Use the "getCourseSuggestions" tool with userId="${input.userId}" to fetch:
+  - enrolledCourses
+  - allAvailableCourses
+  - learningPaths
+- Based on the tool's results, suggest a few relevant courses from "allAvailableCourses".
+- Return JSON following AssistantOutputSchema:
+  {
+    "type": "suggestion",
+    "content": "<brief explanation>",
+    "quiz": [],
+    "suggestions": [
+      { "title": "...", "link": "/courses/<courseId>" }
+    ]
+  }
 
-If the tool returns an empty "allAvailableCourses" list, respond friendly and conversationally. For example: "I can't find any suitable courses for you right now. Would you like to share more about your learning goals or interests so I can provide better suggestions?". Return this as "type": "clarification" in that case.
+If "allAvailableCourses" is empty, respond friendly and conversationally, asking for more details,
+and return:
+  { "type": "clarification", "content": "<message>", "quiz": [], "suggestions": [] }
 
 ${userProfileText}
 ${historyText}
 Current user query: "${input.query}"
-`,
-            output: { schema: AssistantOutputSchema },
-            tools: [getCourseSuggestions],
-            toolRequest: 'auto'
-        });
-        return output!;
-    }
 
-    // ---- INTENT: summary (tóm tắt bài học hiện tại)
-    if (intent === 'summary') {
-        // Case 1: Có transcript hoặc nội dung text -> tóm tắt ngay
-        if (contentSnippet) {
-            const { output } = await ai.generate({
-                model: 'googleai/gemini-2.5-flash',
-                prompt: `
+TOOL CALL (pseudo):
+- Invoke getCourseSuggestions({ userId: "${input.userId}" }).
+- Use its JSON result to construct the final AssistantOutput JSON.
+`;
+
+    // Execute tool explicitly, then give its JSON back to the model as context.
+    const toolResult = await getCourseSuggestions({ userId: input.userId });
+
+    const parts = [
+      { text: '[model=googleai/gemini-2.5-flash]' },
+      { text: prompt },
+      {
+        text: `TOOL getCourseSuggestions RESULT:\n${JSON.stringify(toolResult, null, 2)}`,
+      },
+    ];
+
+    const output = await generateWithSchema(parts, AssistantOutputSchema);
+    if (output) return output;
+
+    // Fallback
+    return {
+      type: 'clarification',
+      content:
+        "I couldn't generate suggestions at the moment. Could you share more about your learning goals?",
+      quiz: [],
+      suggestions: [],
+    };
+  }
+
+  // INTENT: summary
+  if (intent === 'summary') {
+    // Case 1: text content available
+    if (contentSnippet) {
+      const prompt = `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
 
 TASK:
 - Summarize the current lesson content for the user.
-- **Important**: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
-- Return a JSON object according to AssistantOutputSchema with:
+- Important: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
+- Return a JSON according to AssistantOutputSchema with:
   "type": "summary", "content": "<HTML-formatted summary content>"
 
 EXAMPLE OUTPUT FORMAT:
 <strong>Lesson: "Lesson Title"</strong>
 <p>This lesson focuses on the following key points:</p>
 <ul>
-    <li><strong>Main Point 1:</strong> Brief explanation of this point.</li>
-    <li><strong>Main Point 2:</strong> Brief explanation of this point.</li>
+  <li><strong>Main Point 1:</strong> Brief explanation of this point.</li>
+  <li><strong>Main Point 2:</strong> Brief explanation of this point.</li>
 </ul>
 <p>→ <strong>In summary,</strong> this lesson helps you achieve [skill/knowledge].</p>
 
@@ -169,46 +212,49 @@ ${contentSnippet}
 
 ${historyText}
 Current user query: "${input.query}"
-                `,
-                output: { schema: AssistantOutputSchema },
-            });
-            return output!;
+      `.trim();
+
+      const parts = [
+        { text: '[model=googleai/gemini-2.5-flash]' },
+        { text: prompt },
+      ];
+      const output = await generateWithSchema(parts, AssistantOutputSchema);
+      if (output) return output;
+
+      return {
+        type: 'summary',
+        content: 'Sorry, this lesson has no content to summarize.',
+        quiz: [],
+        suggestions: [],
+      };
+    }
+
+    // Case 2: video-only
+    if (fileUrl) {
+      try {
+        let frames: string[] = [];
+        try {
+          frames = await extractFramesDirect(fileUrl);
+        } catch (frameErr) {
+          console.error('[video frame extract failed]', frameErr);
+          frames = [];
         }
 
-        // Case 2: chỉ có video
-        if (fileUrl) {
-          try {
-            // cố gắng trích frame
-            let frames: string[] = [];
-            try {
-              frames = await extractFramesDirect(fileUrl);
-            } catch (frameErr) {
-              console.error('[video frame extract failed]', frameErr);
-              frames = [];
-            }
+        // supply up to 4 images as parts with media.url (data URL)
+        const imageParts = frames.slice(0, 4).map((dataUrl) => ({
+          media: { url: dataUrl },
+        }));
 
-            // Lấy tối đa 4 frame base64 -> inlineData[]
-            const imageParts = frames.slice(0, 4).map((dataUrl) => {
-              const [header, base64] = dataUrl.split(',');
-              const mimeType = header.split(':')[1].split(';')[0]; // "image/jpeg"
-              return {
-                media: {
-                  url: dataUrl
-                },
-              };
-            });
-            
-            const { output } = await ai.generate({
-              model: 'googleai/gemini-2.5-flash',
-              prompt: [
-                {
-                  text: `
+        const parts = [
+          { text: '[model=googleai/gemini-2.5-flash]' },
+          {
+            text: `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
 TASK:
 - Look at the provided frames from the lesson video.
 - Predict what this lesson is teaching a new student.
 - Explain briefly, in a friendly and easy-to-understand manner for someone new to the caregiving profession.
-- **Important**: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
+- Important: Use HTML tags for formatting (e.g., <strong>, <ul>, <li>).
 - Avoid making up specific technical details not visible in the images. Instead, describe the skill/knowledge goals the learner will achieve.
 
 Context:
@@ -216,67 +262,61 @@ Context:
 - Lesson: ${lessonTitle || 'Unknown'}
 - User query: "${input.query}"
 
-Return an HTML string containing a short summary (3-5 sentences), NOT a JSON object.
-`
-                },
-                 ...imageParts,
-              ],
-               output: { schema: AssistantOutputSchema },
-            });
+Return a JSON object conforming to AssistantOutputSchema with:
+{ "type": "summary", "content": "<HTML string>", "quiz": [], "suggestions": [] }
+`.trim(),
+          },
+          ...imageParts,
+        ];
 
-            if (output?.content) {
-              return output;
-            }
+        const output = await generateWithSchema(parts, AssistantOutputSchema);
+        if (output?.content) return output;
 
-            // nếu model trả về rỗng -> fallback
-            const fallbackSummary = `
+        // Fallback if content missing
+        const fallbackSummary = `
 <p>The lesson <strong>"${lessonTitle || 'untitled'}"</strong> in the <strong>"${
-              input.contextData?.course?.title || 'unknown course'
-            }"</strong> course focuses on helping you understand the core content and practical context of caregiving work.</p> 
+          input.contextData?.course?.title || 'unknown course'
+        }"</strong> course focuses on helping you understand the core content and practical context of caregiving work.</p>
 <p>You will grasp the role of a caregiver, how to behave professionally, and why communication, safety, and respect for the person being cared for are important.</p>
-            `.trim();
+        `.trim();
 
-            return {
-              type: 'summary',
-              content: fallbackSummary,
-              quiz: [],
-              suggestions: [],
-            };
-          } catch (videoError: any) {
-             console.error('Video summarize failed:', videoError);
-            // thay vì trả type:error => vẫn trả type:summary với fallback
-            const fallbackSummary = `
+        return {
+          type: 'summary',
+          content: fallbackSummary,
+          quiz: [],
+          suggestions: [],
+        };
+      } catch (videoError: any) {
+        console.error('Video summarize failed:', videoError);
+        const fallbackSummary = `
 <p>The lesson <strong>"${lessonTitle || 'untitled'}"</strong> in the <strong>"${
-              input.contextData?.course?.title || 'unknown course'
-            }"</strong> covers the fundamental principles of caregiving:</p>
+          input.contextData?.course?.title || 'unknown course'
+        }"</strong> covers the fundamental principles of caregiving:</p>
 <ul><li>Professional responsibilities, an attitude of respect, and communication skills.</li></ul>
 <p>The content aims to help learners understand their role and create a safe, trusting environment for clients.</p>
-            `.trim();
+        `.trim();
 
-            return {
-              type: 'summary',
-              content: fallbackSummary,
-              quiz: [],
-              suggestions: [],
-            };
-          }
-        }
-
-        // Case 3: Không có gì để tóm tắt
         return {
-            type: 'summary',
-            content: 'Sorry, this lesson has no content to summarize.',
-            quiz: [],
-            suggestions: [],
+          type: 'summary',
+          content: fallbackSummary,
+          quiz: [],
+          suggestions: [],
         };
+      }
     }
 
+    // Case 3: no content
+    return {
+      type: 'summary',
+      content: 'Sorry, this lesson has no content to summarize.',
+      quiz: [],
+      suggestions: [],
+    };
+  }
 
-    // ---- INTENT: quiz (tạo quiz từ bài học)
-    if (intent === 'quiz') {
-      const { output } = await ai.generate({
-        model: 'googleai/gemini-2.5-flash',
-        prompt: `
+  // INTENT: quiz
+  if (intent === 'quiz') {
+    const prompt = `
 You are HioTutor. Your response MUST be in ${outputLanguage}.
 
 TASK:
@@ -305,28 +345,32 @@ ${contentSnippet || '[NO TEXT CONTENT PROVIDED]'}
 
 ${historyText}
 Current user query: "${input.query}"
-`,
-        output: { schema: AssistantOutputSchema },
-      });
+`.trim();
 
-      return output!;
-    }
+    const parts = [{ text: '[model=googleai/gemini-2.5-flash]' }, { text: prompt }];
+    const output = await generateWithSchema(parts, AssistantOutputSchema);
+    if (output) return output;
 
-    // ---- INTENT: clarification (giải thích / hỏi chung / chào hỏi)
-    
-      const { output } = await ai.generate({
-        model: 'googleai/gemini-2.5-flash',
-        prompt: `
+    return {
+      type: 'quiz',
+      content: 'Here is a quick self-assessment question.',
+      quiz: [],
+      suggestions: [],
+    };
+  }
+
+  // INTENT: clarification
+  const prompt = `
 You are HioTutor, a friendly and proactive learning assistant. Your response MUST be in ${outputLanguage}.
 
 TASK:
-- **Top Priority**: Always try to answer the user's question based on the provided lesson content and conversation history.
-- **If the question is relevant**: Explain simply, concisely, focusing on what is in the material.
-- **If the question is NOT relevant (e.g., just a greeting, asking about the weather, etc.)**: Do not say "I don't know." Instead, be proactive:
+- Top Priority: Always try to answer the user's question based on the provided lesson content and conversation history.
+- If the question is relevant: Explain simply, concisely, focusing on what is in the material.
+- If the question is NOT relevant (e.g., just a greeting, asking about the weather, etc.):
   1. Greet back in a friendly manner.
   2. Briefly summarize (1-2 sentences) the main content of the current lesson.
   3. Suggest an action, for example: "Would you like me to summarize this lesson in more detail?".
-- **Important**: Always use HTML tags for formatting if needed (e.g., <strong>, <ul>, <li>).
+- Important: Always use HTML tags for formatting if needed (e.g., <strong>, <ul>, <li>).
 - Return a JSON object according to AssistantOutputSchema with:
   "type": "clarification",
   "content": "<your HTML-formatted answer>",
@@ -345,10 +389,17 @@ ${contentSnippet || '[No text content to reference]'}
 
 ${historyText}
 Current user query: "${input.query}"
-`,
-        output: { schema: AssistantOutputSchema },
-      });
+`.trim();
 
-      return output!;
-    
+  const parts = [{ text: '[model=googleai/gemini-2.5-flash]' }, { text: prompt }];
+  const output = await generateWithSchema(parts, AssistantOutputSchema);
+  if (output) return output;
+
+  return {
+    type: 'clarification',
+    content:
+      'Hello! How can I assist you with this lesson? Would you like me to summarize it or create a quick quiz?',
+    quiz: [],
+    suggestions: [],
+  };
 }
