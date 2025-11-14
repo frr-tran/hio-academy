@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
-import { PlusCircle, MoreHorizontal, Edit, Trash2, Route } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Edit, Trash2, Route, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import {
   DropdownMenu,
@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from '@/hooks/use-auth';
 import { useTranslation } from '@/hooks/use-translation';
+import { Badge } from '@/components/ui/badge';
 
 export default function LearningPathsPage() {
   const [learningPaths, setLearningPaths] = useState<LearningPath[]>([]);
@@ -110,6 +111,7 @@ export default function LearningPathsPage() {
               <TableRow>
                 <TableHead>{t('title_header')}</TableHead>
                 <TableHead>{t('lp_courses_count_header')}</TableHead>
+                <TableHead>{t('status_header')}</TableHead>
                 <TableHead>{t('last_updated_header')}</TableHead>
                 <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
               </TableRow>
@@ -120,6 +122,7 @@ export default function LearningPathsPage() {
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-4 w-48" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-6 rounded-full" /></TableCell>
                   </TableRow>
@@ -129,6 +132,12 @@ export default function LearningPathsPage() {
                   <TableRow key={path.id}>
                     <TableCell className="font-medium">{path.title}</TableCell>
                     <TableCell>{path.courseIds.length}</TableCell>
+                    <TableCell>
+                        <Badge variant={path.isPublic ? 'default' : 'secondary'} className="capitalize flex items-center gap-1">
+                            {path.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                            {path.isPublic ? t('public_toggle') : t('draft_status')}
+                        </Badge>
+                    </TableCell>
                     <TableCell>
                       {formatDistanceToNow(path.updatedAt.toDate(), { addSuffix: true, locale })}
                     </TableCell>
@@ -177,7 +186,7 @@ export default function LearningPathsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center">
+                  <TableCell colSpan={5} className="h-24 text-center">
                     {t('lp_not_found')}
                   </TableCell>
                 </TableRow>
