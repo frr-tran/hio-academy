@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -332,17 +331,18 @@ export default function LessonDetailPage() {
             return null;
     }
   }
+
+  // Safe helpers for comparing titles
+  const getViTitle = (m?: Module) =>
+    (m && typeof m.title === 'object' ? m.title.vi : m?.title) || '';
+  const currentLessonViTitle = getViTitle(lesson);
   
   const getPreviousLessonSlug = () => {
     if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => {
-        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
-        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title || '';
-        return titleVi === lessonTitleVi;
-    });
+    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
     if (currentIndex > 0) {
         const prevModule = course.modules[currentIndex - 1];
-        const prevTitleVi = typeof prevModule.title === 'object' ? prevModule.title.vi : prevModule.title || '';
+        const prevTitleVi = getViTitle(prevModule);
         return slugify(prevTitleVi);
     }
     return null;
@@ -350,14 +350,10 @@ export default function LessonDetailPage() {
 
   const getNextLessonSlug = () => {
     if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => {
-        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
-        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title || '';
-        return titleVi === lessonTitleVi;
-    });
+    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
     if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
         const nextModule = course.modules[currentIndex + 1];
-        const nextTitleVi = typeof nextModule.title === 'object' ? nextModule.title.vi : nextModule.title || '';
+        const nextTitleVi = getViTitle(nextModule);
         return slugify(nextTitleVi);
     }
     return null;
@@ -458,7 +454,12 @@ export default function LessonDetailPage() {
             <CardHeader>
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
-                    <span>{t('module')} {course?.modules.findIndex(m => (typeof m.title === 'object' ? m.title.vi : m.title) === (typeof lesson.title === 'object' ? lesson.title.vi : lesson.title)) + 1}</span>
+                    <span>
+                      {t('module')}{' '}
+                      {course
+                        ? course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle) + 1
+                        : 0}
+                    </span>
                 </div>
                 <CardTitle className="text-2xl font-bold font-headline">{lessonTitle}</CardTitle>
                 {course && <CardDescription>{t('from_course')} {courseTitle}</CardDescription>}
@@ -568,8 +569,3 @@ export default function LessonDetailPage() {
     </div>
   )
 }
-
-
-    
-
-    
