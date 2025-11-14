@@ -3,7 +3,7 @@ import * as admin from 'firebase-admin';
 import { Course, CourseWithProgress, LessonProgress } from './courses'; // Reuse client-side types
 import { LearningPath } from './learning-paths';
 import { slugify } from '@/lib/utils';
-import { Timestamp } from 'firebase-admin/firestore';
+import { Timestamp, DocumentData } from 'firebase-admin/firestore';
 
 // Initialize Firebase Admin SDK only if the service account key is available
 if (!admin.apps.length) {
@@ -25,9 +25,6 @@ if (!admin.apps.length) {
 
 const db = admin.apps.length ? admin.firestore() : null;
 
-// Helper to avoid duplicate query imports
-const { query, where, orderBy } = admin.firestore;
-
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
     if (!db) {
@@ -35,9 +32,9 @@ export async function getAllCourses(): Promise<Course[]> {
         return [];
     }
     const coursesCol = db.collection('courses');
-    const q = query(coursesCol, where('isPublic', '==', true), where('status', '==', 'published'), orderBy('updatedAt', 'desc'));
+    const q = coursesCol.where('isPublic', '==', true).where('status', '==', 'published').orderBy('updatedAt', 'desc');
     const snapshot = await q.get();
-    return snapshot.docs.map(doc => {
+    return snapshot.docs.map((doc: DocumentData) => {
         const data = doc.data();
         return {
             id: doc.id,
@@ -56,7 +53,7 @@ export async function getUserEnrolledCourses(userId: string): Promise<string[]> 
     }
     const enrollmentsCol = db.collection(`users/${userId}/enrollments`);
     const snapshot = await enrollmentsCol.get();
-    return snapshot.docs.map(doc => doc.id);
+    return snapshot.docs.map((doc: DocumentData) => doc.id);
 }
 
 // Server-side version of getLessonProgressForCourse
@@ -67,10 +64,10 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
     }
     const progressMap = new Map<string, LessonProgress>();
     const progressCol = db.collection('progress');
-    const q = query(progressCol, where('userId', '==', userId), where('courseId', '==', courseId));
+    const q = progressCol.where('userId', '==', userId).where('courseId', '==', courseId);
 
     const querySnapshot = await q.get();
-    querySnapshot.forEach((d) => {
+    querySnapshot.forEach((d: DocumentData) => {
         const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
         const clientKey = `${courseId}_${slugify(data.lessonId)}`;
 
@@ -95,9 +92,9 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     }
 
     const progressCol = db.collection('progress');
-    const progressQuery = query(progressCol, where('userId', '==', userId));
+    const progressQuery = progressCol.where('userId', '==', userId);
     const progressSnapshot = await progressQuery.get();
-    const allUserProgressDocs = progressSnapshot.docs.map(d => {
+    const allUserProgressDocs = progressSnapshot.docs.map((d: DocumentData) => {
         const data = d.data();
         return {
             ...data,
@@ -111,9 +108,9 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     for (let i = 0; i < enrolledCourseIds.length; i += 30) {
         const chunkIds = enrolledCourseIds.slice(i, i + 30);
         if (chunkIds.length > 0) {
-            const coursesQuery = query(coursesCol, where(admin.firestore.FieldPath.documentId(), 'in', chunkIds));
+            const coursesQuery = coursesCol.where(admin.firestore.FieldPath.documentId(), 'in', chunkIds);
             const coursesSnapshot = await coursesQuery.get();
-            coursesSnapshot.docs.forEach(doc => {
+            coursesSnapshot.docs.forEach((doc: DocumentData) => {
                 courseChunks.push({
                     id: doc.id,
                     ...doc.data(),
@@ -160,7 +157,7 @@ export async function getAllLearningPaths(): Promise<LearningPath[]> {
         return [];
     }
     const learningPathsCol = db.collection('learning-paths');
-    const q = query(learningPathsCol, orderBy('updatedAt', 'desc'));
+    const q = learningPathsCol.orderBy('updatedAt', 'desc');
     const snapshot = await q.get();
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as LearningPath));
+    return snapshot.docs.map((doc: DocumentData) => ({ id: doc.id, ...doc.data() } as LearningPath));
 }
