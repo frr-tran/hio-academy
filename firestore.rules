@@ -329,6 +329,12 @@ service cloud.firestore {
         && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
     }
 
+    /* ---------- FCM TOKENS ---------- */
+    match /fcmTokens/{token} {
+      allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+    }
+
     /* ---------- ADMIN ---------- */
     match /admin/{anyPath=**} {
       allow read, write: if isSignedIn() && isAdmin();
