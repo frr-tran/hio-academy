@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendNotificationOnCreate = void 0;
-const functions = require("firebase-functions");
+const firestore_1 = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
 admin.initializeApp();
 const db = admin.firestore();
@@ -49,14 +49,13 @@ function localize(key, params, lang) {
     }
     return message;
 }
-exports.sendNotificationOnCreate = functions.firestore
-    .document("notifications/{notificationId}")
-    .onCreate(async (snap) => {
-    const notification = snap.data();
-    if (!notification) {
+exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notifications/{notificationId}", async (event) => {
+    const snap = event.data;
+    if (!snap) {
         console.log("No data associated with the event");
         return;
     }
+    const notification = snap.data();
     const userId = notification.userId;
     if (!userId) {
         console.log("No userId found in the notification document");
