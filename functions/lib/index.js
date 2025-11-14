@@ -25,11 +25,10 @@ const translations = {
  * Defaults to 'vi' if not set.
  */
 async function getUserLanguage(userId) {
-    var _a;
     try {
         const userDoc = await db.collection("users").doc(userId).get();
         if (userDoc.exists) {
-            return ((_a = userDoc.data()) === null || _a === void 0 ? void 0 : _a.language) || "vi";
+            return userDoc.data()?.language || "vi";
         }
         return "vi";
     }
