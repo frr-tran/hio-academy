@@ -93,16 +93,22 @@ export async function createLearningPath(data: CreateLearningPathData): Promise<
 export async function getPublicLearningPaths(): Promise<LearningPath[]> {
     ensureFirebaseInitialized();
     const colRef = collection(db, 'learning-paths');
-    const q = query(colRef, orderBy('createdAt', 'desc'), limit(50));
+    const q = query(colRef, where('isPublic', '==', true), orderBy('createdAt', 'desc'), limit(50));
     try {
         const snapshot = await getDocs(q);
         return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LearningPath));
     } catch (serverError: any) {
         if (serverError.code === 'failed-precondition') {
             console.error("Firestore composite index for learning paths might be missing.", serverError.message);
+        } else if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: colRef.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
         }
         console.error("getPublicLearningPaths failed:", serverError);
-        return [];
+        throw serverError;
     }
 }
 
