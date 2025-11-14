@@ -37,9 +37,15 @@ export function UserDashboard() {
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<Course[]>([]);
-  const [showLearningPath, setShowLearningPath] = useState(false);
+  const [learningPathDeclined, setLearningPathDeclined] = useState(false);
+
 
   const router = useRouter();
+
+  useEffect(() => {
+    // Check localStorage once on component mount
+    setLearningPathDeclined(localStorage.getItem('learningPathDeclined') === 'true');
+  }, []);
 
   const findMatchingPath = useCallback((paths: LearningPath[], profileData: UserProfile | null): LearningPath | null => {
     if (!profileData) return null;
@@ -103,8 +109,6 @@ export function UserDashboard() {
             setRecommendedCourses(availableForRecommendation);
             
             // --- Learning Path Logic ---
-             const learningPathDeclined = localStorage.getItem('learningPathDeclined');
-             // **FIX**: Only check for learning path if onboarding is completed
             if (!learningPathDeclined && enrolledCourses.length === 0 && profile.onboardingCompleted) {
                 const matchedPath = findMatchingPath(allPaths, profile);
                 if (matchedPath) {
@@ -112,7 +116,6 @@ export function UserDashboard() {
                     if (pathCourses.length > 0) {
                         setSuggestedLearningPath(matchedPath);
                         setLearningPathCourses(pathCourses);
-                        setShowLearningPath(true);
                     }
                 }
             }
@@ -167,12 +170,12 @@ export function UserDashboard() {
     if (!authLoading) {
       fetchAllData();
     }
-  }, [authLoading, user, profile, toast, findMatchingPath, t, language, enrolledCourses]);
+  }, [authLoading, user, profile, toast, findMatchingPath, t, language, enrolledCourses, learningPathDeclined]);
 
 
   const handleDeclineLearningPath = () => {
     localStorage.setItem('learningPathDeclined', 'true');
-    setShowLearningPath(false);
+    setLearningPathDeclined(true);
     toast({
         description: t('lp_decline_toast')
     });
@@ -191,7 +194,7 @@ export function UserDashboard() {
             description: t('lp_accept_success_desc', {count: coursesToEnroll.length}),
         });
         localStorage.setItem('learningPathDeclined', 'true');
-        setShowLearningPath(false);
+        setLearningPathDeclined(true);
 
         await fetchEnrolledCourses(); // Refresh context
         
@@ -300,7 +303,7 @@ export function UserDashboard() {
             </div>
         </div>
 
-        {showLearningPath && suggestedLearningPath && learningPathCourses.length > 0 && (
+        {suggestedLearningPath && learningPathCourses.length > 0 && !learningPathDeclined && (
             <Card className="bg-accent/10 border-accent/50">
                 <CardHeader>
                     <div className="flex items-center gap-2">
