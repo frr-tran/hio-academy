@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -22,7 +21,7 @@ import {
     serverTimestamp,
     limit,
   } from 'firebase/firestore';
-  import { getStorage, ref, uploadBytesResumable, getDownloadURL, Storage } from "firebase/storage";
+  import { getStorage, ref, uploadBytesResumable, getDownloadURL, FirebaseStorage } from "firebase/storage";
   import { initializeFirebase } from '@/firebase';
   import { slugify } from '@/lib/utils';
   import { errorEmitter } from './error-emitter';
@@ -31,7 +30,7 @@ import { UserProfile } from './auth';
 import { createNotification } from './notifications';
 
 let db: Firestore;
-let storage: Storage;
+let storage: FirebaseStorage;
 
 function ensureFirebaseInitialized() {
   if (!db || !storage) {
