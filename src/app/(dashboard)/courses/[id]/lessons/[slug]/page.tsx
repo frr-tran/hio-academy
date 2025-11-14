@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -331,42 +332,7 @@ export default function LessonDetailPage() {
             return null;
     }
   }
-
-  // Safe helpers for comparing titles
-  const getViTitle = (m?: Module): string => {
-    if (!m || !m.title) return '';
-    return typeof m.title === 'object' ? m.title.vi : m.title;
-  };
-  const currentLessonViTitle = getViTitle(lesson);
   
-  const getPreviousLessonSlug = () => {
-    if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
-    if (currentIndex > 0) {
-        const prevModule = course.modules[currentIndex - 1];
-        const prevTitleVi = getViTitle(prevModule);
-        return slugify(prevTitleVi);
-    }
-    return null;
-  }
-
-  const getNextLessonSlug = () => {
-    if (!course || !lesson) return null;
-    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
-    if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
-        const nextModule = course.modules[currentIndex + 1];
-        const nextTitleVi = getViTitle(nextModule);
-        return slugify(nextTitleVi);
-    }
-    return null;
-  }
-  const previousLessonSlug = getPreviousLessonSlug();
-  const nextLessonSlug = getNextLessonSlug();
-
-  const completedModules = course ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
-  const totalModules = course ? course.modules.length : 0;
-  const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
-
   const handleAISummary = () => {
     if(quickActionRef.current) {
         quickActionRef.current.handleQuickAction("Summarize this lesson", 'summary');
@@ -432,6 +398,38 @@ export default function LessonDetailPage() {
       );
   }
   
+  const getViTitle = (m: Module): string => {
+    if (!m || !m.title) return '';
+    return typeof m.title === 'object' ? m.title.vi : m.title;
+  };
+  const currentLessonViTitle = getViTitle(lesson);
+  
+  const getPreviousLessonSlug = () => {
+    if (!course || !lesson) return null;
+    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
+    if (currentIndex > 0) {
+        const prevModule = course.modules[currentIndex - 1];
+        return slugify(getViTitle(prevModule));
+    }
+    return null;
+  }
+
+  const getNextLessonSlug = () => {
+    if (!course || !lesson) return null;
+    const currentIndex = course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
+    if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
+        const nextModule = course.modules[currentIndex + 1];
+        return slugify(getViTitle(nextModule));
+    }
+    return null;
+  }
+  const previousLessonSlug = getPreviousLessonSlug();
+  const nextLessonSlug = getNextLessonSlug();
+
+  const completedModules = course ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
+  const totalModules = course ? course.modules.length : 0;
+  const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
+  
   const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
   const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
 
@@ -457,8 +455,7 @@ export default function LessonDetailPage() {
                 <div className="flex items-center text-muted-foreground text-sm">
                     {renderModuleIcon(lesson.type)}
                     <span>
-                      {t('module')}{' '}
-                      {course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) + 1}
+                      {t('module')} {course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) + 1}
                     </span>
                 </div>
                 <CardTitle className="text-2xl font-bold font-headline">{lessonTitle}</CardTitle>
@@ -569,5 +566,3 @@ export default function LessonDetailPage() {
     </div>
   )
 }
-
-    
