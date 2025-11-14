@@ -51,7 +51,7 @@ export default function LessonDetailPage() {
   const quickActionRef = useRef<AssistantRef>(null);
 
   // Use a consistent slug based on the Vietnamese title for progress tracking
-  const consistentLessonSlug = lesson ? slugify(typeof lesson.title === 'object' ? lesson.title.vi : lesson.title) : lessonSlug;
+  const consistentLessonSlug = lesson ? slugify((typeof lesson.title === 'object' ? lesson.title.vi : lesson.title) || '') : lessonSlug;
   const lessonId = `${courseId}_${consistentLessonSlug}`;
   const lessonProgress = allProgress.get(lessonId);
   const isCompleted = lessonProgress?.completed || false;
@@ -79,8 +79,8 @@ export default function LessonDetailPage() {
       if (fetchedCourse) {
         const foundLesson = fetchedCourse.modules.find(m => {
             // Find lesson by matching slug against either language title
-            const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
-            const titleEn = typeof m.title === 'object' ? m.title.en : m.title;
+            const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
+            const titleEn = typeof m.title === 'object' ? m.title.en : m.title || '';
             return slugify(titleVi) === lessonSlug || slugify(titleEn) === lessonSlug;
         });
         setCourse(fetchedCourse);
@@ -88,7 +88,7 @@ export default function LessonDetailPage() {
         setAllProgress(allProgressData);
         
         if (foundLesson) {
-          const consistentSlug = slugify(typeof foundLesson.title === 'object' ? foundLesson.title.vi : foundLesson.title);
+          const consistentSlug = slugify(typeof foundLesson.title === 'object' ? foundLesson.title.vi : foundLesson.title || '');
           const currentProgress = allProgressData.get(`${courseId}_${consistentSlug}`);
           const currentSummary = currentProgress?.summary?.[language];
 
@@ -194,7 +194,7 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
-    const consistentSlug = slugify(typeof lesson.title === 'object' ? lesson.title.vi : lesson.title);
+    const consistentSlug = slugify(typeof lesson.title === 'object' ? lesson.title.vi : lesson.title || '');
     const consistentLessonId = `${courseId}_${consistentSlug}`;
 
     let hasAutoCompleted = false;
@@ -336,13 +336,13 @@ export default function LessonDetailPage() {
   const getPreviousLessonSlug = () => {
     if (!course || !lesson) return null;
     const currentIndex = course.modules.findIndex(m => {
-        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
-        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title;
+        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
+        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title || '';
         return titleVi === lessonTitleVi;
     });
     if (currentIndex > 0) {
         const prevModule = course.modules[currentIndex - 1];
-        const prevTitleVi = typeof prevModule.title === 'object' ? prevModule.title.vi : prevModule.title;
+        const prevTitleVi = typeof prevModule.title === 'object' ? prevModule.title.vi : prevModule.title || '';
         return slugify(prevTitleVi);
     }
     return null;
@@ -351,13 +351,13 @@ export default function LessonDetailPage() {
   const getNextLessonSlug = () => {
     if (!course || !lesson) return null;
     const currentIndex = course.modules.findIndex(m => {
-        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title;
-        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title;
+        const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
+        const lessonTitleVi = typeof lesson.title === 'object' ? lesson.title.vi : lesson.title || '';
         return titleVi === lessonTitleVi;
     });
     if (currentIndex > -1 && currentIndex < course.modules.length - 1) {
         const nextModule = course.modules[currentIndex + 1];
-        const nextTitleVi = typeof nextModule.title === 'object' ? nextModule.title.vi : nextModule.title;
+        const nextTitleVi = typeof nextModule.title === 'object' ? nextModule.title.vi : nextModule.title || '';
         return slugify(nextTitleVi);
     }
     return null;

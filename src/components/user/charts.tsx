@@ -4,6 +4,7 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { CourseWithProgress } from '@/firebase/courses';
+import { useTranslation } from '@/hooks/use-translation';
 
 
 interface CourseProgressChartProps {
@@ -12,10 +13,14 @@ interface CourseProgressChartProps {
 
 
 export function CourseProgressChart({ courses }: CourseProgressChartProps) {
-  const chartData = courses.map(course => ({
-    name: course.title.length > 20 ? `${course.title.substring(0, 20)}...` : course.title,
-    progress: course.progress,
-  }));
+  const { language } = useTranslation();
+  const chartData = courses.map(course => {
+    const title = typeof course.title === 'object' ? (course.title as any)[language] : course.title;
+    return {
+      name: title.length > 20 ? `${title.substring(0, 20)}...` : title,
+      progress: course.progress,
+    }
+  });
 
   return (
     <Card>

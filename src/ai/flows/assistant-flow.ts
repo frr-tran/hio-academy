@@ -40,7 +40,7 @@ const getCourseSuggestions = ai.defineTool(
 
         const enrolledIds = new Set(enrolledCourses.map(c => c.id));
         const availableCourses = allCourses
-            .filter(c => !enrolledIds.has(c.id))
+            .filter((c: Course) => !enrolledIds.has(c.id))
             .map((c: Course) => ({
                 id: c.id,
                 title: c.title,
@@ -48,7 +48,7 @@ const getCourseSuggestions = ai.defineTool(
                 level: c.level,
             }));
             
-        const enrolledSimplified = enrolledCourses.map(c => ({
+        const enrolledSimplified = enrolledCourses.map((c: any) => ({
             id: c.id,
             title: c.title,
             description: c.description,

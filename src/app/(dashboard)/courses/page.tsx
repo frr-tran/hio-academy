@@ -64,16 +64,16 @@ export default function CoursesPage() {
   }, [fetchCourses]);
 
 
-  const getTranslation = (field: string | { vi: string, en: string }) => {
+  const getTranslation = (field: string | { vi: string, en: string }, lang: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
-    return field[language] || field.vi;
+    return field[lang] || field.vi;
   };
 
   const filteredCourses = useMemo(() => {
     const lowercasedQuery = searchTerm.toLowerCase();
     return allCourses.filter(course =>
-      getTranslation(course.title).toLowerCase().includes(lowercasedQuery) ||
-      getTranslation(course.description).toLowerCase().includes(lowercasedQuery) ||
+      getTranslation(course.title, language).toLowerCase().includes(lowercasedQuery) ||
+      getTranslation(course.description, language).toLowerCase().includes(lowercasedQuery) ||
       course.level.toLowerCase().includes(lowercasedQuery)
     );
   }, [searchTerm, allCourses, language]);
@@ -147,8 +147,8 @@ export default function CoursesPage() {
     return (
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses.map((course) => {
-            const title = getTranslation(course.title);
-            const description = getTranslation(course.description);
+            const title = getTranslation(course.title, language);
+            const description = getTranslation(course.description, language);
             return (
               <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
                   <CardHeader className="p-0">

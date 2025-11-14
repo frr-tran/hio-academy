@@ -1,3 +1,4 @@
+
 import * as admin from 'firebase-admin';
 import { Course, CourseWithProgress, LessonProgress } from './courses'; // Reuse client-side types
 import { LearningPath } from './learning-paths';
@@ -23,6 +24,9 @@ if (!admin.apps.length) {
 }
 
 const db = admin.apps.length ? admin.firestore() : null;
+
+// Helper to avoid duplicate query imports
+const { query, where, orderBy } = admin.firestore;
 
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
@@ -119,7 +123,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     }
 
     const coursesWithProgress = courseChunks.map(course => {
-        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
+        const courseProgressDocs = allUserProgressDocs.filter((p: LessonProgress) => p.courseId === course.id);
         const completedModules = courseProgressDocs.filter(p => p.completed).length;
         const totalModules = course.modules.length > 0 ? course.modules.length : 1;
         const progressPercentage = (completedModules / totalModules) * 100;
@@ -134,7 +138,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             lastViewedLessonSlug = slugify(mostRecentProgress.lessonId);
             lastViewedAt = mostRecentProgress.updatedAt;
         } else if (course.modules.length > 0) {
-            lastViewedLessonSlug = slugify(course.modules[0].title);
+            lastViewedLessonSlug = slugify(typeof course.modules[0].title === 'string' ? course.modules[0].title : course.modules[0].title.vi);
         }
 
         return {
@@ -160,6 +164,3 @@ export async function getAllLearningPaths(): Promise<LearningPath[]> {
     const snapshot = await q.get();
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as LearningPath));
 }
-
-// Helper to avoid duplicate query imports
-const { query, where, orderBy } = admin.firestore;

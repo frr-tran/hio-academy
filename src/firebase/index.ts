@@ -1,3 +1,4 @@
+
 'use client';
 
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
@@ -35,7 +36,6 @@ export function initializeFirebase(): FirebaseServices {
 }
 
 export * from './provider';
-// export * from './client-provider'; - This is now handled by AppProviders
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';
 export * from './errors';

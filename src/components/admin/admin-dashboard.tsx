@@ -34,7 +34,7 @@ export function AdminDashboard() {
   });
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [allCourses, setAllCourses] = useState<CourseWithEnrollment[]>([]);
-  const { language } = useTranslation();
+  const { language, t } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
   useEffect(() => {
@@ -103,6 +103,13 @@ export function AdminDashboard() {
   const topCourses = useMemo(() => {
     return [...allCourses].sort((a, b) => b.enrollmentCount - a.enrollmentCount).slice(0, 5);
   }, [allCourses]);
+
+  const getCourseTitle = (course: Course) => {
+    if (typeof course.title === 'object' && course.title !== null) {
+      return (course.title as any)[language] || (course.title as any).vi;
+    }
+    return course.title as string;
+  };
 
   return (
     <div className="space-y-6">
@@ -173,7 +180,7 @@ export function AdminDashboard() {
                     {topCourses.map(course => (
                       <TableRow key={course.id}>
                         <TableCell>
-                          <div className="font-medium">{course.title}</div>
+                          <div className="font-medium">{getCourseTitle(course)}</div>
                           <div className="text-sm text-muted-foreground">bởi {course.createdBy ? `${course.createdBy.substring(0,6)}...` : 'N/A'}</div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-lg">{course.enrollmentCount}</TableCell>

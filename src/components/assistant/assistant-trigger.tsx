@@ -55,8 +55,8 @@ const getInitialMessage = (
   let content = t('assistant_greeting_default');
   let suggestions: Message['suggestions'] = [];
 
-  const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
-  const lessonTitle = lesson ? (typeof lesson.title === 'object' ? lesson.title[language] : lesson.title) : '';
+  const courseTitle = course ? (typeof course.title === 'object' ? (course.title as any)[language] : course.title) : '';
+  const lessonTitle = lesson ? (typeof lesson.title === 'object' ? (lesson.title as any)[language] : lesson.title) : '';
 
   switch (contextType) {
     case 'dashboard':
@@ -171,7 +171,7 @@ function AssistantPanel({ isOpen, onOpenChange, contextType, course, lesson, han
     };
 
     if (response.quiz && Array.isArray(response.quiz) && response.quiz.length > 0) {
-        payload.quiz = response.quiz.map(q => ({...q, quizId: `${threadId}-${Date.now()}-${Math.random()}`}));
+        payload.quiz = response.quiz.map((q: any) => ({...q, quizId: `${threadId}-${Date.now()}-${Math.random()}`}));
     }
     if (response.suggestions && Array.isArray(response.suggestions) && response.suggestions.length > 0) {
         payload.suggestions = response.suggestions;

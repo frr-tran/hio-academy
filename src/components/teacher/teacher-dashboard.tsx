@@ -54,6 +54,20 @@ export function TeacherDashboard() {
     draftCourses: courses.filter(c => c.status === 'draft').length,
   };
 
+  const getCourseTitle = (course: Course) => {
+    if (typeof course.title === 'object' && course.title !== null) {
+      return (course.title as any)[language] || (course.title as any).vi;
+    }
+    return course.title as string;
+  };
+  
+  const getCourseDescription = (course: Course) => {
+      if (typeof course.description === 'object' && course.description !== null) {
+        return (course.description as any)[language] || (course.description as any).vi;
+      }
+      return course.description as string;
+    };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -126,8 +140,8 @@ export function TeacherDashboard() {
             ) : courses.length > 0 ? (
                 <div className="space-y-4">
                     {courses.slice(0, 5).map(course => {
-                        const title = typeof course.title === 'object' ? course.title[language] : course.title;
-                        const description = typeof course.description === 'object' ? course.description[language] : course.description;
+                        const title = getCourseTitle(course);
+                        const description = getCourseDescription(course);
                         return (
                         <div key={course.id} className="flex items-center justify-between rounded-lg border p-4">
                             <div className="flex items-center gap-4 min-w-0">

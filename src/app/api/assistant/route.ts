@@ -7,7 +7,7 @@ import { AssistantInput } from '@/ai/flows/assistant-schemas';
 import { getFirestore, doc, collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 
-async function getChatHistory(userId: string, threadId: string): Promise<{role: string, content: string}[]> {
+async function getChatHistory(userId: string, threadId: string): Promise<{role: 'user' | 'assistant', content: string}[]> {
     const { firestore } = initializeFirebase();
     const messagesCol = collection(firestore, 'users', userId, 'assistantThreads', threadId, 'messages');
     const q = query(messagesCol, orderBy('createdAt', 'asc'));
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as AssistantInput & { threadId?: string };
     
-    let history = [];
+    let history: { role: 'user' | 'assistant'; content: string }[] = [];
     if (body.threadId && body.userId) {
         history = await getChatHistory(body.userId, body.threadId);
     }
