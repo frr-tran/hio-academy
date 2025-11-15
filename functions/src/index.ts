@@ -1,7 +1,6 @@
 'use server';
 import admin from "firebase-admin";
-import { onDocumentCreated, FirestoreEvent } from "firebase-functions/v2/firestore";
-import { QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 
 admin.initializeApp();
 
