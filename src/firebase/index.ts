@@ -38,6 +38,4 @@ export function initializeFirebase(): FirebaseServices {
 export * from './provider';
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';
-export * from './errors';
-export * from './error-emitter';
 export { AppProviders as FirebaseClientProvider }; // Re-export for compatibility if needed elsewhere

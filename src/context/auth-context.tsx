@@ -135,7 +135,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await Promise.all([
               fetchUserProfile(firebaseUser),
               fetchEnrolledCourses(),
-              setupFCM(firebaseUser.uid)
             ]);
             setLoading(false);
         } else {

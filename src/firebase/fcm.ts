@@ -1,13 +1,16 @@
 'use client';
 
 import { getMessaging, getToken } from 'firebase/messaging';
-import { getFirestore, doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { initializeFirebase } from './index';
+import { getFirestore, doc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
+import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { firebaseConfig } from './config';
+
 
 // Function to setup Firebase Cloud Messaging
 export const setupFCM = async (userId: string) => {
     // Ensure Firebase is initialized
-    const { firebaseApp, firestore } = initializeFirebase();
+    const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+    const firestore: Firestore = getFirestore(app);
 
     // Check if Notification API is supported by the browser
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -15,7 +18,7 @@ export const setupFCM = async (userId: string) => {
             const permission = await Notification.requestPermission();
 
             if (permission === 'granted') {
-                const messaging = getMessaging(firebaseApp);
+                const messaging = getMessaging(app);
                 const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
 
                 if (!vapidKey) {
