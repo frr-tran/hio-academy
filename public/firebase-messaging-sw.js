@@ -1,6 +1,6 @@
-// Scripts for Firebase products
-importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+// Import the Firebase app and messaging services
+import { initializeApp } from "firebase/app";
+import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -12,23 +12,22 @@ const firebaseConfig = {
   "messagingSenderId": "520232307234"
 };
 
+const app = initializeApp(firebaseConfig);
+const messaging = getMessaging(app);
 
-// Initialize Firebase
-firebase.initializeApp(firebaseConfig);
-
-// Retrieve an instance of Firebase Messaging so that it can handle background messages.
-const messaging = firebase.messaging();
-
-messaging.onBackgroundMessage((payload) => {
+// This is the crucial part:
+// Add an event listener to handle background messages.
+onBackgroundMessage(messaging, (payload) => {
   console.log(
-    '[firebase-messaging-sw.js] Received background message ',
+    "[firebase-messaging-sw.js] Received background message ",
     payload
   );
   
-  const notificationTitle = payload.notification.title;
+  // Customize the notification here
+  const notificationTitle = payload.notification?.title || 'New Notification';
   const notificationOptions = {
-    body: payload.notification.body,
-    icon: payload.notification.image
+    body: payload.notification?.body || 'You have a new message.',
+    icon: payload.notification?.icon || '/favicon.ico',
   };
 
   self.registration.showNotification(notificationTitle, notificationOptions);
