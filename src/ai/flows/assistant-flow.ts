@@ -1,7 +1,7 @@
 
 'use server';
 
-import { ai } from '@/ai/dev';
+import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { classifyIntent } from './assistant-intent';
 import {

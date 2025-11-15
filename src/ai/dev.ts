@@ -1,18 +1,12 @@
 'use server';
-import {genkit} from 'genkit';
-import {googleAI} from '@genkit-ai/googleai';
-import { config } from 'dotenv';
-config();
 
-// Export the AI instance to be used by other flows.
-export const ai = genkit({
-  plugins: [googleAI()],
-});
-
+// This is the entrypoint for the Genkit developer UI.
+// It imports all the flows that should be available in the UI.
 
 // Ensure this is imported before other flows that might need server functions
 import '@/firebase/server-functions';
 
+// Import flows to register them with Genkit
 import '@/ai/flows/admin-user-search.ts';
 import '@/ai/flows/create-user-flow.ts';
 import '@/ai/flows/generate-certificate-flow.ts';

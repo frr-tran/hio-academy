@@ -5,7 +5,7 @@
  * - createUser - Creates a new user in Firebase Auth and stores their profile in Firestore.
  */
 
-import { ai } from '@/ai/dev';
+import { ai } from '@/ai/genkit';
 import { signUpWithEmail } from '@/firebase/auth';
 import { CreateUserInput, CreateUserInputSchema, CreateUserOutput, CreateUserOutputSchema } from './create-user';
 
