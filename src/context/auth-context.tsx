@@ -11,7 +11,7 @@ import { getMessaging, getToken } from 'firebase/messaging';
 import { FirebaseApp } from 'firebase/app';
 
 
-// Function to setup Firebase Cloud Messaging - Moved from fcm.ts
+// Function to setup Firebase Cloud Messaging
 const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) => {
     // Check if Notification API is supported by the browser
     if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
@@ -27,6 +27,7 @@ const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) 
                     return;
                 }
                 
+                // CRITICAL FIX: Register the service worker and pass the registration to getToken.
                 const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
 
                 const fcmToken = await getToken(messaging, { 
