@@ -117,6 +117,7 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
 
     // Construct the FCM payload
     const payload: admin.messaging.MulticastMessage = {
+        tokens,
         notification: {
             title,
             body,
@@ -126,12 +127,12 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
             link,
         },
         webpush: {
+            notification: {
+                icon: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.appspot.com/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9"
+            },
             fcmOptions: {
               link,
             },
-            notification: {
-                icon: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.appspot.com/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9"
-            }
         },
         apns: {
             payload: {
@@ -143,7 +144,6 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         android: {
             priority: 'high'
         },
-        tokens,
     };
 
     // Send messages to all tokens.
