@@ -76,6 +76,14 @@ service cloud.firestore {
         (isAdmin() || (resource != null && 'userId' in resource.data && resource.data.userId == uid()));
     }
 
+    /* ---------- Root-level NOTIFICATIONS for Functions ---------- */
+    match /notifications/{notificationId} {
+      // Allow any authenticated user to create a notification document.
+      // The Cloud Function will process and deliver it to the correct user.
+      allow create: if isSignedIn();
+      allow read, write, delete: if false; // Only allow creation
+    }
+
     /* ---------- USERS ---------- */
     match /users/{userId} {
       allow read:  if isSignedIn();
