@@ -1,8 +1,15 @@
-// Import the Firebase app and messaging services
-import { initializeApp } from "firebase/app";
-import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
+// Give the service worker access to Firebase Messaging.
+// Note that you can only use Firebase Messaging here, other Firebase services
+// are not available in the service worker.
+importScripts('https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/9.15.0/firebase-messaging-compat.js');
 
-// Your web app's Firebase configuration
+// IMPORTANT: Do not use import/export syntax in this file.
+// This file is a service worker and runs in a different context than the rest of the app.
+
+// Initialize the Firebase app in the service worker by passing in
+// your app's Firebase config object.
+// https://firebase.google.com/docs/web/setup#config-object
 const firebaseConfig = {
   "projectId": "studio-5325256781-a97f2",
   "appId": "1:520232307234:web:48be4970c734d21089987b",
@@ -12,23 +19,24 @@ const firebaseConfig = {
   "messagingSenderId": "520232307234"
 };
 
-const app = initializeApp(firebaseConfig);
-const messaging = getMessaging(app);
+firebase.initializeApp(firebaseConfig);
 
-// This is the crucial part:
-// Add an event listener to handle background messages.
-onBackgroundMessage(messaging, (payload) => {
+// Retrieve an instance of Firebase Messaging so that it can handle background
+// messages.
+const messaging = firebase.messaging();
+
+messaging.onBackgroundMessage((payload) => {
   console.log(
-    "[firebase-messaging-sw.js] Received background message ",
+    '[firebase-messaging-sw.js] Received background message ',
     payload
   );
-  
-  // Customize the notification here
-  const notificationTitle = payload.notification?.title || 'New Notification';
-  const notificationOptions = {
-    body: payload.notification?.body || 'You have a new message.',
-    icon: payload.notification?.icon || '/favicon.ico',
-  };
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  if (payload.notification) {
+    const notificationTitle = payload.notification.title;
+    const notificationOptions = {
+      body: payload.notification.body,
+      icon: payload.notification.image
+    };
+    self.registration.showNotification(notificationTitle, notificationOptions);
+  }
 });
