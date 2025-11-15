@@ -53,17 +53,16 @@ export interface CreateNotificationData {
 
 export async function createNotification(data: CreateNotificationData): Promise<void> {
     ensureFirebaseInitialized();
-    // Notifications are stored under the recipient's user document
-    const notificationsCol = collection(db, 'users', data.userId, 'notifications');
+    // Changed to top-level 'notifications' collection to trigger the cloud function
+    const notificationsCol = collection(db, 'notifications');
     const notificationData = {
         userId: data.userId,
         senderId: data.senderId,
         titleKey: data.titleKey,
         messageKey: data.messageKey,
         messageParams: data.messageParams,
-        // Keep old fields for fallback compatibility, though they are now unused for new notifs
-        title: 'Notification',
-        message: 'You have a new notification.',
+        title: 'Notification', // Fallback for localization issues
+        message: 'You have a new notification.', // Fallback
         link: data.link,
         isRead: false,
         createdAt: serverTimestamp(),
