@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { signOut, updateUserRole } from '@/firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { Loader2, Mail, User, Shield, LogOut, Languages } from 'lucide-react';
+import { Loader2, Mail, User, Shield, LogOut, Languages, Bell } from 'lucide-react';
 import {
     Select,
     SelectContent,
@@ -17,6 +17,7 @@ import {
   } from "@/components/ui/select"
 import { useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
+import { createNotification } from '@/firebase/notifications';
 
 
 export default function ProfilePage() {
@@ -74,6 +75,31 @@ export default function ProfilePage() {
     
     const handleLanguageChange = (lang: 'vi' | 'en') => {
         setLanguage(lang);
+    }
+
+    const handleSendTestNotification = async () => {
+        if (!user) return;
+        try {
+            await createNotification({
+                userId: user.uid,
+                senderId: user.uid, // Self-notification
+                titleKey: 'notif_test_title',
+                messageKey: 'notif_test_message',
+                messageParams: { userName: user.displayName || 'User' },
+                link: '/profile',
+            });
+            toast({
+                title: 'Gửi thông báo thành công',
+                description: 'Thông báo thử nghiệm đã được tạo.',
+            });
+        } catch (error) {
+            console.error("Không thể gửi thông báo thử:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Lỗi',
+                description: 'Không thể tạo thông báo thử nghiệm.',
+            });
+        }
     }
 
     if (loading || !user) {
@@ -149,10 +175,16 @@ export default function ProfilePage() {
                         </div>
                     </div>
                     <Separator className="my-6" />
-                    <Button variant="outline" className="w-full" onClick={handleSignOut}>
-                        <LogOut className="mr-2 h-4 w-4" />
-                        {t('signOut')}
-                    </Button>
+                    <div className="space-y-4">
+                        <Button variant="outline" className="w-full" onClick={handleSignOut}>
+                            <LogOut className="mr-2 h-4 w-4" />
+                            {t('signOut')}
+                        </Button>
+                        <Button variant="secondary" className="w-full" onClick={handleSendTestNotification}>
+                            <Bell className="mr-2 h-4 w-4" />
+                            Gửi thông báo thử
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </div>

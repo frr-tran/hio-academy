@@ -423,6 +423,8 @@
     "notif_new_comment_message": "{userName} đã bình luận về \"{courseTitle}\".",
     "notif_reply_comment_title": "Có người trả lời bình luận của bạn",
     "notif_reply_comment_message": "{userName} đã trả lời bình luận của bạn trong khóa học \"{courseTitle}\".",
+    "notif_test_title": "Thông báo thử nghiệm",
+    "notif_test_message": "Chào {userName}, đây là một thông báo thử nghiệm từ HioAcademy!",
     "home": "Trang chủ",
     "all_courses": "Tất cả khóa học",
     "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học."

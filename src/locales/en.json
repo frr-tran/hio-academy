@@ -423,6 +423,8 @@
     "notif_new_comment_message": "{userName} commented on \"{courseTitle}\".",
     "notif_reply_comment_title": "New Reply to Your Comment",
     "notif_reply_comment_message": "{userName} replied to your comment in \"{courseTitle}\".",
+    "notif_test_title": "Test Notification",
+    "notif_test_message": "Hello {userName}, this is a test notification from HioAcademy!",
     "home": "Home",
     "all_courses": "All Courses",
     "error_loading_course_data_desc": "There was a problem fetching the course catalog."
