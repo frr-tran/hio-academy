@@ -1,6 +1,7 @@
 'use server';
 import admin from "firebase-admin";
-import {QueryDocumentSnapshot} from "firebase-admin/firestore";
+import { onDocumentCreated, FirestoreEvent } from "firebase-functions/v2/firestore";
+import { QueryDocumentSnapshot } from "firebase-admin/firestore";
 
 admin.initializeApp();
 
@@ -60,7 +61,7 @@ function localize(
 }
 
 
-export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
+export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event: FirestoreEvent<QueryDocumentSnapshot | undefined>) => {
     const snap = event.data;
     if (!snap) {
         console.log("No data associated with the event");
@@ -73,6 +74,14 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         console.log("No userId found in the notification document");
         return;
     }
+
+    // Move the created document to the user's subcollection
+    const userNotificationsCol = db.collection('users').doc(userId).collection('notifications');
+    await userNotificationsCol.add(notification);
+    
+    // Delete the original document from the root collection
+    await snap.ref.delete();
+
 
     // Get user's language preference
     const userLang = await getUserLanguage(userId);
@@ -107,11 +116,11 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
     }
 
     // Construct the FCM payload
-    const payload: admin.messaging.MessagingPayload = {
+    const payload = {
         notification: {
             title,
             body,
-            imageUrl: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9",
+            icon: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.appspot.com/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9",
         },
         data: {
             link,
