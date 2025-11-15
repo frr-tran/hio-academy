@@ -4,10 +4,56 @@ import React, { createContext, useState, useEffect, ReactNode, useCallback } fro
 import { useUser } from '@/firebase';
 import { getUserRole, UserProfile, Role } from '@/firebase/auth';
 import type { User } from 'firebase/auth';
-import { getDoc, doc } from 'firebase/firestore';
+import { getDoc, doc, setDoc, serverTimestamp, getFirestore, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { CourseWithProgress, getEnrolledCoursesWithProgress } from '@/firebase/courses';
-import { setupFCM } from '@/firebase/fcm';
+import { getMessaging, getToken } from 'firebase/messaging';
+import { FirebaseApp } from 'firebase/app';
+
+
+// Function to setup Firebase Cloud Messaging - Moved from fcm.ts
+const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) => {
+    // Check if Notification API is supported by the browser
+    if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
+        try {
+            const permission = await Notification.requestPermission();
+
+            if (permission === 'granted') {
+                const messaging = getMessaging(app);
+                const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+
+                if (!vapidKey) {
+                    console.error("VAPID key is not configured in environment variables (NEXT_PUBLIC_FIREBASE_VAPID_KEY).");
+                    return;
+                }
+                
+                const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+
+                const fcmToken = await getToken(messaging, { 
+                    vapidKey,
+                    serviceWorkerRegistration: swRegistration
+                });
+
+                if (fcmToken) {
+                    const tokenDocRef = doc(firestore, 'fcmTokens', fcmToken);
+                    await setDoc(tokenDocRef, {
+                        userId,
+                        token: fcmToken,
+                        osType: 'Web',
+                        createdAt: serverTimestamp(),
+                    }, { merge: true });
+                } else {
+                    console.warn("No registration token available. Request permission to generate one.");
+                }
+            } else {
+                console.log('Notification permission denied.');
+            }
+        } catch (error) {
+            console.error('An error occurred while setting up FCM:', error);
+        }
+    }
+};
+
 
 interface AuthContextType {
   user: User | null;
