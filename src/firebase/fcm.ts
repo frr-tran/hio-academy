@@ -2,18 +2,14 @@
 
 import { getMessaging, getToken } from 'firebase/messaging';
 import { getFirestore, doc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
-import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { firebaseConfig } from './config';
+import { FirebaseApp } from 'firebase/app';
 
 
 // Function to setup Firebase Cloud Messaging
-export const setupFCM = async (userId: string) => {
-    // Ensure Firebase is initialized
-    const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-    const firestore: Firestore = getFirestore(app);
+export const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) => {
 
     // Check if Notification API is supported by the browser
-    if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
         try {
             const permission = await Notification.requestPermission();
 
@@ -25,8 +21,14 @@ export const setupFCM = async (userId: string) => {
                     console.error("VAPID key is not configured in environment variables (NEXT_PUBLIC_FIREBASE_VAPID_KEY).");
                     return;
                 }
+                
+                // Ensure the service worker is registered before getting the token.
+                const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
 
-                const fcmToken = await getToken(messaging, { vapidKey });
+                const fcmToken = await getToken(messaging, { 
+                    vapidKey,
+                    serviceWorkerRegistration: swRegistration
+                });
 
                 if (fcmToken) {
                     // Save the token to Firestore
@@ -36,7 +38,7 @@ export const setupFCM = async (userId: string) => {
                         token: fcmToken,
                         osType: 'Web', // Identifier for web-based tokens
                         createdAt: serverTimestamp(),
-                    });
+                    }, { merge: true }); // Use merge to avoid overwriting existing doc with same token
                 } else {
                     console.warn("No registration token available. Request permission to generate one.");
                 }

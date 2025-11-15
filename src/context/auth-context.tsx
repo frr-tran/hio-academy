@@ -93,8 +93,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Setup Mobile Bridge and FCM on user authentication
     useEffect(() => {
         if (firebaseUser) {
+            const { firebaseApp, firestore } = initializeFirebase();
             // 1. Setup Web Push Notifications
-            setupFCM(firebaseUser.uid);
+            setupFCM(firebaseApp, firestore, firebaseUser.uid);
 
             // 2. Setup Mobile to Web Bridge
             const registerMobileToken = async (token: string, platform: 'android_webview' | 'ios_webview') => {

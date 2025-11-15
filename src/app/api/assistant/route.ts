@@ -4,7 +4,7 @@ export const runtime = 'nodejs'; // Force Node.js runtime for ffmpeg compatibili
 import { NextRequest, NextResponse } from 'next/server';
 import { assistantFlow } from '@/ai/flows/assistant-flow';
 import { AssistantInput } from '@/ai/flows/assistant-schemas';
-import { getFirestore, doc, collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { getFirestore, collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 
 async function getChatHistory(userId: string, threadId: string): Promise<{role: 'user' | 'assistant', content: string}[]> {

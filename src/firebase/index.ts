@@ -6,8 +6,6 @@ import { getFirestore, Firestore, setLogLevel } from 'firebase/firestore';
 import { getAuth, Auth } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
 import { firebaseConfig } from './config';
-import { AppProviders } from '@/components/app-providers';
-
 
 interface FirebaseServices {
   firebaseApp: FirebaseApp;
@@ -38,4 +36,3 @@ export function initializeFirebase(): FirebaseServices {
 export * from './provider';
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';
-export { AppProviders as FirebaseClientProvider }; // Re-export for compatibility if needed elsewhere
