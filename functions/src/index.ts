@@ -116,29 +116,43 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
     }
 
     // Construct the FCM payload
-    const payload = {
+    const payload: admin.messaging.MulticastMessage = {
         notification: {
             title,
             body,
-            icon: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.appspot.com/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9",
+            imageUrl: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.appspot.com/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9",
         },
         data: {
             link,
         },
+        webpush: {
+            fcmOptions: {
+              link,
+            },
+            notification: {
+                icon: "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.appspot.com/o/hioacademylogo.png?alt=media&token=11f03421-96e7-4998-9e58-3e1f5486baf9"
+            }
+        },
+        apns: {
+            payload: {
+                aps: {
+                    'content-available': 1,
+                }
+            }
+        },
+        android: {
+            priority: 'high'
+        },
+        tokens,
     };
 
     // Send messages to all tokens.
     try {
-        const response = await admin.messaging().sendToDevice(tokens, payload, {
-            // Required for background/terminated web apps
-            contentAvailable: true,
-            // Low priority is default, but for notifications, high is better.
-            priority: 'high',
-        });
+        const response = await admin.messaging().sendEachForMulticast(payload);
         console.log("Successfully sent message:", response);
 
-        // Clean up invalid tokens
-        response.results.forEach((result: admin.messaging.MessagingDeviceResult, index: number) => {
+        const invalidTokens: string[] = [];
+        response.responses.forEach((result, index) => {
             const error = result.error;
             if (error) {
                 console.error(
@@ -150,13 +164,21 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
                     error.code === "messaging/invalid-registration-token" ||
                     error.code === "messaging/registration-token-not-registered"
                 ) {
-                    const invalidToken = tokens[index];
-                    db.collection("fcmTokens").doc(invalidToken).delete()
-                        .then(() => console.log("Deleted invalid token:", invalidToken))
-                        .catch((err: any) => console.error("Error deleting invalid token:", err));
+                    invalidTokens.push(tokens[index]);
                 }
             }
         });
+        
+        if (invalidTokens.length > 0) {
+            console.log("Deleting invalid tokens:", invalidTokens);
+            const batch = db.batch();
+            invalidTokens.forEach(token => {
+                const tokenDocRef = db.collection("fcmTokens").doc(token);
+                batch.delete(tokenDocRef);
+            });
+            await batch.commit();
+        }
+
     } catch (error) {
         console.error("Error sending message:", error);
     }
