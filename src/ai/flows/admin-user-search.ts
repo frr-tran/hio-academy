@@ -8,7 +8,7 @@
  * - AdminUserSearchOutput - The return type for the adminUserSearch function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai} from '@/ai/dev';
 import {z} from 'genkit';
 
 const UserProfileSchema = z.object({

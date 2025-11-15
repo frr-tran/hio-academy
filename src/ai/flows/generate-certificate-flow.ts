@@ -6,7 +6,7 @@
  * - generateCertificate - Generates certificate text using an AI model.
  */
 
-import { ai } from '@/ai/genkit';
+import { ai } from '@/ai/dev';
 import { z } from 'zod';
 import { GenerateCertificateInput, GenerateCertificateInputSchema, GenerateCertificateOutput, GenerateCertificateOutputSchema } from './generate-certificate';
 import { translateText } from './translate-text-flow';

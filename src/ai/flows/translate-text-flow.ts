@@ -5,7 +5,7 @@
  * - translateText - Translates text to a specified target language.
  */
 
-import { ai } from '@/ai/genkit';
+import { ai } from '@/ai/dev';
 import { TranslateTextInput, TranslateTextInputSchema, TranslateTextOutput, TranslateTextOutputSchema } from './translate-text';
 
 

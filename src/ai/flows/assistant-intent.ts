@@ -6,7 +6,7 @@
  *
  * - classifyIntent - A function that classifies the user's query into a specific category.
  */
-import { ai } from '@/ai/genkit';
+import { ai } from '@/ai/dev';
 
 function normalizeString(str: string): string {
     return str

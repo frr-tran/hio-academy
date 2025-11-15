@@ -1,6 +1,14 @@
 'use server';
+import {genkit} from 'genkit';
+import {googleAI} from '@genkit-ai/googleai';
 import { config } from 'dotenv';
 config();
+
+// Export the AI instance to be used by other flows.
+export const ai = genkit({
+  plugins: [googleAI()],
+});
+
 
 // Ensure this is imported before other flows that might need server functions
 import '@/firebase/server-functions';

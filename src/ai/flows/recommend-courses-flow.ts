@@ -5,7 +5,7 @@
  * - recommendCourses - Recommends courses based on user's enrollment history.
  */
 
-import { ai } from '@/ai/genkit';
+import { ai } from '@/ai/dev';
 import { RecommendCoursesInput, RecommendCoursesInputSchema, RecommendCoursesOutput, RecommendCoursesOutputSchema } from './recommend-courses';
 
 export async function recommendCourses(input: RecommendCoursesInput): Promise<RecommendCoursesOutput> {
