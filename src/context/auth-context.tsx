@@ -27,7 +27,6 @@ const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) 
                     return;
                 }
                 
-                // CRITICAL FIX: Register the service worker and pass the registration to getToken.
                 const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
 
                 const fcmToken = await getToken(messaging, { 
