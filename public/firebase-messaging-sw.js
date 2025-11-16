@@ -7,44 +7,46 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-com
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-"apiKey": "AIzaSyArLP2ZJ5w--kCgJ0YLG7_ClwcyoU7aS80",
-"authDomain": "studio-5325256781-a97f2.firebaseapp.com",
-"projectId": "studio-5325256781-a97f2",
-"storageBucket": "studio-5325256781-a97f2.appspot.com",
-"messagingSenderId": "520232307234",
-"appId": "1:520232307234:web:48be4970c734d21089987b"
+  "apiKey": "AIzaSyArLP2ZJ5w--kCgJ0YLG7_ClwcyoU7aS80",
+  "authDomain": "studio-5325256781-a97f2.firebaseapp.com",
+  "projectId": "studio-5325256781-a97f2",
+  "storageBucket": "studio-5325256781-a97f2.appspot.com",
+  "messagingSenderId": "520232307234",
+  "appId": "1:520232307234:web:48be4970c734d21089987b"
 };
 
 // Initialize Firebase
 const app = firebase.initializeApp(firebaseConfig);
 const messaging = firebase.messaging(app);
 
-// With notification payloads, FCM shows the notification automatically when the
-// page is in the background. Keep a lightweight handler only for logging and
-// for any future data-only messages that might arrive.
+// Data-only handler: always show a notification from payload.data
 messaging.onBackgroundMessage(function(payload) {
-// For notification payloads, this may not be called; FCM handles display.
-// We log for diagnostics and handle data-only messages if they ever appear.
-console.log('[firebase-messaging-sw.js] Background message received', payload);
+  // Expecting data-only payload: { data: { title, body, icon, link } }
+  const title = payload.data?.title || 'Notification';
+  const options = {
+    body: payload.data?.body || '',
+    icon: payload.data?.icon || '/hio-academy-logo-192.png',
+    data: { link: payload.data?.link }
+  };
 
-// If a data-only message arrives (no notification field), display it manually.
-if (!payload.notification && payload.data) {
-const notificationTitle = payload.data.title || 'Thông báo';
-const notificationOptions = {
-body: payload.data.body || '',
-icon: payload.data.icon || '/hio-academy-logo-192.png',
-data: { link: payload.data.link }
-};
-self.registration.showNotification(notificationTitle, notificationOptions);
-}
+  self.registration.showNotification(title, options);
 });
 
-// Ensure clicks open the target link when we manually show notifications for data-only cases.
-// For notification payloads, fcmOptions.link is handled by the browser, but this doesn’t hurt.
+// Ensure clicks open the target link (from data.link)
 self.addEventListener('notificationclick', (event) => {
-event.notification.close();
-const url = event.notification?.data?.link;
-if (url) {
-event.waitUntil(clients.openWindow(url));
-}
+  event.notification.close();
+  const url = event.notification?.data?.link || '/';
+  event.waitUntil((async () => {
+    // Focus an open client with same origin if exists; otherwise open.
+    const allClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const client = allClients.find(c => new URL(c.url).origin === self.location.origin);
+    if (client) {
+      client.focus();
+      if (url && new URL(url, self.location.origin).href !== client.url) {
+        client.navigate(url);
+      }
+      return;
+    }
+    if (url) await clients.openWindow(url);
+  })());
 });
