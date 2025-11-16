@@ -27,7 +27,7 @@ const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) 
                     return;
                 }
                 
-                const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+                const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/', type: 'module' });
 
                 const fcmToken = await getToken(messaging, { 
                     vapidKey,
