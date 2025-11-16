@@ -35,6 +35,7 @@ const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) 
                 });
 
                 if (fcmToken) {
+                    console.log("FCM Token:", fcmToken);
                     const tokenDocRef = doc(firestore, 'fcmTokens', fcmToken);
                     await setDoc(tokenDocRef, {
                         userId,
