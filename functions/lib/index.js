@@ -75,6 +75,9 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
     // Localize title and message
     const title = localize(notification.titleKey, notification.messageParams, userLang);
     const body = localize(notification.messageKey, notification.messageParams, userLang);
+    // Prefer an app-hosted icon to avoid CORS/token issues
+    const icon = "/hio-academy-logo-192.png";
+    // Link to open when clicking notification
     const link = notification.link ||
         "https://studio--studio-5325256781-a97f2.us-central1.hosted.app/";
     // Get FCM tokens for the user
@@ -94,28 +97,25 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         console.log("Token list is empty for user:", userId);
         return;
     }
-    // Construct the FCM payload (notification payload; FCM shows it in background)
+    // DATA-ONLY payload: no 'notification' field
     const payload = {
         tokens,
-        notification: {
+        data: {
             title,
             body,
-        },
-        data: {
+            icon,
             link,
         },
         webpush: {
-            notification: {
-                // Prefer an app-hosted icon; keep your existing URL as a fallback if desired
-                icon: "/hio-academy-logo-192.png",
-            },
-            fcmOptions: {
-                link,
+            // Optional headers (e.g., TTL). No fcmOptions.link needed since we handle clicks in SW.
+            headers: {
+                TTL: "60",
             },
         },
         apns: {
             payload: {
                 aps: {
+                    // Background update; not strictly needed for web, but harmless.
                     "content-available": 1,
                 },
             },
@@ -124,7 +124,6 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
             priority: "high",
         },
     };
-    // Send messages to all tokens.
     try {
         const response = await admin.messaging().sendEachForMulticast(payload);
         console.log("Successfully sent message:", response);
