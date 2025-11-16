@@ -38,14 +38,17 @@ export default function ProfilePage() {
     };
     
     const handleSignOut = async () => {
+        console.log('[ProfilePage] Attempting to sign out...');
         try {
           await signOut();
+          console.log('[ProfilePage] Sign out successful.');
           toast({
             title: t('signOut_success_title'),
             description: t('signOut_success_description'),
           });
           router.push('/login');
         } catch (error) {
+          console.error('[ProfilePage] Sign out error:', error);
           toast({
             variant: 'destructive',
             title: t('error'),
@@ -56,15 +59,17 @@ export default function ProfilePage() {
 
     const handleRoleChange = async (newRole: 'user' | 'admin' | 'teacher') => {
         if (!user) return;
+        console.log(`[ProfilePage] Attempting to change role for user ${user.uid} to ${newRole}...`);
         try {
             await updateUserRole(user.uid, newRole);
             setSelectedRole(newRole);
+            console.log(`[ProfilePage] Role change for user ${user.uid} successful.`);
             toast({
                 title: t('update_role_success'),
                 description: t('user_role_updated_to', {displayName: user.displayName || 'User', newRole: t(newRole)}),
             });
         } catch(error) {
-            console.error("Không thể cập nhật vai trò:", error);
+            console.error("[ProfilePage] Role change error:", error);
             toast({
                 variant: "destructive",
                 title: t('error'),
@@ -79,6 +84,7 @@ export default function ProfilePage() {
 
     const handleSendTestNotification = async () => {
         if (!user) return;
+        console.log(`[ProfilePage] Attempting to send test notification for user ${user.uid}...`);
         try {
             await createNotification({
                 userId: user.uid,
@@ -88,12 +94,13 @@ export default function ProfilePage() {
                 messageParams: { userName: user.displayName || 'User' },
                 link: '/profile',
             });
+            console.log(`[ProfilePage] Test notification created for user ${user.uid}.`);
             toast({
                 title: 'Gửi thông báo thành công',
                 description: 'Thông báo thử nghiệm đã được tạo.',
             });
         } catch (error) {
-            console.error("Không thể gửi thông báo thử:", error);
+            console.error("[ProfilePage] Send test notification error:", error);
             toast({
                 variant: 'destructive',
                 title: 'Lỗi',
