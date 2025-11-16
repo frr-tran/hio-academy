@@ -17,20 +17,6 @@ import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 
-// Since we are removing html-to-image, we need a way to handle downloads.
-// A simple solution is to open the print dialog and let the user "Save as PDF".
-// For a PNG download, html-to-image or a similar library is required.
-// For now, we'll keep the download button but it won't create a PNG directly without the library.
-const toPng = async (element: HTMLElement, options?: any) => {
-    // This is a placeholder. The real `toPng` from `html-to-image` was removed.
-    // We can either re-add the library or change the download functionality.
-    // For now, let's make it so it doesn't crash.
-    // A better user experience might be to use the browser's print functionality.
-    window.print();
-    return Promise.resolve('');
-};
-
-
 export default function CertificatePage() {
   const params = useParams();
   const router = useRouter();
@@ -202,19 +188,6 @@ export default function CertificatePage() {
     }
   }, [authLoading, user, checkAndGenerateCertificate, router]);
 
-  const handleDownload = useCallback(async () => {
-    if (!certificateRef.current || !course) return;
-  
-    try {
-      await toPng(certificateRef.current);
-      toast({ title: t('preparing_download'), description: t('use_print_dialog_to_save') });
-    } catch (error) {
-       console.error('Tải xuống không thành công:', error);
-       toast({ variant: 'destructive', title: t('download_failed'), description: t('could_not_prepare_download') });
-    }
-  }, [course, toast, t]);
-
-
   if (loading || authLoading || generating) {
     return (
       <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8">
@@ -268,12 +241,6 @@ export default function CertificatePage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t('back_to_course')}
             </Button>
-            <div className="flex items-center gap-2">
-                <Button onClick={handleDownload}>
-                    <Download className="mr-2 h-4 w-4" />
-                    {t('download')}
-                </Button>
-            </div>
         </div>
         {certificateData && displayMessage && displayCourseTitle && (
             <Certificate 
