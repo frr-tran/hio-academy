@@ -63,11 +63,11 @@ export default function CertificatePage() {
         // --- Start of change ---
         const date = certificateData.completionDate.toDate();
         const formattedDate = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
-        const safeName = certificateData.userName.replace(/[^a-zA-Z0-9]/g, '_');
+        const safeName = slugify(certificateData.userName);
         const courseTitle = typeof certificateData.courseTitle === 'object' 
             ? (certificateData.courseTitle[language] || certificateData.courseTitle.vi) 
             : certificateData.courseTitle;
-        const safeCourseName = courseTitle.replace(/[^a-zA-Z0-9]/g, '_');
+        const safeCourseName = slugify(courseTitle);
 
         link.download = `HioAcademy_${safeName}_${safeCourseName}_${formattedDate}_Certificate.png`;
         // --- End of change ---

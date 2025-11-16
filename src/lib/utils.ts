@@ -11,10 +11,12 @@ export function slugify(text: string) {
   }
   return text
     .toString()
+    .normalize('NFD') // Normalize to decomposed form
+    .replace(/[\u0300-\u036f]/g, '') // Remove diacritics
     .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^\w-]+/g, '')
-    .replace(/--+/g, '-')
+    .replace(/\s+/g, '_') // Replace spaces with underscores
+    .replace(/[^\w_-]+/g, '') // Remove all non-word chars except underscore
+    .replace(/__+/g, '_') // Replace multiple underscores with a single one
     .replace(/^-+/, '')
     .replace(/-+$/, '');
 }
