@@ -16,7 +16,6 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
-import html2canvas from 'html2canvas';
 
 
 export default function CertificatePage() {
@@ -51,6 +50,7 @@ export default function CertificatePage() {
     setIsDownloading(true);
 
     try {
+        const { default: html2canvas } = await import('html2canvas');
         const canvas = await html2canvas(certificateRef.current, {
             scale: 2, // Increase resolution
             useCORS: true,
