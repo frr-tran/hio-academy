@@ -1053,11 +1053,11 @@ export async function addCourseComment({
 function matchLesson(comment: Comment, targetSlug?: string | null) {
   if (!targetSlug) return false;
   
-  const lessonTitle = typeof comment.lessonSlug === 'object' 
+  const lessonTitle = typeof comment.lessonSlug === 'object' && comment.lessonSlug !== null
     ? (comment.lessonSlug as any).vi || '' 
     : comment.lessonSlug;
 
-  const legacyLessonTitle = typeof comment.lessonId === 'object'
+  const legacyLessonTitle = typeof comment.lessonId === 'object' && comment.lessonId !== null
     ? (comment.lessonId as any).vi || ''
     : comment.lessonId;
 
