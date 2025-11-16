@@ -7,7 +7,7 @@ import type { User } from 'firebase/auth';
 import { getDoc, doc, setDoc, serverTimestamp, getFirestore, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { CourseWithProgress, getEnrolledCoursesWithProgress } from '@/firebase/courses';
-import { getMessaging, getToken } from 'firebase/messaging';
+import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import { FirebaseApp } from 'firebase/app';
 
 
@@ -24,6 +24,13 @@ const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) 
 
             if (permission === 'granted') {
                 const messaging = getMessaging(app);
+                
+                // Add foreground message listener
+                onMessage(messaging, (payload) => {
+                    console.log('Foreground message', payload);
+                    // TODO: show your toast/in-app notification here
+                });
+
                 const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
 
                 if (!vapidKey) {
