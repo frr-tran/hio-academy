@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Award, Lock, Download } from 'lucide-react';
+import { ArrowLeft, Award, Lock, Download, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -16,6 +16,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
+import html2canvas from 'html2canvas';
+
 
 export default function CertificatePage() {
   const params = useParams();
@@ -33,7 +35,45 @@ export default function CertificatePage() {
   const [loading, setLoading] = useState(true);
   const [isCompleted, setIsCompleted] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
+
+  const handleDownload = async () => {
+    if (!certificateRef.current) {
+        toast({
+            variant: 'destructive',
+            title: t('download_failed'),
+            description: t('could_not_prepare_download'),
+        });
+        return;
+    }
+
+    setIsDownloading(true);
+
+    try {
+        const canvas = await html2canvas(certificateRef.current, {
+            scale: 2, // Increase resolution
+            useCORS: true,
+            backgroundColor: null, // Use the component's background
+        });
+        const dataUrl = canvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = 'HioAcademy-Certificate.png';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    } catch (error) {
+        console.error("Error generating certificate image:", error);
+        toast({
+            variant: 'destructive',
+            title: t('download_failed'),
+            description: t('could_not_prepare_download'),
+        });
+    } finally {
+        setIsDownloading(false);
+    }
+  };
 
   const checkAndGenerateCertificate = useCallback(async () => {
     if (!user || !courseId) return;
@@ -240,6 +280,14 @@ export default function CertificatePage() {
             <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t('back_to_course')}
+            </Button>
+            <Button onClick={handleDownload} disabled={isDownloading}>
+                {isDownloading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                )}
+                {t('download')}
             </Button>
         </div>
         {certificateData && displayMessage && displayCourseTitle && (
