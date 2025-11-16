@@ -38,7 +38,7 @@ export default function CertificatePage() {
 
 
   const handleDownload = async () => {
-    if (!certificateRef.current) {
+    if (!certificateRef.current || !certificateData) {
         toast({
             variant: 'destructive',
             title: t('download_failed'),
@@ -59,7 +59,19 @@ export default function CertificatePage() {
         const dataUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
         link.href = dataUrl;
-        link.download = 'HioAcademy-Certificate.png';
+
+        // --- Start of change ---
+        const date = certificateData.completionDate.toDate();
+        const formattedDate = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
+        const safeName = certificateData.userName.replace(/[^a-zA-Z0-9]/g, '_');
+        const courseTitle = typeof certificateData.courseTitle === 'object' 
+            ? (certificateData.courseTitle[language] || certificateData.courseTitle.vi) 
+            : certificateData.courseTitle;
+        const safeCourseName = courseTitle.replace(/[^a-zA-Z0-9]/g, '_');
+
+        link.download = `HioAcademy_${safeName}_${safeCourseName}_${formattedDate}_Certificate.png`;
+        // --- End of change ---
+
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
