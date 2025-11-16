@@ -41,7 +41,7 @@ service cloud.firestore {
       return c != null && (c.isPublic == true) && (c.status == 'published');
     }
     function isEnrolledIn(courseId) {
-      return exists(/databases/$(database)/documents/courses/$(courseId)/enrollments/$(uid()));
+      return exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
     }
     function isAuthor() {
       return (resource != null) && ('userId' in resource.data) && resource.data.userId == uid();
@@ -54,8 +54,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/courses/$(courseId)/comments/$(resource.data.parentId)).data.userId == uid();
     }
     function canReadComments(courseId) {
-      // cho phép đọc nếu đã đăng nhập (đỡ chặn UI), hoặc khóa học public
-      return isSignedIn() || courseIsPublic(courseId);
+      // Allow read if user is enrolled, OR if the course is public.
+      return (isSignedIn() && isEnrolledIn(courseId)) || courseIsPublic(courseId);
     }
 
 
