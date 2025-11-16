@@ -13,45 +13,56 @@ import { FirebaseApp } from 'firebase/app';
 
 // Function to setup Firebase Cloud Messaging
 const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) => {
+    console.log('[FCM] Starting setup...');
     // Check if Notification API is supported by the browser
     if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
+        console.log('[FCM] Notification and ServiceWorker APIs are supported.');
         try {
+            console.log('[FCM] Requesting notification permission...');
             const permission = await Notification.requestPermission();
+            console.log(`[FCM] Notification permission status: ${permission}`);
 
             if (permission === 'granted') {
                 const messaging = getMessaging(app);
                 const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
 
                 if (!vapidKey) {
-                    console.error("VAPID key is not configured in environment variables (NEXT_PUBLIC_FIREBASE_VAPID_KEY).");
+                    console.error("[FCM] VAPID key is not configured in environment variables (NEXT_PUBLIC_FIREBASE_VAPID_KEY).");
                     return;
                 }
                 
+                console.log('[FCM] Registering service worker...');
                 const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+                console.log('[FCM] Service worker registered:', swRegistration);
 
+                console.log('[FCM] Getting FCM token...');
                 const fcmToken = await getToken(messaging, { 
                     vapidKey,
                     serviceWorkerRegistration: swRegistration
                 });
 
                 if (fcmToken) {
-                    console.log("FCM Token:", fcmToken);
+                    console.log("[FCM] Token received:", fcmToken);
                     const tokenDocRef = doc(firestore, 'fcmTokens', fcmToken);
+                    console.log('[FCM] Saving token to Firestore...');
                     await setDoc(tokenDocRef, {
                         userId,
                         token: fcmToken,
                         osType: 'Web',
                         createdAt: serverTimestamp(),
                     }, { merge: true });
+                    console.log('[FCM] Token saved successfully.');
                 } else {
-                    console.warn("No registration token available. Request permission to generate one.");
+                    console.warn("[FCM] No registration token available. Request permission to generate one.");
                 }
             } else {
-                console.log('Notification permission denied.');
+                console.log('[FCM] Notification permission denied.');
             }
         } catch (error) {
-            console.error('An error occurred while setting up FCM:', error);
+            console.error('[FCM] An error occurred during setup:', error);
         }
+    } else {
+        console.log('[FCM] Notification or ServiceWorker APIs are not supported.');
     }
 };
 
