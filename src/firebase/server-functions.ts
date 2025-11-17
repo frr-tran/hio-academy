@@ -15,35 +15,6 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
-// Server-side function to create a user with Firebase Admin SDK
-export async function createUserWithEmail_admin(name: string, email: string, password: string, role: Role) {
-    if (!db) {
-        throw new Error("Firestore Admin is not initialized. Cannot create user.");
-    }
-    
-    const userRecord = await admin.auth().createUser({
-        email,
-        password,
-        displayName: name,
-    });
-
-    const userProfileData = {
-        name,
-        email: userRecord.email!,
-        role,
-        createdAt: Timestamp.now(),
-        onboardingCompleted: false,
-    };
-
-    await db.collection('users').doc(userRecord.uid).set(userProfileData);
-
-    return {
-        uid: userRecord.uid,
-        email: userRecord.email,
-        displayName: userRecord.displayName,
-    };
-}
-
 
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {

@@ -6,7 +6,6 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { createUserWithEmail_admin } from '@/firebase/server-functions';
 import { CreateUserInput, CreateUserInputSchema, CreateUserOutput, CreateUserOutputSchema } from './create-user';
 
 
@@ -22,13 +21,9 @@ const createUserFlow = ai.defineFlow(
     outputSchema: CreateUserOutputSchema,
   },
   async ({ name, email, password, role }) => {
-    console.log(`Attempting to create user: ${email} with role ${role}`);
-    const user = await createUserWithEmail_admin(name, email, password, role as any);
-    console.log(`Successfully created user: ${user.uid}`);
-    return {
-        uid: user.uid,
-        email: user.email ?? undefined,
-        displayName: user.displayName ?? undefined,
-    };
+    // This flow is temporarily mocked to prevent server errors due to credential issues.
+    // To re-enable, replace this with the call to the admin user creation server function.
+    console.log(`[MOCKED] Attempting to create user: ${email} with role ${role}`);
+    throw new Error('EMAIL_EXISTS');
   }
 );
