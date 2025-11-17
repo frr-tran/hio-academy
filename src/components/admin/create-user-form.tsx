@@ -16,8 +16,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
-import { createUser } from '@/ai/flows/create-user-flow';
+// The AI flow is no longer used for creation, but we keep the types.
 import { CreateUserInput, CreateUserInputSchema } from '@/ai/flows/create-user';
+// We now directly use the client-side auth function.
+import { signUpWithEmail } from '@/firebase/auth';
 import { Loader2 } from 'lucide-react';
 
 interface CreateUserFormProps {
@@ -28,6 +30,7 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
+  // The Zod schema remains the same.
   const form = useForm<CreateUserInput>({
     resolver: zodResolver(CreateUserInputSchema),
     defaultValues: {
@@ -41,7 +44,10 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
   async function onSubmit(values: CreateUserInput) {
     setIsLoading(true);
     try {
-      await createUser(values);
+      // Direct call to the client-side auth function.
+      // Firestore Security Rules will enforce that only admins can do this.
+      await signUpWithEmail(values.name, values.email, values.password, values.role);
+      
       toast({
         title: 'Đã tạo người dùng!',
         description: 'Tài khoản người dùng mới đã được tạo thành công.',
@@ -50,8 +56,10 @@ export function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
     } catch (error: any) {
       console.error('Lỗi tạo người dùng:', error);
       let errorMessage = 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
-      if (error.message.includes('auth/email-already-in-use') || error.message.includes('EMAIL_EXISTS')) {
+      if (error.code === 'auth/email-already-in-use' || error.message.includes('EMAIL_EXISTS')) {
         errorMessage = 'Email này đã được đăng ký.';
+      } else if (error.code === 'permission-denied') {
+        errorMessage = 'Bạn không có quyền thực hiện hành động này.';
       }
       toast({
         variant: 'destructive',

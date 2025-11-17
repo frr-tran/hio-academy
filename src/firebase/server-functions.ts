@@ -15,6 +15,10 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
+// This function is being removed because the server environment lacks the
+// necessary default credentials, causing authentication errors. User creation
+// logic is moved to the client, protected by Firestore rules.
+/*
 export async function createUserWithEmail_admin({name, email, password, role}: {name: string, email: string, password: string, role: Role}) {
     if (!db) {
         throw new Error('Firestore Admin is not initialized. Cannot create user.');
@@ -37,6 +41,7 @@ export async function createUserWithEmail_admin({name, email, password, role}: {
 
     return {uid: user.uid, email: user.email, displayName: user.displayName};
 }
+*/
 
 
 // Server-side version of getAllCourses
