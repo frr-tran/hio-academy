@@ -1,4 +1,6 @@
 
+'use server';
+
 import * as admin from 'firebase-admin';
 import { Course, CourseWithProgress, LessonProgress } from './courses'; // Reuse client-side types
 import { LearningPath } from './learning-paths';
@@ -6,25 +8,12 @@ import { slugify } from '@/lib/utils';
 import { Timestamp, DocumentData } from 'firebase-admin/firestore';
 import { Role } from './auth';
 
-// Initialize Firebase Admin SDK only if the service account key is available
+// Initialize Firebase Admin SDK if not already initialized
 if (!admin.apps.length) {
-    const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-
-    if (serviceAccountKey) {
-        try {
-            const serviceAccount = JSON.parse(serviceAccountKey);
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
-            });
-        } catch (e) {
-            console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
-        }
-    } else {
-        console.warn("Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
-    }
+    admin.initializeApp();
 }
 
-const db = admin.apps.length ? admin.firestore() : null;
+const db = admin.firestore();
 
 // Server-side function to create a user with Firebase Admin SDK
 export async function createUserWithEmail_admin(name: string, email: string, password: string, role: Role) {
