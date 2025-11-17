@@ -6,7 +6,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { signUpWithEmail } from '@/firebase/auth';
+import { createUserWithEmail_admin } from '@/firebase/server-functions';
 import { CreateUserInput, CreateUserInputSchema, CreateUserOutput, CreateUserOutputSchema } from './create-user';
 
 
@@ -23,7 +23,7 @@ const createUserFlow = ai.defineFlow(
   },
   async ({ name, email, password, role }) => {
     console.log(`Attempting to create user: ${email} with role ${role}`);
-    const user = await signUpWithEmail(name, email, password, role as any);
+    const user = await createUserWithEmail_admin(name, email, password, role as any);
     console.log(`Successfully created user: ${user.uid}`);
     return {
         uid: user.uid,

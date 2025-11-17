@@ -4,6 +4,7 @@ import { Course, CourseWithProgress, LessonProgress } from './courses'; // Reuse
 import { LearningPath } from './learning-paths';
 import { slugify } from '@/lib/utils';
 import { Timestamp, DocumentData } from 'firebase-admin/firestore';
+import { Role } from './auth';
 
 // Initialize Firebase Admin SDK only if the service account key is available
 if (!admin.apps.length) {
@@ -24,6 +25,36 @@ if (!admin.apps.length) {
 }
 
 const db = admin.apps.length ? admin.firestore() : null;
+
+// Server-side function to create a user with Firebase Admin SDK
+export async function createUserWithEmail_admin(name: string, email: string, password: string, role: Role) {
+    if (!db) {
+        throw new Error("Firestore Admin is not initialized. Cannot create user.");
+    }
+    
+    const userRecord = await admin.auth().createUser({
+        email,
+        password,
+        displayName: name,
+    });
+
+    const userProfileData = {
+        name,
+        email: userRecord.email!,
+        role,
+        createdAt: Timestamp.now(),
+        onboardingCompleted: false,
+    };
+
+    await db.collection('users').doc(userRecord.uid).set(userProfileData);
+
+    return {
+        uid: userRecord.uid,
+        email: userRecord.email,
+        displayName: userRecord.displayName,
+    };
+}
+
 
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
