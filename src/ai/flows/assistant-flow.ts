@@ -82,6 +82,7 @@ function safeLessonContext(lesson?: any) {
 // Helper: run generate returning plain text, then validate with Zod
 async function runAndParse(prompt: string): Promise<AssistantOutput> {
   const { output } = await ai.generate({
+    model: 'googleai/gemini-2.5-flash',
     prompt: prompt,
     output: { schema: AssistantOutputSchema },
   });
@@ -99,6 +100,7 @@ async function runAndParse(prompt: string): Promise<AssistantOutput> {
 // Helper: same but for multimodal parts
 async function runPartsAndParse(parts: Part[]): Promise<AssistantOutput> {
   const { output } = await ai.generate({
+    model: 'googleai/gemini-2.5-flash',
     prompt: parts,
     output: { schema: AssistantOutputSchema },
   });

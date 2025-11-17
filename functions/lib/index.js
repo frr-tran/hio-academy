@@ -76,7 +76,7 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
     const title = localize(notification.titleKey, notification.messageParams, userLang);
     const body = localize(notification.messageKey, notification.messageParams, userLang);
     // Prefer an app-hosted icon to avoid CORS/token issues
-    const icon = "/hio-academy-logo-192.png";
+    const icon = "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/icon-app-512.png?alt=media&token=a9c76ddb-42c8-4c2a-acd6-addb5ea1a545";
     // Link to open when clicking notification
     const link = notification.link ||
         "https://studio--studio-5325256781-a97f2.us-central1.hosted.app/";
