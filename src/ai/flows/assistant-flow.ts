@@ -89,7 +89,7 @@ async function runAndParse(prompt: string): Promise<AssistantOutput> {
   if (!output) {
      return {
       type: 'clarification',
-      content: "I'm sorry, I couldn't generate a response.",
+      content: "Rất tiếc, tôi không thể tạo phản hồi ngay lúc này.",
       quiz: [],
       suggestions: [],
     };
@@ -107,7 +107,7 @@ async function runPartsAndParse(parts: Part[]): Promise<AssistantOutput> {
    if (!output) {
      return {
       type: 'summary',
-      content: "I'm sorry, I couldn't generate a response from the provided content.",
+      content: "Rất tiếc, tôi không thể tạo phản hồi từ nội dung được cung cấp.",
       quiz: [],
       suggestions: [],
     };
