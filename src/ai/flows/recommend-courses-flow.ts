@@ -42,7 +42,13 @@ const recommendCoursesFlow = ai.defineFlow(
     outputSchema: RecommendCoursesOutputSchema,
   },
   async (input) => {
-    const { output } = await prompt(input);
-    return output!;
+    try {
+      const { output } = await prompt(input);
+      return output || [];
+    } catch (error) {
+      console.error('Error in recommendCoursesFlow, returning empty array:', error);
+      // Return an empty array on error to allow graceful fallback in the UI
+      return [];
+    }
   }
 );
