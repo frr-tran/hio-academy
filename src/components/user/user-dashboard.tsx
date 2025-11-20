@@ -51,34 +51,42 @@ export function UserDashboard() {
     if (!profileData) return null;
 
     for (const path of paths) {
-      const { targetCriteria } = path;
-      let isMatch = true;
+        const { targetCriteria } = path;
+        let totalCriteria = 0;
+        let matchedCriteria = 0;
 
-      const criteriaChecks = [
-        { userValue: profileData.ageRange, pathValues: targetCriteria.ageRanges },
-        { userValue: profileData.experience, pathValues: targetCriteria.experiences },
-        { userValue: profileData.profession, pathValues: targetCriteria.professions },
-      ];
-
-      for (const check of criteriaChecks) {
-        // If the path defines specific criteria for this group (i.e., it's not empty)...
-        if (check.pathValues && check.pathValues.length > 0) {
-          // ...then the user's profile value MUST be in that list of criteria.
-          if (!check.userValue || !check.pathValues.includes(check.userValue)) {
-            isMatch = false; // User doesn't meet this specific requirement.
-            break; // No need to check other criteria for this path, it's a fail.
-          }
+        // Check age range
+        if (targetCriteria.ageRanges && targetCriteria.ageRanges.length > 0) {
+            totalCriteria++;
+            if (profileData.ageRange && targetCriteria.ageRanges.includes(profileData.ageRange)) {
+                matchedCriteria++;
+            }
         }
-        // If pathValues is empty or undefined, it means this criterion group is not restrictive, so we don't check it.
-      }
 
-      if (isMatch) {
-        return path; // Return the first path that matches all its defined criteria.
-      }
+        // Check experience
+        if (targetCriteria.experiences && targetCriteria.experiences.length > 0) {
+            totalCriteria++;
+            if (profileData.experience && targetCriteria.experiences.includes(profileData.experience)) {
+                matchedCriteria++;
+            }
+        }
+
+        // Check profession
+        if (targetCriteria.professions && targetCriteria.professions.length > 0) {
+            totalCriteria++;
+            if (profileData.profession && targetCriteria.professions.includes(profileData.profession)) {
+                matchedCriteria++;
+            }
+        }
+
+        // If there are criteria defined and at least one matches, it's a valid path.
+        if (totalCriteria > 0 && matchedCriteria > 0) {
+            return path;
+        }
     }
 
     return null; // No path matched.
-  }, []);
+}, []);
 
   useEffect(() => {
     async function fetchAllData() {
