@@ -90,17 +90,17 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 // Define mobile bridge functions on the window object
 declare global {
     interface Window {
+        nativeApp?: {}; // This object will be injected by the native mobile apps
         onAndroidFcmToken?: (token: string) => void;
         onIosFcmToken?: (token: string) => void;
     }
 }
 
-// Helper to check if running in Android WebView
-const isAndroidWebView = () => {
+// Helper to check if running in a native WebView by looking for the injected object
+const isNativeWebView = () => {
     if (typeof window === 'undefined') return false;
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    // This string should be unique to your app's WebView user agent
-    return userAgent.includes('hio.academy');
+    // Check if the native app has injected the 'nativeApp' object.
+    return (window as any).nativeApp !== undefined;
 };
 
 
@@ -170,11 +170,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const { firebaseApp, firestore } = initializeFirebase();
 
             // Only setup web push if NOT in a native WebView
-            if (!isAndroidWebView()) {
+            if (!isNativeWebView()) {
                 setupFCM(firebaseApp, firestore, firebaseUser.uid);
             }
 
-            // Always setup the mobile bridge
+            // Always setup the mobile bridge for receiving tokens from the native side
             const registerMobileToken = async (token: string, platform: 'android_webview' | 'ios_webview') => {
                 try {
                     const idToken = await firebaseUser.getIdToken();
