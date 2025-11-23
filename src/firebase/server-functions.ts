@@ -10,38 +10,23 @@ import { Role } from './auth';
 
 // Initialize Firebase Admin SDK if not already initialized
 if (!admin.apps.length) {
-    admin.initializeApp();
-}
-
-const db = admin.firestore();
-
-// This function is being removed because the server environment lacks the
-// necessary default credentials, causing authentication errors. User creation
-// logic is moved to the client, protected by Firestore rules.
-/*
-export async function createUserWithEmail_admin({name, email, password, role}: {name: string, email: string, password: string, role: Role}) {
-    if (!db) {
-        throw new Error('Firestore Admin is not initialized. Cannot create user.');
+    const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    if (serviceAccountKey) {
+        try {
+            const serviceAccount = JSON.parse(serviceAccountKey);
+            admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount),
+            });
+        } catch (e) {
+            console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
+        }
+    } else {
+        console.warn("Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
     }
-    const user = await admin.auth().createUser({
-        email,
-        password,
-        displayName: name
-    });
-
-    const userProfileData = {
-        name,
-        email: user.email!,
-        role,
-        createdAt: Timestamp.now(),
-        onboardingCompleted: false,
-    };
-    
-    await db.collection('users').doc(user.uid).set(userProfileData);
-
-    return {uid: user.uid, email: user.email, displayName: user.displayName};
 }
-*/
+
+
+const db = admin.apps.length ? admin.firestore() : null;
 
 
 // Server-side version of getAllCourses
