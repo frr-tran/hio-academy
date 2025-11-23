@@ -95,6 +95,14 @@ declare global {
     }
 }
 
+// Helper to check if running in Android WebView
+const isAndroidWebView = () => {
+    if (typeof window === 'undefined') return false;
+    const userAgent = window.navigator.userAgent.toLowerCase();
+    return userAgent.includes('hio_android_webview');
+};
+
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { user: firebaseUser, isUserLoading } = useUser();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -159,10 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (firebaseUser) {
             const { firebaseApp, firestore } = initializeFirebase();
-            // 1. Setup Web Push Notifications
-            setupFCM(firebaseApp, firestore, firebaseUser.uid);
 
-            // 2. Setup Mobile to Web Bridge
+            // Only setup web push if NOT in a native WebView
+            if (!isAndroidWebView()) {
+                setupFCM(firebaseApp, firestore, firebaseUser.uid);
+            }
+
+            // Always setup the mobile bridge
             const registerMobileToken = async (token: string, platform: 'android_webview' | 'ios_webview') => {
                 try {
                     const idToken = await firebaseUser.getIdToken();
