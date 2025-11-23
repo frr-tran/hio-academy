@@ -99,7 +99,8 @@ declare global {
 const isAndroidWebView = () => {
     if (typeof window === 'undefined') return false;
     const userAgent = window.navigator.userAgent.toLowerCase();
-    return userAgent.includes('hio_android_webview');
+    // This string should be unique to your app's WebView user agent
+    return userAgent.includes('hio.academy');
 };
 
 
