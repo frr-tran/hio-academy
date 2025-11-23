@@ -51,42 +51,37 @@ export function UserDashboard() {
     if (!profileData) return null;
 
     for (const path of paths) {
-        const { targetCriteria } = path;
-        let totalCriteria = 0;
-        let matchedCriteria = 0;
-
-        // Check age range
-        if (targetCriteria.ageRanges && targetCriteria.ageRanges.length > 0) {
-            totalCriteria++;
-            if (profileData.ageRange && targetCriteria.ageRanges.includes(profileData.ageRange)) {
-                matchedCriteria++;
-            }
+      const { targetCriteria } = path;
+      let hasCriteria = false;
+      let isMatched = false;
+  
+      if (targetCriteria.ageRanges && targetCriteria.ageRanges.length > 0) {
+        hasCriteria = true;
+        if (profileData.ageRange && targetCriteria.ageRanges.includes(profileData.ageRange)) {
+          isMatched = true;
         }
-
-        // Check experience
-        if (targetCriteria.experiences && targetCriteria.experiences.length > 0) {
-            totalCriteria++;
-            if (profileData.experience && targetCriteria.experiences.includes(profileData.experience)) {
-                matchedCriteria++;
-            }
+      }
+  
+      if (!isMatched && targetCriteria.experiences && targetCriteria.experiences.length > 0) {
+        hasCriteria = true;
+        if (profileData.experience && targetCriteria.experiences.includes(profileData.experience)) {
+          isMatched = true;
         }
-
-        // Check profession
-        if (targetCriteria.professions && targetCriteria.professions.length > 0) {
-            totalCriteria++;
-            if (profileData.profession && targetCriteria.professions.includes(profileData.profession)) {
-                matchedCriteria++;
-            }
+      }
+  
+      if (!isMatched && targetCriteria.professions && targetCriteria.professions.length > 0) {
+        hasCriteria = true;
+        if (profileData.profession && targetCriteria.professions.includes(profileData.profession)) {
+          isMatched = true;
         }
-
-        // If there are criteria defined and at least one matches, it's a valid path.
-        if (totalCriteria > 0 && matchedCriteria > 0) {
-            return path;
-        }
+      }
+      
+      if (hasCriteria && isMatched) {
+        return path;
+      }
     }
-
-    return null; // No path matched.
-}, []);
+    return null;
+  }, []);
 
   useEffect(() => {
     async function fetchAllData() {
@@ -178,7 +173,7 @@ export function UserDashboard() {
     if (!authLoading) {
       fetchAllData();
     }
-  }, [authLoading, user, profile, toast, findMatchingPath, t, language, enrolledCourses, learningPathDeclined]);
+  }, [authLoading, user, profile, enrolledCourses, language, t, toast, findMatchingPath, learningPathDeclined]);
 
 
   const handleDeclineLearningPath = () => {
