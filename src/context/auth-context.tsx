@@ -174,25 +174,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setupFCM(firebaseApp, firestore, firebaseUser.uid);
             }
 
-            // Always setup the mobile bridge for receiving tokens from the native side
-            const registerMobileToken = async (token: string, platform: 'android_webview' | 'ios_webview') => {
+            const registerMobileToken = async (token: string, platform: 'Android' | 'iOS') => {
+                if (!firebaseUser) {
+                    console.log("[FCM Bridge] User not logged in, aborting token registration.");
+                    return;
+                }
                 try {
-                    const idToken = await firebaseUser.getIdToken();
-                    await fetch('/api/mobile/fcm/register', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${idToken}`,
-                        },
-                        body: JSON.stringify({ token, platform }),
-                    });
+                    const tokenDocRef = doc(firestore, 'fcmTokens', token);
+                    await setDoc(tokenDocRef, {
+                        userId: firebaseUser.uid,
+                        token: token,
+                        osType: platform,
+                        createdAt: serverTimestamp(),
+                    }, { merge: true });
+                    console.log(`[FCM Bridge] Successfully registered ${platform} token.`);
                 } catch (error) {
-                    console.error(`Failed to register ${platform} token:`, error);
+                    console.error(`[FCM Bridge] Failed to register ${platform} token via Firestore:`, error);
                 }
             };
 
-            window.onAndroidFcmToken = (token) => registerMobileToken(token, 'android_webview');
-            window.onIosFcmToken = (token) => registerMobileToken(token, 'ios_webview');
+            window.onAndroidFcmToken = (token) => registerMobileToken(token, 'Android');
+            window.onIosFcmToken = (token) => registerMobileToken(token, 'iOS');
         } else {
             // Clear bridge functions on sign-out
             delete window.onAndroidFcmToken;
