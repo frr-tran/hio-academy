@@ -15,57 +15,62 @@ import { FirebaseApp } from 'firebase/app';
 const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) => {
     try {
         console.log('[FCM] Starting setup...');
-        // Check if Notification API is supported by the browser
-        if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
-            console.log('[FCM] Notification and ServiceWorker APIs are supported.');
-            const permission = await Notification.requestPermission();
-            console.log(`[FCM] Notification permission status: ${permission}`);
 
-            if (permission === 'granted') {
-                const messaging = getMessaging(app);
-                
-                // Add foreground message listener
-                onMessage(messaging, (payload) => {
-                    console.log('Foreground message', payload);
-                    // TODO: show your toast/in-app notification here
-                });
+        // Strictly guard: requires Notifications + Service Worker (for real browsers/PWA).
+        const hasWindow = typeof window !== 'undefined';
+        const hasNotification = hasWindow && 'Notification' in window;
+        const hasServiceWorker = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
 
-                const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+        if (!hasNotification || !hasServiceWorker) {
+            console.log('[FCM] Notification or ServiceWorker APIs are not supported in this environment. Skipping web FCM setup.');
+            return;
+        }
 
-                if (!vapidKey) {
-                    console.error("[FCM] VAPID key is not configured in environment variables (NEXT_PUBLIC_FIREBASE_VAPID_KEY).");
-                    return;
-                }
-                
-                console.log('[FCM] Registering service worker...');
-                const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
-                console.log('[FCM] Service worker registered:', swRegistration);
+        console.log('[FCM] Notification and ServiceWorker APIs are supported.');
+        const permission = await Notification.requestPermission();
+        console.log(`[FCM] Notification permission status: ${permission}`);
 
-                console.log('[FCM] Getting FCM token...');
-                const fcmToken = await getToken(messaging, { 
-                    vapidKey,
-                    serviceWorkerRegistration: swRegistration
-                });
+        if (permission === 'granted') {
+            const messaging = getMessaging(app);
 
-                if (fcmToken) {
-                    console.log("[FCM] Token received:", fcmToken);
-                    const tokenDocRef = doc(firestore, 'fcmTokens', fcmToken);
-                    console.log('[FCM] Saving token to Firestore...');
-                    await setDoc(tokenDocRef, {
-                        userId,
-                        token: fcmToken,
-                        osType: 'Web',
-                        createdAt: serverTimestamp(),
-                    }, { merge: true });
-                    console.log('[FCM] Token saved successfully.');
-                } else {
-                    console.warn("[FCM] No registration token available. Request permission to generate one.");
-                }
+            // Foreground messages
+            onMessage(messaging, (payload) => {
+                console.log('Foreground message', payload);
+                // TODO: show your toast/in-app notification here
+            });
+
+            const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+            if (!vapidKey) {
+                console.error("[FCM] VAPID key is not configured in env (NEXT_PUBLIC_FIREBASE_VAPID_KEY).");
+                return;
+            }
+
+            console.log('[FCM] Registering service worker...');
+            const swRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+            console.log('[FCM] Service worker registered:', swRegistration);
+
+            console.log('[FCM] Getting FCM token...');
+            const fcmToken = await getToken(messaging, {
+                vapidKey,
+                serviceWorkerRegistration: swRegistration
+            });
+
+            if (fcmToken) {
+                console.log("[FCM] Token received:", fcmToken);
+                const tokenDocRef = doc(firestore, 'fcmTokens', fcmToken);
+                console.log('[FCM] Saving token to Firestore...');
+                await setDoc(tokenDocRef, {
+                    userId,
+                    token: fcmToken,
+                    osType: 'Web',
+                    createdAt: serverTimestamp(),
+                }, { merge: true });
+                console.log('[FCM] Token saved successfully.');
             } else {
-                console.log('[FCM] Notification permission denied.');
+                console.warn("[FCM] No registration token available. Request permission to generate one.");
             }
         } else {
-            console.log('[FCM] Notification or ServiceWorker APIs are not supported.');
+            console.log('[FCM] Notification permission denied.');
         }
     } catch (error) {
         console.error('[FCM] An error occurred during setup:', error);
@@ -92,14 +97,30 @@ declare global {
         nativeApp?: {}; // This object will be injected by the native mobile apps
         onAndroidFcmToken?: (token: string) => void;
         onIosFcmToken?: (token: string) => void;
+        Android?: any; // Optional: some apps inject Android interface
+        webkit?: any;  // Optional: iOS WebKit message handlers
     }
 }
 
-// Helper to check if running in a native WebView by looking for the injected object
+// Helper to check if running in a native WebView
 const isNativeWebView = () => {
     if (typeof window === 'undefined') return false;
-    // Check if the native app has injected the 'nativeApp' object.
-    return (window as any).nativeApp !== undefined;
+
+    // 1) Explicit injected object by the native app (your existing mechanism)
+    if ((window as any).nativeApp !== undefined) return true;
+
+    // 2) Android interface commonly injected
+    if (typeof (window as any).Android !== 'undefined') return true;
+
+    // 3) iOS WebKit bridge presence
+    if (typeof (window as any).webkit !== 'undefined' && (window as any).webkit.messageHandlers) return true;
+
+    // 4) Heuristic via user agent (best-effort, not solely relied upon)
+    const ua = navigator.userAgent || '';
+    const isAndroidWV = /\bVersion\/\d+\.\d+ Chrome\/\d+\.\d+ Mobile Safari\/\d+\.\d+.*; wv\)/i.test(ua) || ua.includes('wv');
+    const isIosWKWebView = /\bAppleWebKit\/\d+(\.\d+)?\b/i.test(ua) && !ua.includes('Safari');
+
+    return isAndroidWV || isIosWKWebView;
 };
 
 
@@ -168,9 +189,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (firebaseUser) {
             const { firebaseApp, firestore } = initializeFirebase();
 
-            // Only setup web push if NOT in a native WebView
-             if (typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator) {
+            // Only setup web push if NOT in a native WebView and capabilities exist
+            const inNativeWebView = isNativeWebView();
+            const hasNotifications = typeof window !== 'undefined' && 'Notification' in window;
+            const hasServiceWorker = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
+
+            if (!inNativeWebView && hasNotifications && hasServiceWorker) {
                 setupFCM(firebaseApp, firestore, firebaseUser.uid);
+            } else if (inNativeWebView) {
+                console.log('[FCM] Detected native WebView. Skipping Web Push setup and relying on native token bridge.');
             }
 
             const registerMobileToken = async (token: string, platform: 'Android' | 'iOS') => {
