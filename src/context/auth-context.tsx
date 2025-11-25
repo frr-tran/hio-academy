@@ -13,12 +13,11 @@ import { FirebaseApp } from 'firebase/app';
 
 // Function to setup Firebase Cloud Messaging
 const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) => {
-    console.log('[FCM] Starting setup...');
-    // Check if Notification API is supported by the browser
-    if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
-        console.log('[FCM] Notification and ServiceWorker APIs are supported.');
-        try {
-            console.log('[FCM] Requesting notification permission...');
+    try {
+        console.log('[FCM] Starting setup...');
+        // Check if Notification API is supported by the browser
+        if (typeof window !== 'undefined' && 'Notification' in window && navigator.serviceWorker) {
+            console.log('[FCM] Notification and ServiceWorker APIs are supported.');
             const permission = await Notification.requestPermission();
             console.log(`[FCM] Notification permission status: ${permission}`);
 
@@ -65,11 +64,11 @@ const setupFCM = async (app: FirebaseApp, firestore: Firestore, userId: string) 
             } else {
                 console.log('[FCM] Notification permission denied.');
             }
-        } catch (error) {
-            console.error('[FCM] An error occurred during setup:', error);
+        } else {
+            console.log('[FCM] Notification or ServiceWorker APIs are not supported.');
         }
-    } else {
-        console.log('[FCM] Notification or ServiceWorker APIs are not supported.');
+    } catch (error) {
+        console.error('[FCM] An error occurred during setup:', error);
     }
 };
 
@@ -170,7 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const { firebaseApp, firestore } = initializeFirebase();
 
             // Only setup web push if NOT in a native WebView
-            if (!isNativeWebView()) {
+             if (typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator) {
                 setupFCM(firebaseApp, firestore, firebaseUser.uid);
             }
 
