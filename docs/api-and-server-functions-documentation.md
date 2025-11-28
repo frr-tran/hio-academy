@@ -7,13 +7,13 @@ This document covers the server-side logic that is not part of Cloud Functions o
 ### POST `/api/assistant`
 
 - **File Path:** `src/app/api/assistant/route.ts`
-- **Purpose:** To act as the primary server endpoint for the HioTutor AI assistant. The client-side UI calls this route to get responses from the assistant.
+- **Purpose:** To act as the primary server endpoint for the HioTutor AI assistant. It serves as a wrapper around the `assistantFlow`, preparing data before calling the core AI logic.
 - **Runtime:** Node.js (`runtime = 'nodejs'`). This is critical because this route indirectly uses `ffmpeg` via the `assistantFlow`, which requires a Node.js environment to execute the binary.
 - **How it works:**
   1. It receives a request from the client containing the user's query, profile information, and current context (e.g., which lesson they are viewing).
-  2. If a `threadId` is provided, it first fetches the entire chat history for that conversation thread from Firestore. This provides the necessary context for the AI.
-  3. It combines the new query with the existing history and calls the main `assistantFlow` from Genkit.
-  4. It returns the structured JSON response from the flow directly to the client.
+  2. If a `threadId` is provided in the request, its crucial first step is to fetch the entire chat history for that conversation thread from Firestore. This provides the necessary context for the AI.
+  3. It then calls the main `assistantFlow` from Genkit, passing the new query along with the full chat history and other context.
+  4. Finally, it returns the structured JSON response from the flow directly to the client. This two-step process (API route preparing data, Genkit flow processing it) keeps the AI logic clean and focused.
 
 ---
 
