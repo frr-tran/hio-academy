@@ -27,7 +27,9 @@ This document provides a detailed overview of the Genkit AI flows used in the Hi
   1. It first calls `classifyIntent` to understand what the user wants.
   2. Based on the intent (e.g., 'summary', 'quiz'), it constructs a detailed prompt for the AI model, including the user's profile, conversation history, and current lesson context.
   3. For course suggestions, it uses a Genkit `Tool` (`getCourseSuggestions`) to fetch real-time course data from Firestore.
-  4. For video lessons, it uses the `extractFramesDirect` function to get frames from the video, allowing the AI to "see" and summarize the content.
+  4. **Summarization Logic:**
+      - **Priority 1 (Text):** It first checks if the lesson has a text transcript (`lesson.transcript` or `lesson.content`). If so, it uses this text to generate a summary, as this is the most efficient and accurate method.
+      - **Priority 2 (Video Fallback):** Only if no text transcript is available and the lesson is a video (`fileUrl` exists), it will call the `extractFramesDirect` function to get frames from the video, allowing the AI to "see" and summarize the visual content.
   5. It returns a structured JSON object that the user interface can easily display.
 
 ## `classifyIntent`

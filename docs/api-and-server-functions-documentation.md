@@ -24,14 +24,14 @@ These are functions marked with `'use server'` that are designed to run only on 
 ### `extractFramesDirect`
 
 - **File Path:** `src/firebase/video-service.ts`
-- **Purpose:** To extract a set number of still frames from a video file URL. This function is essential for allowing the AI to "see" and understand video content.
+- **Purpose:** To extract a set number of still frames from a video file URL. This function is essential for allowing the AI to "see" and understand video content when no text transcript is available.
 - **How it works:**
   1. It downloads the video file from the provided URL to a temporary directory on the server.
   2. It uses the `ffmpeg-static` package to execute the `ffmpeg` command-line tool.
   3. It runs a command to select frames at regular intervals (e.g., every 200 frames) and saves them as JPEG images in the temporary directory.
   4. It reads these saved image files, converts them to Base64 data URLs, and returns them as an array of strings.
   5. Finally, it cleans up the temporary directory.
-- **Called by:** `assistantFlow` when it needs to summarize a video lesson that lacks a text transcript.
+- **Called by:** `assistantFlow` as a **fallback mechanism** when it needs to summarize a video lesson that lacks a text transcript.
 
 ### `summarizeVideoLesson`
 
