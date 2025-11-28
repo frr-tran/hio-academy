@@ -27,7 +27,7 @@ const getCourseSuggestions = ai.defineTool(
   {
     name: 'getCourseSuggestions',
     description:
-      'Get course suggestions for a user based on their enrolled courses and all available courses.',
+      'Get course suggestions for a user based on their enrolled courses, all available courses, and available learning paths.',
     inputSchema: z.object({ userId: z.string() }),
     outputSchema: z.object({
       enrolledCourses: z.array(z.any()),
@@ -154,30 +154,34 @@ ${input.chatHistory.map((h) => `${h.role}: ${h.content}`).join('\n')}
     const toolResult = await getCourseSuggestions({ userId: input.userId });
 
      const prompt = `
-You are HioTutor, a learning assistant for HioAcademy. Your response MUST be in ${outputLanguage}.
+You are HioTutor, a friendly and intelligent learning advisor for HioAcademy. Your response MUST be in ${outputLanguage}.
 
 TASK:
-- Based on the provided tool result JSON, suggest a few relevant courses from "allAvailableCourses".
-- Return JSON following AssistantOutputSchema:
+- Your primary goal is to provide personalized course suggestions.
+- Analyze all the provided data: the user's profile, their enrolled courses, all available courses, and the defined learning paths.
+- A "learning path" is a curated sequence of courses for a specific user profile (e.g., a path for new nurses). Check if the user's profile matches any learning path criteria.
+- If the user fits a learning path and hasn't enrolled in its courses, prioritize suggesting courses from that path.
+- If no learning path matches, or they've completed it, suggest other relevant courses from "allAvailableCourses" that complement their existing skills and profile.
+- Return a JSON object following AssistantOutputSchema. The "content" should be a brief, friendly explanation of WHY you are suggesting these courses.
   {
     "type": "suggestion",
-    "content": "<brief explanation>",
+    "content": "<Your brief explanation for the suggestions>",
     "quiz": [],
     "suggestions": [
       { "title": "...", "link": "/courses/<courseId>" }
     ]
   }
 
-If "allAvailableCourses" is empty, respond friendly and conversationally asking for more details,
-and return:
+If "allAvailableCourses" is empty, respond conversationally that there are no new courses and return:
   { "type": "clarification", "content": "<message>", "quiz": [], "suggestions": [] }
 
+CONTEXT:
 ${userProfileText}
 ${historyText}
 Current user query: "${input.query}"
 
-TOOL getCourseSuggestions RESULT (JSON):
-${JSON.stringify(toolResult)}
+DATA FOR ANALYSIS (JSON):
+${JSON.stringify(toolResult, null, 2)}
 `.trim();
 
     const output = await runAndParse(prompt);

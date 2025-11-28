@@ -25,8 +25,11 @@ This document provides a detailed overview of the Genkit AI flows used in the Hi
 - **Output:** An object containing the assistant's response, which can be a text answer, a quiz, or course suggestions.
 - **How it works:**
   1. It first calls `classifyIntent` to understand what the user wants.
-  2. Based on the intent (e.g., 'summary', 'quiz'), it constructs a detailed prompt for the AI model, including the user's profile, conversation history, and current lesson context.
-  3. For course suggestions, it uses a Genkit `Tool` (`getCourseSuggestions`) to fetch real-time course data from Firestore.
+  2. Based on the intent (e.g., 'summary', 'quiz', 'suggestion'), it constructs a detailed prompt for the AI model.
+  3. **For Course Suggestions:**
+      - It uses a Genkit `Tool` (`getCourseSuggestions`) to fetch real-time course data, user enrollment history, **and all available Learning Paths** from Firestore.
+      - The prompt instructs the AI to analyze the user's profile (age, experience, profession), their current courses, and the target criteria of the learning paths.
+      - The AI then provides personalized recommendations, prioritizing courses from a matching learning path if applicable.
   4. **Summarization Logic:**
       - **Priority 1 (Text):** It first checks if the lesson has a text transcript (`lesson.transcript` or `lesson.content`). If so, it uses this text to generate a summary, as this is the most efficient and accurate method.
       - **Priority 2 (Video Fallback):** Only if no text transcript is available and the lesson is a video (`fileUrl` exists), it will call the `extractFramesDirect` function to get frames from the video, allowing the AI to "see" and summarize the visual content.
@@ -59,16 +62,11 @@ This document provides a detailed overview of the Genkit AI flows used in the Hi
   2. It then takes the generated English message and passes it to the `translateText` flow to get the Vietnamese version.
   3. It returns both versions, ensuring the certificate can be displayed bilingually.
 
-## `recommendCourses`
+## `recommendCourses` (DEPRECATED)
 
 - **File Path:** `src/ai/flows/recommend-courses-flow.ts`
-- **Purpose:** To provide personalized course recommendations for users.
-- **Input:**
-  - `enrolledCourses`: A list of courses the user is already enrolled in.
-  - `allCourses`: A list of all other available courses.
-  - `count`: The desired number of recommendations.
-- **Output:** An array of recommended course objects.
-- **How it works:** The flow analyzes the user's learning history and compares it against the catalog of available courses to find the most logical and complementary next steps in their learning journey.
+- **Purpose:** (Legacy) To provide basic course recommendations.
+- **Note:** This flow is now considered deprecated. Its logic was too simplistic, relying only on enrollment history. The more intelligent and powerful recommendation logic has been integrated directly into the `assistantFlow`, which considers user profile data and learning paths for a much better, personalized experience.
 
 ## `translateText`
 
