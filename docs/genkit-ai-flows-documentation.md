@@ -44,7 +44,7 @@ This document provides a detailed overview of the Genkit AI flows used in the Hi
 
 - **File Path:** `src/ai/flows/create-user-flow.ts`
 - **Purpose:** A server-side flow designed for admins to create new users.
-- **Note:** Currently, this flow is **mocked**. The actual user creation logic is handled on the client-side, protected by Firestore Security Rules, to avoid server credential issues in the current environment. It simulates a successful response or an "email exists" error.
+- **Note:** Currently, this flow is **mocked**. The actual user creation logic is handled on the client-side (`src/components/admin/create-user-form.tsx`), protected by Firestore Security Rules. This approach was chosen because it's more secure and straightforward than managing server-side authentication credentials for user creation. The mocked flow simulates a successful response or an "email exists" error, but does not perform any real database operations.
 
 ## `generateCertificate`
 
