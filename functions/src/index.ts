@@ -1,6 +1,7 @@
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
+import { logger } from "firebase-functions";
 
 admin.initializeApp();
 
@@ -194,3 +195,18 @@ export const sendNotificationOnCreate = onDocumentCreated(
     }
   }
 );
+
+
+export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
+  const snapshot = event.data;
+  if (!snapshot) {
+    logger.log("No data associated with the event");
+    return;
+  }
+  const data = snapshot.data();
+  const productName = data.name;
+
+  logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
+
+  // TODO: Add more logic here, e.g., send a notification to admins
+});
