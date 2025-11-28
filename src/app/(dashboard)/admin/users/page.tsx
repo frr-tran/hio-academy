@@ -38,7 +38,7 @@ export default function UserManagementPage() {
   const [isCreateUserOpen, setCreateUserOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const { toast } = useToast();
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
   const fetchUsers = useCallback(async () => {
@@ -152,19 +152,19 @@ export default function UserManagementPage() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Quản lý người dùng</CardTitle>
-          <CardDescription>Tìm kiếm, xem và quản lý người dùng. Thử các truy vấn như &quot;hiển thị tất cả quản trị viên&quot;.</CardDescription>
+          <CardTitle>{t('user_management')}</CardTitle>
+          <CardDescription>{t('search_view_and_manage_users')}</CardDescription>
         </div>
         <Dialog open={isCreateUserOpen} onOpenChange={setCreateUserOpen}>
             <DialogTrigger asChild>
                 <Button>
                     <PlusCircle />
-                    Tạo người dùng
+                    {t('create_user')}
                 </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Tạo người dùng mới</DialogTitle>
+                    <DialogTitle>{t('create_new_user')}</DialogTitle>
                 </DialogHeader>
                 <CreateUserForm onUserCreated={onUserCreated} />
             </DialogContent>
@@ -174,7 +174,7 @@ export default function UserManagementPage() {
         <div className="relative mb-6">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Tìm kiếm người dùng..."
+            placeholder={t('search_users')}
             value={searchTerm}
             onChange={handleInputChange}
             className="pl-10 w-full"
@@ -186,10 +186,10 @@ export default function UserManagementPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Người dùng</TableHead>
-                <TableHead className="hidden sm:table-cell">Vai trò</TableHead>
-                <TableHead className="hidden md:table-cell">Ngày tham gia</TableHead>
-                <TableHead className="text-right">Hành động</TableHead>
+                <TableHead>{t('user_header')}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t('role_header')}</TableHead>
+                <TableHead className="hidden md:table-cell">{t('date_joined_header')}</TableHead>
+                <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -243,7 +243,7 @@ export default function UserManagementPage() {
                             <DropdownMenuContent>
                                 <DropdownMenuItem onSelect={() => setEditingUser(user)}>
                                     <Edit className="mr-2 h-4 w-4" />
-                                    Chỉnh sửa vai trò
+                                    {t('edit_role')}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -253,7 +253,7 @@ export default function UserManagementPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={4} className="h-24 text-center">
-                    Không tìm thấy người dùng nào.
+                    {t('no_users_found')}
                   </TableCell>
                 </TableRow>
               )}
@@ -265,7 +265,7 @@ export default function UserManagementPage() {
     <Dialog open={!!editingUser} onOpenChange={(isOpen) => !isOpen && setEditingUser(null)}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Chỉnh sửa vai trò cho {editingUser?.name}</DialogTitle>
+                <DialogTitle>{t('edit_role_for', {name: editingUser?.name})}</DialogTitle>
             </DialogHeader>
             {editingUser && <EditUserRoleForm user={editingUser} onRoleUpdated={onRoleUpdated} />}
         </DialogContent>
