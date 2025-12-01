@@ -267,44 +267,21 @@ export function UserDashboard() {
 
   return (
     <div className="space-y-8">
-        <div className="relative w-full p-8 overflow-hidden flex items-center rounded-[10px] bg-[#9BA0FC] shadow-[0_4px_10px_0_rgba(37,73,150,0.10)]">
-            <div
-              className="absolute"
-              style={{
-                width: '119px',
-                height: '116px',
-                top: '-49px',
-                left: '-47px',
-                borderRadius: '50%',
-                background: '#FFF',
-                opacity: 0.7,
-                filter: 'blur(25px)',
-              }}
-            />
-             <div
-              className="absolute"
-              style={{
-                width: '125px',
-                height: '114px',
-                top: '-66px',
-                left: '17px',
-                borderRadius: '50%',
-                background: '#FF87CF',
-                filter: 'blur(25px)',
-              }}
-            />
-            <div className="flex-1 space-y-4 z-10">
-                <h1 className="text-xl font-semibold capitalize leading-snug text-white">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</h1>
-                <p className="text-white/80 max-w-2xl">
-                    {t('dashboard_welcome_message')}
-                </p>
-                 <Button asChild className="bg-white text-black hover:bg-gray-200">
-                    <Link href="/courses">
-                        {t('explore_courses')} <ArrowRight className="ml-2 h-4 w-4" />
-                    </Link>
-                </Button>
-            </div>
-        </div>
+        <Card className="w-full overflow-hidden">
+            <CardHeader className="p-6">
+                <CardTitle className="text-3xl font-headline">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</CardTitle>
+                <CardDescription>
+                {t('dashboard_welcome_message')}
+                </CardDescription>
+                <div className="pt-4">
+                    <Button asChild>
+                        <Link href="/courses">
+                            {t('explore_courses')} <ArrowRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </div>
+            </CardHeader>
+        </Card>
 
         {suggestedLearningPath && learningPathCourses.length > 0 && !learningPathDeclined && (
             <Card className="bg-accent/10 border-accent/50">

@@ -315,7 +315,7 @@ export default function CourseViewerPage() {
             )}
         </div>
 
-        <Card className="overflow-hidden bg-[rgba(255,255,255,0.5)] dark:bg-card/50 border border-white shadow-tab-shadow">
+        <Card className="overflow-hidden">
             {course.videoUrl && (
                 <div className="aspect-video w-full bg-black">
                     <video controls src={course.videoUrl} className="w-full h-full object-contain">
@@ -327,13 +327,13 @@ export default function CourseViewerPage() {
                 <div className="flex items-center gap-2 mb-1">
                     <Badge variant={getLevelVariant(course.level)}>{t(`${course.level}_level`)}</Badge>
                 </div>
-                <CardTitle className="text-lg font-bold leading-snug capitalize">{displayTitle}</CardTitle>
+                <CardTitle className="text-3xl font-bold font-headline">{displayTitle}</CardTitle>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
-                    <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                    <button onClick={() => setRatingsListOpen(true)} className="flex items-center gap-1.5 hover:text-primary">
                         <span className="font-bold text-base text-yellow-500">{ratingDetails.averageRating?.toFixed(1) ?? t('new_rating')}</span>
                         <div className="flex items-center gap-0.5">
                         {[...Array(5)].map((_, i) => (
-                            <StarIcon key={i} className={cn('w-4 h-4', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400' : 'text-gray-300')} />
+                            <StarIcon key={i} className={cn('w-4 h-4', i < Math.round(ratingDetails.averageRating) ? 'text-yellow-400 fill-current' : 'text-gray-300')} />
                         ))}
                         </div>
                         <span className="ml-1">({ratingDetails.ratingCount ?? 0} {t('reviews')})</span>
@@ -344,20 +344,14 @@ export default function CourseViewerPage() {
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="description" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm rounded-[14px]">
-                        <TabsTrigger value="description" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
-                            {t('description')}
-                        </TabsTrigger>
-                        <TabsTrigger value="lessons" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
-                            {t('modules')}
-                        </TabsTrigger>
-                        <TabsTrigger value="reviews" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">
-                            {t('reviews')}
-                        </TabsTrigger>
+                    <TabsList>
+                        <TabsTrigger value="description">{t('description')}</TabsTrigger>
+                        <TabsTrigger value="lessons">{t('lessons')}</TabsTrigger>
+                        <TabsTrigger value="reviews">{t('reviews')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="description" className="pt-6">
                         <div
-                            className="prose dark:prose-invert max-w-none text-base leading-[170%]"
+                            className="prose dark:prose-invert max-w-none"
                             dangerouslySetInnerHTML={{ __html: displayDescription }}
                         />
 
@@ -389,7 +383,7 @@ export default function CourseViewerPage() {
                                     </div>
                                 </div>
                                 <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                                    <Link href={`/courses/${id}/certificate`}>
+                                    <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
                                         <Award className="mr-2 h-4 w-4" />
                                         {t('get_your_certificate')}
                                     </Link>
@@ -405,7 +399,7 @@ export default function CourseViewerPage() {
                                         <button onClick={() => handleOpenRatingDialog(star)} disabled={isRating}>
                                             <StarIcon className={cn("w-8 h-8 transition-colors text-muted-foreground", 
                                                 (hoverRating >= star || (userRating ?? 0) >= star) 
-                                                && "text-yellow-500"
+                                                && "text-yellow-500 fill-current"
                                             )}
                                             />
                                         </button>
