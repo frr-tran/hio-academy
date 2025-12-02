@@ -191,9 +191,17 @@ export default function LessonDetailPage() {
         
         try {
             await markLessonProgress(user.uid, courseId, currentLessonSlug, 'complete', { videoTimestamp: video.currentTime });
+            
+            // Create a new map with the updated progress for the current lesson
+            const newProgressMap = new Map(allProgress);
+            const currentProgress = newProgressMap.get(currentLessonId) || { completed: false, lessonId: currentLessonId, userId: user.uid, courseId: courseId, updatedAt: new Date() };
+            newProgressMap.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
+    
+            // Now, use this updated map to calculate the count
+            const newlyCompletedCount = Array.from(newProgressMap.values()).filter(p => p.completed).length;
+
             updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
             
-            const newlyCompletedCount = Array.from(allProgress.values()).filter(p => p.completed).length + 1;
             showCompletionToast(newlyCompletedCount);
 
         } catch (e) {
