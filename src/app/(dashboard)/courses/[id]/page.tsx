@@ -204,7 +204,7 @@ export default function CourseViewerPage() {
   
   const completedModules = course ? Array.from(progress.values()).filter(p => p.completed).length : 0;
   const totalModules = course ? course.modules.length : 0;
-  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
+  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : (course ? 100 : 0);
 
   const nextLessonData = useMemo(() => {
     if (!course || !course.modules || course.modules.length === 0) {

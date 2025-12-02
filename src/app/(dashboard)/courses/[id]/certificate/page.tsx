@@ -145,14 +145,14 @@ export default function CertificatePage() {
       }
 
       // 3. If no cert, verify completion status
-      const progressMap = await getLessonProgressForCourse(user.uid, courseId);
-
       const totalModules = fetchedCourse.modules.length;
-      
+      let isCourseCompleted = false;
+
       // Handle course with no modules as completed
       if (totalModules === 0) {
-        setIsCompleted(true);
+        isCourseCompleted = true;
       } else {
+        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
         const completedModules = fetchedCourse.modules.filter(
           (m) => {
             // ALWAYS use Vietnamese slug for progress key consistency
@@ -164,14 +164,18 @@ export default function CertificatePage() {
         
         const progressPercentage = (completedModules / totalModules) * 100;
         
-        if (progressPercentage < 100) {
-          setIsCompleted(false);
-          setLoading(false);
-          return;
+        if (progressPercentage >= 100) {
+            isCourseCompleted = true;
         }
-        setIsCompleted(true);
       }
-      
+
+      if (!isCourseCompleted) {
+        setIsCompleted(false);
+        setLoading(false);
+        return;
+      }
+
+      setIsCompleted(true);
       setGenerating(true);
 
       // 4. Generate certificate message
@@ -183,16 +187,23 @@ export default function CertificatePage() {
       });
 
       // 5. Find completion date
-      let latestCompletion: Date | null = null;
-      progressMap.forEach(progress => {
-          if(progress.completed && progress.updatedAt) {
-              const progressDate = progress.updatedAt;
-              if(!latestCompletion || progressDate > latestCompletion) {
-                  latestCompletion = progressDate;
-              }
-          }
-      });
-      const completionDate = latestCompletion ? Timestamp.fromDate(latestCompletion) : Timestamp.now();
+      let completionDate = Timestamp.now();
+      if (totalModules > 0) {
+        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
+        let latestCompletion: Date | null = null;
+        progressMap.forEach(progress => {
+            if(progress.completed && progress.updatedAt) {
+                const progressDate = progress.updatedAt;
+                if(!latestCompletion || progressDate > latestCompletion) {
+                    latestCompletion = progressDate;
+                }
+            }
+        });
+        if (latestCompletion) {
+            completionDate = Timestamp.fromDate(latestCompletion);
+        }
+      }
+
 
       // 6. Save the new certificate data to Firestore
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
