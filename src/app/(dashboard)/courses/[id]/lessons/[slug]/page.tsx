@@ -74,50 +74,55 @@ export default function LessonDetailPage() {
   }, [lessonProgress, language]);
 
 
-  const fetchLessonData = useCallback(async () => {
-    if (!user || !courseId || !lessonSlug) return;
-    setLoading(true);
-    try {
-      const [fetchedCourse, allProgressData] = await Promise.all([
-        getCourseById(courseId),
-        getLessonProgressForCourse(user.uid, courseId)
-      ]);
-
-      if (fetchedCourse) {
-        const foundLesson = fetchedCourse.modules.find(m => {
-            const titleVi = getViTitle(m);
-            return slugify(titleVi) === lessonSlug;
-        });
-        setCourse(fetchedCourse);
-        setLesson(foundLesson);
-        setAllProgress(allProgressData);
-        
-        if (foundLesson) {
-          const consistentSlug = slugify(getViTitle(foundLesson));
-          const currentProgress = allProgressData.get(`${courseId}_${consistentSlug}`);
-          const currentSummary = currentProgress?.summary?.[language];
-
-          setSummaryContent(currentSummary || null);
-          setIsSummaryPermanent(!!currentSummary);
-
-          if (!currentProgress) {
-             await markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
+  // Effect to fetch initial data for the course
+  useEffect(() => {
+    if (!authLoading && user && !course) { // Only fetch if course data is not present
+      const fetchCourseAndProgress = async () => {
+        setLoading(true);
+        try {
+          const [fetchedCourse, allProgressData] = await Promise.all([
+            getCourseById(courseId),
+            getLessonProgressForCourse(user.uid, courseId)
+          ]);
+  
+          if (fetchedCourse) {
+            setCourse(fetchedCourse);
+            setAllProgress(allProgressData);
+          } else {
+            toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải dữ liệu khóa học.' });
           }
+        } catch (error) {
+          console.error('Không thể tìm nạp dữ liệu khóa học:', error);
+          toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải dữ liệu khóa học.' });
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchCourseAndProgress();
+    }
+  }, [authLoading, user, courseId, course, toast, t]);
+
+  // Effect to set the current lesson based on slug and course data
+  useEffect(() => {
+    if (course && lessonSlug) {
+      const foundLesson = course.modules.find(m => slugify(getViTitle(m)) === lessonSlug);
+      setLesson(foundLesson);
+
+      if (foundLesson && user) {
+        const consistentSlug = slugify(getViTitle(foundLesson));
+        const currentProgress = allProgress.get(`${courseId}_${consistentSlug}`);
+        const currentSummary = currentProgress?.summary?.[language];
+
+        setSummaryContent(currentSummary || null);
+        setIsSummaryPermanent(!!currentSummary);
+        
+        if (!currentProgress) {
+           markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
         }
       }
-    } catch (error) {
-      console.error('Không thể tìm nạp dữ liệu bài học:', error);
-      toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải dữ liệu bài học.' });
-    } finally {
-      setLoading(false);
     }
-  }, [user, courseId, lessonSlug, toast, t, language, getViTitle]);
+  }, [course, lessonSlug, user, courseId, getViTitle, allProgress, language]);
 
-  useEffect(() => {
-    if (!authLoading) {
-      fetchLessonData();
-    }
-  }, [authLoading, fetchLessonData]);
 
   // Auto-translation logic
   useEffect(() => {
@@ -233,12 +238,13 @@ export default function LessonDetailPage() {
         
         try {
             await markLessonProgress(user.uid, courseId, currentLessonSlug, 'complete', { videoTimestamp: video.currentTime });
-            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
+            
+            const newProgressState = new Map(allProgress);
+            const currentProgress = newProgressState.get(currentLessonId) || { userId: user!.uid, courseId, lessonId: currentLessonId.split('_').pop()!, completed: false, updatedAt: new Date() };
+            newProgressState.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
+            setAllProgress(newProgressState);
 
-            const updatedProgressMap = new Map(allProgress);
-            updatedProgressMap.set(currentLessonId, { ...allProgress.get(currentLessonId)!, completed: true });
-            const newCompletedCount = Array.from(updatedProgressMap.values()).filter(p => p.completed).length;
-
+            const newCompletedCount = Array.from(newProgressState.values()).filter(p => p.completed).length;
             showCompletionToast(newCompletedCount);
 
         } catch (e) {
@@ -584,3 +590,5 @@ export default function LessonDetailPage() {
     </div>
   )
 }
+
+    
