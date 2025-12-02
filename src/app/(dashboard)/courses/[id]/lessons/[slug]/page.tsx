@@ -147,7 +147,7 @@ export default function LessonDetailPage() {
   }, [course, currentLessonIndex, getViTitle]);
 
 
-  const showCompletionToast = (completedModules: number) => {
+  const showCompletionToast = useCallback((completedModules: number) => {
     if (!course) return;
     
     const totalModules = course.modules.length;
@@ -179,7 +179,7 @@ export default function LessonDetailPage() {
         duration: 8000,
       });
     }
-  };
+  }, [course, courseId, nextLessonSlug, t, toast]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -201,14 +201,15 @@ export default function LessonDetailPage() {
         try {
             await markLessonProgress(user.uid, courseId, currentLessonConsistentSlug, 'complete', { videoTimestamp: video.currentTime });
             
-            // Update state immediately for instant UI feedback
-            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
-
             // Create a new map for calculation to reflect the change immediately
             const newProgressMap = new Map(allProgress);
             const currentProgress = newProgressMap.get(currentLessonId) || { completed: false, lessonId: currentLessonId, userId: user.uid, courseId: courseId, updatedAt: new Date() };
             newProgressMap.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
             
+            // Update the UI state with the new, complete map
+            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
+
+            // Now, calculate the count based on the truly updated map
             const newlyCompletedCount = Array.from(newProgressMap.values()).filter(p => p.completed).length;
             
             showCompletionToast(newlyCompletedCount);
