@@ -173,41 +173,46 @@ export default function LessonDetailPage() {
 
   const showCompletionToast = () => {
     if (!course) return;
-
-    // Get all completed lessons from the state
+  
+    // Create a new Set from the keys of allProgress that are marked as completed
     const completedLessonIds = new Set(
-        Array.from(allProgress.values())
-            .filter(p => p.completed)
-            .map(p => p.lessonId)
+      Array.from(allProgress.entries())
+        .filter(([, p]) => p.completed)
+        .map(([key]) => key)
     );
-    // Add the current lesson to the set, as this function is called right after it's completed
-    completedLessonIds.add(consistentLessonSlug);
-
+  
+    // Add the current lesson's ID to the set
+    completedLessonIds.add(lessonId);
+  
     const completedModulesCount = completedLessonIds.size;
     const totalModules = course.modules.length;
-
-    if (totalModules > 0 && completedModulesCount === totalModules) {
-        toast({
-            title: t('congrats_course_complete'),
-            description: t('you_are_eligible_for_certificate'),
-            action: (
-              <Button asChild size="sm">
-                  <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>{t('get_your_certificate')}</Link>
-              </Button>
-            ),
-            duration: 10000,
-        });
+  
+    if (totalModules > 0 && completedModulesCount >= totalModules) {
+      toast({
+        title: t('congrats_course_complete'),
+        description: t('you_are_eligible_for_certificate'),
+        action: (
+          <Button asChild size="sm">
+            <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
+              {t('get_your_certificate')}
+            </Link>
+          </Button>
+        ),
+        duration: 8000,
+      });
     } else {
-        toast({
-            title: t('lesson_completed'),
-            description: nextLessonSlug ? t('well_done_move_on') : '',
-            action: nextLessonSlug ? (
-                <Button asChild size="sm">
-                    <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>{t('next_lesson')}</Link>
-                </Button>
-            ) : undefined,
-            duration: 8000,
-        });
+      toast({
+        title: t('lesson_completed'),
+        description: nextLessonSlug ? t('well_done_move_on') : '',
+        action: nextLessonSlug ? (
+          <Button asChild size="sm">
+            <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
+              {t('next_lesson')}
+            </Link>
+          </Button>
+        ) : undefined,
+        duration: 8000,
+      });
     }
   };
 
