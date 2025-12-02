@@ -62,7 +62,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                     <h3 className="font-semibold text-base leading-snug group-hover:text-primary line-clamp-2">{title}</h3>
                     <div className="mt-auto pt-4">
                         <div className="flex justify-between items-center text-sm mb-1">
-                            <p className="text-muted-foreground">Progress</p>
+                            
                             <p className="font-semibold">{course.progress.toFixed(0)}%</p>
                         </div>
                          <Progress value={course.progress} className="w-full h-2" />
