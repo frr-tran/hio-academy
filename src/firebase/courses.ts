@@ -525,41 +525,59 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
     return progressMap;
 }
 
-export function markLessonProgress(
-    userId: string,
-    courseId: string,
-    lessonSlug: string,
-    status: ProgressStatus,
-    payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
+export async function markLessonProgress(
+  userId: string,
+  courseId: string,
+  lessonSlug: string,
+  status: ProgressStatus,
+  payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
 ) {
-    ensureFirebaseInitialized();
-    const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
-    const progressDocRef = doc(db, 'progress', progressDocId);
+  ensureFirebaseInitialized();
+  const progressCol = collection(db, 'progress');
+  
+  const q = query(
+    progressCol, 
+    where('userId', '==', userId),
+    where('courseId', '==', courseId),
+    where('lessonId', '==', lessonSlug),
+    limit(1)
+  );
 
-    const data: any = {
-      userId,
-      courseId,
-      lessonId: lessonSlug,
-      updatedAt: serverTimestamp(),
-    };
-    
-    if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
-    if (payload.summary) data.summary = payload.summary;
+  const data: any = {
+    userId,
+    courseId,
+    lessonId: lessonSlug,
+    updatedAt: serverTimestamp(),
+  };
 
-    if (status === 'complete' || status === 'incomplete') {
-        data.completed = status === 'complete';
+  if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
+  if (payload.summary) data.summary = payload.summary;
+  
+  if (status === 'complete' || status === 'incomplete') {
+    data.completed = status === 'complete';
+  }
+
+  try {
+    const snapshot = await getDocs(q);
+    if (!snapshot.empty) {
+      // Document exists, update it
+      const existingDocRef = snapshot.docs[0].ref;
+      await updateDoc(existingDocRef, data);
+    } else {
+      // Document doesn't exist, create it (add)
+      await addDoc(progressCol, data);
     }
-
-    return setDoc(progressDocRef, data, { merge: true }).catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-            path: progressDocRef.path,
-            operation: 'write', 
-            requestResourceData: data,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError || new Error('Failed to mark lesson progress.');
+  } catch (serverError: any) {
+    const permissionError = new FirestorePermissionError({
+        path: `progress/[doc]`, // Generic path
+        operation: 'write',
+        requestResourceData: data,
     });
+    errorEmitter.emit('permission-error', permissionError);
+    throw serverError || new Error('Failed to mark lesson progress.');
+  }
 }
+
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
