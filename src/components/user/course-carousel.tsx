@@ -39,8 +39,7 @@ const getTranslation = (field: string | { vi: string, en: string }, language: 'v
 
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const { language } = useTranslation();
-    const firstModuleTitle = course.modules.length > 0 ? getTranslation(course.modules[0].title, language) : '';
-    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(firstModuleTitle) : '');
+    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(getTranslation(course.modules[0].title, language)) : '');
     const title = getTranslation(course.title, language);
 
     return (
@@ -113,3 +112,5 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </Card>
     )
 }
+
+    

@@ -638,13 +638,11 @@ export interface CourseWithProgress extends Course {
   
 export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
     ensureFirebaseInitialized();
-    // 1. Get all course IDs the user is enrolled in
     const enrolledCourseIds = await getUserEnrolledCourses(userId);
     if (enrolledCourseIds.length === 0) {
       return [];
     }
   
-    // 2. Get all progress documents for that user
     const progressCol = collection(db, 'progress');
     const progressQuery = query(progressCol, where('userId', '==', userId));
     const progressSnapshot = await getDocs(progressQuery);
@@ -656,7 +654,6 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
         } as LessonProgress;
     });
   
-    // 3. Get all the course documents for the enrolled courses
     const coursesCol = collection(db, 'courses');
     const coursesQuery = query(coursesCol, where('__name__', 'in', enrolledCourseIds));
     const coursesSnapshot = await getDocs(coursesQuery);
@@ -666,7 +663,6 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
       ...doc.data(),
     } as Course));
 
-    // Fetch ratings for all enrolled courses
     const ratingDetailsPromises = enrolledCourses.map(course => getCourseRatingDetails(course.id));
     const ratingDetails = await Promise.all(ratingDetailsPromises);
 
@@ -675,12 +671,11 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
       ratingMap.set(course.id, ratingDetails[index]);
     });
   
-    // 4. Calculate progress and find last viewed lesson for each course
     const coursesWithProgress = enrolledCourses.map(course => {
         const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
-        const completedModules = courseProgressDocs.filter(p => p.completed).length;
-        const totalModules = course.modules.length > 0 ? course.modules.length : 1; // Avoid division by zero
-        const progressPercentage = (completedModules / totalModules) * 100;
+        const completedCount = courseProgressDocs.filter(p => p.completed).length;
+        const totalModules = course.modules.length;
+        const progressPercentage = totalModules > 0 ? (completedCount / totalModules) * 100 : (courseProgressDocs.length > 0 ? 100 : 0);
 
         let lastViewedLessonSlug: string | undefined = undefined;
         let lastViewedAt: Date | undefined = undefined;
@@ -689,11 +684,9 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             const mostRecentProgress = courseProgressDocs.reduce((latest, current) => {
                 return latest.updatedAt > current.updatedAt ? latest : current;
             });
-            const lessonTitleVi = typeof mostRecentProgress.lessonId === 'object' ? (mostRecentProgress.lessonId as any).vi : mostRecentProgress.lessonId;
-            lastViewedLessonSlug = slugify(lessonTitleVi);
+            lastViewedLessonSlug = mostRecentProgress.lessonId;
             lastViewedAt = mostRecentProgress.updatedAt;
         } else {
-            // If no progress, but enrolled, default to the first lesson
             if(course.modules.length > 0) {
                 const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : (course.modules[0].title || '');
                 lastViewedLessonSlug = slugify(firstModuleTitleVi);
@@ -1165,3 +1158,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    
