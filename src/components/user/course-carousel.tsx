@@ -39,13 +39,18 @@ const getTranslation = (field: string | { vi: string, en: string }, language: 'v
 
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const { language } = useTranslation();
-    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(getTranslation(course.modules[0].title, language)) : '');
+    const getViTitle = (m: any) => typeof m.title === 'object' ? m.title.vi : m.title;
+
+    // Use the pre-calculated lastViewedLessonSlug if it exists.
+    // Otherwise, create a slug from the first module's Vietnamese title.
+    const nextLessonSlug = course.lastViewedLessonSlug || (course.modules.length > 0 ? slugify(getViTitle(course.modules[0])) : '');
+    
     const title = getTranslation(course.title, language);
 
     return (
         <Card className="h-full overflow-hidden flex flex-col group bg-white/50">
             <CardContent className="p-0 flex flex-col flex-grow">
-                <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block">
+                <Link href={nextLessonSlug ? `/courses/${course.id}/lessons/${nextLessonSlug}` : `/courses/${course.id}`} className="block">
                     <div className="relative aspect-video w-full overflow-hidden">
                         <Image
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
@@ -61,7 +66,6 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                     <h3 className="font-semibold text-base leading-snug group-hover:text-primary line-clamp-2">{title}</h3>
                     <div className="mt-auto pt-4">
                         <div className="flex justify-between items-center text-sm mb-1">
-                            
                             <p className="font-semibold">{course.progress.toFixed(0)}%</p>
                         </div>
                          <Progress value={course.progress} className="w-full h-2" />

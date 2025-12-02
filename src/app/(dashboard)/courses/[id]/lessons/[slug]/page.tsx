@@ -85,9 +85,8 @@ export default function LessonDetailPage() {
 
       if (fetchedCourse) {
         const foundLesson = fetchedCourse.modules.find(m => {
-            const titleVi = typeof m.title === 'object' ? m.title.vi : m.title || '';
-            const titleEn = typeof m.title === 'object' ? m.title.en : m.title || '';
-            return slugify(titleVi) === lessonSlug || slugify(titleEn) === lessonSlug;
+            const titleVi = getViTitle(m);
+            return slugify(titleVi) === lessonSlug;
         });
         setCourse(fetchedCourse);
         setLesson(foundLesson);
@@ -204,21 +203,21 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
-    const consistentSlug = getViTitle(lesson) ? slugify(getViTitle(lesson)) : '';
-    const consistentLessonId = `${courseId}_${consistentSlug}`;
+    const currentLessonSlug = slugify(getViTitle(lesson));
+    const currentLessonId = `${courseId}_${currentLessonSlug}`;
 
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
     
     const markCompletedSafely = async () => {
-        if (!user || !courseId || !consistentSlug || hasAutoCompleted || isCompleted) return;
+        if (!user || !courseId || !currentLessonSlug || hasAutoCompleted || isCompleted) return;
         
         hasAutoCompleted = true; // Prevent multiple calls
         
         try {
-            await markLessonProgress(user.uid, courseId, consistentSlug, 'complete', { videoTimestamp: video.currentTime });
-            updateProgressState(consistentLessonId, { completed: true, videoTimestamp: video.currentTime });
+            await markLessonProgress(user.uid, courseId, currentLessonSlug, 'complete', { videoTimestamp: video.currentTime });
+            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
             showCompletionToast();
 
         } catch (e) {
@@ -231,7 +230,7 @@ export default function LessonDetailPage() {
       const duration = video.duration;
       if (!duration) return;
 
-      const savedProgress = allProgress.get(consistentLessonId)?.videoTimestamp || 0;
+      const savedProgress = allProgress.get(currentLessonId)?.videoTimestamp || 0;
       
       if (isCompleted) {
         video.currentTime = 0;
@@ -247,8 +246,8 @@ export default function LessonDetailPage() {
     const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !consistentSlug) return;
-      markLessonProgress(user.uid, courseId, consistentSlug, 'view', { videoTimestamp: video.currentTime });
+      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !currentLessonSlug) return;
+      markLessonProgress(user.uid, courseId, currentLessonSlug, 'view', { videoTimestamp: video.currentTime });
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
@@ -427,7 +426,12 @@ export default function LessonDetailPage() {
   const previousLessonSlug = getPreviousLessonSlug();
   const nextLessonSlug = getNextLessonSlug();
 
-  const completedModules = course ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
+  const completedModules = course ? course.modules.filter(module => {
+    const titleVi = getViTitle(module);
+    const lessonId = `${course.id}_${slugify(titleVi)}`;
+    return allProgress.get(lessonId)?.completed;
+  }).length : 0;
+  
   const totalModules = course ? course.modules.length : 0;
   const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
   
