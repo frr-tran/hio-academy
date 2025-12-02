@@ -171,23 +171,12 @@ export default function LessonDetailPage() {
   }, [course, currentLessonIndex, getViTitle]);
 
 
-  const showCompletionToast = () => {
+  const showCompletionToast = (completedModules: number) => {
     if (!course) return;
-  
-    // Create a new Set from the keys of allProgress that are marked as completed
-    const completedLessonIds = new Set(
-      Array.from(allProgress.entries())
-        .filter(([, p]) => p.completed)
-        .map(([key]) => key)
-    );
-  
-    // Add the current lesson's ID to the set
-    completedLessonIds.add(lessonId);
-  
-    const completedModulesCount = completedLessonIds.size;
+    
     const totalModules = course.modules.length;
-  
-    if (totalModules > 0 && completedModulesCount >= totalModules) {
+    
+    if (totalModules > 0 && completedModules >= totalModules) {
       toast({
         title: t('congrats_course_complete'),
         description: t('you_are_eligible_for_certificate'),
@@ -245,7 +234,12 @@ export default function LessonDetailPage() {
         try {
             await markLessonProgress(user.uid, courseId, currentLessonSlug, 'complete', { videoTimestamp: video.currentTime });
             updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
-            showCompletionToast();
+
+            const updatedProgressMap = new Map(allProgress);
+            updatedProgressMap.set(currentLessonId, { ...allProgress.get(currentLessonId)!, completed: true });
+            const newCompletedCount = Array.from(updatedProgressMap.values()).filter(p => p.completed).length;
+
+            showCompletionToast(newCompletedCount);
 
         } catch (e) {
             hasAutoCompleted = false; // Allow retry if API call fails
@@ -324,7 +318,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, isCompleted, allProgress, toast, t, course, getViTitle]);
+  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
