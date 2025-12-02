@@ -371,21 +371,21 @@ export default function CourseViewerPage() {
                         </div>
 
                         {progressPercentage === 100 && (
-                        <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                                <div className="flex items-center">
-                                    <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
-                                    <div>
-                                        <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
-                                        <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
-                                    </div>
-                                </div>
-                                <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                                    <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
-                                        <Award className="mr-2 h-4 w-4" />
-                                        {t('get_your_certificate')}
-                                    </Link>
-                                </Button>
-                            </div>
+                          <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                              <div className="flex items-center">
+                                  <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
+                                  <div>
+                                      <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
+                                      <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
+                                  </div>
+                              </div>
+                              <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                                  <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
+                                      <Award className="mr-2 h-4 w-4" />
+                                      {t('get_your_certificate')}
+                                  </Link>
+                              </Button>
+                          </div>
                         )}
                         
                         <div className="my-6 p-4 bg-muted/50 rounded-lg">
