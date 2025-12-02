@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { withdrawFromCourse } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
@@ -331,3 +331,4 @@ export default function CourseViewerPage() {
   );
 }
 
+    
