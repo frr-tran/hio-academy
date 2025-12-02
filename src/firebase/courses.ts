@@ -497,7 +497,6 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-            // The document ID is `${userId}_${courseId}_${lessonSlug}`
             // The key for the map on the client side should be just `${courseId}_${lessonSlug}` for simplicity.
             const clientKey = `${courseId}_${data.lessonId}`;
 
@@ -686,11 +685,9 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             });
             lastViewedLessonSlug = mostRecentProgress.lessonId;
             lastViewedAt = mostRecentProgress.updatedAt;
-        } else {
-            if(course.modules.length > 0) {
-                const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : (course.modules[0].title || '');
-                lastViewedLessonSlug = slugify(firstModuleTitleVi);
-            }
+        } else if (course.modules.length > 0) {
+            const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : (course.modules[0].title || '');
+            lastViewedLessonSlug = slugify(firstModuleTitleVi);
         }
         
         const ratings = ratingMap.get(course.id) || { averageRating: 0, ratingCount: 0 };
@@ -1158,5 +1155,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    
