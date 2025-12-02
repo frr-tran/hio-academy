@@ -18,6 +18,7 @@ import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../ui/card';
 import type { UserProfile } from '@/firebase/auth';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -267,21 +268,26 @@ export function UserDashboard() {
 
   return (
     <div className="space-y-8">
-        <Card className="w-full overflow-hidden">
-            <CardHeader className="p-6">
-                <CardTitle className="text-3xl font-headline">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</CardTitle>
-                <CardDescription>
-                {t('dashboard_welcome_message')}
-                </CardDescription>
-                <div className="pt-4">
-                    <Button asChild>
+        <div className="relative overflow-hidden rounded-xl p-6 md:p-8 bg-[#E1E7FF]">
+            {/* Decorative shapes */}
+            <div className="absolute top-0 left-0 w-32 h-32 bg-[#FF87CF] rounded-full opacity-50 -translate-x-1/2 -translate-y-1/2 blur-2xl"></div>
+            <div className="absolute bottom-0 right-0 w-32 h-32 bg-[#9CA0FB] rounded-full opacity-50 translate-x-1/2 translate-y-1/2 blur-2xl"></div>
+
+            <div className="relative z-10 text-white">
+                <h1 className="text-3xl font-bold">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</h1>
+                <p className="mt-2 max-w-2xl text-white/80">
+                    {t('dashboard_welcome_message')}
+                </p>
+                <div className="mt-6">
+                    <Button asChild variant="secondary" className="bg-white text-black hover:bg-white/90">
                         <Link href="/courses">
                             {t('explore_courses')} <ArrowRight className="ml-2 h-4 w-4" />
                         </Link>
                     </Button>
                 </div>
-            </CardHeader>
-        </Card>
+            </div>
+        </div>
+
 
         {suggestedLearningPath && learningPathCourses.length > 0 && !learningPathDeclined && (
             <Card className="bg-accent/10 border-accent/50">
