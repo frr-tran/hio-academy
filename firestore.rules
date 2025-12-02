@@ -249,10 +249,10 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isSignedIn()
-        && ((!('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
-            || (('userId' in resource.data) && resource.data.userId == request.auth.uid))
-        && (!('courseId' in resource.data) || request.resource.data.courseId == resource.data.courseId)
-        && (!('lessonId' in resource.data) || request.resource.data.lessonId == resource.data.lessonId);
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.courseId == resource.data.courseId
+        && request.resource.data.lessonId == resource.data.lessonId;
     }
 
     /* ---------- CERTIFICATES ---------- */

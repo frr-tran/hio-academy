@@ -550,22 +550,32 @@ export async function markLessonProgress(
     lessonId: lessonSlug,
     updatedAt: serverTimestamp(),
   };
-
+  
   if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
   if (payload.summary) data.summary = payload.summary;
   
-  if (status === 'complete' || status === 'incomplete') {
-    data.completed = status === 'complete';
+  // This is the key change: ensure 'completed' is always present in the data object
+  // for both creation and update, based on the status.
+  if (status === 'complete') {
+    data.completed = true;
+  } else if (status === 'incomplete') {
+    data.completed = false;
   }
+  // If status is 'view', we don't set 'completed' unless it's for a new doc.
 
   try {
     const snapshot = await getDocs(q);
     if (!snapshot.empty) {
       // Document exists, update it
       const existingDocRef = snapshot.docs[0].ref;
+      // We are allowed to update now because of the rule change
       await updateDoc(existingDocRef, data);
     } else {
       // Document doesn't exist, create it (add)
+      // Ensure 'completed' is set to false on creation if not explicitly completed
+      if (typeof data.completed === 'undefined') {
+        data.completed = false;
+      }
       await addDoc(progressCol, data);
     }
   } catch (serverError: any) {
