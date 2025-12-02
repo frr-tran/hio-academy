@@ -92,7 +92,6 @@ export default function CertificatePage() {
 
     setLoading(true);
     try {
-      // 1. Fetch course data first, it's always needed.
       const fetchedCourse = await getCourseById(courseId);
       if (!fetchedCourse) {
         toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
@@ -101,13 +100,14 @@ export default function CertificatePage() {
       }
       setCourse(fetchedCourse);
 
-      // 2. Check for existing certificate
       const existingCert = await getCertificate(user.uid, courseId);
       
-      const needsRegeneration = existingCert && (
-        !existingCert.congratulatoryMessage || typeof existingCert.congratulatoryMessage !== 'object' ||
-        !existingCert.courseTitle || typeof existingCert.courseTitle !== 'object'
-      );
+      const isMessageInvalid = !existingCert?.congratulatoryMessage || 
+          (typeof existingCert.congratulatoryMessage !== 'object' && typeof existingCert.congratulatoryMessage !== 'string');
+      const isTitleInvalid = !existingCert?.courseTitle || 
+          (typeof existingCert.courseTitle !== 'object' && typeof existingCert.courseTitle !== 'string');
+
+      const needsRegeneration = existingCert && (isMessageInvalid || isTitleInvalid);
 
       if (existingCert && !needsRegeneration) {
         setCertificateData(existingCert);
@@ -116,8 +116,7 @@ export default function CertificatePage() {
         return;
       }
 
-      // If regeneration is needed, handle it but keep existing data.
-      if (needsRegeneration && existingCert) {
+      if (needsRegeneration) {
         setGenerating(true);
         const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
         const result = await generateCertificate({
@@ -126,22 +125,24 @@ export default function CertificatePage() {
         });
 
         const newCertData: CertificateData = { 
-            ...existingCert,
+            ...(existingCert || {} as CertificateData),
+            userId: user.uid,
+            courseId: courseId,
+            userName: existingCert?.userName || user.displayName || 'Student',
+            completionDate: existingCert?.completionDate || Timestamp.now(),
             congratulatoryMessage: result.congratulatoryMessage,
             courseTitle: fetchedCourse.title,
         };
         await saveCertificate(user.uid, courseId, newCertData);
-        setCertificateData(newCertData); // Use the new data directly
+        setCertificateData(newCertData);
         setIsCompleted(true);
         setGenerating(false);
         setLoading(false);
         return;
       }
 
-      // 3. If no cert, verify completion status
-      const totalModules = fetchedCourse.modules.length;
       let isCourseCompleted = false;
-
+      const totalModules = fetchedCourse.modules.length;
       if (totalModules === 0) {
         isCourseCompleted = true;
       } else {
@@ -168,14 +169,12 @@ export default function CertificatePage() {
       setIsCompleted(true);
       setGenerating(true);
 
-      // 4. Generate certificate message
       const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: courseTitleForAI,
       });
 
-      // 5. Find completion date
       let completionDate = Timestamp.now();
       if (totalModules > 0) {
         const progressMap = await getLessonProgressForCourse(user.uid, courseId);
@@ -193,7 +192,6 @@ export default function CertificatePage() {
         }
       }
 
-      // 6. Save the new certificate data to Firestore
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
         userId: user.uid,
         courseId: courseId,
@@ -206,7 +204,6 @@ export default function CertificatePage() {
 
       await saveCertificate(user.uid, courseId, newCertificateData);
       
-      // 7. Set state to display the new certificate
       const savedCert = await getCertificate(user.uid, courseId);
       if (savedCert) {
         setCertificateData(savedCert);
