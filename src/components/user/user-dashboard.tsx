@@ -1,3 +1,4 @@
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
@@ -268,7 +269,7 @@ export function UserDashboard() {
 
   return (
     <div className="space-y-8">
-        <div className="relative overflow-hidden rounded-xl p-6 md:p-8 bg-[#E1E7FF]">
+        <div className="relative overflow-hidden rounded-xl p-6 md:p-8 bg-[#9BA0FC]">
             {/* Decorative shapes */}
             <div className="absolute top-0 left-0 w-32 h-32 bg-[#FF87CF] rounded-full opacity-50 -translate-x-1/2 -translate-y-1/2 blur-2xl"></div>
             <div className="absolute bottom-0 right-0 w-32 h-32 bg-[#9CA0FB] rounded-full opacity-50 translate-x-1/2 translate-y-1/2 blur-2xl"></div>
