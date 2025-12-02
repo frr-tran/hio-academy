@@ -202,9 +202,23 @@ export default function CourseViewerPage() {
     }
   }
   
-  const completedModules = course ? Array.from(progress.values()).filter(p => p.completed).length : 0;
-  const totalModules = course ? course.modules.length : 0;
-  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : (course && course.modules.length === 0 ? 100 : 0);
+  const { completedModules, totalModules, progressPercentage } = useMemo(() => {
+    if (!course) return { completedModules: 0, totalModules: 0, progressPercentage: 0 };
+    const total = course.modules.length;
+    if (total === 0) {
+      return { completedModules: 0, totalModules: 0, progressPercentage: 100 };
+    }
+    const completed = course.modules.filter(module => {
+      const titleVi = (typeof module.title === 'object' ? (module.title as any).vi : module.title) || '';
+      const lessonId = `${course.id}_${slugify(titleVi)}`;
+      return progress.get(lessonId)?.completed;
+    }).length;
+    return {
+      completedModules: completed,
+      totalModules: total,
+      progressPercentage: (completed / total) * 100,
+    };
+  }, [course, progress]);
 
   const nextLessonData = useMemo(() => {
     if (!course || !course.modules || course.modules.length === 0) {
@@ -477,3 +491,5 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
+    
