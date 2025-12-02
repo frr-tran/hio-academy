@@ -275,7 +275,7 @@ export function UserDashboard() {
             <div className="absolute bottom-0 right-0 w-32 h-32 bg-[#9CA0FB] rounded-full opacity-50 translate-x-1/2 translate-y-1/2 blur-2xl"></div>
 
             <div className="relative z-10 text-white">
-                <h1 className="text-3xl font-bold">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</h1>
+                <h1 className="text-[20px] font-semibold leading-[140%] capitalize">{t('welcome_user', {name: user?.displayName || user?.email || 'User'})}</h1>
                 <p className="mt-2 max-w-2xl text-white/80">
                     {t('dashboard_welcome_message')}
                 </p>
