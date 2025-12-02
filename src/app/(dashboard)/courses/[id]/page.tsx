@@ -202,10 +202,7 @@ export default function CourseViewerPage() {
     }
   }
   
-  const completedModules = course ? course.modules.filter(m => {
-    const titleVi = (typeof m.title === 'object' ? m.title.vi : m.title) || '';
-    return progress.get(`${course.id}_${slugify(titleVi)}`)?.completed
-  }).length : 0;
+  const completedModules = course ? Array.from(progress.values()).filter(p => p.completed).length : 0;
   const totalModules = course ? course.modules.length : 0;
   const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
 

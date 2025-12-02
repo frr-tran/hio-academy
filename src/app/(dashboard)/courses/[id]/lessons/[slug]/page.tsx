@@ -163,12 +163,11 @@ export default function LessonDetailPage() {
   const showCompletionToast = () => {
     if (!course) return;
   
-    // Recalculate completed modules based on the state that will be updated.
-    const currentlyCompleted = Array.from(allProgress.values()).filter(p => p.completed).length;
-    // The current lesson is now also complete, but the state `allProgress` isn't updated yet.
-    // So we add 1 to the current count if the current lesson wasn't already marked as complete.
-    const isCurrentLessonAlreadyCompleted = allProgress.get(lessonId)?.completed;
-    const completedModulesCount = isCurrentLessonAlreadyCompleted ? currentlyCompleted : currentlyCompleted + 1;
+    const completedCount = Array.from(allProgress.values()).filter(p => p.completed).length;
+    
+    // The current lesson is now complete, but allProgress state isn't updated yet.
+    // So we add 1 to the count if the current lesson wasn't already completed.
+    const completedModulesCount = isCompleted ? completedCount : completedCount + 1;
     
     const totalModules = course.modules.length;
     
