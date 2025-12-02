@@ -52,6 +52,7 @@ export default function LessonDetailPage() {
 
   const consistentLessonSlug = useMemo(() => {
     if (!lesson) return lessonSlug;
+    // Always generate the slug from the Vietnamese title for consistency
     return slugify(getViTitle(lesson));
   }, [lesson, lessonSlug, getViTitle]);
 
@@ -70,18 +71,25 @@ export default function LessonDetailPage() {
 
   useEffect(() => {
     if (course && lessonSlug) {
-      const foundLesson = course.modules.find(m => slugify(getViTitle(m)) === lessonSlug);
+      // Find lesson by matching slug from any language, but use VI for consistency
+      const foundLesson = course.modules.find(m => {
+        const viTitle = getViTitle(m);
+        const currentLangTitle = typeof m.title === 'object' ? m.title[language] : m.title;
+        return slugify(viTitle) === lessonSlug || slugify(currentLangTitle) === lessonSlug;
+      });
+
       setLesson(foundLesson);
 
       if (foundLesson && user) {
-        const currentProgress = allProgress.get(`${courseId}_${slugify(getViTitle(foundLesson))}`);
+        const consistentSlug = slugify(getViTitle(foundLesson));
+        const currentProgress = allProgress.get(`${courseId}_${consistentSlug}`);
         const currentSummary = currentProgress?.summary?.[language];
 
         setSummaryContent(currentSummary || null);
         setIsSummaryPermanent(!!currentSummary);
         
         if (!currentProgress) {
-           markLessonProgress(user.uid, courseId, slugify(getViTitle(foundLesson)), 'view', {});
+           markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
         }
       }
     }
@@ -177,27 +185,30 @@ export default function LessonDetailPage() {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
 
-    const currentLessonSlug = slugify(getViTitle(lesson));
-    const currentLessonId = `${courseId}_${currentLessonSlug}`;
+    // Always use the consistent Vietnamese-based slug for progress tracking
+    const currentLessonConsistentSlug = slugify(getViTitle(lesson));
+    const currentLessonId = `${courseId}_${currentLessonConsistentSlug}`;
 
     let hasAutoCompleted = false;
     const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
     
     const markCompletedSafely = async () => {
-        if (!user || !courseId || !currentLessonSlug || hasAutoCompleted || isCompleted) return;
+        if (!user || !courseId || !currentLessonConsistentSlug || hasAutoCompleted || isCompleted) return;
         
         hasAutoCompleted = true;
         
         try {
-            await markLessonProgress(user.uid, courseId, currentLessonSlug, 'complete', { videoTimestamp: video.currentTime });
+            await markLessonProgress(user.uid, courseId, currentLessonConsistentSlug, 'complete', { videoTimestamp: video.currentTime });
             
-            updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
-            
-            const newProgressMap = new Map(allProgress);
-            const currentProgress = newProgressMap.get(lessonId) || { completed: false, lessonId: lessonId, userId: user.uid, courseId: courseId, updatedAt: new Date() };
-            newProgressMap.set(lessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
+            // Update state immediately for instant UI feedback
+            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
 
+            // Create a new map for calculation to reflect the change immediately
+            const newProgressMap = new Map(allProgress);
+            const currentProgress = newProgressMap.get(currentLessonId) || { completed: false, lessonId: currentLessonId, userId: user.uid, courseId: courseId, updatedAt: new Date() };
+            newProgressMap.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
+            
             const newlyCompletedCount = Array.from(newProgressMap.values()).filter(p => p.completed).length;
             
             showCompletionToast(newlyCompletedCount);
@@ -228,8 +239,8 @@ export default function LessonDetailPage() {
     const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !currentLessonSlug) return;
-      markLessonProgress(user.uid, courseId, currentLessonSlug, 'view', { videoTimestamp: video.currentTime });
+      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || !currentLessonConsistentSlug) return;
+      markLessonProgress(user.uid, courseId, currentLessonConsistentSlug, 'view', { videoTimestamp: video.currentTime });
     };
     
     const shouldComplete = (watchedSeconds: number, duration: number) => {
@@ -279,7 +290,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState, lessonId]);
+  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState, lessonId, showCompletionToast]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
