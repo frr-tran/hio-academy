@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -158,16 +159,24 @@ export default function LessonDetailPage() {
     autoTranslateSummary();
   }, [language, lessonProgress, loading, authLoading, isTranslating, user, courseId, consistentLessonSlug, lessonId, toast]);
 
+  const currentLessonIndex = useMemo(() => {
+    if (!course || !lesson) return -1;
+    const currentLessonViTitle = getViTitle(lesson);
+    return course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
+  }, [course, lesson, getViTitle]);
+  
+  const nextLessonSlug = useMemo(() => {
+    if (!course || currentLessonIndex === -1 || currentLessonIndex >= course.modules.length - 1) return null;
+    const nextModule = course.modules[currentLessonIndex + 1];
+    return slugify(getViTitle(nextModule));
+  }, [course, currentLessonIndex, getViTitle]);
+
 
   const showCompletionToast = () => {
     if (!course) return;
   
     const completedCount = Array.from(allProgress.values()).filter(p => p.completed).length;
-    
-    // The current lesson is now complete, but allProgress state isn't updated yet.
-    // So we add 1 to the count if the current lesson wasn't already completed.
     const completedModulesCount = isCompleted ? completedCount : completedCount + 1;
-    
     const totalModules = course.modules.length;
     
     if (totalModules > 0 && completedModulesCount === totalModules) {
@@ -184,7 +193,13 @@ export default function LessonDetailPage() {
     } else {
         toast({
             title: t('lesson_completed'),
-            description: t('well_done_move_on')
+            description: nextLessonSlug ? t('well_done_move_on') : '',
+            action: nextLessonSlug ? (
+                <Button asChild size="sm">
+                    <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>{t('next_lesson')}</Link>
+                </Button>
+            ) : undefined,
+            duration: 8000,
         });
     }
   };
@@ -408,8 +423,7 @@ export default function LessonDetailPage() {
   }
   
   // Safe to calculate these now that we know 'lesson' is defined.
-  const currentLessonViTitle = getViTitle(lesson);
-  const lessonIndex = course?.modules.findIndex(m => getViTitle(m) === currentLessonViTitle) ?? -1;
+  const lessonIndex = course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) ?? -1;
 
   const getPreviousLessonSlug = () => {
     if (!course || lessonIndex < 1) return null;
@@ -417,15 +431,8 @@ export default function LessonDetailPage() {
     return slugify(getViTitle(prevModule));
   }
 
-  const getNextLessonSlug = () => {
-    if (!course || lessonIndex === -1 || lessonIndex >= course.modules.length - 1) return null;
-    const nextModule = course.modules[lessonIndex + 1];
-    return slugify(getViTitle(nextModule));
-  }
-
   const previousLessonSlug = getPreviousLessonSlug();
-  const nextLessonSlug = getNextLessonSlug();
-
+  
   const completedModules = course ? course.modules.filter(module => {
     const titleVi = getViTitle(module);
     const lessonId = `${course.id}_${slugify(titleVi)}`;
