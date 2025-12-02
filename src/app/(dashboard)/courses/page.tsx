@@ -149,7 +149,7 @@ export default function CoursesPage() {
             const title = getTranslation(course.title, language);
             const description = getTranslation(course.description, language);
             return (
-              <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary">
+              <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary bg-white/50">
                   <CardHeader className="p-0">
                     <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center relative">
                       <Image

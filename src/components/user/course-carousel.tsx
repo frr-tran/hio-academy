@@ -44,7 +44,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const title = getTranslation(course.title, language);
 
     return (
-        <Card className="h-full overflow-hidden flex flex-col group">
+        <Card className="h-full overflow-hidden flex flex-col group bg-white/50">
             <CardContent className="p-0 flex flex-col flex-grow">
                 <Link href={`/courses/${course.id}/lessons/${nextLessonSlug}`} className="block">
                     <div className="relative aspect-video w-full overflow-hidden">
@@ -79,7 +79,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const description = getTranslation(course.description, language);
 
     return (
-        <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg">
+        <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-white/50">
             <CardContent className="p-0 flex flex-col flex-grow">
                  <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
                     <div className="relative aspect-video w-full overflow-hidden">
