@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -174,11 +173,19 @@ export default function LessonDetailPage() {
 
   const showCompletionToast = () => {
     if (!course) return;
-  
-    const completedCount = Array.from(allProgress.values()).filter(p => p.completed).length;
-    const completedModulesCount = isCompleted ? completedCount : completedCount + 1;
+
+    // Get all completed lessons from the state
+    const completedLessonIds = new Set(
+        Array.from(allProgress.values())
+            .filter(p => p.completed)
+            .map(p => p.lessonId)
+    );
+    // Add the current lesson to the set, as this function is called right after it's completed
+    completedLessonIds.add(consistentLessonSlug);
+
+    const completedModulesCount = completedLessonIds.size;
     const totalModules = course.modules.length;
-    
+
     if (totalModules > 0 && completedModulesCount === totalModules) {
         toast({
             title: t('congrats_course_complete'),
