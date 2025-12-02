@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { getCourseById, Course, Module, markLessonProgress, getLessonProgressForCourse, LessonProgress } from '@/firebase/courses';
+import { Module, markLessonProgress, LessonProgress } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { AssistantFAB } from '@/components/assistant/assistant-trigger';
 import { AssistantOutput } from '@/ai/flows/assistant-schemas';
 import type { AssistantInput } from '@/ai/flows/assistant-schemas';
 import { translateText } from '@/ai/flows/translate-text-flow';
+import { useCourseLessonContext } from '../../layout';
 
 
 type AssistantRef = {
@@ -27,24 +28,19 @@ type AssistantRef = {
 export default function LessonDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const { t, language } = useTranslation();
   const { toast } = useToast();
+
+  const { course, allProgress, updateProgressState, isLoading, hasAccess } = useCourseLessonContext();
 
   const courseId = params.id as string;
   const lessonSlug = params.slug as string;
 
-  const [course, setCourse] = useState<Course | undefined>(undefined);
   const [lesson, setLesson] = useState<Module | undefined>(undefined);
-  const [allProgress, setAllProgress] = useState<Map<string, LessonProgress>>(new Map());
-  const [loading, setLoading] = useState(true);
   const [summaryContent, setSummaryContent] = useState<string | null>(null);
   const [isSummaryPermanent, setIsSummaryPermanent] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
-
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
@@ -65,7 +61,6 @@ export default function LessonDetailPage() {
   
 
   useEffect(() => {
-    // Set summary from Firestore progress data when it loads
     if (lessonProgress?.summary) {
         const currentSummary = lessonProgress.summary[language];
         setSummaryContent(currentSummary || null);
@@ -73,61 +68,29 @@ export default function LessonDetailPage() {
     }
   }, [lessonProgress, language]);
 
-
-  // Effect to fetch initial data for the course
-  useEffect(() => {
-    if (!authLoading && user && !course) { // Only fetch if course data is not present
-      const fetchCourseAndProgress = async () => {
-        setLoading(true);
-        try {
-          const [fetchedCourse, allProgressData] = await Promise.all([
-            getCourseById(courseId),
-            getLessonProgressForCourse(user.uid, courseId)
-          ]);
-  
-          if (fetchedCourse) {
-            setCourse(fetchedCourse);
-            setAllProgress(allProgressData);
-          } else {
-            toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải dữ liệu khóa học.' });
-          }
-        } catch (error) {
-          console.error('Không thể tìm nạp dữ liệu khóa học:', error);
-          toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải dữ liệu khóa học.' });
-        } finally {
-          setLoading(false);
-        }
-      };
-      fetchCourseAndProgress();
-    }
-  }, [authLoading, user, courseId, course, toast, t]);
-
-  // Effect to set the current lesson based on slug and course data
   useEffect(() => {
     if (course && lessonSlug) {
       const foundLesson = course.modules.find(m => slugify(getViTitle(m)) === lessonSlug);
       setLesson(foundLesson);
 
       if (foundLesson && user) {
-        const consistentSlug = slugify(getViTitle(foundLesson));
-        const currentProgress = allProgress.get(`${courseId}_${consistentSlug}`);
+        const currentProgress = allProgress.get(`${courseId}_${slugify(getViTitle(foundLesson))}`);
         const currentSummary = currentProgress?.summary?.[language];
 
         setSummaryContent(currentSummary || null);
         setIsSummaryPermanent(!!currentSummary);
         
         if (!currentProgress) {
-           markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
+           markLessonProgress(user.uid, courseId, slugify(getViTitle(foundLesson)), 'view', {});
         }
       }
     }
   }, [course, lessonSlug, user, courseId, getViTitle, allProgress, language]);
 
 
-  // Auto-translation logic
   useEffect(() => {
     const autoTranslateSummary = async () => {
-        if (loading || authLoading || !lessonProgress?.summary || isTranslating) return;
+        if (isLoading || !lessonProgress?.summary || isTranslating) return;
 
         const sourceLang = language === 'vi' ? 'en' : 'vi';
         const targetLang = language;
@@ -161,7 +124,7 @@ export default function LessonDetailPage() {
         }
     };
     autoTranslateSummary();
-  }, [language, lessonProgress, loading, authLoading, isTranslating, user, courseId, consistentLessonSlug, lessonId, toast]);
+  }, [language, lessonProgress, isLoading, isTranslating, user, courseId, consistentLessonSlug, lessonId, toast, updateProgressState]);
 
   const currentLessonIndex = useMemo(() => {
     if (!course || !lesson) return -1;
@@ -210,16 +173,6 @@ export default function LessonDetailPage() {
     }
   };
 
-
-  const updateProgressState = (lessonIdentifier: string, progressUpdate: Partial<LessonProgress>) => {
-    setAllProgress(prev => {
-      const updated = new Map(prev);
-      const current = updated.get(lessonIdentifier) || { userId: user!.uid, courseId, lessonId: lessonIdentifier.split('_').pop()!, completed: false, updatedAt: new Date() };
-      updated.set(lessonIdentifier, { ...current, ...progressUpdate, updatedAt: new Date() });
-      return updated;
-    });
-  };
-
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !user || !lesson || (lesson.type !== 'videoUpload' && lesson.type !== 'videoUrl')) return;
@@ -234,21 +187,17 @@ export default function LessonDetailPage() {
     const markCompletedSafely = async () => {
         if (!user || !courseId || !currentLessonSlug || hasAutoCompleted || isCompleted) return;
         
-        hasAutoCompleted = true; // Prevent multiple calls
+        hasAutoCompleted = true;
         
         try {
             await markLessonProgress(user.uid, courseId, currentLessonSlug, 'complete', { videoTimestamp: video.currentTime });
+            updateProgressState(currentLessonId, { completed: true, videoTimestamp: video.currentTime });
             
-            const newProgressState = new Map(allProgress);
-            const currentProgress = newProgressState.get(currentLessonId) || { userId: user!.uid, courseId, lessonId: currentLessonId.split('_').pop()!, completed: false, updatedAt: new Date() };
-            newProgressState.set(currentLessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
-            setAllProgress(newProgressState);
-
-            const newCompletedCount = Array.from(newProgressState.values()).filter(p => p.completed).length;
-            showCompletionToast(newCompletedCount);
+            const newlyCompletedCount = Array.from(allProgress.values()).filter(p => p.completed).length + 1;
+            showCompletionToast(newlyCompletedCount);
 
         } catch (e) {
-            hasAutoCompleted = false; // Allow retry if API call fails
+            hasAutoCompleted = false;
             console.error('Tự động hoàn thành thất bại:', e);
         }
     }
@@ -324,7 +273,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle]);
+  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
@@ -412,7 +361,7 @@ export default function LessonDetailPage() {
   };
 
 
-  if (loading || authLoading) {
+  if (isLoading) {
     return (
         <div className="max-w-4xl mx-auto space-y-6">
             <Skeleton className="h-8 w-1/3" />
@@ -434,7 +383,6 @@ export default function LessonDetailPage() {
     );
   }
   
-  // Safe to calculate these now that we know 'lesson' is defined.
   const lessonIndex = course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) ?? -1;
 
   const getPreviousLessonSlug = () => {
@@ -445,11 +393,7 @@ export default function LessonDetailPage() {
 
   const previousLessonSlug = getPreviousLessonSlug();
   
-  const completedModules = course ? course.modules.filter(module => {
-    const titleVi = getViTitle(module);
-    const lessonId = `${course.id}_${slugify(titleVi)}`;
-    return allProgress.get(lessonId)?.completed;
-  }).length : 0;
+  const completedModules = course ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
   
   const totalModules = course ? course.modules.length : 0;
   const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
@@ -590,5 +534,3 @@ export default function LessonDetailPage() {
     </div>
   )
 }
-
-    
