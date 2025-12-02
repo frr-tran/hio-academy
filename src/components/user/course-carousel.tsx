@@ -91,17 +91,17 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                             data-ai-hint="online course"
                         />
                     </div>
-                    <div className="p-4 flex-grow">
+                    <div className="p-4 flex-grow space-y-1">
                         <h3 className="font-semibold text-base leading-snug group-hover:text-primary line-clamp-2">{title}</h3>
+                        <div className="flex items-center gap-1">
+                            <StarIcon className="w-4 h-4 text-yellow-400 fill-current" />
+                            <span className="font-bold text-sm">{course.averageRating.toFixed(1)}</span>
+                            <span className="text-xs text-muted-foreground">({course.ratingCount} {t('reviews')})</span>
+                        </div>
                         <div
                             className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
                             dangerouslySetInnerHTML={{ __html: description }}
                         />
-                    </div>
-                    <div className="px-4 pb-4 flex items-center gap-1">
-                        <StarIcon className="w-4 h-4 text-yellow-400 fill-current" />
-                        <span className="font-bold">{course.averageRating.toFixed(1)}</span>
-                        <span className="text-xs text-muted-foreground">({course.ratingCount} reviews)</span>
                     </div>
                  </Link>
             </CardContent>
