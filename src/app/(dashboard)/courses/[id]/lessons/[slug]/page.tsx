@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -71,25 +72,20 @@ export default function LessonDetailPage() {
 
   useEffect(() => {
     if (course && lessonSlug) {
-      // Find lesson by matching slug from any language, but use VI for consistency
-      const foundLesson = course.modules.find(m => {
-        const viTitle = getViTitle(m);
-        const currentLangTitle = typeof m.title === 'object' ? m.title[language] : m.title;
-        return slugify(viTitle) === lessonSlug || slugify(currentLangTitle) === lessonSlug;
-      });
-
+      // Always find the lesson by matching the slug against the Vietnamese title slug
+      const foundLesson = course.modules.find(m => slugify(getViTitle(m)) === lessonSlug);
       setLesson(foundLesson);
 
       if (foundLesson && user) {
-        const consistentSlug = slugify(getViTitle(foundLesson));
-        const currentProgress = allProgress.get(`${courseId}_${consistentSlug}`);
+        const consistentSlugForId = slugify(getViTitle(foundLesson));
+        const currentProgress = allProgress.get(`${courseId}_${consistentSlugForId}`);
         const currentSummary = currentProgress?.summary?.[language];
 
         setSummaryContent(currentSummary || null);
         setIsSummaryPermanent(!!currentSummary);
         
         if (!currentProgress) {
-           markLessonProgress(user.uid, courseId, consistentSlug, 'view', {});
+           markLessonProgress(user.uid, courseId, consistentSlugForId, 'view', {});
         }
       }
     }
