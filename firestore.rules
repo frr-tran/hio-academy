@@ -248,7 +248,7 @@ service cloud.firestore {
     match /progress/{progressId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn()
+      allow update: if isSignedIn() 
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.courseId == resource.data.courseId

@@ -497,7 +497,7 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-            // The key for the map on the client side should be just `${courseId}_${lessonSlug}` for simplicity.
+            // The key for the map on the client side should be just `${courseId}_${lessonId}` for simplicity.
             const clientKey = `${courseId}_${data.lessonId}`;
 
             progressMap.set(clientKey, {
@@ -526,68 +526,49 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 }
 
 export async function markLessonProgress(
-  userId: string,
-  courseId: string,
-  lessonSlug: string,
-  status: ProgressStatus,
-  payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
+    userId: string,
+    courseId: string,
+    lessonSlug: string,
+    status: ProgressStatus,
+    payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
 ) {
-  ensureFirebaseInitialized();
-  const progressCol = collection(db, 'progress');
-  
-  const q = query(
-    progressCol, 
-    where('userId', '==', userId),
-    where('courseId', '==', courseId),
-    where('lessonId', '==', lessonSlug),
-    limit(1)
-  );
+    ensureFirebaseInitialized();
+    // Use a composite key for the document ID for efficient lookups.
+    const progressDocId = `${userId}_${courseId}_${lessonSlug}`;
+    const progressDocRef = doc(db, 'progress', progressDocId);
 
-  const data: any = {
-    userId,
-    courseId,
-    lessonId: lessonSlug,
-    updatedAt: serverTimestamp(),
-  };
-  
-  if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
-  if (payload.summary) data.summary = payload.summary;
-  
-  // This is the key change: ensure 'completed' is always present in the data object
-  // for both creation and update, based on the status.
-  if (status === 'complete') {
-    data.completed = true;
-  } else if (status === 'incomplete') {
-    data.completed = false;
-  }
-  // If status is 'view', we don't set 'completed' unless it's for a new doc.
+    const data: any = {
+        userId,
+        courseId,
+        lessonId: lessonSlug,
+        updatedAt: serverTimestamp(),
+    };
 
-  try {
-    const snapshot = await getDocs(q);
-    if (!snapshot.empty) {
-      // Document exists, update it
-      const existingDocRef = snapshot.docs[0].ref;
-      // We are allowed to update now because of the rule change
-      await updateDoc(existingDocRef, data);
-    } else {
-      // Document doesn't exist, create it (add)
-      // Ensure 'completed' is set to false on creation if not explicitly completed
-      if (typeof data.completed === 'undefined') {
+    if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
+    if (payload.summary) data.summary = payload.summary;
+
+    if (status === 'complete') {
+        data.completed = true;
+    } else if (status === 'incomplete') {
         data.completed = false;
-      }
-      await addDoc(progressCol, data);
     }
-  } catch (serverError: any) {
-    const permissionError = new FirestorePermissionError({
-        path: `progress/[doc]`, // Generic path
-        operation: 'write',
-        requestResourceData: data,
-    });
-    errorEmitter.emit('permission-error', permissionError);
-    throw serverError || new Error('Failed to mark lesson progress.');
-  }
-}
+    // If status is 'view', 'completed' will be set to false on creation,
+    // or left as-is on update.
 
+    try {
+        // Use setDoc with merge: true for a single, efficient write operation.
+        // This creates the doc if it doesn't exist, or merges data if it does.
+        await setDoc(progressDocRef, data, { merge: true });
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: progressDocRef.path,
+            operation: 'write', // 'set' with merge is a 'write' operation
+            requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to mark lesson progress.');
+    }
+}
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
