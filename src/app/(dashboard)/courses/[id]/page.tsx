@@ -204,7 +204,7 @@ export default function CourseViewerPage() {
   
   const completedModules = course ? Array.from(progress.values()).filter(p => p.completed).length : 0;
   const totalModules = course ? course.modules.length : 0;
-  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : (course ? 100 : 0);
+  const progressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : (course && course.modules.length === 0 ? 100 : 0);
 
   const nextLessonData = useMemo(() => {
     if (!course || !course.modules || course.modules.length === 0) {
@@ -213,20 +213,20 @@ export default function CourseViewerPage() {
   
     // Find the first module that is NOT completed
     const firstUncompletedModule = course.modules.find(module => {
-      const titleVi = (typeof module.title === 'object' ? module.title.vi : module.title) || '';
+      const titleVi = (typeof module.title === 'object' ? (module.title as any).vi : module.title) || '';
       const lessonId = `${course.id}_${slugify(titleVi)}`;
       return !progress.get(lessonId)?.completed;
     });
   
     // If we found an uncompleted lesson, that's our next lesson.
     if (firstUncompletedModule) {
-      const titleVi = (typeof firstUncompletedModule.title === 'object' ? firstUncompletedModule.title.vi : firstUncompletedModule.title) || '';
+      const titleVi = (typeof firstUncompletedModule.title === 'object' ? (firstUncompletedModule.title as any).vi : firstUncompletedModule.title) || '';
       return { slug: slugify(titleVi), isCompleted: false };
     }
   
     // If all lessons are completed, the course is finished.
     // Point to the first lesson as a review starting point.
-    const firstModuleTitleVi = (typeof course.modules[0].title === 'object' ? course.modules[0].title.vi : course.modules[0].title) || '';
+    const firstModuleTitleVi = (typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : course.modules[0].title) || '';
     return { slug: slugify(firstModuleTitleVi), isCompleted: true };
   }, [progress, course]);
 
@@ -413,7 +413,7 @@ export default function CourseViewerPage() {
                             <ul className="divide-y">
                                 {course.modules.map((module, index) => {
                                     const title = typeof module.title === 'object' ? module.title[language] : module.title;
-                                    const titleVi = (typeof module.title === 'object' ? module.title.vi : module.title) || '';
+                                    const titleVi = (typeof module.title === 'object' ? (module.title as any).vi : module.title) || '';
                                     const lessonSlug = slugify(titleVi);
                                     const lessonId = `${course.id}_${lessonSlug}`;
                                     const isCompleted = progress.get(lessonId)?.completed || false;

@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Award, Lock, Download, Loader2 } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -65,7 +65,7 @@ export default function CertificatePage() {
         const formattedDate = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
         const safeName = slugify(certificateData.userName);
         const courseTitle = typeof certificateData.courseTitle === 'object' 
-            ? (certificateData.courseTitle[language] || certificateData.courseTitle.vi) 
+            ? (certificateData.courseTitle[language] || (certificateData.courseTitle as any).vi) 
             : certificateData.courseTitle;
         const safeCourseName = slugify(courseTitle);
 
@@ -116,28 +116,22 @@ export default function CertificatePage() {
         return;
       }
 
+      // If regeneration is needed, handle it but keep existing data.
       if (needsRegeneration && existingCert) {
         setGenerating(true);
-        // Always use English title for consistency in AI prompt generation
         const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
-
         const result = await generateCertificate({
             userName: user.displayName || 'Student',
             courseTitle: courseTitleForAI,
         });
 
-        // CRITICAL FIX: Preserve existing data and only update the necessary fields.
         const newCertData: CertificateData = { 
-            ...existingCert, // Keep all old data like userName, completionDate etc.
-            congratulatoryMessage: result.congratulatoryMessage, // Update the message
-            courseTitle: fetchedCourse.title, // Update the course title to the bilingual object
+            ...existingCert,
+            congratulatoryMessage: result.congratulatoryMessage,
+            courseTitle: fetchedCourse.title,
         };
         await saveCertificate(user.uid, courseId, newCertData);
-
-        const updatedCert = await getCertificate(user.uid, courseId); // Re-fetch
-        if (updatedCert) {
-            setCertificateData(updatedCert);
-        }
+        setCertificateData(newCertData); // Use the new data directly
         setIsCompleted(true);
         setGenerating(false);
         setLoading(false);
@@ -148,23 +142,19 @@ export default function CertificatePage() {
       const totalModules = fetchedCourse.modules.length;
       let isCourseCompleted = false;
 
-      // Handle course with no modules as completed
       if (totalModules === 0) {
         isCourseCompleted = true;
       } else {
         const progressMap = await getLessonProgressForCourse(user.uid, courseId);
         const completedModules = fetchedCourse.modules.filter(
           (m) => {
-            // ALWAYS use Vietnamese slug for progress key consistency
             const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
             const lessonKey = `${courseId}_${slugify(titleVi)}`;
             return progressMap.get(lessonKey)?.completed;
           }
         ).length;
         
-        const progressPercentage = (completedModules / totalModules) * 100;
-        
-        if (progressPercentage >= 100) {
+        if (completedModules >= totalModules) {
             isCourseCompleted = true;
         }
       }
@@ -179,7 +169,6 @@ export default function CertificatePage() {
       setGenerating(true);
 
       // 4. Generate certificate message
-      // Always use English title for consistency in AI prompt generation
       const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
@@ -203,7 +192,6 @@ export default function CertificatePage() {
             completionDate = Timestamp.fromDate(latestCompletion);
         }
       }
-
 
       // 6. Save the new certificate data to Firestore
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
@@ -313,7 +301,7 @@ export default function CertificatePage() {
                 {t('download')}
             </Button>
         </div>
-        {certificateData && displayMessage && displayCourseTitle && (
+        {certificateData && displayMessage && displayCourseTitle ? (
             <Certificate 
                 ref={certificateRef}
                 courseTitle={displayCourseTitle}
@@ -321,6 +309,10 @@ export default function CertificatePage() {
                 completionDate={certificateData.completionDate.toDate()}
                 congratulatoryMessage={displayMessage}
             />
+        ) : (
+            <div className="text-center">
+                <p>Đang tải dữ liệu chứng chỉ...</p>
+            </div>
         )}
     </div>
   );

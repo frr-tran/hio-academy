@@ -695,7 +695,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
         } else {
             // If no progress, but enrolled, default to the first lesson
             if(course.modules.length > 0) {
-                const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? course.modules[0].title.vi : course.modules[0].title;
+                const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : (course.modules[0].title || '');
                 lastViewedLessonSlug = slugify(firstModuleTitleVi);
             }
         }
@@ -1006,7 +1006,7 @@ export async function addCourseComment({
         const course = await getCourseById(courseId);
         if (!course) return; // Can't send notifications without course context
 
-        const courseTitle = typeof course.title === 'object' ? course.title.vi : course.title;
+        const courseTitle = typeof course.title === 'object' ? (course.title as any).vi : course.title;
         const link = lessonSlug
             ? `/courses/${courseId}/lessons/${lessonSlug}#comment-${commentRef.id}`
             : `/courses/${courseId}#comment-${commentRef.id}`;
@@ -1054,15 +1054,15 @@ function matchLesson(comment: Comment, targetSlug?: string | null) {
   if (!targetSlug) return false;
   
   const lessonTitle = typeof comment.lessonSlug === 'object' && comment.lessonSlug !== null
-    ? (comment.lessonSlug as any).vi || '' 
-    : comment.lessonSlug;
+    ? ((comment.lessonSlug as any).vi || '') 
+    : (comment.lessonSlug || '');
 
   const legacyLessonTitle = typeof comment.lessonId === 'object' && comment.lessonId !== null
-    ? (comment.lessonId as any).vi || ''
-    : comment.lessonId;
+    ? ((comment.lessonId as any).vi || '')
+    : (comment.lessonId || '');
 
   // ưu tiên lessonSlug mới
-  if (lessonTitle) return lessonTitle === targetSlug;
+  if (lessonTitle) return slugify(lessonTitle) === targetSlug;
   // fallback legacy: lessonId có thể là slug cũ → so sánh trực tiếp hoặc slugify
   if (legacyLessonTitle) {
     return legacyLessonTitle === targetSlug || slugify(legacyLessonTitle) === targetSlug;
