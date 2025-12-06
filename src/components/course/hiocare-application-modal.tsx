@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -22,7 +21,11 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
     {
       icon: <Download className="h-6 w-6 text-primary" />,
       title: "Bước 1: Tải ứng dụng HioS",
-      description: "Tải app HioS theo đường dẫn bên dưới để bắt đầu quá trình đăng ký. Ứng dụng hỗ trợ cả iOS và Android, giúp bạn dễ dàng theo dõi hồ sơ và công việc.",
+      description: "Tải app HioS để bắt đầu quá trình đăng ký. Ứng dụng hỗ trợ cả iOS và Android, giúp bạn dễ dàng theo dõi hồ sơ và công việc.",
+      links: [
+        { platform: 'Android', url: 'https://play.google.com/store/apps/details?id=com.eldicare.eldicare&hl=vi', label: 'Tải trên Google Play' },
+        { platform: 'iOS', url: 'https://apps.apple.com/vn/app/hio/id6466456429?l=vi', label: 'Tải trên App Store' },
+      ]
     },
     {
       icon: <UserPlus className="h-6 w-6 text-primary" />,
@@ -59,6 +62,17 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
               <div>
                 <h4 className="font-semibold">{step.title}</h4>
                 <p className="text-sm text-muted-foreground">{step.description}</p>
+                {step.links && (
+                  <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                    {step.links.map(link => (
+                      <Button asChild key={link.platform} variant="outline" size="sm">
+                        <a href={link.url} target="_blank" rel="noopener noreferrer">
+                          {link.label}
+                        </a>
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}
