@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Download, UserPlus, CheckSquare, Clock } from 'lucide-react';
+import Image from 'next/image';
 
 interface HiocareApplicationModalProps {
   isOpen: boolean;
@@ -48,6 +49,16 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
+          <div className="mx-auto mb-4">
+            <Image
+                src="https://picsum.photos/seed/hio-congrats-job/200/150"
+                alt="Congratulations Illustration"
+                width={200}
+                height={150}
+                className="rounded-lg object-cover"
+                data-ai-hint="congratulations success"
+            />
+          </div>
           <DialogTitle className="text-xl font-bold text-center">Chúc mừng bạn đã đủ điều kiện đăng ký làm part time tại Hiocare</DialogTitle>
           <DialogDescription className="text-center">
             Hãy làm theo 4 bước đơn giản dưới đây:
