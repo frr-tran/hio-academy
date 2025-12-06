@@ -50,13 +50,13 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <div className="mx-auto mb-4">
+          <div className="mx-auto mb-4 w-full">
             <Image
                 src="https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/Asset%201.png?alt=media&token=0233d3c6-85bb-4a09-a7ae-21b701054e86"
                 alt="Congratulations Illustration"
-                width={200}
-                height={150}
-                className="rounded-lg object-cover"
+                width={800}
+                height={600}
+                className="w-full h-auto rounded-lg object-contain"
             />
           </div>
           <DialogTitle className="text-xl font-bold text-center">Chúc mừng bạn đã đủ điều kiện đăng ký làm part time tại Hiocare</DialogTitle>
