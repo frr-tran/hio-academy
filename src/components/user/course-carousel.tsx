@@ -1,6 +1,7 @@
 
 'use client';
 
+import { useState } from "react";
 import {
   Carousel,
   CarouselContent,
@@ -15,7 +16,6 @@ import Link from "next/link";
 import { slugify } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
@@ -116,5 +116,3 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </Card>
     )
 }
-
-    
