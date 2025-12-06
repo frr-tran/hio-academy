@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Lock, Download, Loader2 } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Loader2, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -315,8 +315,15 @@ export default function CertificatePage() {
                 <p>Đang tải dữ liệu chứng chỉ...</p>
             </div>
         )}
+         <div className="mt-6 text-center">
+          <Button variant="link" onClick={() => setIsModalOpen(true)}>
+            <FileText className="mr-2 h-4 w-4" />
+            Xem lại hướng dẫn đăng ký Hiocare
+          </Button>
+        </div>
     </div>
     <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
     </>
   );
 }
+
