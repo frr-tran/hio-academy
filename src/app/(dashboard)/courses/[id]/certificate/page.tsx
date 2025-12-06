@@ -16,6 +16,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
+import { HiocareApplicationModal } from '@/components/course/hiocare-application-modal';
 
 
 export default function CertificatePage() {
@@ -35,6 +36,7 @@ export default function CertificatePage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
 
   const handleDownload = async () => {
@@ -60,7 +62,6 @@ export default function CertificatePage() {
         const link = document.createElement('a');
         link.href = dataUrl;
 
-        // --- Start of change ---
         const date = certificateData.completionDate.toDate();
         const formattedDate = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
         const safeName = slugify(certificateData.userName);
@@ -70,7 +71,6 @@ export default function CertificatePage() {
         const safeCourseName = slugify(courseTitle);
 
         link.download = `HioAcademy_${safeName}_${safeCourseName}_${formattedDate}_Certificate.png`;
-        // --- End of change ---
 
         document.body.appendChild(link);
         link.click();
@@ -112,6 +112,7 @@ export default function CertificatePage() {
       if (existingCert && !needsRegeneration) {
         setCertificateData(existingCert);
         setIsCompleted(true);
+        setIsModalOpen(true);
         setLoading(false);
         return;
       }
@@ -136,6 +137,7 @@ export default function CertificatePage() {
         await saveCertificate(user.uid, courseId, newCertData);
         setCertificateData(newCertData);
         setIsCompleted(true);
+        setIsModalOpen(true);
         setGenerating(false);
         setLoading(false);
         return;
@@ -168,6 +170,7 @@ export default function CertificatePage() {
 
       setIsCompleted(true);
       setGenerating(true);
+      setIsModalOpen(true);
 
       const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
       const result = await generateCertificate({
@@ -283,6 +286,7 @@ export default function CertificatePage() {
   const displayCourseTitle = getDisplayValue(certificateData?.courseTitle);
 
   return (
+    <>
     <div className="max-w-4xl mx-auto">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
@@ -312,5 +316,7 @@ export default function CertificatePage() {
             </div>
         )}
     </div>
+    <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
+    </>
   );
 }

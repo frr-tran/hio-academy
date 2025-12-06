@@ -1,0 +1,72 @@
+
+'use client';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Download, UserPlus, CheckSquare, Clock } from 'lucide-react';
+
+interface HiocareApplicationModalProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplicationModalProps) {
+  const steps = [
+    {
+      icon: <Download className="h-6 w-6 text-primary" />,
+      title: "Bước 1: Tải ứng dụng HioS",
+      description: "Tải app HioS theo đường dẫn bên dưới để bắt đầu quá trình đăng ký. Ứng dụng hỗ trợ cả iOS và Android, giúp bạn dễ dàng theo dõi hồ sơ và công việc.",
+    },
+    {
+      icon: <UserPlus className="h-6 w-6 text-primary" />,
+      title: "Bước 2: Đăng ký tài khoản & hoàn thiện thông tin cá nhân",
+      description: "Mở app HioS → tạo tài khoản mới và điền đầy đủ thông tin cá nhân.",
+    },
+    {
+      icon: <CheckSquare className="h-6 w-6 text-primary" />,
+      title: "Bước 3: Chọn vị trí",
+      description: "Trong mục Đăng ký công việc, chọn vị trí Chăm sóc viên. Bạn có thể xem mô tả công việc, yêu cầu và quyền lợi trước khi xác nhận gửi hồ sơ.",
+    },
+    {
+      icon: <Clock className="h-6 w-6 text-primary" />,
+      title: "Bước 4: Chờ duyệt",
+      description: "Hệ thống sẽ tiến hành xem xét hồ sơ của bạn trong 1–3 ngày làm việc. Bạn sẽ nhận được thông báo trực tiếp trên ứng dụng HioS khi có kết quả.",
+    },
+  ];
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-bold text-center">Chúc mừng bạn đã đủ điều kiện đăng ký làm part time tại Hiocare</DialogTitle>
+          <DialogDescription className="text-center">
+            Hãy làm theo 4 bước đơn giản dưới đây:
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-6 py-4">
+          {steps.map((step, index) => (
+            <div key={index} className="flex items-start gap-4">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/10">
+                {step.icon}
+              </div>
+              <div>
+                <h4 className="font-semibold">{step.title}</h4>
+                <p className="text-sm text-muted-foreground">{step.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)} className="w-full">Đã hiểu</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
