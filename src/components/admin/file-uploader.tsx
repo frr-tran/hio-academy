@@ -48,7 +48,9 @@ export function FileUploader() {
 
     // --- Generate and display debug info ---
     const { storage } = initializeFirebase();
-    const debugMessage = `Uploading to bucket: ${storage.app.options.storageBucket}\nPath: general-uploads\nFile: ${file.name}`;
+    const bucketName = storage.app.options.storageBucket;
+    const gsUri = bucketName ? `gs://${bucketName}` : 'N/A';
+    const debugMessage = `Uploading to bucket: ${gsUri}\nPath: general-uploads\nFile: ${file.name}`;
     setDebugInfo(debugMessage);
     // --- End debug info ---
 
