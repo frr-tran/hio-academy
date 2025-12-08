@@ -9,6 +9,7 @@ import { Loader2, Upload, Copy, Check } from 'lucide-react';
 import { uploadFile } from '@/firebase/storage';
 import { useTranslation } from '@/hooks/use-translation';
 import { Card, CardContent } from '../ui/card';
+import { initializeFirebase } from '@/firebase';
 
 export function FileUploader() {
   const [file, setFile] = useState<File | null>(null);
@@ -16,6 +17,7 @@ export function FileUploader() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [downloadURL, setDownloadURL] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const { toast } = useToast();
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -26,6 +28,7 @@ export function FileUploader() {
       setFile(selectedFile);
       setDownloadURL(null);
       setUploadProgress(0);
+      setDebugInfo(null);
     }
   };
 
@@ -42,6 +45,12 @@ export function FileUploader() {
     setIsLoading(true);
     setUploadProgress(0);
     setDownloadURL(null);
+
+    // --- Generate and display debug info ---
+    const { storage } = initializeFirebase();
+    const debugMessage = `Uploading to bucket: ${storage.app.options.storageBucket}\nPath: general-uploads\nFile: ${file.name}`;
+    setDebugInfo(debugMessage);
+    // --- End debug info ---
 
     try {
       const url = await uploadFile(file, 'general-uploads', (progress) => {
@@ -106,6 +115,17 @@ export function FileUploader() {
 
           {isLoading && <Progress value={uploadProgress} />}
         </div>
+      )}
+
+      {debugInfo && (
+        <Card className="bg-muted/50">
+            <CardContent className="p-4">
+                <p className="text-sm font-semibold text-foreground mb-2">Debug Console</p>
+                <pre className="text-xs text-muted-foreground bg-background p-3 rounded-md whitespace-pre-wrap">
+                    <code>{debugInfo}</code>
+                </pre>
+            </CardContent>
+        </Card>
       )}
 
       {downloadURL && (

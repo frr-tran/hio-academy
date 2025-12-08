@@ -25,12 +25,6 @@ export function uploadFile(
 ): Promise<string> {
   ensureFirebaseInitialized();
 
-  // Temporary log for debugging storage configuration
-  console.log('[Firebase Storage Upload] Configuration Check:');
-  console.log('  - Bucket:', storage.app.options.storageBucket);
-  console.log('  - Target Path:', path);
-  console.log('  - File Name:', file.name);
-
   return new Promise((resolve, reject) => {
     const storagePath = `${path}/${Date.now()}-${file.name}`;
     const storageRef = ref(storage, storagePath);
