@@ -85,7 +85,6 @@ export function CourseForm({ course }: CourseFormProps) {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [moduleUploadProgress, setModuleUploadProgress] = useState<Record<number, number>>({});
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useTranslation();
@@ -168,7 +167,6 @@ export function CourseForm({ course }: CourseFormProps) {
     setVideoFile(null);
     setThumbnailFile(null);
     setUploadProgress(0);
-    setModuleUploadProgress({});
   }, [course, form]);
 
   const handleVideoSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -200,44 +198,63 @@ export function CourseForm({ course }: CourseFormProps) {
         return;
     }
     setIsLoading(true);
-    setUploadProgress(0);
-    setModuleUploadProgress({});
+
+    // --- Parallel Upload Logic ---
+    const uploadStates: { [key: string]: number } = {};
+    let totalUploadTasks = 0;
+
+    const createProgressTracker = (key: string) => {
+        totalUploadTasks++;
+        uploadStates[key] = 0;
+        return (progress: number) => {
+            uploadStates[key] = progress;
+            const totalProgress = Object.values(uploadStates).reduce((sum, p) => sum + p, 0);
+            setUploadProgress(totalProgress / totalUploadTasks);
+        };
+    };
 
     try {
-      let videoUrl = course?.videoUrl;
-      let thumbnailUrl = course?.thumbnailUrl;
+        const uploadPromises: Promise<any>[] = [];
 
-      // The logic for progress can be simplified if uploads are sequential
-      let currentProgress = 0;
-      const progressIncrement = 50 / (videoFile && thumbnailFile ? 2 : 1);
+        // Intro Video Upload
+        let videoUrlPromise = Promise.resolve(course?.videoUrl);
+        if (videoFile) {
+            videoUrlPromise = uploadVideo(videoFile, createProgressTracker('introVideo'));
+        }
+        uploadPromises.push(videoUrlPromise);
 
-      if (videoFile) {
-        videoUrl = await uploadVideo(videoFile, (p) => {
-            setUploadProgress(currentProgress + (p * 0.5));
+        // Thumbnail Upload
+        let thumbnailUrlPromise = Promise.resolve(course?.thumbnailUrl);
+        if (thumbnailFile) {
+            thumbnailUrlPromise = uploadThumbnail(thumbnailFile, createProgressTracker('thumbnail'));
+        }
+        uploadPromises.push(thumbnailUrlPromise);
+        
+        // Modules Upload
+        const moduleFilePromises = values.modules.map((module, index) => {
+            if ((module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File) {
+                return uploadModuleFile(module.file, createProgressTracker(`module_${index}`));
+            }
+            return Promise.resolve(module.fileUrl || null);
         });
-        currentProgress += 50;
-      }
+        uploadPromises.push(...moduleFilePromises);
 
-      if (thumbnailFile) {
-        thumbnailUrl = await uploadThumbnail(thumbnailFile, (p) => {
-            setUploadProgress(currentProgress + (p * 0.5));
-        });
-      }
+        // Await all uploads simultaneously
+        const resolvedUrls = await Promise.all(uploadPromises);
+        
+        const newVideoUrl = await videoUrlPromise;
+        const newThumbnailUrl = await thumbnailUrlPromise;
+        const moduleUrls = resolvedUrls.slice(2);
 
-      const processedModules: Module[] = [];
-        for(let i=0; i < values.modules.length; i++) {
-            const module = values.modules[i];
-            let finalFileUrl: string | null = module.fileUrl || null;
-
-            if ((module.type === 'videoUpload' || module.type === 'file') && module.file) {
-                finalFileUrl = await uploadModuleFile(module.file, (progress) => {
-                    setModuleUploadProgress(prev => ({ ...prev, [i]: progress }));
-                });
+        const processedModules: Module[] = values.modules.map((module, index) => {
+            let finalFileUrl = module.fileUrl || null;
+            if ((module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File) {
+                finalFileUrl = moduleUrls[index] as string;
             } else if (module.type === 'videoUrl') {
                 finalFileUrl = module.content || null;
             }
 
-            const newModule: Module = {
+            return {
                 title: module.title,
                 type: module.type,
                 content: module.type === 'text' ? (module.content || '') : '',
@@ -245,9 +262,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 fileUrl: finalFileUrl,
                 fileName: module.fileName ?? null,
             };
-
-            processedModules.push(newModule);
-        }
+        });
 
       const status = values.isPublic ? 'published' : 'draft';
 
@@ -255,8 +270,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = {
             ...values,
             status,
-            videoUrl: videoUrl,
-            thumbnailUrl: thumbnailUrl,
+            videoUrl: newVideoUrl,
+            thumbnailUrl: newThumbnailUrl,
             modules: processedModules,
         };
 
@@ -269,8 +284,8 @@ export function CourseForm({ course }: CourseFormProps) {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = {
             ...values,
             status,
-            videoUrl: videoUrl,
-            thumbnailUrl: thumbnailUrl,
+            videoUrl: newVideoUrl,
+            thumbnailUrl: newThumbnailUrl,
             modules: processedModules,
             createdBy: user.uid,
             averageRating: 0,
@@ -293,7 +308,6 @@ export function CourseForm({ course }: CourseFormProps) {
     } finally {
       setIsLoading(false);
       setUploadProgress(0);
-      setModuleUploadProgress({});
     }
   }
 
@@ -361,7 +375,6 @@ export function CourseForm({ course }: CourseFormProps) {
                     </Button>
                     {(currentModule.fileName) && <FormDescription>{t('selected_file', { fileName: currentModule.fileName })}</FormDescription>}
                     {currentModule.fileUrl && !currentModule.file && <FormDescription>{t('current_file_uploaded')}</FormDescription>}
-                    {moduleUploadProgress[index] > 0 && <Progress value={moduleUploadProgress[index]} className="w-full mt-2" />}
                     <FormMessage>{form.formState.errors.modules?.[index]?.file?.message as string}</FormMessage>
                 </FormItem>
             );
@@ -522,7 +535,6 @@ export function CourseForm({ course }: CourseFormProps) {
                         />
                         {videoFile && <FormDescription>{t('selected_file', { fileName: videoFile.name })}</FormDescription>}
                         {course?.videoUrl && !videoFile && <FormDescription>{t('current_video_uploaded')}</FormDescription>}
-                        {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full mt-2" />}
                     </FormItem>
                 </div>
             </TabsContent>
@@ -704,6 +716,8 @@ export function CourseForm({ course }: CourseFormProps) {
         </Tabs>
 
         <Separator />
+        
+        {isLoading && <Progress value={uploadProgress * 100} className="w-full mt-2" />}
 
         <div className="flex items-center gap-4">
             <Button
@@ -726,7 +740,3 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
-
-    
-
-    
