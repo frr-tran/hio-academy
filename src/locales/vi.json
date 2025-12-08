@@ -28,6 +28,7 @@
     "users": "Người dùng",
     "course_management": "Quản lý khóa học",
     "learning_paths": "Lộ trình học tập",
+    "upload_file": "Tải tệp lên",
     "go_back_to_course_overview": "Trở lại tổng quan khóa học",
     "module": "Bài",
     "modules": "Bài",
@@ -163,7 +164,6 @@
     "select_module_type": "Chọn một loại bài học",
     "text": "Văn bản",
     "video_url": "URL Video",
-    "upload_file": "Tải tệp lên",
     "content": "Nội dung",
     "ci_module_content": "Nội dung bài học...",
     "change_file": "Thay đổi tệp",
@@ -429,5 +429,4 @@
     "all_courses": "Tất cả khóa học",
     "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học."
 }
-
   
