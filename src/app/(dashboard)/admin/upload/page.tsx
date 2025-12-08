@@ -1,20 +1,21 @@
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload } from 'lucide-react';
+import { FileUploader } from '@/components/admin/file-uploader';
+import { useTranslation } from '@/hooks/use-translation';
 
 export default function UploadFilePage() {
+  const { t } = useTranslation();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Upload File</CardTitle>
+        <CardTitle>{t('upload_file')}</CardTitle>
         <CardDescription>
-          This is a placeholder page for the file upload functionality.
+          {t('upload_file_desc')}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col items-center justify-center space-y-4 p-8">
-        <Upload className="h-16 w-16 text-muted-foreground" />
-        <p className="text-muted-foreground">File upload component will be here.</p>
+      <CardContent>
+        <FileUploader />
       </CardContent>
     </Card>
   );

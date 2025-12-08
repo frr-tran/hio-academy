@@ -403,8 +403,8 @@
     "no_ratings_yet": "No ratings for this course yet.",
     "assistant_greeting_default": "Hello! I'm HioTutor. How can I help you today?",
     "assistant_greeting_dashboard": "Welcome to HioAcademy! What would you like me to help with?",
-    "assistant_greeting_course": "We are in the course '{courseTitle}'. Choose an action:",
-    "assistant_greeting_lesson": "We are in the lesson '{lessonTitle}'. Choose an action:",
+    "assistant_greeting_course": "We are in the course \"{courseTitle}\". Choose an action:",
+    "assistant_greeting_lesson": "We are in the lesson \"{lessonTitle}\". Choose an action:",
     "assistant_suggestion_recommend_courses": "Suggest courses for me",
     "assistant_suggestion_ask_about_course": "Ask about the course content",
     "assistant_suggestion_summarize_lesson": "Summarize this lesson",
@@ -427,5 +427,16 @@
     "notif_test_message": "Hello {userName}, this is a test notification from HioAcademy!",
     "home": "Home",
     "all_courses": "All Courses",
-    "error_loading_course_data_desc": "There was a problem fetching the course catalog."
+    "error_loading_course_data_desc": "There was a problem fetching the course catalog.",
+    "upload_file_desc": "Upload a file to storage and get a shareable URL.",
+    "no_file_selected": "No file selected.",
+    "upload_success": "Upload Successful!",
+    "file_uploaded_successfully": "Your file has been uploaded successfully.",
+    "upload_failed": "Upload Failed",
+    "error_during_upload": "An error occurred during the upload.",
+    "drag_drop_or_click": "Drag & drop a file here, or click to select a file",
+    "uploading": "Uploading",
+    "upload_now": "Upload Now",
+    "upload_complete": "Upload complete!",
+    "url_copied": "URL copied to clipboard."
 }
