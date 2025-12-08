@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -19,6 +20,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         firebaseApp={firebaseServices.firebaseApp}
         auth={firebaseServices.auth}
         firestore={firebaseServices.firestore}
+        storage={firebaseServices.storage}
       >
         <AuthProvider>
           {children}
