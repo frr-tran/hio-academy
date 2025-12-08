@@ -198,59 +198,59 @@ export function CourseForm({ course }: CourseFormProps) {
         return;
     }
     setIsLoading(true);
+    setUploadProgress(0);
 
-    // --- Parallel Upload Logic ---
     const uploadStates: { [key: string]: number } = {};
     let totalUploadTasks = 0;
 
     const createProgressTracker = (key: string) => {
-        totalUploadTasks++;
-        uploadStates[key] = 0;
+        if (uploadStates[key] === undefined) {
+            totalUploadTasks++;
+            uploadStates[key] = 0;
+        }
         return (progress: number) => {
             uploadStates[key] = progress;
             const totalProgress = Object.values(uploadStates).reduce((sum, p) => sum + p, 0);
-            setUploadProgress(totalProgress / totalUploadTasks);
+            setUploadProgress(totalUploadTasks > 0 ? totalProgress / totalUploadTasks : 0);
         };
     };
 
     try {
-        const uploadPromises: Promise<any>[] = [];
+        let newVideoUrl = course?.videoUrl;
+        let newThumbnailUrl = course?.thumbnailUrl;
 
-        // Intro Video Upload
-        let videoUrlPromise = Promise.resolve(course?.videoUrl);
+        // --- Stage 1: Main course video and thumbnail ---
+        const mainUploads: Promise<any>[] = [];
         if (videoFile) {
-            videoUrlPromise = uploadVideo(videoFile, createProgressTracker('introVideo'));
+            mainUploads.push(uploadVideo(videoFile, createProgressTracker('introVideo')).then(url => newVideoUrl = url));
         }
-        uploadPromises.push(videoUrlPromise);
-
-        // Thumbnail Upload
-        let thumbnailUrlPromise = Promise.resolve(course?.thumbnailUrl);
         if (thumbnailFile) {
-            thumbnailUrlPromise = uploadThumbnail(thumbnailFile, createProgressTracker('thumbnail'));
+            mainUploads.push(uploadThumbnail(thumbnailFile, createProgressTracker('thumbnail')).then(url => newThumbnailUrl = url));
         }
-        uploadPromises.push(thumbnailUrlPromise);
-        
-        // Modules Upload
-        const moduleFilePromises = values.modules.map((module, index) => {
-            if ((module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File) {
-                return uploadModuleFile(module.file, createProgressTracker(`module_${index}`));
-            }
-            return Promise.resolve(module.fileUrl || null);
-        });
-        uploadPromises.push(...moduleFilePromises);
+        if(mainUploads.length > 0) {
+            await Promise.all(mainUploads);
+        }
 
-        // Await all uploads simultaneously
-        const resolvedUrls = await Promise.all(uploadPromises);
-        
-        const newVideoUrl = await videoUrlPromise;
-        const newThumbnailUrl = await thumbnailUrlPromise;
-        const moduleUrls = resolvedUrls.slice(2);
+        // --- Stage 2: Module files ---
+        const modulesToUpload = values.modules.map((module, index) => ({ module, index }))
+            .filter(({ module }) => (module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File);
 
+        let moduleUrls: (string | null)[] = values.modules.map(m => m.fileUrl || null);
+
+        if (modulesToUpload.length > 0) {
+            const moduleUploadPromises = modulesToUpload.map(({ module, index }) => 
+                uploadModuleFile(module.file, createProgressTracker(`module_${index}`))
+            );
+            const resolvedModuleUrls = await Promise.all(moduleUploadPromises);
+            
+            modulesToUpload.forEach((item, i) => {
+                moduleUrls[item.index] = resolvedModuleUrls[i];
+            });
+        }
+        
         const processedModules: Module[] = values.modules.map((module, index) => {
-            let finalFileUrl = module.fileUrl || null;
-            if ((module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File) {
-                finalFileUrl = moduleUrls[index] as string;
-            } else if (module.type === 'videoUrl') {
+            let finalFileUrl = moduleUrls[index];
+            if (module.type === 'videoUrl') {
                 finalFileUrl = module.content || null;
             }
 
