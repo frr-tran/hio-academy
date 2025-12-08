@@ -28,7 +28,6 @@
     "users": "Người dùng",
     "course_management": "Quản lý khóa học",
     "learning_paths": "Lộ trình học tập",
-    "upload_file": "Tải tệp lên",
     "go_back_to_course_overview": "Trở lại tổng quan khóa học",
     "module": "Bài",
     "modules": "Bài",
@@ -427,17 +426,5 @@
     "notif_test_message": "Chào {userName}, đây là một thông báo thử nghiệm từ HioAcademy!",
     "home": "Trang chủ",
     "all_courses": "Tất cả khóa học",
-    "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học.",
-    "upload_file_desc": "Tải tệp lên bộ nhớ và nhận URL có thể chia sẻ.",
-    "no_file_selected": "Chưa có tệp nào được chọn.",
-    "upload_success": "Tải lên thành công!",
-    "file_uploaded_successfully": "Tệp của bạn đã được tải lên thành công.",
-    "upload_failed": "Tải lên thất bại",
-    "error_during_upload": "Đã xảy ra lỗi trong quá trình tải lên.",
-    "drag_drop_or_click": "Kéo và thả tệp vào đây hoặc nhấp để chọn tệp",
-    "uploading": "Đang tải lên",
-    "upload_now": "Tải lên ngay",
-    "upload_complete": "Tải lên hoàn tất!",
-    "url_copied": "URL đã được sao chép vào khay nhớ tạm."
+    "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học."
 }
-  

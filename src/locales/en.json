@@ -28,7 +28,6 @@
     "users": "Users",
     "course_management": "Course Management",
     "learning_paths": "Learning Paths",
-    "upload_file": "Upload File",
     "go_back_to_course_overview": "Back to course overview",
     "module": "Module",
     "modules": "Lessons",
@@ -427,16 +426,5 @@
     "notif_test_message": "Hello {userName}, this is a test notification from HioAcademy!",
     "home": "Home",
     "all_courses": "All Courses",
-    "error_loading_course_data_desc": "There was a problem fetching the course catalog.",
-    "upload_file_desc": "Upload a file to storage and get a shareable URL.",
-    "no_file_selected": "No file selected.",
-    "upload_success": "Upload Successful!",
-    "file_uploaded_successfully": "Your file has been uploaded successfully.",
-    "upload_failed": "Upload Failed",
-    "error_during_upload": "An error occurred during the upload.",
-    "drag_drop_or_click": "Drag & drop a file here, or click to select a file",
-    "uploading": "Uploading",
-    "upload_now": "Upload Now",
-    "upload_complete": "Upload complete!",
-    "url_copied": "URL copied to clipboard."
+    "error_loading_course_data_desc": "There was a problem fetching the course catalog."
 }
