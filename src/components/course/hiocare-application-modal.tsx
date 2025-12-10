@@ -61,7 +61,7 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
           </div>
           <DialogTitle className="text-xl font-bold text-center">Chúc mừng bạn đã đủ điều kiện đăng ký làm part time tại Hiocare</DialogTitle>
           <DialogDescription className="text-center">
-            Hãy làm theo 4 bước đơn giản dưới đây:
+            Hãy làm theo 4 bước dưới đây:
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 py-4">
