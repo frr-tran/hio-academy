@@ -265,7 +265,7 @@ export default function UserManagementPage() {
     <Dialog open={!!editingUser} onOpenChange={(isOpen) => !isOpen && setEditingUser(null)}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>{t('edit_role_for', {name: editingUser?.name})}</DialogTitle>
+                <DialogTitle>{t('edit_role_for', {name: editingUser?.name ?? ''})}</DialogTitle>
             </DialogHeader>
             {editingUser && <EditUserRoleForm user={editingUser} onRoleUpdated={onRoleUpdated} />}
         </DialogContent>
