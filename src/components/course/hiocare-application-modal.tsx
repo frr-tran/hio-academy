@@ -22,7 +22,12 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
   const steps = [
     {
       icon: <Download className="h-6 w-6 text-primary" />,
-      title: "Bước 1: Tải ứng dụng HioS",
+      title: "Bước 1: Tải chứng chỉ từ Hio Academy",
+      description: "Bấm vào nút \"Tải xuống\" ở góc phải trên cùng của màn hình để tải về máy.",
+    },
+    {
+      icon: <Download className="h-6 w-6 text-primary" />,
+      title: "Bước 2: Tải ứng dụng HioS",
       description: "Tải app HioS để bắt đầu quá trình đăng ký. Ứng dụng hỗ trợ cả iOS và Android, giúp bạn dễ dàng theo dõi hồ sơ và công việc.",
       links: [
         { platform: 'Android', url: 'https://play.google.com/store/apps/details?id=com.eldicare.eldicare&hl=vi', label: 'Tải trên Google Play' },
@@ -31,17 +36,17 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
     },
     {
       icon: <UserPlus className="h-6 w-6 text-primary" />,
-      title: "Bước 2: Đăng ký tài khoản & hoàn thiện thông tin cá nhân",
+      title: "Bước 3: Đăng ký tài khoản & hoàn thiện thông tin cá nhân",
       description: "Mở app HioS → tạo tài khoản mới và điền đầy đủ thông tin cá nhân.",
     },
     {
       icon: <CheckSquare className="h-6 w-6 text-primary" />,
-      title: "Bước 3: Chọn vị trí",
-      description: "Trong mục Đăng ký công việc, chọn vị trí Chăm sóc viên. Bạn có thể xem mô tả công việc, yêu cầu và quyền lợi trước khi xác nhận gửi hồ sơ.",
+      title: "Bước 4: Gửi thông tin đăng ký",
+      description: "Tại mục tính năng, Chọn Apply → Chọn loại hình chăm sóc bạn muốn cung cấp → Điền thông tin đăng ký.",
     },
     {
       icon: <Clock className="h-6 w-6 text-primary" />,
-      title: "Bước 4: Chờ duyệt",
+      title: "Bước 5: Chờ duyệt",
       description: "Hệ thống sẽ tiến hành xem xét hồ sơ của bạn trong 1–3 ngày làm việc. Bạn sẽ nhận được thông báo trực tiếp trên ứng dụng HioS khi có kết quả.",
     },
   ];
@@ -61,7 +66,7 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
           </div>
           <DialogTitle className="text-xl font-bold text-center">Chúc mừng bạn đã đủ điều kiện đăng ký làm part time tại Hiocare</DialogTitle>
           <DialogDescription className="text-center">
-            Hãy làm theo 4 bước dưới đây:
+            Hãy làm theo 5 bước dưới đây:
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 py-4">
