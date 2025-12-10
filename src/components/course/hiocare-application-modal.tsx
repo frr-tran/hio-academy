@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -42,7 +41,7 @@ export function HiocareApplicationModal({ isOpen, onOpenChange }: HiocareApplica
     {
       icon: <CheckSquare className="h-6 w-6 text-primary" />,
       title: "Bước 4: Gửi thông tin đăng ký",
-      description: "Tại mục tính năng, Chọn Apply → Chọn loại hình chăm sóc bạn muốn cung cấp → Điền thông tin đăng ký.",
+      description: "Tại mục tính năng, Chọn Apply → Chọn loại hình chăm sóc bạn muốn cung cấp → Điền thông tin đăng ký và tải lên chứng chỉ của bạn.",
     },
     {
       icon: <Clock className="h-6 w-6 text-primary" />,
