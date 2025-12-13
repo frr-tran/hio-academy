@@ -1147,7 +1147,7 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
     // Sort threads by most recent activity (either parent or last reply)
     filteredThreads.sort((a, b) => {
         const lastActivityA = a.replies.length > 0 ? a.replies[a.replies.length - 1].createdAt : a.createdAt;
-        const lastActivityB = b.replies.length > 0 ? b.replies[b.replies.length - 1].createdAt : b.createdAt;
+        const lastActivityB = b.replies.length > 0 ? b.replies[b.replies.length - 1].createdAt : a.createdAt;
         return lastActivityB.toMillis() - lastActivityA.toMillis();
     });
 
