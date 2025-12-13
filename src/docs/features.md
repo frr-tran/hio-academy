@@ -90,3 +90,23 @@ Tính năng này tập trung vào việc cung cấp một môi trường học t
 - **Tương tác & Thảo luận**:
   - Mỗi khóa học đều có một khu vực thảo luận chung, cho phép học viên đặt câu hỏi, chia sẻ kiến thức và tương tác với nhau cũng như với giáo viên.
   - Hệ thống hỗ trợ bình luận và trả lời bình luận (threaded comments), giúp các cuộc hội thoại được diễn ra một cách có tổ chức.
+
+## 4. Tính năng Tích hợp Trí tuệ nhân tạo (AI)
+
+HioAcademy tận dụng sức mạnh của AI để nâng cao trải nghiệm quản lý và học tập, giúp hệ thống trở nên thông minh và cá nhân hóa hơn.
+
+### Các tính năng chính
+
+- **Trợ lý ảo HioTutor**:
+  - Một trợ lý học tập thông minh luôn sẵn sàng hỗ trợ người dùng, có khả năng:
+    - **Tóm tắt bài học**: Nhanh chóng tạo ra bản tóm tắt các điểm chính của bài học hiện tại.
+    - **Tạo câu hỏi ôn tập**: Tự động tạo ra các câu hỏi trắc nghiệm dựa trên nội dung bài học để người dùng tự kiểm tra kiến thức.
+    - **Giải đáp thắc mắc**: Trả lời các câu hỏi của người dùng liên quan đến nội dung bài học.
+    - **Gợi ý khóa học**: Phân tích hồ sơ và tiến độ học tập của người dùng để đưa ra những gợi ý về khóa học tiếp theo phù hợp nhất.
+
+- **Tìm kiếm Người dùng bằng Ngôn ngữ Tự nhiên**:
+  - Tính năng dành riêng cho Quản trị viên, cho phép họ tìm kiếm người dùng bằng các câu lệnh đơn giản, tự nhiên (ví dụ: "tìm tất cả giáo viên đã đăng ký trong tháng này").
+  - AI sẽ tự động phân tích và trả về kết quả chính xác, giúp tiết kiệm thời gian so với việc sử dụng các bộ lọc phức tạp.
+
+- **Tạo Nội dung Tự động**:
+  - Khi người dùng hoàn thành một khóa học, AI sẽ tự động soạn một thông điệp chúc mừng độc đáo, mang tính cá nhân và truyền cảm hứng để in lên chứng chỉ của họ.
