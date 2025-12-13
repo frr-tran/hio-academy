@@ -91,7 +91,25 @@ This feature focuses on providing an intuitive, engaging, and effective learning
   - Each course has a general discussion area, allowing students to ask questions, share knowledge, and interact with each other and the teacher.
   - The system supports threaded comments and replies, helping to keep conversations organized.
 
-## 4. AI Integration Features
+## 4. Certificate Management Page
+
+A dedicated space for users to view and manage all the certificates they have earned.
+
+### Key Features
+
+- **Centralized Dashboard**:
+  - A dedicated "Certificates" tab in the main navigation provides quick access.
+  - The page displays key statistics, including the total number of certificates earned and the title of the most recently acquired certificate.
+
+- **Certificate Listing & Filtering**:
+  - All certificates are listed chronologically, with the newest ones first.
+  - Users can filter their certificates by type, such as "Course Completion" or "Learning Path".
+
+- **Detailed Certificate Information**:
+  - Each item in the list clearly shows the certificate title, completion date, and the name of the associated course or learning path.
+  - Clicking on a certificate navigates the user to the detailed certificate view page where they can download it.
+
+## 5. AI Integration Features
 
 HioAcademy leverages the power of AI to enhance both the management and learning experience, making the system smarter and more personalized.
 
@@ -111,7 +129,7 @@ HioAcademy leverages the power of AI to enhance both the management and learning
 - **Automated Content Generation**:
   - When a user completes a course, the AI automatically drafts a unique, personal, and inspiring congratulatory message to be printed on their certificate.
 
-## 5. Notification System
+## 6. Notification System
 
 This system helps retain users by informing them of important activities related to their learning experience.
 
