@@ -63,3 +63,30 @@ Hệ thống này là nền tảng cho việc quản lý quyền truy cập và 
     - Tỷ lệ hoàn thành khóa học.
     - Biểu đồ phân bổ tiến độ của học viên (ví dụ: bao nhiêu % học viên đang ở mức 0-20%, 21-40%, v.v.).
     - Danh sách chi tiết từng học viên đã đăng ký và tiến độ cụ thể của họ.
+
+## 3. Trải nghiệm Học tập của Người dùng
+
+Tính năng này tập trung vào việc cung cấp một môi trường học tập trực quan, hấp dẫn và hiệu quả cho người dùng cuối (học viên).
+
+### Các tính năng chính
+
+- **Khám phá & Đăng ký Khóa học**:
+  - Người dùng có thể dễ dàng duyệt qua danh mục các khóa học công khai thông qua một giao diện sạch sẽ, có hỗ trợ tìm kiếm.
+  - Mỗi khóa học đều có trang chi tiết riêng, cung cấp đầy đủ thông tin về nội dung, cấp độ, số lượng bài học và đánh giá từ các học viên khác.
+  - Người dùng có thể đăng ký tham gia khóa học chỉ bằng một cú nhấp chuột.
+
+- **Học và Theo dõi Tiến độ**:
+  - Giao diện xem bài học được thiết kế tập trung, giúp học viên không bị phân tâm.
+  - Hệ thống tự động theo dõi và lưu lại tiến độ học tập. Ví dụ:
+    - Đánh dấu các bài học đã hoàn thành.
+    - Ghi nhớ thời gian đã xem của video để người dùng có thể tiếp tục xem lại lần sau.
+  - Tổng quan tiến độ của toàn bộ khóa học được hiển thị rõ ràng, giúp người dùng biết mình đã hoàn thành được bao nhiêu phần trăm.
+
+- **Nhận Chứng chỉ Hoàn thành**:
+  - Khi hoàn thành 100% các bài học trong một khóa học, người dùng sẽ đủ điều kiện để nhận chứng chỉ.
+  - Hệ thống sử dụng AI để tự động tạo ra một thông điệp chúc mừng độc đáo và truyền cảm hứng trên chứng chỉ.
+  - Người dùng có thể xem và tải chứng chỉ về máy dưới dạng hình ảnh chất lượng cao.
+
+- **Tương tác & Thảo luận**:
+  - Mỗi khóa học đều có một khu vực thảo luận chung, cho phép học viên đặt câu hỏi, chia sẻ kiến thức và tương tác với nhau cũng như với giáo viên.
+  - Hệ thống hỗ trợ bình luận và trả lời bình luận (threaded comments), giúp các cuộc hội thoại được diễn ra một cách có tổ chức.
