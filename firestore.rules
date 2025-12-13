@@ -235,6 +235,19 @@ service cloud.firestore {
       }
 
     }
+    
+    /* ---------- TOP-LEVEL CERTIFICATES ---------- */
+    match /certificates/{certId} {
+      // Allow a user to read a specific certificate if they are the owner or an admin.
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      // Allow an authenticated user to list certificates, but the query must filter by their own UID.
+      allow list: if isSignedIn() && request.query.where.size() > 0 && request.query.where[0][0] == "userId" && request.query.where[0][2] == request.auth.uid;
+      
+      // Only teachers or admins can create/update/delete certificates.
+      allow create, update, delete: if isTeacherOrAdmin();
+    }
+
 
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
