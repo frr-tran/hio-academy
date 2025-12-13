@@ -230,7 +230,7 @@ export default function CertificatePage() {
       setLoading(false);
       setGenerating(false);
     }
-  }, [user, courseId, toast, router, t]);
+  }, [user, courseId, toast, router, t, language]);
 
 
   useEffect(() => {

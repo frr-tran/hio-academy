@@ -235,19 +235,6 @@ service cloud.firestore {
       }
 
     }
-    
-    /* ---------- TOP-LEVEL CERTIFICATES ---------- */
-    match /certificates/{certId} {
-      // Allow a user to read a specific certificate if they are the owner or an admin.
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      
-      // Allow an authenticated user to list certificates, but the query must filter by their own UID.
-      allow list: if isSignedIn() && request.query.where.size() > 0 && request.query.where[0][0] == "userId" && request.query.where[0][2] == request.auth.uid;
-      
-      // Only teachers or admins can create/update/delete certificates.
-      allow create, update, delete: if isTeacherOrAdmin();
-    }
-
 
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
@@ -307,8 +294,25 @@ service cloud.firestore {
         && request.resource.data.courseId == resource.data.courseId
         && request.resource.data.lessonId == resource.data.lessonId;
     }
-
     
+    /* ---------- CERTIFICATES ---------- */
+    match /certificates/{certId} {
+
+      // Ai được xem certificate:
+      // - admin: xem tất cả
+      // - chính chủ: resource.data.userId == uid()
+      // - teacher: nếu là teacher của course đó
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        (resource.data.userId == uid()) ||
+        (isTeacher() &&
+          resource.data.courseId != null &&
+          isTeacherOf(resource.data.courseId))
+      );
+
+      allow write: if false;
+    }
+
 
     /* ---------- RATINGS ---------- */
     match /courses/{courseId}/ratings/{userId} {
