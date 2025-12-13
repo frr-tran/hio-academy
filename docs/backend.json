@@ -161,6 +161,33 @@
         },
         "required": ["userId", "title", "message", "isRead", "createdAt"]
     },
+    "Certificate": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Certificate",
+      "type": "object",
+      "description": "Represents a course completion certificate for a user.",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": {
+            "oneOf": [
+                { "type": "string" },
+                { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+            ]
+        },
+        "userName": { "type": "string" },
+        "completionDate": { "type": "string", "format": "date-time" },
+        "congratulatoryMessage": {
+            "oneOf": [
+                { "type": "string" },
+                { "type": "object", "properties": { "en": { "type": "string" }, "vi": { "type": "string" } } }
+            ]
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "userName", "completionDate", "createdAt"]
+    },
     "FCMToken": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "FCM Token",
@@ -304,6 +331,14 @@
           "entityName": "Notification",
           "schema": { "$ref": "#/backend/entities/Notification" },
           "description": "Stores notifications for a specific user. Only the user can access their own notifications."
+        }
+      },
+      {
+        "path": "/users/{userId}/certificates/{certificateId}",
+        "definition": {
+          "entityName": "Certificate",
+          "schema": { "$ref": "#/backend/entities/Certificate" },
+          "description": "Stores certificates for a specific user. Only the user can access their own certificates."
         }
       },
       {

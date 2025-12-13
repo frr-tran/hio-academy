@@ -573,41 +573,30 @@ export async function markLessonProgress(
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
-    const certsCol = collection(db, 'certificates');
-    const q = query(
-        certsCol,
-        where('userId', '==', userId),
-        where('courseId', '==', courseId),
-        limit(1)
-    );
-
+    const certRef = doc(db, 'users', userId, 'certificates', courseId);
+    
     try {
-        const snapshot = await getDocs(q);
-        if (!snapshot.empty) {
-            const doc = snapshot.docs[0];
-            return { id: doc.id, ...doc.data() } as CertificateData;
+        const docSnap = await getDoc(certRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as CertificateData;
         }
         return null;
     } catch (err: any) {
         console.error('[getCertificate error]', err);
-        // Avoid throwing a visible error if it's just a permission issue on a query,
-        // as the logic will proceed to create the certificate.
-        // A create error will be caught and displayed later if it fails.
         if (err.code === 'permission-denied') {
              errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: certsCol.path,
-                operation: 'list',
+                path: certRef.path,
+                operation: 'get',
             }));
         }
-        // Return null to allow creation flow to proceed.
         return null;
     }
 }
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
     ensureFirebaseInitialized();
-    const certsCol = collection(db, 'certificates');
-    const q = query(certsCol, where('userId', '==', userId), orderBy('completionDate', 'desc'));
+    const certsCol = collection(db, 'users', userId, 'certificates');
+    const q = query(certsCol, orderBy('completionDate', 'desc'));
 
     try {
         const snapshot = await getDocs(q);
@@ -630,8 +619,7 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
-  const certId = `${userId}_${courseId}`;
-  const certRef = doc(db, 'certificates', certId);
+  const certRef = doc(db, 'users', userId, 'certificates', courseId);
   
   const dataToSave: any = {
     ...certificateData,
@@ -639,17 +627,15 @@ export async function saveCertificate(userId: string, courseId: string, certific
     courseId: courseId,
   };
 
-  // Only set createdAt on initial creation, otherwise set updatedAt
-  const docSnap = await getDoc(certRef).catch(() => null); // Catch potential permission error on read
+  const docSnap = await getDoc(certRef).catch(() => null);
   if (!docSnap || !docSnap.exists()) {
     dataToSave.createdAt = serverTimestamp();
   } else {
     dataToSave.updatedAt = serverTimestamp();
   }
 
-
   return setDoc(certRef, dataToSave, { merge: true })
-    .then(() => certId)
+    .then(() => courseId)
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: certRef.path,
@@ -1187,3 +1173,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    

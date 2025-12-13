@@ -93,6 +93,10 @@ service cloud.firestore {
         allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
         allow write: if isSignedIn() && (uid() == userId || isAdmin());
       }
+      
+      match /certificates/{certificateId} {
+        allow read, write: if isSignedIn() && (uid() == userId || isAdmin());
+      }
 
       match /progress/{lessonId} {
         allow read: if isSignedIn() && (
@@ -256,25 +260,10 @@ service cloud.firestore {
     }
 
     /* ---------- CERTIFICATES ---------- */
+    // This collection is no longer used for user certificates.
+    // They are now in a subcollection: /users/{userId}/certificates
     match /certificates/{certId} {
-      allow list: if isSignedIn();
-      allow get: if isSignedIn() && (
-        resource.data.userId == request.auth.uid || isAdmin() ||
-        (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
-      );
-      allow create: if isSignedIn() && (isAdmin() || isTeacher() || request.resource.data.userId == request.auth.uid);
-      allow update: if isSignedIn() && (
-          isAdmin()
-          || (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
-          || (('userId' in resource.data) && resource.data.userId == request.auth.uid)
-          || (!('userId' in resource.data) && request.resource.data.userId == request.auth.uid)
-        )
-        && (!('courseId' in resource.data) || !('courseId' in request.resource.data) || request.resource.data.courseId == resource.data.courseId);
-      allow delete: if isSignedIn() && (
-        isAdmin()
-        || (resource.data.userId == request.auth.uid)
-        || (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId))
-      );
+      allow read, write: if false; 
     }
 
     /* ---------- RATINGS ---------- */
@@ -349,3 +338,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
