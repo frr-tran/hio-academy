@@ -1,0 +1,65 @@
+# Tài liệu Tính năng Ứng dụng HioAcademy
+
+Tài liệu này cung cấp một cái nhìn tổng quan chi tiết về các tính năng chính đã được xây dựng cho nền tảng HioAcademy.
+
+## 1. Hệ thống Xác thực & Quản lý Người dùng
+
+Hệ thống này là nền tảng cho việc quản lý quyền truy cập và cá nhân hóa trải nghiệm người dùng trong ứng dụng.
+
+### Các tính năng chính
+
+- **Đăng ký & Đăng nhập đa dạng**:
+  - Người dùng có thể tạo tài khoản và đăng nhập bằng địa chỉ email và mật khẩu.
+  - Hỗ trợ đăng nhập nhanh chóng và tiện lợi thông qua tài khoản Google, giúp giảm thiểu rào cản khi tham gia.
+
+- **Phân quyền theo Vai trò**:
+  - Hệ thống định nghĩa 3 vai trò người dùng cốt lõi:
+    - **Người dùng (user)**: Học viên, có quyền truy cập các khóa học, theo dõi tiến độ và tham gia thảo luận.
+    - **Giáo viên (teacher)**: Có quyền tạo và quản lý các khóa học do mình tạo ra.
+    - **Quản trị viên (admin)**: Có quyền truy cập và quản lý toàn bộ hệ thống, bao gồm quản lý người dùng, tất cả các khóa học, và các cài đặt khác.
+  - Giao diện và các chức năng hiển thị được tự động điều chỉnh dựa trên vai trò của người dùng đã đăng nhập, đảm bảo người dùng chỉ thấy các công cụ phù hợp với quyền hạn của mình.
+
+- **Quy trình Onboarding (Giới thiệu ban đầu)**:
+  - Sau khi đăng ký, người dùng có vai trò "user" sẽ được chuyển đến một trang giới thiệu.
+  - Tại đây, họ sẽ cung cấp các thông tin cơ bản như độ tuổi, số năm kinh nghiệm và ngành nghề.
+  - Dữ liệu này được sử dụng để cá nhân hóa các gợi ý về khóa học và lộ trình học tập, giúp người dùng tìm thấy nội dung phù hợp nhất với mình.
+
+- **Quản lý Hồ sơ cá nhân**:
+  - Mỗi người dùng có một trang hồ sơ cá nhân.
+  - Tại đây, họ có thể xem lại thông tin tài khoản (tên, email), vai trò và thay đổi ngôn ngữ hiển thị của toàn bộ ứng dụng (Tiếng Việt/Tiếng Anh).
+  - Quản trị viên có thêm quyền thay đổi vai trò của người dùng khác trực tiếp từ trang hồ sơ.
+
+## 2. Quản lý Khóa học & Lộ trình học tập
+
+Đây là bộ công cụ mạnh mẽ dành riêng cho **Quản trị viên** và **Giáo viên**, cho phép họ tạo, quản lý và theo dõi hiệu quả của các nội dung học tập.
+
+### Các tính năng chính
+
+- **Giao diện Quản lý Khóa học Toàn diện**:
+  - Một trang danh sách tập trung, hiển thị tất cả các khóa học. Quản trị viên có thể xem toàn bộ, trong khi giáo viên chỉ xem được các khóa học do mình tạo.
+  - Cung cấp các công cụ tìm kiếm, lọc (theo trạng thái, cấp độ) và sắp xếp mạnh mẽ để dễ dàng tìm kiếm và quản lý.
+  - Hỗ trợ các thao tác nhanh như chỉnh sửa, xem phân tích, và xóa khóa học trực tiếp từ danh sách.
+
+- **Trình Tạo & Chỉnh sửa Khóa học Trực quan**:
+  - Một biểu mẫu (form) chi tiết cho phép tạo hoặc cập nhật khóa học.
+  - Hỗ trợ nhập liệu **đa ngôn ngữ (Tiếng Việt & Tiếng Anh)** cho tiêu đề và mô tả, đảm bảo nội dung có thể tiếp cận được cả người dùng trong và ngoài nước.
+  - Cho phép đính kèm video giới thiệu và ảnh bìa (thumbnail) cho mỗi khóa học.
+  
+- **Quản lý Bài học (Module) Linh hoạt**:
+  - Người tạo khóa học có thể thêm, xóa và sắp xếp các bài học một cách dễ dàng.
+  - Hỗ trợ nhiều định dạng nội dung cho bài học, bao gồm:
+    - **Văn bản (Text)**: Sử dụng trình soạn thảo văn bản đa phương tiện (Rich Text Editor) để định dạng nội dung.
+    - **Video**: Hỗ trợ cả việc nhúng video từ một URL bên ngoài hoặc tải tệp video trực tiếp lên hệ thống.
+    - **Tệp đính kèm**: Cho phép tải lên các tài liệu (PDF, Word, v.v.) để học viên có thể tải về.
+  - Mỗi bài học đều có thể đi kèm một bản ghi chú (transcript) đa ngôn ngữ, giúp hỗ trợ cho AI tóm tắt nội dung chính xác hơn.
+
+- **Tạo Lộ trình học tập (Learning Paths)**:
+  - Cho phép tạo các chuỗi khóa học được sắp xếp theo một thứ tự logic.
+  - Nhắm mục tiêu (target) các lộ trình này đến các nhóm người dùng cụ thể dựa trên hồ sơ của họ (tuổi, kinh nghiệm, nghề nghiệp), giúp đưa ra gợi ý học tập phù hợp và có định hướng.
+
+- **Trang Phân tích Khóa học**:
+  - Mỗi khóa học có một trang phân tích riêng, cung cấp các số liệu trực quan về hiệu quả:
+    - Tổng số học viên đã đăng ký.
+    - Tỷ lệ hoàn thành khóa học.
+    - Biểu đồ phân bổ tiến độ của học viên (ví dụ: bao nhiêu % học viên đang ở mức 0-20%, 21-40%, v.v.).
+    - Danh sách chi tiết từng học viên đã đăng ký và tiến độ cụ thể của họ.
