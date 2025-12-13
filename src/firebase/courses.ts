@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -20,6 +21,7 @@ import {
     Firestore,
     serverTimestamp,
     limit,
+    collectionGroup,
   } from 'firebase/firestore';
   import { getStorage, ref, uploadBytesResumable, getDownloadURL, FirebaseStorage } from "firebase/storage";
   import { initializeFirebase } from '@/firebase';
@@ -573,7 +575,7 @@ export async function markLessonProgress(
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
-    // Corrected path to the user's sub-collection
+    // Corrected path to the top-level collection with a composite ID
     const certRef = doc(db, 'certificates', `${userId}_${courseId}`);
     
     try {
@@ -596,24 +598,20 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
   ensureFirebaseInitialized();
-  const certsCol = collection(db, 'certificates');
-  // This query is now allowed by the updated security rules, as it filters by the user's own ID.
+  const certsCol = collectionGroup(db, 'certificates');
   const q = query(certsCol, where('userId', '==', userId), orderBy('completionDate', 'desc'));
 
   try {
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CertificateData));
   } catch (err: any) {
-    // This will now catch permission errors if the rule is misconfigured,
-    // or index errors if the composite index is missing.
     if (err.code === 'permission-denied' || err.code === 'failed-precondition') {
       const permissionError = new FirestorePermissionError({
-        path: certsCol.path,
+        path: 'certificates', // Path for collection group query
         operation: 'list',
       });
       errorEmitter.emit('permission-error', permissionError);
     }
-    // Re-throw other unexpected errors.
     throw err;
   }
 }

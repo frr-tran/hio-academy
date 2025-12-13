@@ -75,6 +75,13 @@ service cloud.firestore {
       allow read: if isSignedIn() &&
         (isAdmin() || (resource != null && 'userId' in resource.data && resource.data.userId == uid()));
     }
+    
+    // certificates (collection-group): ALLOW user to list their own certificates
+    match /{anyPath=**}/certificates/{certId} {
+      allow read: if isSignedIn() && 
+        (resource.data.userId == uid() || isAdmin());
+    }
+
 
     /* ---------- Root-level NOTIFICATIONS for Functions ---------- */
     match /notifications/{notificationId} {
@@ -195,45 +202,14 @@ service cloud.firestore {
         }
       }
       
-      /* ===== Certificates per-user ===== */
+      /* ===== Certificates per-user (NEW STRUCTURE) ===== */
       match /certificates/{certId} {
+        // Only the user or an admin can read.
+        allow read: if isSignedIn() && (uid() == userId || isAdmin());
 
-        // Đọc danh sách / chi tiết:
-        // - chính chủ (userId)
-        // - hoặc admin
-        allow read: if isSignedIn() && (
-          uid() == userId || isAdmin()
-        );
-
-        // Tạo certificate:
-        // - admin
-        // - hoặc teacher là teacherOf(courseId)
-        //   (certificate luôn gắn với 1 course cụ thể)
-        allow create: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              request.resource.data.courseId is string &&
-              isTeacherOf(request.resource.data.courseId)
-            )
-          )
-          && request.resource.data.userId == userId;
-
-        // Sửa / xoá:
-        // - admin
-        // - hoặc teacher của course đó
-        allow update, delete: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              resource.data.courseId != null &&
-              isTeacherOf(resource.data.courseId)
-            )
-          );
+        // Only the user or an admin can create/update their own certificates.
+        allow write: if isSignedIn() && (uid() == userId || isAdmin());
       }
-
     }
 
     /* ---------- COURSES + subcollections ---------- */
@@ -295,23 +271,16 @@ service cloud.firestore {
         && request.resource.data.lessonId == resource.data.lessonId;
     }
     
-    /* ---------- CERTIFICATES ---------- */
+    /* ---------- CERTIFICATES (Top-level) ---------- */
     match /certificates/{certId} {
-
-      // Ai được xem certificate:
-      // - admin: xem tất cả
-      // - chính chủ: resource.data.userId == uid()
-      // - teacher: nếu là teacher của course đó
-      allow read: if isSignedIn() && (
-        isAdmin() ||
-        (resource.data.userId == uid()) ||
-        (isTeacher() &&
-          resource.data.courseId != null &&
-          isTeacherOf(resource.data.courseId))
-      );
-
-      allow write: if false;
+      // A user can list their own certificates from this collection
+      // Admin can list all.
+      allow read: if isSignedIn() && (isAdmin() || request.auth.uid == resource.data.userId);
+      allow list: if isSignedIn() && (isAdmin() || request.query.resource.data.userId == request.auth.uid);
+      allow write: if isTeacherOrAdmin();
     }
+
+
 
 
     /* ---------- RATINGS ---------- */
