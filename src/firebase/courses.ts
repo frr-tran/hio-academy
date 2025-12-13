@@ -574,7 +574,7 @@ export async function markLessonProgress(
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
     // Corrected path to the user's sub-collection
-    const certRef = doc(db, 'users', userId, 'certificates', courseId);
+    const certRef = doc(db, 'certificates', `${userId}_${courseId}`);
     
     try {
         const docSnap = await getDoc(certRef);
@@ -595,60 +595,36 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 }
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-    ensureFirebaseInitialized();
-    
-    // --- Query 1: New sub-collection location ---
-    const newCertsCol = collection(db, 'users', userId, 'certificates');
-    const qNew = query(newCertsCol, orderBy('completionDate', 'desc'));
+  ensureFirebaseInitialized();
+  const certsCol = collection(db, 'certificates');
+  // This query is now allowed by the updated security rules, as it filters by the user's own ID.
+  const q = query(certsCol, where('userId', '==', userId), orderBy('completionDate', 'desc'));
 
-    // --- Query 2: Old top-level collection (for backward compatibility) ---
-    const oldCertsCol = collection(db, 'certificates');
-    const qOld = query(oldCertsCol, where('userId', '==', userId), orderBy('completionDate', 'desc'));
-
-    try {
-        const [newSnapshot, oldSnapshot] = await Promise.all([
-            getDocs(qNew),
-            getDocs(qOld)
-        ]);
-
-        const allCerts = new Map<string, CertificateData>();
-
-        // Process old certificates first
-        oldSnapshot.docs.forEach(doc => {
-            const data = { id: doc.id, ...doc.data() } as CertificateData;
-            // Use courseId as the key to handle potential duplicates
-            allCerts.set(data.courseId, data);
-        });
-
-        // Process new certificates, overwriting old ones if duplicates exist
-        newSnapshot.docs.forEach(doc => {
-            const data = { id: doc.id, ...doc.data() } as CertificateData;
-            allCerts.set(data.courseId, data);
-        });
-
-        // Convert map back to an array and sort
-        const combinedList = Array.from(allCerts.values());
-        combinedList.sort((a, b) => b.completionDate.toMillis() - a.completionDate.toMillis());
-        
-        return combinedList;
-
-    } catch (err: any) {
-        console.error('Failed to get user certificates from one or both locations:', err);
-        // Do not throw permission error overlay if one of them fails, just log it.
-        // The user might have access to one but not the other.
-        if (err.code !== 'permission-denied' && err.code !== 'failed-precondition') {
-          throw err;
-        }
-        // If it's a permission/index error, return empty array to avoid crashing UI
-        return [];
+  try {
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CertificateData));
+  } catch (err: any) {
+    // This will now catch permission errors if the rule is misconfigured,
+    // or index errors if the composite index is missing.
+    if (err.code === 'permission-denied' || err.code === 'failed-precondition') {
+      const permissionError = new FirestorePermissionError({
+        path: certsCol.path,
+        operation: 'list',
+      });
+      errorEmitter.emit('permission-error', permissionError);
     }
+    // Re-throw other unexpected errors.
+    throw err;
+  }
 }
+
 
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
-  // Corrected path to the user's sub-collection. Document ID is the courseId for idempotency.
-  const certRef = doc(db, 'users', userId, 'certificates', courseId);
+  // We will use a composite key for the document ID for idempotency
+  const docId = `${userId}_${courseId}`;
+  const certRef = doc(db, 'certificates', docId);
   
   const dataToSave: any = {
     ...certificateData,
@@ -664,7 +640,7 @@ export async function saveCertificate(userId: string, courseId: string, certific
   }
 
   return setDoc(certRef, dataToSave, { merge: true })
-    .then(() => courseId)
+    .then(() => docId)
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: certRef.path,
@@ -1162,7 +1138,7 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
     // Sort threads by most recent activity (either parent or last reply)
     filteredThreads.sort((a, b) => {
         const lastActivityA = a.replies.length > 0 ? a.replies[a.replies.length - 1].createdAt : a.createdAt;
-        const lastActivityB = b.replies.length > 0 ? b.replies[b.replies.length - 1].createdAt : a.createdAt;
+        const lastActivityB = b.replies.length > 0 ? b.replies[b.replies.length - 1].createdAt : b.createdAt;
         return lastActivityB.toMillis() - lastActivityA.toMillis();
     });
 
