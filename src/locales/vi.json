@@ -25,6 +25,7 @@
     "logIn": "Đăng nhập",
     "dashboard": "Bảng điều khiển",
     "courses": "Khóa học",
+    "certificates": "Chứng chỉ",
     "users": "Người dùng",
     "course_management": "Quản lý khóa học",
     "learning_paths": "Lộ trình học tập",
@@ -426,5 +427,15 @@
     "notif_test_message": "Chào {userName}, đây là một thông báo thử nghiệm từ HioAcademy!",
     "home": "Trang chủ",
     "all_courses": "Tất cả khóa học",
-    "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học."
+    "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học.",
+    "my_certificates": "Chứng chỉ của tôi",
+    "certs_page_desc": "Tại đây bạn có thể xem và quản lý tất cả các chứng chỉ đã đạt được.",
+    "certs_total_earned": "Tổng số chứng chỉ",
+    "certs_most_recent": "Chứng chỉ gần nhất",
+    "certs_no_certs_yet": "Bạn chưa đạt được chứng chỉ nào.",
+    "all_my_certificates": "Tất cả chứng chỉ của tôi",
+    "certs_completed_on": "Hoàn thành ngày",
+    "view_certificate": "Xem chứng chỉ",
+    "certs_no_certs_yet_desc": "Hoàn thành một khóa học để nhận chứng chỉ đầu tiên của bạn!",
+    "certs_load_error": "Không thể tải danh sách chứng chỉ của bạn. Vui lòng thử lại."
 }

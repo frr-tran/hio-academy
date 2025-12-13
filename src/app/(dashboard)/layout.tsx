@@ -16,7 +16,7 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Bell, BrainCircuit } from 'lucide-react';
+import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
@@ -73,13 +73,14 @@ export default function DashboardLayout({
   const navItems = [
     { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },
     { href: '/courses', labelKey: 'courses', icon: BookOpen, roles: ['user'] },
+    { href: '/certificates', labelKey: 'certificates', icon: Award, roles: ['user'] },
     { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
     { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['teacher', 'admin'] },
   ];
 
-  const mainNavPaths = ['/dashboard', '/courses', '/profile'];
-  const showMobileNav = role === 'user' && mainNavPaths.includes(pathname);
+  const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile'];
+  const showMobileNav = role === 'user' && mainNavPaths.some(p => pathname.startsWith(p));
 
 
   return (
@@ -108,9 +109,6 @@ export default function DashboardLayout({
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
-             <SidebarMenuItem>
-                <NotificationBell />
-             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
@@ -118,15 +116,14 @@ export default function DashboardLayout({
         </SidebarFooter>
       </Sidebar>
       <div className="relative flex-1 flex-col overflow-hidden">
-        <header className="hidden md:flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
+        <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
           <SidebarTrigger className="md:hidden" />
           <div className="w-full flex-1">
             {/* Header content can go here if needed */}
           </div>
-          <div className="flex items-center gap-2">
-            <div className="md:hidden">
-                <UserButton />
-            </div>
+          <div className="flex items-center gap-4">
+             <NotificationBell />
+            <UserButton />
           </div>
         </header>
         <div className="relative flex-1 overflow-hidden">

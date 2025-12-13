@@ -25,6 +25,7 @@
     "logIn": "Log In",
     "dashboard": "Dashboard",
     "courses": "Courses",
+    "certificates": "Certificates",
     "users": "Users",
     "course_management": "Course Management",
     "learning_paths": "Learning Paths",
@@ -426,5 +427,15 @@
     "notif_test_message": "Hello {userName}, this is a test notification from HioAcademy!",
     "home": "Home",
     "all_courses": "All Courses",
-    "error_loading_course_data_desc": "There was a problem fetching the course catalog."
+    "error_loading_course_data_desc": "There was a problem fetching the course catalog.",
+    "my_certificates": "My Certificates",
+    "certs_page_desc": "Here you can view and manage all your earned certificates.",
+    "certs_total_earned": "Total Certificates Earned",
+    "certs_most_recent": "Most Recent Certificate",
+    "certs_no_certs_yet": "You haven't earned any certificates yet.",
+    "all_my_certificates": "All My Certificates",
+    "certs_completed_on": "Completed on",
+    "view_certificate": "View Certificate",
+    "certs_no_certs_yet_desc": "Complete a course to earn your first certificate!",
+    "certs_load_error": "Could not load your certificates. Please try again."
 }

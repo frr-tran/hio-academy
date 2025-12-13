@@ -604,6 +604,29 @@ export async function getCertificate(userId: string, courseId: string): Promise<
     }
 }
 
+export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
+    ensureFirebaseInitialized();
+    const certsCol = collection(db, 'certificates');
+    const q = query(certsCol, where('userId', '==', userId), orderBy('completionDate', 'desc'));
+
+    try {
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+            return [];
+        }
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CertificateData));
+    } catch (err: any) {
+        console.error('Failed to get user certificates:', err);
+        if (err.code === 'permission-denied') {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: certsCol.path,
+                operation: 'list',
+            }));
+        }
+        throw err;
+    }
+}
+
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
