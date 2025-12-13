@@ -1,30 +1,133 @@
-# Tài liệu Tính năng Ứng dụng HioAcademy
+# HioAcademy App Feature Documentation
 
-Tài liệu này cung cấp một cái nhìn tổng quan chi tiết về các tính năng chính đã được xây dựng cho nền tảng HioAcademy.
+This document provides a detailed overview of the key features built for the HioAcademy platform.
 
-## 1. Hệ thống Xác thực & Quản lý Người dùng
+## 1. Authentication & User Management System
 
-Hệ thống này là nền tảng cho việc quản lý quyền truy cập và cá nhân hóa trải nghiệm người dùng trong ứng dụng.
+This system is the foundation for managing access and personalizing the user experience within the application.
 
-### Các tính năng chính
+### Key Features
 
-- **Đăng ký & Đăng nhập đa dạng**:
-  - Người dùng có thể tạo tài khoản và đăng nhập bằng địa chỉ email và mật khẩu.
-  - Hỗ trợ đăng nhập nhanh chóng và tiện lợi thông qua tài khoản Google, giúp giảm thiểu rào cản khi tham gia.
+- **Versatile Registration & Login**:
+  - Users can create accounts and log in using an email address and password.
+  - Quick and convenient login via Google accounts is supported, reducing barriers to entry.
 
-- **Phân quyền theo Vai trò**:
-  - Hệ thống định nghĩa 3 vai trò người dùng cốt lõi:
-    - **Người dùng (user)**: Học viên, có quyền truy cập các khóa học, theo dõi tiến độ và tham gia thảo luận.
-    - **Giáo viên (teacher)**: Có quyền tạo và quản lý các khóa học do mình tạo ra.
-    - **Quản trị viên (admin)**: Có quyền truy cập và quản lý toàn bộ hệ thống, bao gồm quản lý người dùng, tất cả các khóa học, và các cài đặt khác.
-  - Giao diện và các chức năng hiển thị được tự động điều chỉnh dựa trên vai trò của người dùng đã đăng nhập, đảm bảo người dùng chỉ thấy các công cụ phù hợp với quyền hạn của mình.
+- **Role-Based Permissions**:
+  - The system defines three core user roles:
+    - **User**: Students who can access courses, track progress, and participate in discussions.
+    - **Teacher**: Can create and manage the courses they have created.
+    - **Admin**: Has access to and can manage the entire system, including user management, all courses, and other settings.
+  - The interface and available functions automatically adjust based on the logged-in user's role, ensuring users only see tools relevant to their permissions.
 
-- **Quy trình Onboarding (Giới thiệu ban đầu)**:
-  - Sau khi đăng ký, người dùng có vai trò "user" sẽ được chuyển đến một trang giới thiệu.
-  - Tại đây, họ sẽ cung cấp các thông tin cơ bản như độ tuổi, số năm kinh nghiệm và ngành nghề.
-  - Dữ liệu này được sử dụng để cá nhân hóa các gợi ý về khóa học và lộ trình học tập, giúp người dùng tìm thấy nội dung phù hợp nhất với mình.
+- **Onboarding Process**:
+  - After registering, users with the "user" role are directed to an onboarding page.
+  - Here, they provide basic information such as age range, years of experience, and profession.
+  - This data is used to personalize course suggestions and learning paths, helping users find the most relevant content.
 
-- **Quản lý Hồ sơ cá nhân**:
-  - Mỗi người dùng có một trang hồ sơ cá nhân.
-  - Tại đây, họ có thể xem lại thông tin tài khoản (tên, email), vai trò và thay đổi ngôn ngữ hiển thị của toàn bộ ứng dụng (Tiếng Việt/Tiếng Anh).
-  - Quản trị viên có thêm quyền thay đổi vai trò của người dùng khác trực tiếp từ trang hồ sơ.
+- **Profile Management**:
+  - Each user has a personal profile page.
+  - They can review their account information (name, email), role, and change the application's display language (Vietnamese/English).
+  - Admins have the additional ability to change other users' roles directly from the profile page.
+
+## 2. Course & Learning Path Management
+
+This is a powerful suite of tools for **Admins** and **Teachers**, allowing them to create, manage, and track the effectiveness of learning content.
+
+### Key Features
+
+- **Comprehensive Course Management Interface**:
+  - A centralized list page displays all courses. Admins can see everything, while teachers only see courses they've created.
+  - Provides robust tools for searching, filtering (by status, level), and sorting to easily find and manage courses.
+  - Supports quick actions like editing, viewing analytics, and deleting courses directly from the list.
+
+- **Intuitive Course Builder & Editor**:
+  - A detailed form allows for creating or updating courses.
+  - Supports **multilingual input (Vietnamese & English)** for titles and descriptions, ensuring content is accessible to both local and international users.
+  - Allows attaching an introductory video and a thumbnail image for each course.
+
+- **Flexible Module Management**:
+  - Course creators can easily add, delete, and reorder lessons.
+  - Supports multiple content formats for lessons, including:
+    - **Text**: Use a Rich Text Editor to format content.
+    - **Video**: Supports embedding from an external URL or uploading a video file directly.
+    - **File Attachments**: Allows uploading documents (PDF, Word, etc.) for students to download.
+  - Each lesson can have a multilingual transcript, which helps the AI generate more accurate summaries.
+
+- **Learning Path Creation**:
+  - Allows for the creation of curated sequences of courses in a logical order.
+  - Targets these paths to specific user groups based on their profiles (age, experience, profession), helping to provide relevant and guided learning suggestions.
+
+- **Course Analytics Page**:
+  - Each course has its own analytics page, providing visual data on its effectiveness:
+    - Total number of enrolled students.
+    - Course completion rate.
+    - A chart showing the distribution of student progress (e.g., how many are at 0-20%, 21-40%, etc.).
+    - A detailed list of each enrolled student and their specific progress.
+
+## 3. User Learning Experience
+
+This feature focuses on providing an intuitive, engaging, and effective learning environment for the end-user (the student).
+
+### Key Features
+
+- **Course Discovery & Enrollment**:
+  - Users can easily browse the catalog of public courses through a clean, searchable interface.
+  - Each course has a detailed page with information about content, level, number of lessons, and reviews from other students.
+  - Users can enroll in a course with a single click.
+
+- **Learning and Progress Tracking**:
+  - The lesson viewing interface is designed to be focused and distraction-free.
+  - The system automatically tracks and saves learning progress. For example:
+    - Marking completed lessons.
+    - Remembering the watched timestamp of a video so the user can resume later.
+  - The overall progress for the entire course is clearly displayed, helping users know how much they have completed.
+
+- **Certificate of Completion**:
+  - Upon completing 100% of the lessons in a course, the user becomes eligible to receive a certificate.
+  - The system uses AI to automatically generate a unique and inspiring congratulatory message on the certificate.
+  - Users can view and download their certificate as a high-quality image.
+
+- **Interaction & Discussion**:
+  - Each course has a general discussion area, allowing students to ask questions, share knowledge, and interact with each other and the teacher.
+  - The system supports threaded comments and replies, helping to keep conversations organized.
+
+## 4. AI Integration Features
+
+HioAcademy leverages the power of AI to enhance both the management and learning experience, making the system smarter and more personalized.
+
+### Key Features
+
+- **HioTutor Virtual Assistant**:
+  - An intelligent learning assistant is always available to support users, capable of:
+    - **Summarizing Lessons**: Quickly generating a summary of the key points of the current lesson.
+    - **Creating Quizzes**: Automatically creating multiple-choice questions based on the lesson content for self-assessment.
+    - **Answering Questions**: Responding to user questions related to the lesson content.
+    - **Suggesting Courses**: Analyzing a user's profile and learning progress to recommend the most suitable next courses.
+
+- **Natural Language User Search**:
+  - A feature exclusive to Admins, allowing them to search for users with simple, natural language commands (e.g., "find all teachers who signed up this month").
+  - The AI automatically analyzes the query and returns accurate results, saving time compared to using complex filters.
+
+- **Automated Content Generation**:
+  - When a user completes a course, the AI automatically drafts a unique, personal, and inspiring congratulatory message to be printed on their certificate.
+
+## 5. Notification System
+
+This system helps retain users by informing them of important activities related to their learning experience.
+
+### Key Features
+
+- **Multi-channel Push Notifications**:
+  - The application integrates with Firebase Cloud Messaging (FCM) to send push notifications to users' web browsers, even when the app is not open.
+  - The system is designed to be extensible for sending notifications to mobile apps in the future via a WebView bridge.
+
+- **Contextual Notifications**:
+  - Notifications are automatically triggered based on important events in the app, for example:
+    - When someone comments on a course created by a teacher.
+    - When someone replies to a user's comment.
+  - The notification content is automatically translated into the user's preferred language (Vietnamese or English).
+
+- **Notification Center**:
+  - A bell icon in the UI displays the number of unread notifications.
+  - Clicking it reveals a list of recent notifications, allowing users to quickly view them, mark all as read, and click to navigate to the relevant content.
+  - Read notifications are clearly distinguished from new ones.
