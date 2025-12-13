@@ -1,133 +1,133 @@
-# Tài liệu Tính năng Ứng dụng HioAcademy
+# HioAcademy App Feature Documentation
 
-Tài liệu này cung cấp một cái nhìn tổng quan chi tiết về các tính năng chính đã được xây dựng cho nền tảng HioAcademy.
+This document provides a detailed overview of the key features built for the HioAcademy platform.
 
-## 1. Hệ thống Xác thực & Quản lý Người dùng
+## 1. Authentication & User Management System
 
-Hệ thống này là nền tảng cho việc quản lý quyền truy cập và cá nhân hóa trải nghiệm người dùng trong ứng dụng.
+This system is the foundation for managing access and personalizing the user experience within the application.
 
-### Các tính năng chính
+### Key Features
 
-- **Đăng ký & Đăng nhập đa dạng**:
-  - Người dùng có thể tạo tài khoản và đăng nhập bằng địa chỉ email và mật khẩu.
-  - Hỗ trợ đăng nhập nhanh chóng và tiện lợi thông qua tài khoản Google, giúp giảm thiểu rào cản khi tham gia.
+- **Versatile Registration & Login**:
+  - Users can create accounts and log in using an email address and password.
+  - Quick and convenient login via Google accounts is supported, reducing barriers to entry.
 
-- **Phân quyền theo Vai trò**:
-  - Hệ thống định nghĩa 3 vai trò người dùng cốt lõi:
-    - **Người dùng (user)**: Học viên, có quyền truy cập các khóa học, theo dõi tiến độ và tham gia thảo luận.
-    - **Giáo viên (teacher)**: Có quyền tạo và quản lý các khóa học do mình tạo ra.
-    - **Quản trị viên (admin)**: Có quyền truy cập và quản lý toàn bộ hệ thống, bao gồm quản lý người dùng, tất cả các khóa học, và các cài đặt khác.
-  - Giao diện và các chức năng hiển thị được tự động điều chỉnh dựa trên vai trò của người dùng đã đăng nhập, đảm bảo người dùng chỉ thấy các công cụ phù hợp với quyền hạn của mình.
+- **Role-Based Permissions**:
+  - The system defines three core user roles:
+    - **User**: Students who can access courses, track progress, and participate in discussions.
+    - **Teacher**: Can create and manage the courses they have created.
+    - **Admin**: Has access to and can manage the entire system, including user management, all courses, and other settings.
+  - The interface and available functions automatically adjust based on the logged-in user's role, ensuring users only see tools relevant to their permissions.
 
-- **Quy trình Onboarding (Giới thiệu ban đầu)**:
-  - Sau khi đăng ký, người dùng có vai trò "user" sẽ được chuyển đến một trang giới thiệu.
-  - Tại đây, họ sẽ cung cấp các thông tin cơ bản như độ tuổi, số năm kinh nghiệm và ngành nghề.
-  - Dữ liệu này được sử dụng để cá nhân hóa các gợi ý về khóa học và lộ trình học tập, giúp người dùng tìm thấy nội dung phù hợp nhất với mình.
+- **Onboarding Process**:
+  - After registering, users with the "user" role are directed to an onboarding page.
+  - Here, they provide basic information such as age range, years of experience, and profession.
+  - This data is used to personalize course suggestions and learning paths, helping users find the most relevant content.
 
-- **Quản lý Hồ sơ cá nhân**:
-  - Mỗi người dùng có một trang hồ sơ cá nhân.
-  - Tại đây, họ có thể xem lại thông tin tài khoản (tên, email), vai trò và thay đổi ngôn ngữ hiển thị của toàn bộ ứng dụng (Tiếng Việt/Tiếng Anh).
-  - Quản trị viên có thêm quyền thay đổi vai trò của người dùng khác trực tiếp từ trang hồ sơ.
+- **Profile Management**:
+  - Each user has a personal profile page.
+  - They can review their account information (name, email), role, and change the application's display language (Vietnamese/English).
+  - Admins have the additional ability to change other users' roles directly from the profile page.
 
-## 2. Quản lý Khóa học & Lộ trình học tập
+## 2. Course & Learning Path Management
 
-Đây là bộ công cụ mạnh mẽ dành riêng cho **Quản trị viên** và **Giáo viên**, cho phép họ tạo, quản lý và theo dõi hiệu quả của các nội dung học tập.
+This is a powerful suite of tools for **Admins** and **Teachers**, allowing them to create, manage, and track the effectiveness of learning content.
 
-### Các tính năng chính
+### Key Features
 
-- **Giao diện Quản lý Khóa học Toàn diện**:
-  - Một trang danh sách tập trung, hiển thị tất cả các khóa học. Quản trị viên có thể xem toàn bộ, trong khi giáo viên chỉ xem được các khóa học do mình tạo.
-  - Cung cấp các công cụ tìm kiếm, lọc (theo trạng thái, cấp độ) và sắp xếp mạnh mẽ để dễ dàng tìm kiếm và quản lý.
-  - Hỗ trợ các thao tác nhanh như chỉnh sửa, xem phân tích, và xóa khóa học trực tiếp từ danh sách.
+- **Comprehensive Course Management Interface**:
+  - A centralized list page displays all courses. Admins can see everything, while teachers only see courses they've created.
+  - Provides robust tools for searching, filtering (by status, level), and sorting to easily find and manage courses.
+  - Supports quick actions like editing, viewing analytics, and deleting courses directly from the list.
 
-- **Trình Tạo & Chỉnh sửa Khóa học Trực quan**:
-  - Một biểu mẫu (form) chi tiết cho phép tạo hoặc cập nhật khóa học.
-  - Hỗ trợ nhập liệu **đa ngôn ngữ (Tiếng Việt & Tiếng Anh)** cho tiêu đề và mô tả, đảm bảo nội dung có thể tiếp cận được cả người dùng trong và ngoài nước.
-  - Cho phép đính kèm video giới thiệu và ảnh bìa (thumbnail) cho mỗi khóa học.
-  
-- **Quản lý Bài học (Module) Linh hoạt**:
-  - Người tạo khóa học có thể thêm, xóa và sắp xếp các bài học một cách dễ dàng.
-  - Hỗ trợ nhiều định dạng nội dung cho bài học, bao gồm:
-    - **Văn bản (Text)**: Sử dụng trình soạn thảo văn bản đa phương tiện (Rich Text Editor) để định dạng nội dung.
-    - **Video**: Hỗ trợ cả việc nhúng video từ một URL bên ngoài hoặc tải tệp video trực tiếp lên hệ thống.
-    - **Tệp đính kèm**: Cho phép tải lên các tài liệu (PDF, Word, v.v.) để học viên có thể tải về.
-  - Mỗi bài học đều có thể đi kèm một bản ghi chú (transcript) đa ngôn ngữ, giúp hỗ trợ cho AI tóm tắt nội dung chính xác hơn.
+- **Intuitive Course Builder & Editor**:
+  - A detailed form allows for creating or updating courses.
+  - Supports **multilingual input (Vietnamese & English)** for titles and descriptions, ensuring content is accessible to both local and international users.
+  - Allows attaching an introductory video and a thumbnail image for each course.
 
-- **Tạo Lộ trình học tập (Learning Paths)**:
-  - Cho phép tạo các chuỗi khóa học được sắp xếp theo một thứ tự logic.
-  - Nhắm mục tiêu (target) các lộ trình này đến các nhóm người dùng cụ thể dựa trên hồ sơ của họ (tuổi, kinh nghiệm, nghề nghiệp), giúp đưa ra gợi ý học tập phù hợp và có định hướng.
+- **Flexible Module Management**:
+  - Course creators can easily add, delete, and reorder lessons.
+  - Supports multiple content formats for lessons, including:
+    - **Text**: Use a Rich Text Editor to format content.
+    - **Video**: Supports embedding from an external URL or uploading a video file directly.
+    - **File Attachments**: Allows uploading documents (PDF, Word, etc.) for students to download.
+  - Each lesson can have a multilingual transcript, which helps the AI generate more accurate summaries.
 
-- **Trang Phân tích Khóa học**:
-  - Mỗi khóa học có một trang phân tích riêng, cung cấp các số liệu trực quan về hiệu quả:
-    - Tổng số học viên đã đăng ký.
-    - Tỷ lệ hoàn thành khóa học.
-    - Biểu đồ phân bổ tiến độ của học viên (ví dụ: bao nhiêu % học viên đang ở mức 0-20%, 21-40%, v.v.).
-    - Danh sách chi tiết từng học viên đã đăng ký và tiến độ cụ thể của họ.
+- **Learning Path Creation**:
+  - Allows for the creation of curated sequences of courses in a logical order.
+  - Targets these paths to specific user groups based on their profiles (age, experience, profession), helping to provide relevant and guided learning suggestions.
 
-## 3. Trải nghiệm Học tập của Người dùng
+- **Course Analytics Page**:
+  - Each course has its own analytics page, providing visual data on its effectiveness:
+    - Total number of enrolled students.
+    - Course completion rate.
+    - A chart showing the distribution of student progress (e.g., how many are at 0-20%, 21-40%, etc.).
+    - A detailed list of each enrolled student and their specific progress.
 
-Tính năng này tập trung vào việc cung cấp một môi trường học tập trực quan, hấp dẫn và hiệu quả cho người dùng cuối (học viên).
+## 3. User Learning Experience
 
-### Các tính năng chính
+This feature focuses on providing an intuitive, engaging, and effective learning environment for the end-user (the student).
 
-- **Khám phá & Đăng ký Khóa học**:
-  - Người dùng có thể dễ dàng duyệt qua danh mục các khóa học công khai thông qua một giao diện sạch sẽ, có hỗ trợ tìm kiếm.
-  - Mỗi khóa học đều có trang chi tiết riêng, cung cấp đầy đủ thông tin về nội dung, cấp độ, số lượng bài học và đánh giá từ các học viên khác.
-  - Người dùng có thể đăng ký tham gia khóa học chỉ bằng một cú nhấp chuột.
+### Key Features
 
-- **Học và Theo dõi Tiến độ**:
-  - Giao diện xem bài học được thiết kế tập trung, giúp học viên không bị phân tâm.
-  - Hệ thống tự động theo dõi và lưu lại tiến độ học tập. Ví dụ:
-    - Đánh dấu các bài học đã hoàn thành.
-    - Ghi nhớ thời gian đã xem của video để người dùng có thể tiếp tục xem lại lần sau.
-  - Tổng quan tiến độ của toàn bộ khóa học được hiển thị rõ ràng, giúp người dùng biết mình đã hoàn thành được bao nhiêu phần trăm.
+- **Course Discovery & Enrollment**:
+  - Users can easily browse the catalog of public courses through a clean, searchable interface.
+  - Each course has a detailed page with information about content, level, number of lessons, and reviews from other students.
+  - Users can enroll in a course with a single click.
 
-- **Nhận Chứng chỉ Hoàn thành**:
-  - Khi hoàn thành 100% các bài học trong một khóa học, người dùng sẽ đủ điều kiện để nhận chứng chỉ.
-  - Hệ thống sử dụng AI để tự động tạo ra một thông điệp chúc mừng độc đáo và truyền cảm hứng trên chứng chỉ.
-  - Người dùng có thể xem và tải chứng chỉ về máy dưới dạng hình ảnh chất lượng cao.
+- **Learning and Progress Tracking**:
+  - The lesson viewing interface is designed to be focused and distraction-free.
+  - The system automatically tracks and saves learning progress. For example:
+    - Marking completed lessons.
+    - Remembering the watched timestamp of a video so the user can resume later.
+  - The overall progress for the entire course is clearly displayed, helping users know how much they have completed.
 
-- **Tương tác & Thảo luận**:
-  - Mỗi khóa học đều có một khu vực thảo luận chung, cho phép học viên đặt câu hỏi, chia sẻ kiến thức và tương tác với nhau cũng như với giáo viên.
-  - Hệ thống hỗ trợ bình luận và trả lời bình luận (threaded comments), giúp các cuộc hội thoại được diễn ra một cách có tổ chức.
+- **Certificate of Completion**:
+  - Upon completing 100% of the lessons in a course, the user becomes eligible to receive a certificate.
+  - The system uses AI to automatically generate a unique and inspiring congratulatory message on the certificate.
+  - Users can view and download their certificate as a high-quality image.
 
-## 4. Tính năng Tích hợp Trí tuệ nhân tạo (AI)
+- **Interaction & Discussion**:
+  - Each course has a general discussion area, allowing students to ask questions, share knowledge, and interact with each other and the teacher.
+  - The system supports threaded comments and replies, helping to keep conversations organized.
 
-HioAcademy tận dụng sức mạnh của AI để nâng cao trải nghiệm quản lý và học tập, giúp hệ thống trở nên thông minh và cá nhân hóa hơn.
+## 4. AI Integration Features
 
-### Các tính năng chính
+HioAcademy leverages the power of AI to enhance both the management and learning experience, making the system smarter and more personalized.
 
-- **Trợ lý ảo HioTutor**:
-  - Một trợ lý học tập thông minh luôn sẵn sàng hỗ trợ người dùng, có khả năng:
-    - **Tóm tắt bài học**: Nhanh chóng tạo ra bản tóm tắt các điểm chính của bài học hiện tại.
-    - **Tạo câu hỏi ôn tập**: Tự động tạo ra các câu hỏi trắc nghiệm dựa trên nội dung bài học để người dùng tự kiểm tra kiến thức.
-    - **Giải đáp thắc mắc**: Trả lời các câu hỏi của người dùng liên quan đến nội dung bài học.
-    - **Gợi ý khóa học**: Phân tích hồ sơ và tiến độ học tập của người dùng để đưa ra những gợi ý về khóa học tiếp theo phù hợp nhất.
+### Key Features
 
-- **Tìm kiếm Người dùng bằng Ngôn ngữ Tự nhiên**:
-  - Tính năng dành riêng cho Quản trị viên, cho phép họ tìm kiếm người dùng bằng các câu lệnh đơn giản, tự nhiên (ví dụ: "tìm tất cả giáo viên đã đăng ký trong tháng này").
-  - AI sẽ tự động phân tích và trả về kết quả chính xác, giúp tiết kiệm thời gian so với việc sử dụng các bộ lọc phức tạp.
+- **HioTutor Virtual Assistant**:
+  - An intelligent learning assistant is always available to support users, capable of:
+    - **Summarizing Lessons**: Quickly generating a summary of the key points of the current lesson.
+    - **Creating Quizzes**: Automatically creating multiple-choice questions based on the lesson content for self-assessment.
+    - **Answering Questions**: Responding to user questions related to the lesson content.
+    - **Suggesting Courses**: Analyzing a user's profile and learning progress to recommend the most suitable next courses.
 
-- **Tạo Nội dung Tự động**:
-  - Khi người dùng hoàn thành một khóa học, AI sẽ tự động soạn một thông điệp chúc mừng độc đáo, mang tính cá nhân và truyền cảm hứng để in lên chứng chỉ của họ.
+- **Natural Language User Search**:
+  - A feature exclusive to Admins, allowing them to search for users with simple, natural language commands (e.g., "find all teachers who signed up this month").
+  - The AI automatically analyzes the query and returns accurate results, saving time compared to using complex filters.
 
-## 5. Hệ thống Thông báo
+- **Automated Content Generation**:
+  - When a user completes a course, the AI automatically drafts a unique, personal, and inspiring congratulatory message to be printed on their certificate.
 
-Hệ thống này giúp giữ chân người dùng bằng cách thông báo cho họ về các hoạt động quan trọng liên quan đến trải nghiệm học tập của họ.
+## 5. Notification System
 
-### Các tính năng chính
+This system helps retain users by informing them of important activities related to their learning experience.
 
-- **Thông báo Đa kênh (Push Notifications)**:
-  - Ứng dụng tích hợp với Firebase Cloud Messaging (FCM) để có khả năng gửi thông báo đẩy đến trình duyệt web của người dùng, ngay cả khi họ không mở ứng dụng.
-  - Hệ thống được thiết kế để có thể mở rộng và gửi thông báo đến các ứng dụng di động trong tương lai thông qua cầu nối (bridge) với WebView.
+### Key Features
 
-- **Thông báo theo Ngữ cảnh**:
-  - Các thông báo được kích hoạt tự động dựa trên các sự kiện quan trọng trong ứng dụng, ví dụ:
-    - Khi có một người khác bình luận trong khóa học mà giáo viên đã tạo.
-    - Khi có người trả lời một bình luận của người dùng.
-  - Nội dung thông báo được tự động dịch sang ngôn ngữ ưa thích của người dùng (Tiếng Việt hoặc Tiếng Anh).
+- **Multi-channel Push Notifications**:
+  - The application integrates with Firebase Cloud Messaging (FCM) to send push notifications to users' web browsers, even when the app is not open.
+  - The system is designed to be extensible for sending notifications to mobile apps in the future via a WebView bridge.
 
-- **Trung tâm Thông báo**:
-  - Một biểu tượng hình chuông trên giao diện người dùng sẽ hiển thị số lượng thông báo chưa đọc.
-  - Khi nhấp vào, một danh sách các thông báo gần đây sẽ hiện ra, cho phép người dùng xem nhanh, đánh dấu tất cả là đã đọc, và nhấp vào để đi đến nội dung liên quan.
-  - Các thông báo đã đọc sẽ được phân biệt rõ ràng với các thông báo mới.
+- **Contextual Notifications**:
+  - Notifications are automatically triggered based on important events in the app, for example:
+    - When someone comments on a course created by a teacher.
+    - When someone replies to a user's comment.
+  - The notification content is automatically translated into the user's preferred language (Vietnamese or English).
+
+- **Notification Center**:
+  - A bell icon in the UI displays the number of unread notifications.
+  - Clicking it reveals a list of recent notifications, allowing users to quickly view them, mark all as read, and click to navigate to the relevant content.
+  - Read notifications are clearly distinguished from new ones.
