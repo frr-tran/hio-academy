@@ -573,6 +573,7 @@ export async function markLessonProgress(
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
+    // Corrected path to the user's sub-collection
     const certRef = doc(db, 'users', userId, 'certificates', courseId);
     
     try {
@@ -595,6 +596,7 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
     ensureFirebaseInitialized();
+    // Corrected path to the user's sub-collection
     const certsCol = collection(db, 'users', userId, 'certificates');
     const q = query(certsCol, orderBy('completionDate', 'desc'));
 
@@ -619,6 +621,7 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
+  // Corrected path to the user's sub-collection. Document ID is the courseId for idempotency.
   const certRef = doc(db, 'users', userId, 'certificates', courseId);
   
   const dataToSave: any = {
@@ -1173,5 +1176,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    

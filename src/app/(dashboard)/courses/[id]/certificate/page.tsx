@@ -134,6 +134,9 @@ export default function CertificatePage() {
             completionDate: existingCert?.completionDate || Timestamp.now(),
             congratulatoryMessage: result.congratulatoryMessage,
             courseTitle: fetchedCourse.title,
+            id: existingCert?.id || '',
+            createdAt: existingCert?.createdAt || Timestamp.now(),
+            certificateImageUrl: existingCert?.certificateImageUrl || null
         };
         await saveCertificate(user.uid, courseId, newCertData);
         setCertificateData(newCertData);
