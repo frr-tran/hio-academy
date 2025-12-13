@@ -110,3 +110,24 @@ HioAcademy tận dụng sức mạnh của AI để nâng cao trải nghiệm qu
 
 - **Tạo Nội dung Tự động**:
   - Khi người dùng hoàn thành một khóa học, AI sẽ tự động soạn một thông điệp chúc mừng độc đáo, mang tính cá nhân và truyền cảm hứng để in lên chứng chỉ của họ.
+
+## 5. Hệ thống Thông báo
+
+Hệ thống này giúp giữ chân người dùng bằng cách thông báo cho họ về các hoạt động quan trọng liên quan đến trải nghiệm học tập của họ.
+
+### Các tính năng chính
+
+- **Thông báo Đa kênh (Push Notifications)**:
+  - Ứng dụng tích hợp với Firebase Cloud Messaging (FCM) để có khả năng gửi thông báo đẩy đến trình duyệt web của người dùng, ngay cả khi họ không mở ứng dụng.
+  - Hệ thống được thiết kế để có thể mở rộng và gửi thông báo đến các ứng dụng di động trong tương lai thông qua cầu nối (bridge) với WebView.
+
+- **Thông báo theo Ngữ cảnh**:
+  - Các thông báo được kích hoạt tự động dựa trên các sự kiện quan trọng trong ứng dụng, ví dụ:
+    - Khi có một người khác bình luận trong khóa học mà giáo viên đã tạo.
+    - Khi có người trả lời một bình luận của người dùng.
+  - Nội dung thông báo được tự động dịch sang ngôn ngữ ưa thích của người dùng (Tiếng Việt hoặc Tiếng Anh).
+
+- **Trung tâm Thông báo**:
+  - Một biểu tượng hình chuông trên giao diện người dùng sẽ hiển thị số lượng thông báo chưa đọc.
+  - Khi nhấp vào, một danh sách các thông báo gần đây sẽ hiện ra, cho phép người dùng xem nhanh, đánh dấu tất cả là đã đọc, và nhấp vào để đi đến nội dung liên quan.
+  - Các thông báo đã đọc sẽ được phân biệt rõ ràng với các thông báo mới.
