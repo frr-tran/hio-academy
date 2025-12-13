@@ -100,6 +100,7 @@ export default function CertificatePage() {
       }
       setCourse(fetchedCourse);
 
+      // Fetch certificate from the correct user-specific sub-collection
       const existingCert = await getCertificate(user.uid, courseId);
       
       const isMessageInvalid = !existingCert?.congratulatoryMessage || 
@@ -119,7 +120,7 @@ export default function CertificatePage() {
 
       if (needsRegeneration) {
         setGenerating(true);
-        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
+        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
         const result = await generateCertificate({
             userName: user.displayName || 'Student',
             courseTitle: courseTitleForAI,
@@ -172,7 +173,7 @@ export default function CertificatePage() {
       setGenerating(true);
       setIsModalOpen(true);
 
-      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? (fetchedCourse.title as any).en || (fetchedCourse.title as any).vi : fetchedCourse.title;
+      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
       const result = await generateCertificate({
           userName: user.displayName || 'Student',
           courseTitle: courseTitleForAI,
@@ -326,4 +327,3 @@ export default function CertificatePage() {
     </>
   );
 }
-
