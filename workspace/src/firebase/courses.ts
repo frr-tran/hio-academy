@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -23,7 +24,7 @@ import {
     collectionGroup,
   } from 'firebase/firestore';
   import { getStorage, ref, uploadBytesResumable, getDownloadURL, FirebaseStorage } from "firebase/storage";
-  import { getFunctions, httpsCallable } from 'firebase/functions'; // Import functions for calling the callable
+  import { getFunctions, httpsCallable, Functions } from 'firebase/functions'; // Import functions for calling the callable
   import { initializeFirebase } from '@/firebase';
   import { slugify } from '@/lib/utils';
   import { errorEmitter } from './error-emitter';
@@ -33,12 +34,14 @@ import { createNotification } from './notifications';
 
 let db: Firestore;
 let storage: FirebaseStorage;
+let functionsInstance: Functions;
 
 function ensureFirebaseInitialized() {
-  if (!db || !storage) {
+  if (!db || !storage || !functionsInstance) {
     const services = initializeFirebase();
     db = services.firestore;
     storage = services.storage;
+    functionsInstance = getFunctions(services.firebaseApp);
   }
 }
 
@@ -590,19 +593,6 @@ export async function getCertificate(userId: string, courseId: string): Promise<
             } as CertificateData;
         }
 
-        // Fallback to check the old top-level collection
-        const oldCertRef = doc(db, 'certificates', `${userId}_${courseId}`);
-        const oldDocSnap = await getDoc(oldCertRef);
-        if (oldDocSnap.exists()) {
-            const data = oldDocSnap.data();
-            return {
-                id: oldDocSnap.id,
-                ...data,
-                completionDate: data.completionDate as Timestamp,
-                createdAt: data.createdAt as Timestamp,
-            } as CertificateData;
-        }
-
         return null;
     } catch (err: any) {
         console.error('[getCertificate error]', err);
@@ -618,26 +608,30 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 }
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-    ensureFirebaseInitialized();
-    const functions = getFunctions(initializeFirebase().firebaseApp);
-    const getMyCertificates = httpsCallable(functions, 'getMyCertificates');
+  ensureFirebaseInitialized();
+  const callable = httpsCallable(functionsInstance, "getMyCertificates");
 
-    try {
-        const result = await getMyCertificates();
-        const data = result.data as any[];
+  try {
+    const res = await callable({});
+    const data = res.data as { certificates?: any[] };
 
-        // The data from the callable function will have dates as ISO strings.
-        // We need to convert them back to Firestore Timestamps for consistency.
-        return data.map(cert => ({
-            ...cert,
-            completionDate: Timestamp.fromDate(new Date(cert.completionDate)),
-            createdAt: Timestamp.fromDate(new Date(cert.createdAt)),
-        }));
-    } catch (error) {
-        console.error("Error calling getMyCertificates function:", error);
-        // You might want to throw the error or handle it gracefully
-        throw error;
-    }
+    const list = data.certificates || [];
+    return list.map((c: any) => ({
+      id: c.id,
+      userId: c.userId,
+      courseId: c.courseId,
+      courseTitle: c.courseTitle,
+      userName: c.userName,
+      // Convert ISO strings from callable function back to Timestamps
+      completionDate: Timestamp.fromDate(new Date(c.completionDate)),
+      createdAt: Timestamp.fromDate(new Date(c.createdAt)),
+      certificateImageUrl: c.certificateImageUrl ?? null,
+      storagePath: c.storagePath,
+    }));
+  } catch (err) {
+    console.error("[getUserCertificates callable error]", err);
+    throw err;
+  }
 }
 
 
