@@ -36,8 +36,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
-// Placeholder for the new AI flow
-// import { generateQuizForCourse } from '@/ai/flows/generate-quiz-flow';
+import { generateQuizForCourse } from '@/ai/flows/generate-quiz-flow';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -134,6 +133,7 @@ export function CourseForm({ course }: CourseFormProps) {
           file: undefined,
           fileUrl: m.fileUrl ?? undefined,
           fileName: m.fileName ?? undefined,
+          quiz: m.quiz || []
         })) || [defaultModule],
       quiz: course?.quiz || [],
     },
@@ -158,6 +158,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 file: undefined,
                 fileUrl: m.fileUrl ?? undefined,
                 fileName: m.fileName ?? undefined,
+                quiz: m.quiz || []
             })) : [defaultModule],
             quiz: course.quiz || [],
         });
@@ -391,8 +392,18 @@ export function CourseForm({ course }: CourseFormProps) {
   const handleGenerateQuiz = async () => {
     setIsAiQuizLoading(true);
     const modules = form.getValues('modules');
+    const getTranscriptOrContent = (module: typeof modules[0]) => {
+        if (typeof module.transcript === 'string' && module.transcript) {
+            return module.transcript;
+        }
+        if (typeof module.transcript === 'object' && module.transcript) {
+            return module.transcript.vi || module.transcript.en || '';
+        }
+        return module.content || '';
+    };
+
     const courseContent = modules
-      .map(m => m.transcript || m.content || '')
+      .map(getTranscriptOrContent)
       .join('\n\n---\n\n');
     
     if (!courseContent.trim()) {
@@ -402,19 +413,14 @@ export function CourseForm({ course }: CourseFormProps) {
     }
 
     try {
-        // TODO: Replace this mock with a real AI flow call, e.g.,
-        // const result = await generateQuizForCourse({ courseContent });
+        const result = await generateQuizForCourse({ courseContent });
         
-        // MOCK DATA for now
-        await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate AI thinking
-        const result = [
-            { question: 'Câu hỏi tổng hợp 1 từ AI?', options: ['Đáp án A', 'Đáp án B', 'Đáp án C'], correctAnswer: 0, explanation: 'Vì nó là đáp án đúng.' },
-            { question: 'Câu hỏi tổng hợp 2 từ AI?', options: ['Lựa chọn 1', 'Lựa chọn 2', 'Lựa chọn 3'], correctAnswer: 1, explanation: 'Vì nó hợp lý.' },
-            { question: 'Câu hỏi tổng hợp 3 từ AI?', options: ['Option X', 'Option Y', 'Option Z'], correctAnswer: 2, explanation: 'Because.' }
-        ];
-
-        form.setValue('quiz', result);
-        toast({ title: t('quiz_ai_generate_success_title'), description: t('quiz_ai_generate_success_desc', { count: result.length }) });
+        if (!result || !result.questions || result.questions.length === 0) {
+            throw new Error("AI did not return any questions.");
+        }
+        
+        form.setValue('quiz', result.questions);
+        toast({ title: t('quiz_ai_generate_success_title'), description: t('quiz_ai_generate_success_desc', { count: result.questions.length }) });
     } catch (error) {
         toast({ variant: 'destructive', title: t('quiz_ai_generate_fail_title'), description: t('quiz_ai_generate_fail_desc') });
     } finally {
@@ -729,12 +735,8 @@ export function CourseForm({ course }: CourseFormProps) {
             </TabsContent>
             <TabsContent value="quiz" className="mt-6">
                 <div className="space-y-4">
-                    <div>
-                        <h3 className="text-lg font-medium">{t('final_quiz_title')}</h3>
-                        <p className="text-sm text-muted-foreground">{t('final_quiz_desc')}</p>
-                    </div>
                     <div className="p-4 border rounded-lg bg-background">
-                         <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
+                        <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
                     </div>
                 </div>
             </TabsContent>
@@ -823,7 +825,10 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
     return (
         <div className="space-y-4">
              <div className="flex justify-between items-center">
-                 <h4 className="font-semibold text-sm">{t('quiz_question_set')}</h4>
+                <div>
+                    <h3 className="text-lg font-medium">{t('final_quiz_title')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('final_quiz_desc')}</p>
+                </div>
                  <Button type="button" size="sm" variant="outline" onClick={handleGenerateQuiz} disabled={isAiQuizLoading}>
                     {isAiQuizLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
                     {t('quiz_generate_with_ai')}
@@ -872,10 +877,23 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
                            </div>
                         ))}
                         </div>
+                         <FormMessage>{form.formState.errors?.quiz?.[questionIndex]?.options?.message}</FormMessage>
                         <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => addOption(questionIndex)}>
                             <PlusCircle className="mr-2 h-4 w-4" /> {t('quiz_add_option')}
                         </Button>
                     </FormItem>
+
+                    <FormField
+                        control={form.control}
+                        name={`quiz.${questionIndex}.explanation`}
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Lời giải thích</FormLabel>
+                                <FormControl><Input {...field} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
 
                     <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => remove(questionIndex)}>
                         <Trash2 className="h-4 w-4" />
@@ -888,4 +906,3 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         </div>
     );
 }
-
