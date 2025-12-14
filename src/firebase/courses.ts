@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -605,25 +606,26 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 }
   
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-  ensureFirebaseInitialized();
-  const callable = httpsCallable(functionsInstance, "getMyCertificates");
-
-  try {
-    const res = await callable({});
-    const data = res.data as { certificates?: any[] };
-
-    if (!data.certificates) return [];
-    
-    return data.certificates.map((c: any) => ({
-      ...c,
-      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-    }));
-  } catch (err) {
-    console.error("[getUserCertificates callable error]", err);
-    throw err;
+    ensureFirebaseInitialized();
+    const callable = httpsCallable(functionsInstance, "getMyCertificates");
+  
+    try {
+      const res = await callable({});
+      const data = res.data as { certificates?: any[] };
+  
+      if (!data.certificates || data.certificates.length === 0) return [];
+      
+      // Convert ISO strings from callable function back to Timestamps
+      return data.certificates.map((c: any) => ({
+        ...c,
+        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+      }));
+    } catch (err) {
+      console.error("[getUserCertificates callable error]", err);
+      throw err;
+    }
   }
-}
 
 
 
@@ -635,7 +637,6 @@ export async function saveCertificate(userId: string, courseId: string, certific
     ...certificateData,
     userId: userId,
     courseId: courseId,
-    id: courseId,
   };
 
   const docSnap = await getDoc(certRef).catch(() => null);

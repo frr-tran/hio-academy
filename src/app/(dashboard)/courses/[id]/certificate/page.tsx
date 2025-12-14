@@ -26,7 +26,7 @@ export default function CertificatePage() {
   const { t, language } = useTranslation();
   const { toast } = useToast();
 
-  const courseId = (params.id as string).replace(/\.+$/, '');
+  const courseId = params.id as string; // Use the raw course ID from URL
   const certificateRef = useRef<HTMLDivElement>(null);
 
 
@@ -100,7 +100,7 @@ export default function CertificatePage() {
       }
       setCourse(fetchedCourse);
 
-      // Fetch certificate from the correct user-specific sub-collection
+      // Fetch certificate from the correct user-specific sub-collection using raw courseId
       const existingCert = await getCertificate(user.uid, courseId);
       
       const isMessageInvalid = !existingCert?.congratulatoryMessage || 

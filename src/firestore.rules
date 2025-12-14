@@ -196,13 +196,15 @@ service cloud.firestore {
       }
       
       /* ===== Certificates per-user ===== */
-      match /certificates/{courseId} {
-        // Let user read their own certificate
-        allow get: if isSignedIn() && userId == uid();
-        // Allow creating/updating their own certificate
-        allow write: if isSignedIn() && userId == uid();
-        // Disallow listing all certificates for a user
-        allow list, delete: if false;
+      match /certificates/{certId} {
+          // Let user read their own certificate, and admins can read any.
+          allow get: if isSignedIn() && (userId == uid() || isAdmin());
+          
+          // Allow users to create/update their own certificates.
+          allow write: if isSignedIn() && userId == uid();
+          
+          // Disallow listing all certificates for a user and deletion from client.
+          allow list, delete: if false;
       }
 
     }
