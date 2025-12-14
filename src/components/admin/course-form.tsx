@@ -133,9 +133,9 @@ export function CourseForm({ course }: CourseFormProps) {
           file: undefined,
           fileUrl: m.fileUrl ?? undefined,
           fileName: m.fileName ?? undefined,
-          quiz: m.quiz || []
+          quiz: (m as any).quiz || []
         })) || [defaultModule],
-      quiz: course?.quiz || [],
+      quiz: (course as any)?.quiz || [],
     },
   });
 
@@ -158,9 +158,9 @@ export function CourseForm({ course }: CourseFormProps) {
                 file: undefined,
                 fileUrl: m.fileUrl ?? undefined,
                 fileName: m.fileName ?? undefined,
-                quiz: m.quiz || []
+                quiz: (m as any).quiz || []
             })) : [defaultModule],
-            quiz: course.quiz || [],
+            quiz: (course as any).quiz || [],
         });
     } else {
         form.reset({
@@ -273,7 +273,7 @@ export function CourseForm({ course }: CourseFormProps) {
       const status = values.isPublic ? 'published' : 'draft';
 
       if (course) {
-        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = {
+        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> & { quiz?: any } = {
             ...values,
             status,
             videoUrl: newVideoUrl,
@@ -287,7 +287,7 @@ export function CourseForm({ course }: CourseFormProps) {
           description: t('course_updated_desc'),
         });
       } else {
-        const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = {
+        const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> & { quiz?: any } = {
             ...values,
             status,
             videoUrl: newVideoUrl,
@@ -393,21 +393,24 @@ export function CourseForm({ course }: CourseFormProps) {
     setIsAiQuizLoading(true);
     const modules = form.getValues('modules');
 
-    // This function correctly extracts text from different transcript formats.
-    const getTranscriptOrContent = (module: typeof modules[0]) => {
-      const { transcript, content } = module;
-      if (transcript) {
-        if (typeof transcript === 'string') return transcript;
-        if (typeof transcript === 'object' && transcript !== null) {
-          return transcript.vi || transcript.en || ''; // Prefer Vietnamese, fallback to English
+    const getTranscriptOrContent = (module: (typeof modules)[0]): string => {
+        const { transcript, content, type } = module;
+        if (transcript) {
+            if (typeof transcript === 'string' && transcript.trim()) return transcript;
+            if (typeof transcript === 'object' && transcript !== null) {
+                const text = transcript.vi || transcript.en;
+                if (text && text.trim()) return text;
+            }
         }
-      }
-      return content || '';
+        if (type === 'text' && content && content.trim()) {
+            return content;
+        }
+        return '';
     };
 
     const courseContent = modules
       .map(getTranscriptOrContent)
-      .filter(text => text.trim() !== '') // Filter out empty content
+      .filter(text => text.trim() !== '')
       .join('\n\n---\n\n');
     
     if (!courseContent.trim()) {
@@ -681,7 +684,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                             <FormLabel>{t('transcript_content')} (Tiếng Việt)</FormLabel>
                                                             <FormDescription>{t('transcript_desc')}</FormDescription>
                                                             <FormControl>
-                                                                <RichTextEditor {...field} value={typeof field.value === 'object' && field.value ? field.value.vi : (field.value || '')} onChange={(val: string) => field.onChange({ ...(typeof field.value === 'object' ? field.value : {}), vi: val })}/>
+                                                                <RichTextEditor {...field} value={typeof field.value === 'object' && field.value ? (field.value as any).vi : (field.value || '')} onChange={(val: string) => field.onChange({ ...(typeof field.value === 'object' ? field.value : {}), vi: val })}/>
                                                             </FormControl>
                                                             <FormMessage />
                                                             </FormItem>
@@ -710,7 +713,7 @@ export function CourseForm({ course }: CourseFormProps) {
                                                                 <FormLabel>Transcript Content (English)</FormLabel>
                                                                  <FormDescription>{t('transcript_desc')}</FormDescription>
                                                                 <FormControl>
-                                                                     <RichTextEditor {...field} value={typeof field.value === 'object' && field.value ? field.value.en : ''} onChange={(val: string) => field.onChange({ ...(typeof field.value === 'object' ? field.value : {}), en: val })}/>
+                                                                     <RichTextEditor {...field} value={typeof field.value === 'object' && field.value ? (field.value as any).en : ''} onChange={(val: string) => field.onChange({ ...(typeof field.value === 'object' ? field.value : {}), en: val })}/>
                                                                 </FormControl>
                                                                 <FormMessage />
                                                             </FormItem>

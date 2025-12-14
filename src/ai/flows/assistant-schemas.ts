@@ -21,7 +21,10 @@ export const ModuleSchema = z.object({
   title: z.union([z.string(), z.object({ vi: z.string(), en: z.string() })]),
   type: z.enum(['text', 'videoUrl', 'videoUpload', 'file']),
   content: z.string().optional(),
-  transcript: z.string().optional().nullable(),
+  transcript: z.union([
+    z.string(),
+    z.object({ vi: z.string().optional(), en: z.string().optional() })
+  ]).nullable().optional(),
 });
 
 const ChatHistoryItemSchema = z.object({

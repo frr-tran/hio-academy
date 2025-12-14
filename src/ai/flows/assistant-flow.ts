@@ -70,7 +70,16 @@ const getCourseSuggestions = ai.defineTool(
 
 function safeLessonContext(lesson?: any) {
   if (!lesson) return { title: null, contentSnippet: null, fileUrl: null };
-  const raw = lesson.transcript || lesson.content || '';
+  let raw = '';
+  if (lesson.transcript) {
+    if(typeof lesson.transcript === 'string') raw = lesson.transcript;
+    else if(typeof lesson.transcript === 'object' && (lesson.transcript.vi || lesson.transcript.en)) {
+      raw = lesson.transcript.vi || lesson.transcript.en;
+    }
+  }
+  if (!raw && lesson.content) {
+    raw = lesson.content;
+  }
   const snippet = raw.slice(0, 2000);
   return {
     title: lesson.title || null,
