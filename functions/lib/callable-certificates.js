@@ -1,15 +1,6 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
-// This file might be initialized multiple times if imported in different places,
-// which is fine as long as we guard against re-initialization.
-if (!admin.apps.length) {
-    try {
-        admin.initializeApp();
-    }
-    catch (e) {
-        console.error('Firebase admin initialization error', e);
-    }
-}
+// The admin SDK is initialized in index.ts. We can directly use it here.
 const db = admin.firestore();
 /**
  * A callable function to fetch all certificates for the currently authenticated user.
