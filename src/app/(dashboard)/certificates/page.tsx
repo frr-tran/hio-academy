@@ -115,7 +115,7 @@ export default function CertificatesPage() {
                     {certificates.map(cert => (
                         <Link
                             key={cert.id}
-                            href={`/courses/${cert.courseId}/certificate`}
+                            href={`/courses/${cert.courseId}/certificate?from=certificates`}
                             className="block rounded-lg border p-4 transition-colors hover:bg-muted/50"
                         >
                             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">

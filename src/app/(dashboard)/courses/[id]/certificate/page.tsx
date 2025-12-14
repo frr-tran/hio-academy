@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
@@ -22,11 +22,13 @@ import { HiocareApplicationModal } from '@/components/course/hiocare-application
 export default function CertificatePage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const { t, language } = useTranslation();
   const { toast } = useToast();
 
   const courseId = params.id as string;
+  const fromPage = searchParams.get('from');
   const certificateRef = useRef<HTMLDivElement>(null);
 
 
@@ -245,6 +247,9 @@ export default function CertificatePage() {
     }
   }, [authLoading, user, checkAndGenerateCertificate, router]);
 
+  const backLink = fromPage === 'certificates' ? '/certificates' : `/courses/${courseId}`;
+  const backLinkText = fromPage === 'certificates' ? 'back_to_certificates' : 'back_to_course';
+
   if (loading || authLoading || generating) {
     return (
       <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8">
@@ -295,9 +300,11 @@ export default function CertificatePage() {
     <>
     <div className="max-w-4xl mx-auto">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                {t('back_to_course')}
+            <Button variant="ghost" asChild>
+                <Link href={backLink}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    {t(backLinkText)}
+                </Link>
             </Button>
             <Button onClick={handleDownload} disabled={isDownloading}>
                 {isDownloading ? (
@@ -332,5 +339,3 @@ export default function CertificatePage() {
     </>
   );
 }
-
-    
