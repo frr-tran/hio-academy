@@ -25,6 +25,7 @@ import { getUserOnboardingStatus } from '@/firebase/auth';
 import { NotificationBell } from '@/components/dashboard/notification-bell';
 import { MobileBottomNav } from '@/components/dashboard/mobile-bottom-nav';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export default function DashboardLayout({
   children,
@@ -35,6 +36,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -81,9 +83,9 @@ export default function DashboardLayout({
   ];
 
   const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile'];
-  const showMobileNav = role === 'user' && mainNavPaths.some(p => pathname.startsWith(p));
+  const showMobileNav = role === 'user' && isMobile && mainNavPaths.some(p => pathname.startsWith(p));
   
-  const showSidebar = role !== 'user';
+  const showSidebar = !isMobile || (role !== 'user');
 
   return (
     <SidebarProvider>
