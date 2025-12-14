@@ -1,43 +1,38 @@
 import * as functions from 'firebase-functions';
 import admin from 'firebase-admin';
-// Dùng lại instance admin đã được initialize trong index.ts
+// BẮT BUỘC: đảm bảo Admin SDK được init cho file này
+if (!admin.apps.length) {
+    admin.initializeApp();
+}
 const db = admin.firestore();
 /**
- * Callable function trả về tất cả certificates của user đang đăng nhập.
- * Chạy với quyền admin, bypass Firestore Security Rules phía client.
+ * Trả về danh sách certificates cho user đang đăng nhập
  */
 export const getMyCertificates = functions.https.onCall(async (data, context) => {
-    // 1. Bắt buộc phải đăng nhập
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'The function must be called while authenticated.');
     }
     const userId = context.auth.uid;
-    console.log('[getMyCertificates] called for user', userId);
+    console.log('[getMyCertificates] called by user:', userId);
     try {
-        // 2. Query Firestore với quyền admin
         const certificatesRef = db.collection('certificates');
         const query = certificatesRef
             .where('userId', '==', userId)
             .orderBy('completionDate', 'desc');
         const snapshot = await query.get();
-        if (snapshot.empty) {
-            return { certificates: [] };
-        }
-        // 3. Chuẩn hoá data trả về
-        const certificates = snapshot.docs.map((doc) => {
-            const docData = doc.data();
+        const certificates = snapshot.docs.map(doc => {
+            const data = doc.data();
             return {
                 id: doc.id,
-                ...docData,
-                // Chuyển Timestamp thành string để JSON hoá
-                completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
-                createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+                ...data,
+                completionDate: data.completionDate?.toDate?.().toISOString() ?? null,
+                createdAt: data.createdAt?.toDate?.().toISOString() ?? null,
             };
         });
         return { certificates };
     }
-    catch (error) {
-        console.error('Error fetching certificates for user:', userId, error);
+    catch (err) {
+        console.error('Fetch certificates failed:', err);
         throw new functions.https.HttpsError('internal', 'An error occurred while fetching certificates.');
     }
 });

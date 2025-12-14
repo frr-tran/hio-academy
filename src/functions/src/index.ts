@@ -223,5 +223,5 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// Create and export the callable function
+// Create and export the callable function by passing the initialized db instance
 export const getMyCertificates = createGetMyCertificatesFunction(db);
