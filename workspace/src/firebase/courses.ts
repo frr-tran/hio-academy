@@ -623,8 +623,9 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
       courseTitle: c.courseTitle,
       userName: c.userName,
       // Convert ISO strings from callable function back to Timestamps
-      completionDate: Timestamp.fromDate(new Date(c.completionDate)),
-      createdAt: Timestamp.fromDate(new Date(c.createdAt)),
+      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+      congratulatoryMessage: c.congratulatoryMessage,
+      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
       certificateImageUrl: c.certificateImageUrl ?? null,
       storagePath: c.storagePath,
     }));
