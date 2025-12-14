@@ -29,22 +29,26 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, GripVertical } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
-
-const bilingualOptionalSchema = z.object({
-    vi: z.string().optional(),
-    en: z.string().optional(),
-  }).optional();
+// Placeholder for the new AI flow
+// import { generateQuizForLesson } from '@/ai/flows/generate-quiz-flow';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
     en: z.string().min(1, { message: 'Nội dung tiếng Anh không được để trống.' }),
+});
+
+const quizQuestionSchema = z.object({
+  question: z.string().min(1, "Câu hỏi không được để trống."),
+  options: z.array(z.string()).min(2, "Phải có ít nhất 2 lựa chọn."),
+  correctAnswer: z.number().min(0, "Vui lòng chọn đáp án đúng."),
+  explanation: z.string().optional(),
 });
 
 const moduleSchema = z.object({
@@ -58,6 +62,7 @@ const moduleSchema = z.object({
     fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
     fileName: z.string().optional(),
+    quiz: z.array(quizQuestionSchema).optional(), // NEW: Array for quiz questions
 });
 
 
@@ -72,6 +77,7 @@ const courseFormSchema = z.object({
 });
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
+type QuizQuestionValues = z.infer<typeof quizQuestionSchema>;
 
 interface CourseFormProps {
   course?: Course;
@@ -80,8 +86,9 @@ interface CourseFormProps {
 export function CourseForm({ course }: CourseFormProps) {
   const { toast } = useToast();
   const router = useRouter();
-  const { user, role } = useAuth();
+  const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+  const [isAiQuizLoading, setIsAiQuizLoading] = useState<number | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -98,22 +105,20 @@ export function CourseForm({ course }: CourseFormProps) {
     }
     return { vi: '', en: '' };
   }
-  
-  const getBilingualTranscriptDefault = (field: any) => {
-    if (typeof field === 'object' && field !== null && ('vi' in field || 'en' in field)) {
-        return { vi: field.vi || '', en: field.en || ''};
-    }
-    if (typeof field === 'string') {
-        return { vi: field, en: field };
-    }
-    return { vi: '', en: '' };
-  }
 
   const defaultModule: z.infer<typeof moduleSchema> = {
     title: { vi: '', en: '' },
     type: 'text',
     content: '',
     transcript: '',
+    quiz: [],
+  };
+  
+  const defaultQuestion: QuizQuestionValues = {
+    question: '',
+    options: ['', ''],
+    correctAnswer: 0,
+    explanation: '',
   };
 
   const form = useForm<CourseFormValues>({
@@ -130,11 +135,12 @@ export function CourseForm({ course }: CourseFormProps) {
           file: undefined,
           fileUrl: m.fileUrl ?? undefined,
           fileName: m.fileName ?? undefined,
+          quiz: m.quiz || [],
         })) || [defaultModule],
     },
   });
 
-  const { fields, append, remove, update, move } = useFieldArray({
+  const { fields, append, remove, update } = useFieldArray({
     control: form.control,
     name: "modules"
   });
@@ -153,6 +159,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 file: undefined,
                 fileUrl: m.fileUrl ?? undefined,
                 fileName: m.fileName ?? undefined,
+                quiz: m.quiz || [],
             })) : [defaultModule],
         });
     } else {
@@ -219,7 +226,6 @@ export function CourseForm({ course }: CourseFormProps) {
         let newVideoUrl = course?.videoUrl;
         let newThumbnailUrl = course?.thumbnailUrl;
 
-        // --- Stage 1: Main course video and thumbnail ---
         const mainUploads: Promise<any>[] = [];
         if (videoFile) {
             mainUploads.push(uploadVideo(videoFile, createProgressTracker('introVideo')).then(url => newVideoUrl = url));
@@ -231,7 +237,6 @@ export function CourseForm({ course }: CourseFormProps) {
             await Promise.all(mainUploads);
         }
 
-        // --- Stage 2: Module files ---
         const modulesToUpload = values.modules.map((module, index) => ({ module, index }))
             .filter(({ module }) => (module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File);
 
@@ -261,6 +266,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 transcript: module.transcript || null,
                 fileUrl: finalFileUrl,
                 fileName: module.fileName ?? null,
+                quiz: module.quiz || [],
             };
         });
 
@@ -336,7 +342,7 @@ export function CourseForm({ course }: CourseFormProps) {
              return (
                  <FormField
                     control={form.control}
-                    name={`modules.${index}.content`} // Use content to store the URL
+                    name={`modules.${index}.content`}
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>{t('video_url')}</FormLabel>
@@ -383,6 +389,36 @@ export function CourseForm({ course }: CourseFormProps) {
     }
   }
 
+  const handleGenerateQuiz = async (moduleIndex: number) => {
+    // This is a placeholder function. The actual AI flow needs to be created.
+    setIsAiQuizLoading(moduleIndex);
+    const module = form.getValues(`modules.${moduleIndex}`);
+    const contentToSummarize = module.transcript || module.content || '';
+    
+    if (!contentToSummarize) {
+        toast({ variant: 'destructive', title: 'Không có nội dung', description: 'Không có nội dung văn bản hoặc bản ghi để tạo câu hỏi.' });
+        setIsAiQuizLoading(null);
+        return;
+    }
+
+    try {
+        // const result = await generateQuizForLesson({ lessonContent: contentToSummarize });
+        // MOCK DATA for now
+        const result = [
+            { question: 'Câu hỏi mẫu 1 từ AI?', options: ['Đáp án A', 'Đáp án B', 'Đáp án C'], correctAnswer: 0, explanation: 'Vì nó là đáp án đúng.' },
+            { question: 'Câu hỏi mẫu 2 từ AI?', options: ['Lựa chọn 1', 'Lựa chọn 2', 'Lựa chọn 3'], correctAnswer: 1, explanation: 'Vì nó hợp lý.' }
+        ];
+
+        const currentModule = form.getValues(`modules.${moduleIndex}`);
+        update(moduleIndex, { ...currentModule, quiz: result });
+
+        toast({ title: 'Tạo thành công', description: `Đã tạo ${result.length} câu hỏi bằng AI.` });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Tạo thất bại', description: 'Không thể tạo câu hỏi bằng AI.' });
+    } finally {
+        setIsAiQuizLoading(null);
+    }
+};
 
   return (
     <Form {...form}>
@@ -603,6 +639,17 @@ export function CourseForm({ course }: CourseFormProps) {
                                             {renderModuleContentInput(index)}
 
                                             <Separator />
+                                            
+                                            <Accordion type="single" collapsible className="w-full">
+                                                <AccordionItem value="quiz">
+                                                    <AccordionTrigger>Bài kiểm tra cuối bài</AccordionTrigger>
+                                                    <AccordionContent className="pt-4">
+                                                        <QuizBuilder moduleIndex={index} form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
+                                                    </AccordionContent>
+                                                </AccordionItem>
+                                            </Accordion>
+
+                                            <Separator />
 
                                            <Tabs defaultValue="vi" className="w-full pt-2">
                                                 <TabsList className="grid w-full grid-cols-2 bg-muted/80 backdrop-blur-sm rounded-[14px]">
@@ -740,3 +787,102 @@ export function CourseForm({ course }: CourseFormProps) {
     </Form>
   );
 }
+
+
+// A new sub-component for building the quiz
+interface QuizBuilderProps {
+    moduleIndex: number;
+    form: any; // Simplified for brevity, would be UseFormReturn<CourseFormValues>
+    defaultQuestion: QuizQuestionValues;
+    isAiQuizLoading: number | null;
+    handleGenerateQuiz: (index: number) => void;
+}
+
+function QuizBuilder({ moduleIndex, form, defaultQuestion, isAiQuizLoading, handleGenerateQuiz }: QuizBuilderProps) {
+    const { fields, append, remove, update } = useFieldArray({
+        control: form.control,
+        name: `modules.${moduleIndex}.quiz`
+    });
+
+    const addOption = (questionIndex: number) => {
+        const options = form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}.options`);
+        update(questionIndex, { ...form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}`), options: [...options, ''] });
+    };
+    
+    const removeOption = (questionIndex: number, optionIndex: number) => {
+        const options = form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}.options`);
+        if (options.length > 2) {
+            const newOptions = options.filter((_: any, i: number) => i !== optionIndex);
+            update(questionIndex, { ...form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}`), options: newOptions });
+        }
+    };
+
+    return (
+        <div className="space-y-4 p-4 border rounded-md bg-background">
+             <div className="flex justify-between items-center">
+                 <h4 className="font-semibold">Bộ câu hỏi</h4>
+                 <Button type="button" size="sm" variant="outline" onClick={() => handleGenerateQuiz(moduleIndex)} disabled={isAiQuizLoading === moduleIndex}>
+                    {isAiQuizLoading === moduleIndex ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                    Tạo bằng AI
+                 </Button>
+             </div>
+             {fields.map((field, questionIndex) => (
+                 <div key={field.id} className="p-4 border rounded-lg space-y-4 relative bg-muted/50">
+                    <FormField
+                        control={form.control}
+                        name={`modules.${moduleIndex}.quiz.${questionIndex}.question`}
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Câu hỏi {questionIndex + 1}</FormLabel>
+                                <FormControl><Input {...field} placeholder="Nội dung câu hỏi..." /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                     
+                    <FormItem>
+                        <FormLabel>Các lựa chọn & Đáp án đúng</FormLabel>
+                        <div className="space-y-2">
+                        {(form.watch(`modules.${moduleIndex}.quiz.${questionIndex}.options`) as string[]).map((_, optionIndex) => (
+                           <div key={optionIndex} className="flex items-center gap-2">
+                                <FormField
+                                    control={form.control}
+                                    name={`modules.${moduleIndex}.quiz.${questionIndex}.correctAnswer`}
+                                    render={({ field }) => (
+                                       <FormControl>
+                                            <input type="radio" {...field} onChange={() => field.onChange(optionIndex)} checked={field.value === optionIndex} className="form-radio h-4 w-4 text-primary"/>
+                                       </FormControl>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`modules.${moduleIndex}.quiz.${questionIndex}.options.${optionIndex}`}
+                                    render={({ field }) => (
+                                        <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
+                                    )}
+                                />
+                                {(form.watch(`modules.${moduleIndex}.quiz.${questionIndex}.options`) as string[]).length > 2 && (
+                                     <Button type="button" variant="ghost" size="icon" onClick={() => removeOption(questionIndex, optionIndex)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                )}
+                           </div>
+                        ))}
+                        </div>
+                        <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => addOption(questionIndex)}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Thêm lựa chọn
+                        </Button>
+                    </FormItem>
+
+                    <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => remove(questionIndex)}>
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
+                 </div>
+             ))}
+             <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Thêm câu hỏi
+             </Button>
+        </div>
+    );
+}
+

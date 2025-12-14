@@ -44,6 +44,12 @@ function ensureFirebaseInitialized() {
     functionsInstance = getFunctions(services.firebaseApp);
   }
 }
+  export interface QuizQuestion {
+    question: string;
+    options: string[];
+    correctAnswer: number;
+    explanation?: string;
+  }
 
   export interface Module {
     title: string | { vi: string, en: string };
@@ -52,6 +58,7 @@ function ensureFirebaseInitialized() {
     transcript: { vi: string, en: string } | string | null;
     fileUrl: string | null; // For 'videoUrl', 'videoUpload', and 'file'
     fileName: string | null; // To display the name of the uploaded file
+    quiz?: QuizQuestion[];
   }
 
   export interface Course {
@@ -577,53 +584,46 @@ export async function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-    ensureFirebaseInitialized();
-    const callable = httpsCallable(functionsInstance, "getMyCertificates");
-  
-    try {
-      const res = await callable({});
-      const data = res.data as { certificates?: any[] };
-  
-      if (!data.certificates || data.certificates.length === 0) {
-          return null;
+  ensureFirebaseInitialized();
+  const certRef = doc(db, 'users', userId, 'certificates', courseId);
+  try {
+      const docSnap = await getDoc(certRef);
+      if (docSnap.exists()) {
+          return { id: docSnap.id, ...docSnap.data() } as CertificateData;
       }
-      
-      const certData = data.certificates.find(c => c.courseId === courseId);
-      if (!certData) return null;
-  
-      return {
-        ...certData,
-        // Convert ISO strings from callable function back to Timestamps
-        completionDate: certData.completionDate ? Timestamp.fromDate(new Date(certData.completionDate)) : Timestamp.now(),
-        createdAt: certData.createdAt ? Timestamp.fromDate(new Date(certData.createdAt)) : Timestamp.now(),
-      };
-    } catch (err) {
-      console.error(`[getCertificate callable error for course ${courseId}]`, err);
       return null;
-    }
+  } catch (err: any) {
+      if (err.code === 'permission-denied') {
+          const permissionError = new FirestorePermissionError({
+              path: certRef.path,
+              operation: 'get',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      }
+      // Re-throw other errors for the caller to handle
+      throw err;
+  }
 }
   
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-    ensureFirebaseInitialized();
-    const callable = httpsCallable(functionsInstance, "getMyCertificates");
-  
-    try {
-      const res = await callable({});
-      const data = res.data as { certificates?: any[] };
-  
-      if (!data.certificates || data.certificates.length === 0) return [];
-      
-      // Convert ISO strings from callable function back to Timestamps
-      return data.certificates.map((c: any) => ({
-        ...c,
-        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-      }));
-    } catch (err) {
-      console.error("[getUserCertificates callable error]", err);
-      throw err;
-    }
+  ensureFirebaseInitialized();
+  const callable = httpsCallable(functionsInstance, "getMyCertificates");
+
+  try {
+    const res = await callable({});
+    const data = res.data as { certificates?: any[] };
+
+    const list = data.certificates || [];
+    return list.map((c: any) => ({
+      ...c,
+      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+    }));
+  } catch (err) {
+    console.error("[getUserCertificates callable error]", err);
+    throw err;
   }
+}
 
 
 
@@ -636,13 +636,12 @@ export async function saveCertificate(userId: string, courseId: string, certific
     ...certificateData,
     userId: userId,
     courseId: courseId,
+    createdAt: serverTimestamp(), // Use server timestamp for creation
   };
 
   try {
-    // Let Firestore generate the ID.
     const docRef = await addDoc(certsCol, dataToSave);
-    // Optionally update the doc with its own ID if needed, though often not necessary.
-    await updateDoc(docRef, { id: docRef.id });
+    await updateDoc(docRef, { id: docRef.id }); // Add the auto-generated ID to the document itself
     return docRef.id;
   } catch (serverError: any) {
     const permissionError = new FirestorePermissionError({
@@ -1181,5 +1180,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    
