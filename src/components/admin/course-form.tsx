@@ -37,7 +37,7 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
 // Placeholder for the new AI flow
-// import { generateQuizForLesson } from '@/ai/flows/generate-quiz-flow';
+// import { generateQuizForCourse } from '@/ai/flows/generate-quiz-flow';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -62,7 +62,6 @@ const moduleSchema = z.object({
     fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
     fileName: z.string().optional(),
-    quiz: z.array(quizQuestionSchema).optional(), // NEW: Array for quiz questions
 });
 
 
@@ -74,6 +73,7 @@ const courseFormSchema = z.object({
   }),
   isPublic: z.boolean(),
   modules: z.array(moduleSchema).min(1, { message: "Khóa học phải có ít nhất một mô-đun."}),
+  quiz: z.array(quizQuestionSchema).optional(),
 });
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
@@ -88,7 +88,7 @@ export function CourseForm({ course }: CourseFormProps) {
   const router = useRouter();
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
-  const [isAiQuizLoading, setIsAiQuizLoading] = useState<number | null>(null);
+  const [isAiQuizLoading, setIsAiQuizLoading] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -111,7 +111,6 @@ export function CourseForm({ course }: CourseFormProps) {
     type: 'text',
     content: '',
     transcript: '',
-    quiz: [],
   };
   
   const defaultQuestion: QuizQuestionValues = {
@@ -135,8 +134,8 @@ export function CourseForm({ course }: CourseFormProps) {
           file: undefined,
           fileUrl: m.fileUrl ?? undefined,
           fileName: m.fileName ?? undefined,
-          quiz: m.quiz || [],
         })) || [defaultModule],
+      quiz: course?.quiz || [],
     },
   });
 
@@ -159,8 +158,8 @@ export function CourseForm({ course }: CourseFormProps) {
                 file: undefined,
                 fileUrl: m.fileUrl ?? undefined,
                 fileName: m.fileName ?? undefined,
-                quiz: m.quiz || [],
             })) : [defaultModule],
+            quiz: course.quiz || [],
         });
     } else {
         form.reset({
@@ -169,6 +168,7 @@ export function CourseForm({ course }: CourseFormProps) {
             level: 'beginner',
             isPublic: false,
             modules: [defaultModule],
+            quiz: [],
         });
     }
     setVideoFile(null);
@@ -266,7 +266,6 @@ export function CourseForm({ course }: CourseFormProps) {
                 transcript: module.transcript || null,
                 fileUrl: finalFileUrl,
                 fileName: module.fileName ?? null,
-                quiz: module.quiz || [],
             };
         });
 
@@ -389,44 +388,48 @@ export function CourseForm({ course }: CourseFormProps) {
     }
   }
 
-  const handleGenerateQuiz = async (moduleIndex: number) => {
-    // This is a placeholder function. The actual AI flow needs to be created.
-    setIsAiQuizLoading(moduleIndex);
-    const module = form.getValues(`modules.${moduleIndex}`);
-    const contentToSummarize = module.transcript || module.content || '';
+  const handleGenerateQuiz = async () => {
+    setIsAiQuizLoading(true);
+    const modules = form.getValues('modules');
+    const courseContent = modules
+      .map(m => m.transcript || m.content || '')
+      .join('\n\n---\n\n');
     
-    if (!contentToSummarize) {
-        toast({ variant: 'destructive', title: 'Không có nội dung', description: 'Không có nội dung văn bản hoặc bản ghi để tạo câu hỏi.' });
-        setIsAiQuizLoading(null);
+    if (!courseContent.trim()) {
+        toast({ variant: 'destructive', title: t('quiz_ai_no_content_title'), description: t('quiz_ai_no_content_desc') });
+        setIsAiQuizLoading(false);
         return;
     }
 
     try {
-        // const result = await generateQuizForLesson({ lessonContent: contentToSummarize });
+        // TODO: Replace this mock with a real AI flow call, e.g.,
+        // const result = await generateQuizForCourse({ courseContent });
+        
         // MOCK DATA for now
+        await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate AI thinking
         const result = [
-            { question: 'Câu hỏi mẫu 1 từ AI?', options: ['Đáp án A', 'Đáp án B', 'Đáp án C'], correctAnswer: 0, explanation: 'Vì nó là đáp án đúng.' },
-            { question: 'Câu hỏi mẫu 2 từ AI?', options: ['Lựa chọn 1', 'Lựa chọn 2', 'Lựa chọn 3'], correctAnswer: 1, explanation: 'Vì nó hợp lý.' }
+            { question: 'Câu hỏi tổng hợp 1 từ AI?', options: ['Đáp án A', 'Đáp án B', 'Đáp án C'], correctAnswer: 0, explanation: 'Vì nó là đáp án đúng.' },
+            { question: 'Câu hỏi tổng hợp 2 từ AI?', options: ['Lựa chọn 1', 'Lựa chọn 2', 'Lựa chọn 3'], correctAnswer: 1, explanation: 'Vì nó hợp lý.' },
+            { question: 'Câu hỏi tổng hợp 3 từ AI?', options: ['Option X', 'Option Y', 'Option Z'], correctAnswer: 2, explanation: 'Because.' }
         ];
 
-        const currentModule = form.getValues(`modules.${moduleIndex}`);
-        update(moduleIndex, { ...currentModule, quiz: result });
-
-        toast({ title: 'Tạo thành công', description: `Đã tạo ${result.length} câu hỏi bằng AI.` });
+        form.setValue('quiz', result);
+        toast({ title: t('quiz_ai_generate_success_title'), description: t('quiz_ai_generate_success_desc', { count: result.length }) });
     } catch (error) {
-        toast({ variant: 'destructive', title: 'Tạo thất bại', description: 'Không thể tạo câu hỏi bằng AI.' });
+        toast({ variant: 'destructive', title: t('quiz_ai_generate_fail_title'), description: t('quiz_ai_generate_fail_desc') });
     } finally {
-        setIsAiQuizLoading(null);
+        setIsAiQuizLoading(false);
     }
-};
+  };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Tabs defaultValue="info" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+            <TabsList className="grid w-full grid-cols-4 bg-muted/80 backdrop-blur-sm rounded-[14px]">
                 <TabsTrigger value="info" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('course_info')}</TabsTrigger>
                 <TabsTrigger value="modules" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('modules')}</TabsTrigger>
+                <TabsTrigger value="quiz" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('quiz_tab_title')}</TabsTrigger>
                 <TabsTrigger value="settings" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('settings')}</TabsTrigger>
             </TabsList>
             <TabsContent value="info" className="mt-6">
@@ -640,24 +643,6 @@ export function CourseForm({ course }: CourseFormProps) {
                                             
                                             <Separator />
 
-                                            <div className="p-4 border rounded-lg bg-background">
-                                                <div className="flex items-start gap-3">
-                                                    <div className="mt-1">
-                                                        <TestTube2 className="h-5 w-5 text-primary" />
-                                                    </div>
-                                                    <div className="flex-1 space-y-1">
-                                                        <h4 className="font-semibold">Bài kiểm tra cuối bài</h4>
-                                                        <p className="text-xs text-muted-foreground">Thêm một bài kiểm tra ngắn để giúp học viên củng cố kiến thức đã học trong bài.</p>
-                                                    </div>
-                                                </div>
-                                                <div className="mt-4">
-                                                    <QuizBuilder moduleIndex={index} form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
-                                                </div>
-                                            </div>
-
-
-                                            <Separator />
-
                                            <Tabs defaultValue="vi" className="w-full pt-2">
                                                 <TabsList className="grid w-full grid-cols-2 bg-muted/80 backdrop-blur-sm rounded-[14px]">
                                                     <TabsTrigger value="vi" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Tiếng Việt</TabsTrigger>
@@ -742,6 +727,17 @@ export function CourseForm({ course }: CourseFormProps) {
                     </Button>
                 </div>
             </TabsContent>
+            <TabsContent value="quiz" className="mt-6">
+                <div className="space-y-4">
+                    <div>
+                        <h3 className="text-lg font-medium">{t('final_quiz_title')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('final_quiz_desc')}</p>
+                    </div>
+                    <div className="p-4 border rounded-lg bg-background">
+                         <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
+                    </div>
+                </div>
+            </TabsContent>
             <TabsContent value="settings" className="mt-6">
                 <div className="space-y-6">
                     <FormField
@@ -798,77 +794,77 @@ export function CourseForm({ course }: CourseFormProps) {
 
 // A new sub-component for building the quiz
 interface QuizBuilderProps {
-    moduleIndex: number;
     form: any; // Simplified for brevity, would be UseFormReturn<CourseFormValues>
     defaultQuestion: QuizQuestionValues;
-    isAiQuizLoading: number | null;
-    handleGenerateQuiz: (index: number) => void;
+    isAiQuizLoading: boolean;
+    handleGenerateQuiz: () => void;
 }
 
-function QuizBuilder({ moduleIndex, form, defaultQuestion, isAiQuizLoading, handleGenerateQuiz }: QuizBuilderProps) {
+function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQuiz }: QuizBuilderProps) {
+    const { t } = useTranslation();
     const { fields, append, remove, update } = useFieldArray({
         control: form.control,
-        name: `modules.${moduleIndex}.quiz`
+        name: `quiz`
     });
 
     const addOption = (questionIndex: number) => {
-        const options = form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}.options`);
-        update(questionIndex, { ...form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}`), options: [...options, ''] });
+        const options = form.getValues(`quiz.${questionIndex}.options`);
+        update(questionIndex, { ...form.getValues(`quiz.${questionIndex}`), options: [...options, ''] });
     };
     
     const removeOption = (questionIndex: number, optionIndex: number) => {
-        const options = form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}.options`);
+        const options = form.getValues(`quiz.${questionIndex}.options`);
         if (options.length > 2) {
             const newOptions = options.filter((_: any, i: number) => i !== optionIndex);
-            update(questionIndex, { ...form.getValues(`modules.${moduleIndex}.quiz.${questionIndex}`), options: newOptions });
+            update(questionIndex, { ...form.getValues(`quiz.${questionIndex}`), options: newOptions });
         }
     };
 
     return (
         <div className="space-y-4">
              <div className="flex justify-between items-center">
-                 <h4 className="font-semibold text-sm">Bộ câu hỏi</h4>
-                 <Button type="button" size="sm" variant="outline" onClick={() => handleGenerateQuiz(moduleIndex)} disabled={isAiQuizLoading === moduleIndex}>
-                    {isAiQuizLoading === moduleIndex ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
-                    Tạo bằng AI
+                 <h4 className="font-semibold text-sm">{t('quiz_question_set')}</h4>
+                 <Button type="button" size="sm" variant="outline" onClick={handleGenerateQuiz} disabled={isAiQuizLoading}>
+                    {isAiQuizLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                    {t('quiz_generate_with_ai')}
                  </Button>
              </div>
              {fields.length > 0 && fields.map((field, questionIndex) => (
                  <div key={field.id} className="p-4 border rounded-lg space-y-4 relative bg-muted/20">
                     <FormField
                         control={form.control}
-                        name={`modules.${moduleIndex}.quiz.${questionIndex}.question`}
+                        name={`quiz.${questionIndex}.question`}
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Câu hỏi {questionIndex + 1}</FormLabel>
-                                <FormControl><Input {...field} placeholder="Nội dung câu hỏi..." /></FormControl>
+                                <FormLabel>{t('quiz_question_label', { index: questionIndex + 1 })}</FormLabel>
+                                <FormControl><Input {...field} placeholder={t('quiz_question_placeholder')} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
                      
                     <FormItem>
-                        <FormLabel>Các lựa chọn & Đáp án đúng</FormLabel>
+                        <FormLabel>{t('quiz_options_label')}</FormLabel>
                         <div className="space-y-2">
-                        {(form.watch(`modules.${moduleIndex}.quiz.${questionIndex}.options`) as string[]).map((_, optionIndex) => (
+                        {(form.watch(`quiz.${questionIndex}.options`) as string[]).map((_, optionIndex) => (
                            <div key={optionIndex} className="flex items-center gap-2">
                                 <FormField
                                     control={form.control}
-                                    name={`modules.${moduleIndex}.quiz.${questionIndex}.correctAnswer`}
+                                    name={`quiz.${questionIndex}.correctAnswer`}
                                     render={({ field }) => (
                                        <FormControl>
-                                            <input type="radio" {...field} onChange={() => field.onChange(optionIndex)} checked={field.value === optionIndex} className="form-radio h-4 w-4 text-primary"/>
+                                            <input type="radio" {...field} onChange={() => field.onChange(optionIndex)} checked={field.value === optionIndex} className="form-radio h-4 w-4 text-primary focus:ring-primary"/>
                                        </FormControl>
                                     )}
                                 />
                                 <FormField
                                     control={form.control}
-                                    name={`modules.${moduleIndex}.quiz.${questionIndex}.options.${optionIndex}`}
+                                    name={`quiz.${questionIndex}.options.${optionIndex}`}
                                     render={({ field }) => (
-                                        <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
+                                        <FormControl><Input {...field} placeholder={t('quiz_option_placeholder', { index: optionIndex + 1 })} /></FormControl>
                                     )}
                                 />
-                                {(form.watch(`modules.${moduleIndex}.quiz.${questionIndex}.options`) as string[]).length > 2 && (
+                                {(form.watch(`quiz.${questionIndex}.options`) as string[]).length > 2 && (
                                      <Button type="button" variant="ghost" size="icon" onClick={() => removeOption(questionIndex, optionIndex)}>
                                         <Trash2 className="h-4 w-4 text-destructive" />
                                     </Button>
@@ -877,7 +873,7 @@ function QuizBuilder({ moduleIndex, form, defaultQuestion, isAiQuizLoading, hand
                         ))}
                         </div>
                         <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => addOption(questionIndex)}>
-                            <PlusCircle className="mr-2 h-4 w-4" /> Thêm lựa chọn
+                            <PlusCircle className="mr-2 h-4 w-4" /> {t('quiz_add_option')}
                         </Button>
                     </FormItem>
 
@@ -887,7 +883,7 @@ function QuizBuilder({ moduleIndex, form, defaultQuestion, isAiQuizLoading, hand
                  </div>
              ))}
              <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Thêm câu hỏi
+                <PlusCircle className="mr-2 h-4 w-4" /> {t('quiz_add_question')}
              </Button>
         </div>
     );
