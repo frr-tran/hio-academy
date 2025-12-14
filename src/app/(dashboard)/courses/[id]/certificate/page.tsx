@@ -26,7 +26,7 @@ export default function CertificatePage() {
   const { t, language } = useTranslation();
   const { toast } = useToast();
 
-  const courseId = params.id as string; // Use the raw course ID from URL
+  const courseId = params.id as string;
   const certificateRef = useRef<HTMLDivElement>(null);
 
 
@@ -118,6 +118,7 @@ export default function CertificatePage() {
         return;
       }
 
+      // If needs regeneration, we proceed as if creating a new one but with existing data
       if (needsRegeneration) {
         setGenerating(true);
         const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
@@ -209,15 +210,16 @@ export default function CertificatePage() {
         certificateImageUrl: null,
       };
 
-      await saveCertificate(user.uid, courseId, newCertificateData);
+      const newCertId = await saveCertificate(user.uid, courseId, newCertificateData);
       
       const savedCert = await getCertificate(user.uid, courseId);
       if (savedCert) {
         setCertificateData(savedCert);
       } else {
+        // Fallback in case getCertificate is slow
         setCertificateData({
             ...newCertificateData,
-            id: `${user.uid}_${courseId}`,
+            id: newCertId,
             createdAt: Timestamp.now(),
         } as CertificateData);
       }
@@ -330,3 +332,5 @@ export default function CertificatePage() {
     </>
   );
 }
+
+    

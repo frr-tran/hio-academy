@@ -578,30 +578,28 @@ export async function markLessonProgress(
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
-    const certRef = doc(db, 'users', userId, 'certificates', courseId);
-    
+    const callable = httpsCallable(functionsInstance, "getMyCertificates");
+  
     try {
-        const docSnap = await getDoc(certRef);
-        if (docSnap.exists()) {
-            const data = docSnap.data();
-            return {
-                id: docSnap.id,
-                ...data,
-                completionDate: data.completionDate as Timestamp,
-                createdAt: data.createdAt as Timestamp,
-            } as CertificateData;
-        }
-        return null;
-    } catch (err: any) {
-        if (err.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: certRef.path,
-                operation: 'get',
-            }));
-        } else {
-            console.error('[getCertificate error]', err);
-        }
-        return null;
+      const res = await callable({});
+      const data = res.data as { certificates?: any[] };
+  
+      if (!data.certificates || data.certificates.length === 0) {
+          return null;
+      }
+      
+      const certData = data.certificates.find(c => c.courseId === courseId);
+      if (!certData) return null;
+  
+      return {
+        ...certData,
+        // Convert ISO strings from callable function back to Timestamps
+        completionDate: certData.completionDate ? Timestamp.fromDate(new Date(certData.completionDate)) : Timestamp.now(),
+        createdAt: certData.createdAt ? Timestamp.fromDate(new Date(certData.createdAt)) : Timestamp.now(),
+      };
+    } catch (err) {
+      console.error(`[getCertificate callable error for course ${courseId}]`, err);
+      return null;
     }
 }
   
@@ -631,7 +629,8 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
-  const certRef = doc(db, 'users', userId, 'certificates', courseId);
+  // Always write to the root /certificates collection
+  const certsCol = collection(db, 'certificates');
   
   const dataToSave: any = {
     ...certificateData,
@@ -639,26 +638,21 @@ export async function saveCertificate(userId: string, courseId: string, certific
     courseId: courseId,
   };
 
-  const docSnap = await getDoc(certRef).catch(() => null);
-  if (!docSnap || !docSnap.exists()) {
-    dataToSave.createdAt = serverTimestamp();
-    // Ensure completionDate is set on creation if not provided
-    if (!dataToSave.completionDate) {
-        dataToSave.completionDate = serverTimestamp();
-    }
-  }
-
-  return setDoc(certRef, dataToSave, { merge: true })
-    .then(() => courseId)
-    .catch(async (serverError) => {
-      const permissionError = new FirestorePermissionError({
-        path: certRef.path,
-        operation: 'create', // or 'update'
-        requestResourceData: dataToSave,
-      });
-      errorEmitter.emit('permission-error', permissionError);
-      throw serverError || new Error('Failed to save certificate.');
+  try {
+    // Let Firestore generate the ID.
+    const docRef = await addDoc(certsCol, dataToSave);
+    // Optionally update the doc with its own ID if needed, though often not necessary.
+    await updateDoc(docRef, { id: docRef.id });
+    return docRef.id;
+  } catch (serverError: any) {
+    const permissionError = new FirestorePermissionError({
+      path: certsCol.path,
+      operation: 'create',
+      requestResourceData: dataToSave,
     });
+    errorEmitter.emit('permission-error', permissionError);
+    throw serverError || new Error('Failed to save certificate.');
+  }
 }
 
 export interface CourseWithProgress extends Course {
@@ -1187,3 +1181,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    

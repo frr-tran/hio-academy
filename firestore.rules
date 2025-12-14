@@ -1,3 +1,4 @@
+
 // Firestore Security Rules — HioAcademy + HioTutor + Notifications (2025-10-24)
 
 rules_version = '2';
@@ -195,45 +196,14 @@ service cloud.firestore {
         }
       }
       
-      /* ===== Certificates per-user ===== */
+      /* ===== Certificates per-user (deprecated, now use root collection) ===== */
       match /certificates/{certId} {
-
-        // Đọc danh sách / chi tiết:
-        // - chính chủ (userId)
-        // - hoặc admin
-        allow read: if isSignedIn() && (
-          uid() == userId || isAdmin()
-        );
-
-        // Tạo certificate:
-        // - admin
-        // - hoặc teacher là teacherOf(courseId)
-        //   (certificate luôn gắn với 1 course cụ thể)
-        allow create: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              request.resource.data.courseId is string &&
-              isTeacherOf(request.resource.data.courseId)
-            )
-          )
-          && request.resource.data.userId == userId;
-
-        // Sửa / xoá:
-        // - admin
-        // - hoặc teacher của course đó
-        allow update, delete: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              resource.data.courseId != null &&
-              isTeacherOf(resource.data.courseId)
-            )
-          );
+        // Reads are now handled by the Cloud Function, but we can allow direct GET for owners.
+        allow get: if isSignedIn() && (userId == uid() || isAdmin());
+        // Writes are now handled by the Cloud Function, so we lock this down.
+        allow create, update, delete: if false; 
+        allow list: if false;
       }
-
     }
 
     /* ---------- COURSES + subcollections ---------- */
@@ -295,22 +265,15 @@ service cloud.firestore {
         && request.resource.data.lessonId == resource.data.lessonId;
     }
     
-    /* ---------- CERTIFICATES ---------- */
+    /* ---------- CERTIFICATES (Top-level) - Used by Cloud Function ---------- */
     match /certificates/{certId} {
-
-      // List: cho phép user dùng Cloud Function để list → không cần hạn chế mạnh
-      allow list: if isSignedIn();
-
-      // Get: chỉ chính chủ, admin hoặc teacherOf(courseId)
-      allow get: if isSignedIn() &&
-        (resource.data.userId == uid() ||
-         isAdmin() ||
-         (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId)));
-
-      // Chặn mọi write từ client
-      allow write: if false;
+        // Writes (create, update, delete) must be handled by server-side logic (e.g., Cloud Function).
+        allow write: if false; 
+        
+        // Reads are handled by the `getMyCertificates` callable function, but allow direct GET if user is owner.
+        allow get: if isSignedIn() && resource.data.userId == uid();
+        allow list: if false; // Disallow listing from client to force use of callable function.
     }
-
 
 
     /* ---------- RATINGS ---------- */
@@ -385,3 +348,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
