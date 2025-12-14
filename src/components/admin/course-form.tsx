@@ -29,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2 } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
@@ -637,17 +637,24 @@ export function CourseForm({ course }: CourseFormProps) {
                                             />
                                             
                                             {renderModuleContentInput(index)}
-
-                                            <Separator />
                                             
-                                            <Accordion type="single" collapsible className="w-full">
-                                                <AccordionItem value="quiz">
-                                                    <AccordionTrigger>Bài kiểm tra cuối bài</AccordionTrigger>
-                                                    <AccordionContent className="pt-4">
-                                                        <QuizBuilder moduleIndex={index} form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
-                                                    </AccordionContent>
-                                                </AccordionItem>
-                                            </Accordion>
+                                            <Separator />
+
+                                            <div className="p-4 border rounded-lg bg-background">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="mt-1">
+                                                        <TestTube2 className="h-5 w-5 text-primary" />
+                                                    </div>
+                                                    <div className="flex-1 space-y-1">
+                                                        <h4 className="font-semibold">Bài kiểm tra cuối bài</h4>
+                                                        <p className="text-xs text-muted-foreground">Thêm một bài kiểm tra ngắn để giúp học viên củng cố kiến thức đã học trong bài.</p>
+                                                    </div>
+                                                </div>
+                                                <div className="mt-4">
+                                                    <QuizBuilder moduleIndex={index} form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
+                                                </div>
+                                            </div>
+
 
                                             <Separator />
 
@@ -818,16 +825,16 @@ function QuizBuilder({ moduleIndex, form, defaultQuestion, isAiQuizLoading, hand
     };
 
     return (
-        <div className="space-y-4 p-4 border rounded-md bg-background">
+        <div className="space-y-4">
              <div className="flex justify-between items-center">
-                 <h4 className="font-semibold">Bộ câu hỏi</h4>
+                 <h4 className="font-semibold text-sm">Bộ câu hỏi</h4>
                  <Button type="button" size="sm" variant="outline" onClick={() => handleGenerateQuiz(moduleIndex)} disabled={isAiQuizLoading === moduleIndex}>
                     {isAiQuizLoading === moduleIndex ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
                     Tạo bằng AI
                  </Button>
              </div>
-             {fields.map((field, questionIndex) => (
-                 <div key={field.id} className="p-4 border rounded-lg space-y-4 relative bg-muted/50">
+             {fields.length > 0 && fields.map((field, questionIndex) => (
+                 <div key={field.id} className="p-4 border rounded-lg space-y-4 relative bg-muted/20">
                     <FormField
                         control={form.control}
                         name={`modules.${moduleIndex}.quiz.${questionIndex}.question`}
