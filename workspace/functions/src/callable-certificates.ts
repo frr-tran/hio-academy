@@ -2,7 +2,7 @@
 import * as functions from 'firebase-functions';
 import admin from 'firebase-admin';
 
-// The admin SDK is initialized in index.ts. We can directly use it here.
+// Use the admin instance initialized in index.ts
 const db = admin.firestore();
 
 /**
@@ -18,6 +18,7 @@ export const getMyCertificates = functions.https.onCall(async (data, context) =>
         );
     }
     const userId = context.auth.uid;
+    console.log('[getMyCertificates] called for user', userId);
 
     try {
         // 2. Query Firestore with admin privileges from the top-level collection.

@@ -601,35 +601,35 @@ export async function getCertificate(userId: string, courseId: string): Promise<
       console.error(`[getCertificate callable error for course ${courseId}]`, err);
       return null;
     }
+}
+  
+export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
+  ensureFirebaseInitialized();
+  const callable = httpsCallable(functionsInstance, "getMyCertificates");
+
+  try {
+    const res = await callable({});
+    const data = res.data as { certificates?: any[] };
+
+    const list = data.certificates || [];
+    return list.map((c: any) => ({
+      id: c.id,
+      userId: c.userId,
+      courseId: c.courseId,
+      courseTitle: c.courseTitle,
+      userName: c.userName,
+      // Convert ISO strings from callable function back to Timestamps
+      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+      congratulatoryMessage: c.congratulatoryMessage,
+      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+      certificateImageUrl: c.certificateImageUrl ?? null,
+      storagePath: c.storagePath,
+    }));
+  } catch (err) {
+    console.error("[getUserCertificates callable error]", err);
+    throw err;
   }
-  
-  export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-    ensureFirebaseInitialized();
-    const callable = httpsCallable(functionsInstance, "getMyCertificates");
-  
-    try {
-      const res = await callable({});
-      const data = res.data as { certificates?: any[] };
-  
-      const list = data.certificates || [];
-      return list.map((c: any) => ({
-        id: c.id,
-        userId: c.userId,
-        courseId: c.courseId,
-        courseTitle: c.courseTitle,
-        userName: c.userName,
-        // Convert ISO strings from callable function back to Timestamps
-        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-        congratulatoryMessage: c.congratulatoryMessage,
-        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-        certificateImageUrl: c.certificateImageUrl ?? null,
-        storagePath: c.storagePath,
-      }));
-    } catch (err) {
-      console.error("[getUserCertificates callable error]", err);
-      throw err;
-    }
-  }
+}
 
 
 
