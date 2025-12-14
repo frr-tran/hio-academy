@@ -24,6 +24,7 @@ import { ShapeDeco } from '@/components/shape-deco';
 import { getUserOnboardingStatus } from '@/firebase/auth';
 import { NotificationBell } from '@/components/dashboard/notification-bell';
 import { MobileBottomNav } from '@/components/dashboard/mobile-bottom-nav';
+import { cn } from '@/lib/utils';
 
 export default function DashboardLayout({
   children,
@@ -81,43 +82,46 @@ export default function DashboardLayout({
 
   const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile'];
   const showMobileNav = role === 'user' && mainNavPaths.some(p => pathname.startsWith(p));
-
+  
+  const showSidebar = role !== 'user';
 
   return (
     <SidebarProvider>
-      <Sidebar>
-        <SidebarRail />
-        <SidebarHeader>
-            <Logo />
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarMenu>
-            {navItems.filter(item => item.roles.includes(role!)).map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={
-                    (item.href === '/dashboard' && pathname === '/dashboard') ||
-                    (item.href !== '/dashboard' && pathname.startsWith(item.href))
-                  }
-                  tooltip={t(item.labelKey)}
-                >
-                  <Link href={item.href}>
-                    <item.icon />
-                    <span>{t(item.labelKey)}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarContent>
-        <SidebarFooter>
-          <UserButton />
-        </SidebarFooter>
-      </Sidebar>
-      <div className="relative flex-1 flex-col overflow-hidden">
+        {showSidebar && (
+            <Sidebar>
+                <SidebarRail />
+                <SidebarHeader>
+                    <Logo />
+                </SidebarHeader>
+                <SidebarContent>
+                <SidebarMenu>
+                    {navItems.filter(item => item.roles.includes(role!)).map((item) => (
+                    <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                        asChild
+                        isActive={
+                            (item.href === '/dashboard' && pathname === '/dashboard') ||
+                            (item.href !== '/dashboard' && pathname.startsWith(item.href))
+                        }
+                        tooltip={t(item.labelKey)}
+                        >
+                        <Link href={item.href}>
+                            <item.icon />
+                            <span>{t(item.labelKey)}</span>
+                        </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    ))}
+                </SidebarMenu>
+                </SidebarContent>
+                <SidebarFooter>
+                <UserButton />
+                </SidebarFooter>
+            </Sidebar>
+        )}
+      <div className={cn("relative flex-1 flex-col overflow-hidden", !showSidebar && "md:ml-0")}>
         <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
-          <SidebarTrigger className="md:hidden" />
+          {showSidebar && <SidebarTrigger className="md:hidden" />}
           <div className="w-full flex-1">
             {/* Header content can go here if needed */}
           </div>
