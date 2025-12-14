@@ -1,0 +1,372 @@
+
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user within the HioAcademy application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "User's role within the application (e.g., 'admin', 'user')."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Indicates if the user has completed the onboarding process."
+        },
+        "ageRange": {
+          "type": "string",
+          "description": "User's age range.",
+          "enum": ["under-25", "25-35", "over-35"]
+        },
+        "experience": {
+          "type": "string",
+          "description": "User's years of work experience.",
+          "enum": ["under-1", "1-2", "3", "over-3"]
+        },
+        "profession": {
+          "type": "string",
+          "description": "User's profession.",
+          "enum": ["nursing", "companion", "nanny", "doctor", "other"]
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "role"
+      ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a product that can be listed in the application.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the product."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the product."
+        },
+        "imageUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the product image."
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available stock quantity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "price", "stock", "createdAt", "updatedAt"]
+    },
+    "LearningPath": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Learning Path",
+      "type": "object",
+      "description": "Represents a curated learning path for users based on specific criteria.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the learning path." },
+        "title": { "type": "string", "description": "The title of the learning path." },
+        "description": { "type": "string", "description": "A short description of the learning path." },
+        "targetCriteria": {
+          "type": "object",
+          "description": "The criteria used to target this learning path to specific users.",
+          "properties": {
+            "ageRanges": { "type": "array", "items": { "type": "string" } },
+            "experiences": { "type": "array", "items": { "type": "string" } },
+            "professions": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "courseIds": {
+          "type": "array",
+          "description": "An ordered list of course IDs that make up this learning path.",
+          "items": { "type": "string" }
+        },
+        "createdBy": { "type": "string", "description": "The UID of the user who created the learning path." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "courseIds", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Comment",
+      "type": "object",
+      "description": "Represents a comment on a course.",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The content of the comment."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who posted the comment."
+        },
+        "userName": {
+          "type": "string",
+          "description": "The display name of the user."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "The ID of the course this comment belongs to."
+        },
+        "parentId": {
+          "type": "string",
+          "description": "The ID of the parent comment if this is a reply."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the comment was created."
+        }
+      },
+      "required": ["text", "userId", "userName", "courseId", "createdAt"]
+    },
+    "Notification": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Notification",
+        "type": "object",
+        "description": "Represents a notification for a user.",
+        "properties": {
+            "userId": { "type": "string", "description": "The UID of the user this notification is for." },
+            "title": { "type": "string", "description": "The title of the notification." },
+            "message": { "type": "string", "description": "The main content of the notification." },
+            "link": { "type": "string", "description": "URL to navigate to when the notification is clicked.", "format": "uri-reference" },
+            "isRead": { "type": "boolean", "description": "Whether the notification has been read.", "default": false },
+            "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation." }
+        },
+        "required": ["userId", "title", "message", "isRead", "createdAt"]
+    },
+    "Certificate": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Certificate",
+      "type": "object",
+      "description": "Represents a course completion certificate for a user.",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": {
+            "oneOf": [
+                { "type": "string" },
+                { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+            ]
+        },
+        "userName": { "type": "string" },
+        "completionDate": { "type": "string", "format": "date-time" },
+        "congratulatoryMessage": {
+            "oneOf": [
+                { "type": "string" },
+                { "type": "object", "properties": { "en": { "type": "string" }, "vi": { "type": "string" } } }
+            ]
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "userName", "completionDate", "createdAt"]
+    },
+    "FCMToken": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FCM Token",
+      "type": "object",
+      "description": "Represents a Firebase Cloud Messaging (FCM) token for a specific user device.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user this token belongs to."
+        },
+        "token": {
+          "type": "string",
+          "description": "The FCM registration token."
+        },
+        "osType": {
+          "type": "string",
+          "enum": ["Web", "Android", "iOS"],
+          "description": "The operating system of the device."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the token was registered."
+        }
+      },
+      "required": ["userId", "token", "osType", "createdAt"]
+    },
+    "AssistantThread": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Assistant Thread",
+      "type": "object",
+      "description": "Represents a single conversation thread with the AI assistant.",
+      "properties": {
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this thread." },
+        "title": { "type": "string", "description": "A short title for the conversation, often derived from the first message." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "archived": { "type": "boolean", "default": false }
+      },
+      "required": ["ownerId", "title", "createdAt", "updatedAt"]
+    },
+    "AssistantMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Assistant Message",
+      "type": "object",
+      "description": "Represents a single message within an assistant conversation thread.",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "assistant", "tool"], "description": "The sender of the message." },
+        "content": { "type": "string", "description": "The text content of the message." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["submitted", "processing", "completed", "error"], "description": "The processing status of the message." },
+        "tokenUsage": {
+          "type": "object",
+          "properties": {
+            "prompt": { "type": "number" },
+            "completion": { "type": "number" }
+          }
+        }
+      },
+      "required": ["role", "content", "createdAt"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous",
+      "google.com"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information, including id, email, and role. Uses path-based ownership for simple security rules.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores individual product details.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier for the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "adminRole",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Indicates if a user has admin privileges. Existence of a document for a given UID grants admin access.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+       {
+        "path": "/learning-paths/{learningPathId}",
+        "definition": {
+          "entityName": "LearningPath",
+          "schema": { "$ref": "#/backend/entities/LearningPath" },
+          "description": "Stores curated learning paths for different user segments."
+        }
+      },
+      {
+        "path": "/courses/{courseId}/comments/{commentId}",
+        "definition": {
+          "entityName": "Comment",
+          "schema": {
+            "$ref": "#/backend/entities/Comment"
+          },
+          "description": "Stores comments for a specific course. Only enrolled users can read and write comments."
+        }
+      },
+      {
+        "path": "/users/{userId}/notifications/{notificationId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": { "$ref": "#/backend/entities/Notification" },
+          "description": "Stores notifications for a specific user. Only the user can access their own notifications."
+        }
+      },
+      {
+        "path": "/users/{userId}/assistantThreads/{threadId}",
+        "definition": {
+          "entityName": "AssistantThread",
+          "schema": { "$ref": "#/backend/entities/AssistantThread" },
+          "description": "Stores a conversation thread with the AI assistant for a specific user."
+        }
+      },
+      {
+        "path": "/users/{userId}/assistantThreads/{threadId}/messages/{messageId}",
+        "definition": {
+          "entityName": "AssistantMessage",
+          "schema": { "$ref": "#/backend/entities/AssistantMessage" },
+          "description": "Stores messages within a specific AI assistant conversation thread."
+        }
+      },
+      {
+        "path": "/fcmTokens/{token}",
+        "definition": {
+            "entityName": "FCMToken",
+            "schema": { "$ref": "#/backend/entities/FCMToken" },
+            "description": "Stores FCM tokens for user devices to enable push notifications."
+        }
+      },
+      {
+        "path": "/certificates/{certificateId}",
+        "definition": {
+          "entityName": "Certificate",
+          "schema": { "$ref": "#/backend/entities/Certificate" },
+          "description": "Stores certificates for completed courses in a top-level collection. Access is managed by Cloud Functions."
+        }
+      }
+    ],
+    "reasoning": "Given the requirements for user authentication, role-based access control, and admin user search, the following structure is recommended. We will leverage path-based ownership for user profiles and a dedicated collection for admin roles, emphasizing authorization independence. The user collection stores user profile information. The admin roles collection facilitates quick role checks without needing to read user documents.  This design avoids hierarchical authorization dependencies, allowing atomic operations and easier debugging. To resolve the initial Firestore connection error, this design does not impact the network connectivity problems, which are related to the NextJS configuration and not the data model. QAPs are supported via structural segregation, as user documents are stored in a dedicated collection with uniform security requirements.  Role based filtering for admin user search is supported as the admin role is independent of the users document."
+  }
+}

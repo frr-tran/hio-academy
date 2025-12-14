@@ -577,59 +577,59 @@ export async function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-  ensureFirebaseInitialized();
-  const callable = httpsCallable(functionsInstance, "getMyCertificates");
-
-  try {
-    const res = await callable({ courseId }); // Pass courseId if needed, though function logic doesn't use it
-    const data = res.data as { certificates?: any[] };
-
-    if (!data.certificates || data.certificates.length === 0) {
-        return null;
+    ensureFirebaseInitialized();
+    const callable = httpsCallable(functionsInstance, "getMyCertificates");
+  
+    try {
+      const res = await callable({});
+      const data = res.data as { certificates?: any[] };
+  
+      if (!data.certificates || data.certificates.length === 0) {
+          return null;
+      }
+      
+      const certData = data.certificates.find(c => c.courseId === courseId);
+      if (!certData) return null;
+  
+      return {
+        ...certData,
+        // Convert ISO strings from callable function back to Timestamps
+        completionDate: certData.completionDate ? Timestamp.fromDate(new Date(certData.completionDate)) : Timestamp.now(),
+        createdAt: certData.createdAt ? Timestamp.fromDate(new Date(certData.createdAt)) : Timestamp.now(),
+      };
+    } catch (err) {
+      console.error(`[getCertificate callable error for course ${courseId}]`, err);
+      return null;
     }
-    
-    // Find the specific certificate for the course
-    const certData = data.certificates.find(c => c.courseId === courseId);
-    if (!certData) return null;
-
-    return {
-      ...certData,
-      completionDate: certData.completionDate ? Timestamp.fromDate(new Date(certData.completionDate)) : Timestamp.now(),
-      createdAt: certData.createdAt ? Timestamp.fromDate(new Date(certData.createdAt)) : Timestamp.now(),
-    };
-  } catch (err) {
-    console.error(`[getCertificate callable error for course ${courseId}]`, err);
-    // Don't throw, just return null so UI can handle it gracefully
-    return null;
   }
-}
-
-export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-  ensureFirebaseInitialized();
-  const callable = httpsCallable(functionsInstance, "getMyCertificates");
-
-  try {
-    const res = await callable({});
-    const data = res.data as { certificates?: any[] };
-
-    const list = data.certificates || [];
-    return list.map((c: any) => ({
-      id: c.id,
-      userId: c.userId,
-      courseId: c.courseId,
-      courseTitle: c.courseTitle,
-      userName: c.userName,
-      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-      congratulatoryMessage: c.congratulatoryMessage,
-      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-      certificateImageUrl: c.certificateImageUrl ?? null,
-      storagePath: c.storagePath,
-    }));
-  } catch (err) {
-    console.error("[getUserCertificates callable error]", err);
-    throw err;
+  
+  export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
+    ensureFirebaseInitialized();
+    const callable = httpsCallable(functionsInstance, "getMyCertificates");
+  
+    try {
+      const res = await callable({});
+      const data = res.data as { certificates?: any[] };
+  
+      const list = data.certificates || [];
+      return list.map((c: any) => ({
+        id: c.id,
+        userId: c.userId,
+        courseId: c.courseId,
+        courseTitle: c.courseTitle,
+        userName: c.userName,
+        // Convert ISO strings from callable function back to Timestamps
+        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+        congratulatoryMessage: c.congratulatoryMessage,
+        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+        certificateImageUrl: c.certificateImageUrl ?? null,
+        storagePath: c.storagePath,
+      }));
+    } catch (err) {
+      console.error("[getUserCertificates callable error]", err);
+      throw err;
+    }
   }
-}
 
 
 
@@ -1191,5 +1191,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    
