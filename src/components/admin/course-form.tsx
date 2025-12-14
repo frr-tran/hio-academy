@@ -56,7 +56,7 @@ const moduleSchema = z.object({
     content: z.string().optional(), // For 'text' type and 'videoUrl'
     transcript: z.union([
         z.string(),
-        z.object({ vi: z.string(), en: z.string() })
+        z.object({ vi: z.string().optional(), en: z.string().optional() })
     ]).nullable().optional(),
     fileUrl: z.string().optional(), // For 'videoUpload', 'file' types after upload
     file: z.any().optional(),
@@ -393,27 +393,37 @@ export function CourseForm({ course }: CourseFormProps) {
     setIsAiQuizLoading(true);
     const modules = form.getValues('modules');
 
-    const getTranscriptOrContent = (module: (typeof modules)[0]): string => {
-        const { transcript, content, type } = module;
-        if (transcript) {
-            if (typeof transcript === 'string' && transcript.trim()) return transcript;
-            if (typeof transcript === 'object' && transcript !== null) {
-                const text = transcript.vi || transcript.en;
-                if (text && text.trim()) return text;
-            }
-        }
-        if (type === 'text' && content && content.trim()) {
-            return content;
-        }
-        return '';
-    };
+    const getCourseContentForAI = (modules: any[]): { vi: string; en: string } => {
+        const content = { vi: '', en: '' };
 
-    const courseContent = modules
-      .map(getTranscriptOrContent)
-      .filter(text => text.trim() !== '')
-      .join('\n\n---\n\n');
+        modules.forEach(module => {
+            // Process transcript first
+            if (module.transcript) {
+                if (typeof module.transcript === 'string') {
+                    content.vi += module.transcript + '\n\n';
+                    content.en += module.transcript + '\n\n';
+                } else if (typeof module.transcript === 'object') {
+                    if (module.transcript.vi) content.vi += module.transcript.vi + '\n\n';
+                    if (module.transcript.en) content.en += module.transcript.en + '\n\n';
+                }
+            }
+            // If it's a text module, add its content as well
+            if (module.type === 'text' && module.content) {
+                // Assuming content is bilingual if it's an object, otherwise it's just a string
+                if (typeof module.content === 'object' && module.content.vi) {
+                     content.vi += module.content.vi + '\n\n';
+                }
+                if (typeof module.content === 'object' && module.content.en) {
+                     content.en += module.content.en + '\n\n';
+                }
+            }
+        });
+        return content;
+    };
     
-    if (!courseContent.trim()) {
+    const courseContent = getCourseContentForAI(modules);
+
+    if (!courseContent.vi.trim() && !courseContent.en.trim()) {
         toast({ variant: 'destructive', title: t('quiz_ai_no_content_title'), description: t('quiz_ai_no_content_desc') });
         setIsAiQuizLoading(false);
         return;

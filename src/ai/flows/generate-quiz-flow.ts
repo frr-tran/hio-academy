@@ -15,8 +15,13 @@ const QuizQuestionSchema = z.object({
   explanation: z.string().describe("A brief explanation of why the correct answer is right."),
 });
 
+const BilingualContentSchema = z.object({
+    vi: z.string().optional(),
+    en: z.string().optional(),
+});
+
 const GenerateQuizInputSchema = z.object({
-  courseContent: z.string().describe('The full text content of the course, including all module transcripts and materials.'),
+  courseContent: BilingualContentSchema.describe('The full text content of the course, structured by language.'),
   numQuestions: z.number().optional().default(5).describe('The desired number of questions to generate.'),
 });
 export type GenerateQuizInput = z.infer<typeof GenerateQuizInputSchema>;
@@ -41,16 +46,21 @@ const prompt = ai.definePrompt({
 
 TASK:
 Your task is to create a multiple-choice quiz based on the provided course content. The quiz should effectively test the learner's understanding of the key concepts.
+The primary language for the questions should be Vietnamese, using the provided Vietnamese content. Use the English content as a reference if needed.
 
 - Generate exactly {{{numQuestions}}} questions.
 - For each question, provide at least 3-4 distinct options.
 - The questions should be clear, concise, and relevant to the most important points in the material.
-- For each question, you MUST provide an explanation for why the correct answer is right.
+- For each question, you MUST provide an explanation in Vietnamese for why the correct answer is right.
 - Ensure the output is a valid JSON object matching the requested schema.
 
 COURSE CONTENT TO ANALYZE:
 ---
-{{{courseContent}}}
+VIETNAMESE CONTENT:
+{{{courseContent.vi}}}
+---
+ENGLISH CONTENT (for reference):
+{{{courseContent.en}}}
 ---
 `,
 });
@@ -64,7 +74,7 @@ const generateQuizFlow = ai.defineFlow(
   async (input) => {
     const { output } = await prompt(input);
     
-    if (!output || !output.questions) {
+    if (!output || !output.questions || output.questions.length === 0) {
         throw new Error("AI failed to generate quiz questions in the expected format.");
     }
 
