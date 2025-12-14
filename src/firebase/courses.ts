@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -593,19 +592,6 @@ export async function getCertificate(userId: string, courseId: string): Promise<
             } as CertificateData;
         }
 
-        // Fallback to check the old top-level collection
-        const oldCertRef = doc(db, 'certificates', `${userId}_${courseId}`);
-        const oldDocSnap = await getDoc(oldCertRef);
-        if (oldDocSnap.exists()) {
-            const data = oldDocSnap.data();
-            return {
-                id: oldDocSnap.id,
-                ...data,
-                completionDate: data.completionDate as Timestamp,
-                createdAt: data.createdAt as Timestamp,
-            } as CertificateData;
-        }
-
         return null;
     } catch (err: any) {
         console.error('[getCertificate error]', err);
@@ -622,40 +608,37 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
   ensureFirebaseInitialized();
-  const getMyCertificatesCallable = httpsCallable(functionsInstance, 'getMyCertificates');
+  const callable = httpsCallable(functionsInstance, "getMyCertificates");
 
   try {
-    console.log(`[Client] Calling 'getMyCertificates' for user: ${userId}`);
-    const result = await getMyCertificatesCallable({});
-    const data = result.data as { certificates?: any[] };
+    const res = await callable({});
+    const data = res.data as { certificates?: any[] };
 
-    if (!data.certificates) {
-      console.warn("[Client] 'getMyCertificates' callable returned no 'certificates' array.");
-      return [];
-    }
-
-    // The data from the callable function will have dates as ISO strings.
-    // We need to convert them back to Firestore Timestamps for consistency on the client.
-    return data.certificates.map((cert: any) => ({
-      ...cert,
-      completionDate: Timestamp.fromDate(new Date(cert.completionDate)),
-      createdAt: Timestamp.fromDate(new Date(cert.createdAt)),
+    const list = data.certificates || [];
+    return list.map((c: any) => ({
+      id: c.id,
+      userId: c.userId,
+      courseId: c.courseId,
+      courseTitle: c.courseTitle,
+      userName: c.userName,
+      // Convert ISO strings from callable function back to Timestamps
+      completionDate: Timestamp.fromDate(new Date(c.completionDate)),
+      congratulatoryMessage: c.congratulatoryMessage,
+      createdAt: Timestamp.fromDate(new Date(c.createdAt)),
+      certificateImageUrl: c.certificateImageUrl ?? null,
+      storagePath: c.storagePath,
     }));
-  } catch (error) {
-    console.error("[Client] Error calling 'getMyCertificates' function:", error);
-    // You might want to re-throw the error or handle it gracefully
-    throw error;
+  } catch (err) {
+    console.error("[getUserCertificates callable error]", err);
+    throw err;
   }
 }
 
 
 
-
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
-  // We will now write to the top-level 'certificates' collection.
-  const docId = `${userId}_${courseId}`;
-  const certRef = doc(db, 'certificates', docId);
+  const certRef = doc(db, 'users', userId, 'certificates', courseId);
   
   const dataToSave: any = {
     ...certificateData,
@@ -670,19 +653,14 @@ export async function saveCertificate(userId: string, courseId: string, certific
     if (!dataToSave.completionDate) {
         dataToSave.completionDate = serverTimestamp();
     }
-  } else {
-    // This field should ideally be called 'updatedAt' but we'll stick to 'createdAt'
-    // to avoid schema changes for now, and just update the timestamp.
-    dataToSave.createdAt = serverTimestamp();
   }
 
   return setDoc(certRef, dataToSave, { merge: true })
-    .then(() => docId)
+    .then(() => courseId)
     .catch(async (serverError) => {
-      // The client no longer writes directly, but we keep this for legacy or admin actions.
       const permissionError = new FirestorePermissionError({
         path: certRef.path,
-        operation: 'write', // create or update
+        operation: 'create', // or 'update'
         requestResourceData: dataToSave,
       });
       errorEmitter.emit('permission-error', permissionError);
@@ -1216,5 +1194,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    
