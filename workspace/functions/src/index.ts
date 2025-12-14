@@ -4,7 +4,7 @@ import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 
-// Import hàm callable một cách tường minh và đổi tên để tránh xung đột
+// Explicitly import the function and add .js extension for module resolution
 import { getMyCertificates as getMyCertificatesFunction } from './callable-certificates.js';
 
 // This file might be initialized multiple times if imported in different places,
@@ -223,5 +223,5 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// Export hàm callable một cách tường minh
+// Explicitly export the callable function
 export const getMyCertificates = getMyCertificatesFunction;

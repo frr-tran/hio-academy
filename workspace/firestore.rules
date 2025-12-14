@@ -197,40 +197,22 @@ service cloud.firestore {
       
       /* ===== Certificates per-user ===== */
       match /certificates/{certId} {
-        // Đọc danh sách / chi tiết:
-        // - chính chủ (userId)
-        // - hoặc admin
-        allow read: if isSignedIn() && (
-          uid() == userId || isAdmin()
+        // Read (get/list): owner hoặc admin
+        allow read: if isSignedIn() && (uid() == userId || isAdmin());
+
+        // Create: admin || teacher || owner (để lưu certificate tự tạo)
+        allow create: if isSignedIn() && (
+            isAdmin() ||
+            isTeacher() || // Teacher có thể tạo cho học viên
+            request.resource.data.userId == uid() // Chính user tự lưu
         );
 
-        // Tạo certificate:
-        // - admin
-        // - hoặc teacher là teacherOf(courseId)
-        //   (certificate luôn gắn với 1 course cụ thể)
-        allow create: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              request.resource.data.courseId is string &&
-              isTeacherOf(request.resource.data.courseId)
-            )
-          )
-          && request.resource.data.userId == userId;
-
-        // Sửa / xoá:
-        // - admin
-        // - hoặc teacher của course đó
-        allow update, delete: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              resource.data.courseId != null &&
-              isTeacherOf(resource.data.courseId)
-            )
-          );
+        // Update/Delete: admin || teacher || owner
+        allow update, delete: if isSignedIn() && (
+            isAdmin() || 
+            isTeacher() || 
+            resource.data.userId == uid()
+        );
       }
 
     }
@@ -296,8 +278,9 @@ service cloud.firestore {
     
     /* ---------- CERTIFICATES (Top-level) ---------- */
     match /certificates/{certId} {
-        // KHÓA HOÀN TOÀN: Chỉ Cloud Functions (dùng Admin SDK) mới có thể truy cập.
-        // Client không thể đọc hoặc ghi trực tiếp.
+        // This collection is locked down from client access.
+        // All reads must go through the `getMyCertificates` callable cloud function.
+        // All writes are handled by the server (e.g. generateCertificate flow).
         allow read, write: if false;
     }
 
