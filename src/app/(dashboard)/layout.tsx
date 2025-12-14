@@ -117,9 +117,7 @@ export default function DashboardLayout({
                     ))}
                 </SidebarMenu>
                 </SidebarContent>
-                <SidebarFooter>
-                <UserButton />
-                </SidebarFooter>
+                {/* The UserButton in the footer is now removed */}
             </Sidebar>
         )}
       <div className={cn("relative flex-1 flex-col overflow-hidden", !showSidebar && "md:ml-0")}>
