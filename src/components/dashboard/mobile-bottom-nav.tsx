@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from "next/link";
@@ -21,7 +22,7 @@ export function MobileBottomNav() {
         <div className="fixed bottom-0 left-0 z-50 w-full h-16 bg-background border-t border-border md:hidden">
             <div className="grid h-full max-w-lg grid-cols-4 mx-auto font-medium">
                 {navItems.map((item) => {
-                    const isActive = (item.href === '/dashboard' && pathname === '/dashboard') || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+                    const isActive = (item.href === '/dashboard' && pathname === '/dashboard') || (item.href !== '/dashboard' && pathname.startsWith(item.href)) || (item.href === '/profile' && pathname === '/profile');
                     return (
                         <Link
                             key={item.href}

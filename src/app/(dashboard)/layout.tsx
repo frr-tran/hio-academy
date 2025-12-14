@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -83,7 +84,7 @@ export default function DashboardLayout({
   ];
 
   const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile'];
-  const showMobileNav = role === 'user' && isMobile && mainNavPaths.some(p => pathname.startsWith(p));
+  const showMobileNav = role === 'user' && isMobile && mainNavPaths.some(p => pathname.startsWith(p) || p === pathname);
   
   const showSidebar = !isMobile || (role !== 'user');
 
