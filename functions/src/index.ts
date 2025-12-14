@@ -3,8 +3,8 @@ import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 
-// Explicitly import the function
-import { getMyCertificates as getMyCertificatesFunction } from './callable-certificates';
+// Explicitly import the function and add .js extension for module resolution
+import { getMyCertificates as getMyCertificatesFunction } from './callable-certificates.js';
 
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.

@@ -2,7 +2,18 @@
 import admin from "firebase-admin";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
-admin.initializeApp();
+// Explicitly import the function
+import { getMyCertificates as getMyCertificatesFunction } from './callable-certificates';
+// This file might be initialized multiple times if imported in different places,
+// which is fine as long as we guard against re-initialization.
+if (!admin.apps.length) {
+    try {
+        admin.initializeApp();
+    }
+    catch (e) {
+        console.error('Firebase admin initialization error', e);
+    }
+}
 const db = admin.firestore();
 // A mapping of language codes to translation keys for notifications.
 const translations = {
@@ -166,4 +177,6 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
     logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
+// Explicitly export the callable function
+export const getMyCertificates = getMyCertificatesFunction;
 //# sourceMappingURL=index.js.map
