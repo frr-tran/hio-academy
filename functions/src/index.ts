@@ -1,9 +1,21 @@
+
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 
-admin.initializeApp();
+// Import a new file for callable functions
+export * from './callable-certificates';
+
+// This file might be initialized multiple times if imported in different places,
+// which is fine as long as we guard against re-initialization.
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp();
+  } catch (e) {
+    console.error('Firebase admin initialization error', e);
+  }
+}
 
 const db = admin.firestore();
 
@@ -210,3 +222,5 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
 
   // TODO: Add more logic here, e.g., send a notification to admins
 });
+
+    
