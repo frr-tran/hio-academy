@@ -19,7 +19,7 @@ export function createGetMyCertificatesFunction(db: Firestore) {
     const userId = context.auth.uid;
 
     try {
-      // 2. Query Firestore with admin privileges
+      // 2. Query Firestore with admin privileges from the top-level collection
       const certificatesRef = db.collection('certificates');
       const query = certificatesRef
         .where('userId', '==', userId)
