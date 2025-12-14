@@ -1,3 +1,4 @@
+
 import * as functions from 'firebase-functions';
 import type { Firestore } from 'firebase-admin/firestore';
 
@@ -19,7 +20,7 @@ export function createGetMyCertificatesFunction(db: Firestore) {
     const userId = context.auth.uid;
 
     try {
-      // 2. Query Firestore with admin privileges
+      // 2. Query Firestore with admin privileges from the top-level collection
       const certificatesRef = db.collection('certificates');
       const query = certificatesRef
         .where('userId', '==', userId)
@@ -44,8 +45,8 @@ export function createGetMyCertificatesFunction(db: Firestore) {
       });
 
       return { certificates };
-    } catch (error) {
-      console.error('Error fetching certificates for user:', userId, error);
+    } catch (error: any) {
+      console.error('Error fetching certificates for user:', userId, error.code, error.message);
       throw new functions.https.HttpsError(
         'internal',
         'An error occurred while fetching certificates.'

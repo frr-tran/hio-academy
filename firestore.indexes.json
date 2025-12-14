@@ -21,7 +21,7 @@
     },
     {
       "collectionGroup": "certificates",
-      "queryScope": "COLLECTION_GROUP",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "userId",
