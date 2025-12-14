@@ -392,18 +392,22 @@ export function CourseForm({ course }: CourseFormProps) {
   const handleGenerateQuiz = async () => {
     setIsAiQuizLoading(true);
     const modules = form.getValues('modules');
+
+    // This function correctly extracts text from different transcript formats.
     const getTranscriptOrContent = (module: typeof modules[0]) => {
-        if (typeof module.transcript === 'string' && module.transcript) {
-            return module.transcript;
+      const { transcript, content } = module;
+      if (transcript) {
+        if (typeof transcript === 'string') return transcript;
+        if (typeof transcript === 'object' && transcript !== null) {
+          return transcript.vi || transcript.en || ''; // Prefer Vietnamese, fallback to English
         }
-        if (typeof module.transcript === 'object' && module.transcript) {
-            return module.transcript.vi || module.transcript.en || '';
-        }
-        return module.content || '';
+      }
+      return content || '';
     };
 
     const courseContent = modules
       .map(getTranscriptOrContent)
+      .filter(text => text.trim() !== '') // Filter out empty content
       .join('\n\n---\n\n');
     
     if (!courseContent.trim()) {
@@ -413,7 +417,7 @@ export function CourseForm({ course }: CourseFormProps) {
     }
 
     try {
-        const result = await generateQuizForCourse({ courseContent });
+        const result = await generateQuizForCourse({ courseContent, numQuestions: 5 });
         
         if (!result || !result.questions || result.questions.length === 0) {
             throw new Error("AI did not return any questions.");
@@ -422,6 +426,7 @@ export function CourseForm({ course }: CourseFormProps) {
         form.setValue('quiz', result.questions);
         toast({ title: t('quiz_ai_generate_success_title'), description: t('quiz_ai_generate_success_desc', { count: result.questions.length }) });
     } catch (error) {
+        console.error("AI Quiz Generation Error:", error);
         toast({ variant: 'destructive', title: t('quiz_ai_generate_fail_title'), description: t('quiz_ai_generate_fail_desc') });
     } finally {
         setIsAiQuizLoading(false);
@@ -889,7 +894,7 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Lời giải thích</FormLabel>
-                                <FormControl><Input {...field} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
+                                <FormControl><Input {...field} value={field.value ?? ''} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
