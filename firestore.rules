@@ -210,6 +210,7 @@ service cloud.firestore {
     match /courses/{courseId} {
       allow read: if true;
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
+      // Allow teacher of course or admin to update all fields, including the new 'quiz' field.
       allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
 
       match /lessons/{lessonId} {
@@ -348,5 +349,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
