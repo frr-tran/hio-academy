@@ -586,26 +586,24 @@ export async function getCertificate(userId: string, courseId: string): Promise<
             return {
                 id: docSnap.id,
                 ...data,
-                // Ensure Timestamps are converted to client-side Timestamps
                 completionDate: data.completionDate as Timestamp,
                 createdAt: data.createdAt as Timestamp,
             } as CertificateData;
         }
-
         return null;
     } catch (err: any) {
-        console.error('[getCertificate error]', err);
-        // Avoid throwing permission error overlay for simple "not found" cases
         if (err.code === 'permission-denied') {
-             errorEmitter.emit('permission-error', new FirestorePermissionError({
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
                 path: certRef.path,
                 operation: 'get',
             }));
+        } else {
+            console.error('[getCertificate error]', err);
         }
         return null;
     }
 }
-
+  
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
   ensureFirebaseInitialized();
   const callable = httpsCallable(functionsInstance, "getMyCertificates");
@@ -614,19 +612,12 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
     const res = await callable({});
     const data = res.data as { certificates?: any[] };
 
-    const list = data.certificates || [];
-    return list.map((c: any) => ({
-      id: c.id,
-      userId: c.userId,
-      courseId: c.courseId,
-      courseTitle: c.courseTitle,
-      userName: c.userName,
-      // Convert ISO strings from callable function back to Timestamps
-      completionDate: Timestamp.fromDate(new Date(c.completionDate)),
-      congratulatoryMessage: c.congratulatoryMessage,
-      createdAt: Timestamp.fromDate(new Date(c.createdAt)),
-      certificateImageUrl: c.certificateImageUrl ?? null,
-      storagePath: c.storagePath,
+    if (!data.certificates) return [];
+    
+    return data.certificates.map((c: any) => ({
+      ...c,
+      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
     }));
   } catch (err) {
     console.error("[getUserCertificates callable error]", err);
@@ -644,6 +635,7 @@ export async function saveCertificate(userId: string, courseId: string, certific
     ...certificateData,
     userId: userId,
     courseId: courseId,
+    id: courseId,
   };
 
   const docSnap = await getDoc(certRef).catch(() => null);

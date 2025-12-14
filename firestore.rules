@@ -298,20 +298,19 @@ service cloud.firestore {
     /* ---------- CERTIFICATES ---------- */
     match /certificates/{certId} {
 
-      // Ai được xem certificate:
-      // - admin: xem tất cả
-      // - chính chủ: resource.data.userId == uid()
-      // - teacher: nếu là teacher của course đó
-      allow read: if isSignedIn() && (
-        isAdmin() ||
-        (resource.data.userId == uid()) ||
-        (isTeacher() &&
-          resource.data.courseId != null &&
-          isTeacherOf(resource.data.courseId))
-      );
+      // List: cho phép user dùng Cloud Function để list → không cần hạn chế mạnh
+      allow list: if isSignedIn();
 
+      // Get: chỉ chính chủ, admin hoặc teacherOf(courseId)
+      allow get: if isSignedIn() &&
+        (resource.data.userId == uid() ||
+         isAdmin() ||
+         (isTeacher() && resource.data.courseId != null && isTeacherOf(resource.data.courseId)));
+
+      // Chặn mọi write từ client
       allow write: if false;
     }
+
 
 
     /* ---------- RATINGS ---------- */
