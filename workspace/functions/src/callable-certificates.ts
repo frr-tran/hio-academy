@@ -53,3 +53,5 @@ export const getMyCertificates = functions.https.onCall(async (data, context) =>
         );
     }
 });
+
+    

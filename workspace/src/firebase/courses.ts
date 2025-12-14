@@ -577,34 +577,31 @@ export async function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-    ensureFirebaseInitialized();
-    const certRef = doc(db, 'users', userId, 'certificates', courseId);
-    
-    try {
-        const docSnap = await getDoc(certRef);
-        if (docSnap.exists()) {
-            const data = docSnap.data();
-            return {
-                id: docSnap.id,
-                ...data,
-                // Ensure Timestamps are converted to client-side Timestamps
-                completionDate: data.completionDate as Timestamp,
-                createdAt: data.createdAt as Timestamp,
-            } as CertificateData;
-        }
+  ensureFirebaseInitialized();
+  const callable = httpsCallable(functionsInstance, "getMyCertificates");
 
-        return null;
-    } catch (err: any) {
-        console.error('[getCertificate error]', err);
-        // Avoid throwing permission error overlay for simple "not found" cases
-        if (err.code === 'permission-denied') {
-             errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: certRef.path,
-                operation: 'get',
-            }));
-        }
+  try {
+    const res = await callable({ courseId }); // Pass courseId if needed, though function logic doesn't use it
+    const data = res.data as { certificates?: any[] };
+
+    if (!data.certificates || data.certificates.length === 0) {
         return null;
     }
+    
+    // Find the specific certificate for the course
+    const certData = data.certificates.find(c => c.courseId === courseId);
+    if (!certData) return null;
+
+    return {
+      ...certData,
+      completionDate: certData.completionDate ? Timestamp.fromDate(new Date(certData.completionDate)) : Timestamp.now(),
+      createdAt: certData.createdAt ? Timestamp.fromDate(new Date(certData.createdAt)) : Timestamp.now(),
+    };
+  } catch (err) {
+    console.error(`[getCertificate callable error for course ${courseId}]`, err);
+    // Don't throw, just return null so UI can handle it gracefully
+    return null;
+  }
 }
 
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
@@ -622,7 +619,6 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
       courseId: c.courseId,
       courseTitle: c.courseTitle,
       userName: c.userName,
-      // Convert ISO strings from callable function back to Timestamps
       completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
       congratulatoryMessage: c.congratulatoryMessage,
       createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
@@ -1195,3 +1191,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    
