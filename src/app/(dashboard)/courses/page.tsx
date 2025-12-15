@@ -172,7 +172,7 @@ export default function CoursesPage() {
                       </div>
                     <h3 className="font-normal text-sm leading-snug transition-colors line-clamp-2 mb-2">{title}</h3>
                     <div
-                      className="mt-1 line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none text-muted-foreground"
+                      className="mt-1 overflow-hidden line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none text-muted-foreground"
                       dangerouslySetInnerHTML={{ __html: description }}
                     />
                   </CardContent>

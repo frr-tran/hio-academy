@@ -102,7 +102,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                             <span className="text-xs text-muted-foreground">({course.ratingCount} {t('reviews')})</span>
                         </div>
                         <div
-                            className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
+                            className="text-sm text-muted-foreground line-clamp-2 overflow-hidden prose dark:prose-invert max-w-none"
                             dangerouslySetInnerHTML={{ __html: description }}
                         />
                     </div>
