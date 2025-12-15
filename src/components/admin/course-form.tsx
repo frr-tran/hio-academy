@@ -392,27 +392,26 @@ export function CourseForm({ course }: CourseFormProps) {
 
     const getCourseContentForAI = (modules: any[]): { vi: string; en: string } => {
         const content = { vi: '', en: '' };
-
-        modules.forEach(module => {
+        modules.forEach((module: any) => {
             let moduleVi = '';
             let moduleEn = '';
-            
+
             // Prioritize transcript
             if (module.transcript) {
                 if (typeof module.transcript === 'string') {
                     moduleVi = module.transcript;
                     moduleEn = module.transcript;
-                } else if (typeof module.transcript === 'object' && module.transcript !== null) {
+                } else if (typeof module.transcript === 'object') {
                     moduleVi = module.transcript.vi || '';
                     moduleEn = module.transcript.en || '';
                 }
-            } 
-            // Fallback to content for text modules
-            else if (module.type === 'text' && module.content) {
+            } else if (module.type === 'text' && module.content) {
                  if (typeof module.content === 'object' && module.content !== null) {
-                    moduleVi = module.content.vi || '';
-                    moduleEn = module.content.en || '';
+                    // This case should ideally not happen if form logic is correct, but we handle it.
+                    moduleVi = (module.content as any).vi || '';
+                    moduleEn = (module.content as any).en || '';
                 } else if (typeof module.content === 'string') {
+                    // If content is just a string, we might assume it's for the primary language or both
                     moduleVi = module.content;
                     moduleEn = module.content;
                 }
@@ -421,7 +420,6 @@ export function CourseForm({ course }: CourseFormProps) {
             if (moduleVi) content.vi += `Tiêu đề bài học: ${module.title.vi}\nNội dung:\n${moduleVi}\n\n---\n\n`;
             if (moduleEn) content.en += `Lesson Title: ${module.title.en}\nContent:\n${moduleEn}\n\n---\n\n`;
         });
-        
         return content;
     };
     
@@ -434,34 +432,39 @@ export function CourseForm({ course }: CourseFormProps) {
     }
 
     try {
-        const res = await fetch('/api/ai/generate-quiz', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                courseContent: courseContent,
-                numQuestions: 5,
-            }),
-        });
-
-        if (!res.ok) {
-            const errBody = await res.json().catch(() => ({}));
-            console.error('Quiz AI API error:', errBody);
-            throw new Error(errBody?.error || 'Failed to generate quiz');
-        }
-
-        const result = await res.json();
-        
-        if (!result || !result.questions || result.questions.length === 0) {
-            throw new Error("AI did not return any questions.");
-        }
-        
-        form.setValue('quiz', result.questions);
-        toast({ title: t('quiz_ai_generate_success_title'), description: t('quiz_ai_generate_success_desc', { count: result.questions.length }) });
+      const res = await fetch('/api/ai/generate-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseContent, numQuestions: 5 }),
+      });
+  
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        console.error('AI Quiz API failed:', res.status, errBody);
+        throw new Error(errBody?.detail || `Status ${res.status}`);
+      }
+  
+      const result = await res.json();
+      if (!result?.questions?.length) {
+        throw new Error('No questions returned from AI');
+      }
+  
+      form.setValue('quiz', result.questions);
+      toast({
+        title: t('quiz_ai_generate_success_title'),
+        description: t('quiz_ai_generate_success_desc', {
+          count: result.questions.length,
+        }),
+      });
     } catch (error) {
-        console.error("AI Quiz Generation Error:", error);
-        toast({ variant: "destructive", title: t('quiz_ai_generate_fail_title'), description: t('quiz_ai_generate_fail_desc') });
+      console.error('AI Quiz Generation Error (client):', error);
+      toast({
+        variant: 'destructive',
+        title: t('quiz_ai_generate_fail_title'),
+        description: t('quiz_ai_generate_fail_desc'),
+      });
     } finally {
-        setIsAiQuizLoading(false);
+      setIsAiQuizLoading(false);
     }
   };
 

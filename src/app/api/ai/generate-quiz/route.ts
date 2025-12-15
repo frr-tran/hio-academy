@@ -1,37 +1,44 @@
 
-export const runtime = 'nodejs'; // BẮT BUỘC: Đảm bảo route chạy trên môi trường Node.js cho Genkit
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
 import {
-  generateQuizForCourse,
   GenerateQuizInput,
-} from '@/ai/flows/generate-quiz-flow';
-import { z } from 'zod';
-
-// Dùng lại schema input để validate
-const RequestSchema = z.object({
-  courseContent: z.object({
-    vi: z.string().optional(),
-    en: z.string().optional(),
-  }),
-  numQuestions: z.number().optional().default(5),
-});
+} from "@/ai/flows/generate-quiz-flow";
+import { generateQuizForCourse } from "@/ai/flows/generate-quiz-flow";
 
 export async function POST(req: NextRequest) {
   try {
-    const json = await req.json();
-    const input = RequestSchema.parse(json);
+    const body = (await req.json()) as GenerateQuizInput;
 
-    // Cast to the correct type for the flow
-    const result = await generateQuizForCourse(input as GenerateQuizInput);
+    console.log("[AI QUIZ] Incoming body:", JSON.stringify(body).slice(0, 500));
 
-    return NextResponse.json(result);
+    // Validate input đơn giản (tránh bị null toàn bộ)
+    if (!body.courseContent || (!body.courseContent.vi && !body.courseContent.en)) {
+      console.error("[AI QUIZ] Missing courseContent");
+      return NextResponse.json(
+        { error: "Missing courseContent" },
+        { status: 400 }
+      );
+    }
+
+    const result = await generateQuizForCourse({
+      courseContent: body.courseContent,
+      numQuestions: body.numQuestions ?? 5,
+    });
+
+    console.log("[AI QUIZ] Generated questions:", result.questions.length);
+
+    return NextResponse.json(result, { status: 200 });
   } catch (err: any) {
-    console.error("=== AI QUIZ GENERATION ERROR ===");
-    console.error(err);
+    console.error("[AI QUIZ] ERROR in route:", err);
     return NextResponse.json(
-      { error: 'Failed to generate quiz', detail: String(err?.message ?? err) },
-      { status: 500 },
+      {
+        error: "Internal error while generating quiz",
+        detail: String(err?.message || err),
+      },
+      { status: 500 }
     );
   }
 }
