@@ -135,7 +135,7 @@ export default function CertificatePage() {
       let isQuizCompleted = false;
       const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
       if (hasQuiz) {
-          const quizProgress = progressMap.get(`${courseId}_final-quiz`);
+          const quizProgress = progressMap.get(`${courseId}_final_quiz`);
           if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
               isQuizCompleted = true;
           }
@@ -316,3 +316,5 @@ export default function CertificatePage() {
     </>
   );
 }
+
+    
