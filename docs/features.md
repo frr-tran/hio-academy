@@ -53,11 +53,11 @@ This is a powerful suite of tools for **Admins** and **Teachers**, allowing them
     - **File Attachments**: Allows uploading documents (PDF, Word, etc.) for students to download.
   - Each lesson can have a multilingual transcript, which helps the AI generate more accurate summaries.
 
-- **Final Quiz Management**:
+- **Bilingual Final Quiz Management**:
   - Teachers can create a comprehensive final quiz for each course to assess overall understanding.
-  - The quiz builder is integrated directly into the course editing page.
-  - **AI-Assisted Creation**: Teachers can use an AI assistant to automatically generate a set of draft questions based on the course's lesson content, saving significant time.
-  - **Full Control**: After AI generation, teachers have full control to manually edit, add, or remove questions to ensure the quiz meets their quality standards.
+  - The quiz builder is integrated directly into the course editing page and supports bilingual content for questions, options, and explanations.
+  - **AI-Assisted Creation**: Teachers can use an AI assistant to automatically generate a set of draft questions based on the course's lesson content. The AI first creates the quiz in Vietnamese and then automatically translates it into English, saving significant time.
+  - **Full Control**: After AI generation, teachers have full control to manually edit, add, or remove questions in both languages to ensure the quiz meets their quality standards.
 
 - **Learning Path Creation**:
   - Allows for the creation of curated sequences of courses in a logical order.
@@ -83,18 +83,18 @@ This feature focuses on providing an intuitive, engaging, and effective learning
 
 - **Learning and Progress Tracking**:
   - The lesson viewing interface is designed to be focused and distraction-free.
-  - The system automatically tracks and saves learning progress. For example:
-    - Marking completed lessons.
-    - Remembering the watched timestamp of a video so the user can resume later.
-  - The overall progress for the entire course is clearly displayed, helping users know how much they have completed.
+  - The system automatically tracks and saves learning progress, including marking completed lessons and remembering video timestamps.
+  - The overall progress for the entire course is clearly displayed.
+  - Upon completing the final lesson, users are guided to take the final quiz if the course requires it.
 
 - **Final Quiz Assessment**:
-  - After completing all lessons in a course, the user can take the final quiz.
-  - A minimum score (e.g., 80%) may be required to officially complete the course and become eligible for a certificate.
-  - The system provides instant feedback, showing correct answers and explanations.
+  - After completing all lessons, the user is prompted to take the final quiz if one exists.
+  - A dedicated page is provided for the quiz, allowing users to submit their answers.
+  - A minimum score (e.g., 80%) is required to pass and officially complete the course.
+  - The system provides instant feedback, showing the score and whether the user has passed. Users who have passed will not need to retake the quiz.
 
 - **Certificate of Completion**:
-  - Upon completing 100% of the lessons in a course (and passing the final quiz, if applicable), the user becomes eligible to receive a certificate.
+  - Upon completing 100% of the lessons **and passing the final quiz (if applicable)**, the user becomes eligible to receive a certificate.
   - The system uses AI to automatically generate a unique and inspiring congratulatory message on the certificate.
   - Users can view and download their certificate as a high-quality image.
 
