@@ -156,7 +156,7 @@ export function TeacherDashboard() {
                                 <div className="min-w-0">
                                     <h4 className="font-semibold line-clamp-1">{title}</h4>
                                     <div
-                                        className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none"
+                                        className="text-sm text-muted-foreground line-clamp-2 prose dark:prose-invert max-w-none max-h-[60px] overflow-hidden"
                                         dangerouslySetInnerHTML={{ __html: description }}
                                     />
                                 </div>
