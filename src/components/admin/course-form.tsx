@@ -133,7 +133,6 @@ export function CourseForm({ course }: CourseFormProps) {
           file: undefined,
           fileUrl: m.fileUrl ?? undefined,
           fileName: m.fileName ?? undefined,
-          quiz: (m as any).quiz || []
         })) || [defaultModule],
       quiz: (course as any)?.quiz || [],
     },
@@ -158,7 +157,6 @@ export function CourseForm({ course }: CourseFormProps) {
                 file: undefined,
                 fileUrl: m.fileUrl ?? undefined,
                 fileName: m.fileName ?? undefined,
-                quiz: (m as any).quiz || []
             })) : [defaultModule],
             quiz: (course as any).quiz || [],
         });
@@ -397,29 +395,35 @@ export function CourseForm({ course }: CourseFormProps) {
         const content = { vi: '', en: '' };
 
         modules.forEach(module => {
-            let vi = '';
-            let en = '';
-
+            let moduleVi = '';
+            let moduleEn = '';
+            
+            // Prioritize transcript
             if (module.transcript) {
                 if (typeof module.transcript === 'string') {
-                    vi = module.transcript;
-                    en = module.transcript;
+                    moduleVi = module.transcript;
+                    moduleEn = module.transcript;
                 } else if (typeof module.transcript === 'object' && module.transcript !== null) {
-                    vi = module.transcript.vi || '';
-                    en = module.transcript.en || '';
+                    moduleVi = module.transcript.vi || '';
+                    moduleEn = module.transcript.en || '';
                 }
-            } else if (module.type === 'text' && module.content) {
+            } 
+            // Fallback to content for text modules
+            else if (module.type === 'text' && module.content) {
                  if (typeof module.content === 'object' && module.content !== null) {
-                    vi = module.content.vi || '';
-                    en = module.content.en || '';
+                    // This case shouldn't happen based on current logic, but handle it defensively
+                    moduleVi = module.content.vi || '';
+                    moduleEn = module.content.en || '';
                 } else if (typeof module.content === 'string') {
-                    vi = module.content;
-                    en = module.content;
+                    moduleVi = module.content;
+                    moduleEn = module.content;
                 }
             }
-            content.vi += vi + '\n\n';
-            content.en += en + '\n\n';
+
+            if (moduleVi) content.vi += moduleVi + '\n\n';
+            if (moduleEn) content.en += moduleEn + '\n\n';
         });
+        
         return content;
     };
     
@@ -432,7 +436,7 @@ export function CourseForm({ course }: CourseFormProps) {
     }
 
     try {
-        const result = await generateQuizForCourse({ courseContent, numQuestions: 5 });
+        const result = await generateQuizForCourse({ courseContent: courseContent, numQuestions: 5 });
         
         if (!result || !result.questions || result.questions.length === 0) {
             throw new Error("AI did not return any questions.");
@@ -924,3 +928,5 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         </div>
     );
 }
+
+    
