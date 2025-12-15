@@ -397,26 +397,28 @@ export function CourseForm({ course }: CourseFormProps) {
         const content = { vi: '', en: '' };
 
         modules.forEach(module => {
-            // Process transcript first
+            let vi = '';
+            let en = '';
+
             if (module.transcript) {
                 if (typeof module.transcript === 'string') {
-                    content.vi += module.transcript + '\n\n';
-                    content.en += module.transcript + '\n\n';
-                } else if (typeof module.transcript === 'object') {
-                    if (module.transcript.vi) content.vi += module.transcript.vi + '\n\n';
-                    if (module.transcript.en) content.en += module.transcript.en + '\n\n';
+                    vi = module.transcript;
+                    en = module.transcript;
+                } else if (typeof module.transcript === 'object' && module.transcript !== null) {
+                    vi = module.transcript.vi || '';
+                    en = module.transcript.en || '';
+                }
+            } else if (module.type === 'text' && module.content) {
+                 if (typeof module.content === 'object' && module.content !== null) {
+                    vi = module.content.vi || '';
+                    en = module.content.en || '';
+                } else if (typeof module.content === 'string') {
+                    vi = module.content;
+                    en = module.content;
                 }
             }
-            // If it's a text module, add its content as well
-            if (module.type === 'text' && module.content) {
-                // Assuming content is bilingual if it's an object, otherwise it's just a string
-                if (typeof module.content === 'object' && module.content.vi) {
-                     content.vi += module.content.vi + '\n\n';
-                }
-                if (typeof module.content === 'object' && module.content.en) {
-                     content.en += module.content.en + '\n\n';
-                }
-            }
+            content.vi += vi + '\n\n';
+            content.en += en + '\n\n';
         });
         return content;
     };
@@ -752,10 +754,8 @@ export function CourseForm({ course }: CourseFormProps) {
                 </div>
             </TabsContent>
             <TabsContent value="quiz" className="mt-6">
-                <div className="space-y-4">
-                    <div className="p-4 border rounded-lg bg-background">
-                        <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
-                    </div>
+                <div className="p-4 border rounded-lg bg-background">
+                    <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
                 </div>
             </TabsContent>
             <TabsContent value="settings" className="mt-6">
