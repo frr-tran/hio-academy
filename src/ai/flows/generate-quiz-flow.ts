@@ -1,4 +1,5 @@
-'use server';
+
+import 'server-only';
 /**
  * @fileOverview A flow to generate a quiz from course content.
  *
