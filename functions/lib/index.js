@@ -179,5 +179,9 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
     // TODO: Add more logic here, e.g., send a notification to admins
 });
 // Create and export the callable function by passing the initialized db instance
-export const getMyCertificates = createGetMyCertificatesFunction(db);
+let getMyCertificatesFunction;
+if (!process.env.FUNCTION_NAME || process.env.FUNCTION_NAME === 'getMyCertificates') {
+    getMyCertificatesFunction = createGetMyCertificatesFunction(db);
+}
+export const getMyCertificates = getMyCertificatesFunction;
 //# sourceMappingURL=index.js.map
