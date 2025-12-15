@@ -509,18 +509,21 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-            // The key for the map on the client side should be just `${courseId}_${lessonId}` for simplicity.
-            const clientKey = `${courseId}_${data.lessonId}`;
+            
+            // Handle both 'final-quiz' and 'final_quiz' for backward compatibility
+            const lessonId = data.lessonId === 'final-quiz' ? 'final_quiz' : data.lessonId;
+            const clientKey = `${courseId}_${lessonId}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
                 courseId: data.courseId,
-                lessonId: data.lessonId,
+                lessonId: lessonId,
                 completed: !!data.completed,
                 updatedAt: data.updatedAt.toDate(),
                 progress: data.progress,
                 videoTimestamp: data.videoTimestamp,
                 summary: data.summary,
+                quizScore: data.quizScore,
             });
         });
     } catch (err: any) {
@@ -542,7 +545,7 @@ export async function markLessonProgress(
     courseId: string,
     lessonSlug: string,
     status: ProgressStatus,
-    payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
+    payload: { videoTimestamp?: number; summary?: { [key: string]: string }, quizScore?: number } = {}
 ) {
     ensureFirebaseInitialized();
     // Use a composite key for the document ID for efficient lookups.
@@ -558,6 +561,7 @@ export async function markLessonProgress(
 
     if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
     if (payload.summary) data.summary = payload.summary;
+    if (payload.quizScore !== undefined) data.quizScore = payload.quizScore;
 
     if (status === 'complete') {
         data.completed = true;

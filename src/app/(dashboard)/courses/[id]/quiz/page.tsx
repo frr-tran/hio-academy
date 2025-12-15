@@ -86,7 +86,8 @@ export default function CourseQuizPage() {
     setQuizResult({ score, total: totalQuestions, passed });
 
     try {
-        await markLessonProgress(user.uid, courseId, 'final-quiz', 'complete', { quizScore: score });
+        // IMPORTANT: Use 'final_quiz' to be consistent with lookup
+        await markLessonProgress(user.uid, courseId, 'final_quiz', 'complete', { quizScore: score });
     } catch(error) {
         console.error("Failed to save quiz score:", error);
     }
