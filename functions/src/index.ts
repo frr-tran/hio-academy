@@ -1,10 +1,8 @@
 'use server';
 import admin from "firebase-admin";
+import * as functions from 'firebase-functions';
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
-
-// Import the factory function
-import { createGetMyCertificatesFunction } from './callable-certificates.js';
 
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
@@ -16,7 +14,6 @@ if (!admin.apps.length) {
   }
 }
 
-// Get the initialized Firestore instance ONCE.
 const db = admin.firestore();
 
 // A mapping of language codes to translation keys for notifications.
@@ -223,5 +220,48 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// Create and export the callable function by passing the initialized db instance
-export const getMyCertificates = createGetMyCertificatesFunction(db);
+// Directly define and export the callable function here.
+export const getMyCertificates = functions.https.onCall(async (data, context) => {
+    // 1. Authentication Check
+    if (!context.auth) {
+        throw new functions.https.HttpsError(
+            'unauthenticated',
+            'The function must be called while authenticated.'
+        );
+    }
+    const userId = context.auth.uid;
+
+    try {
+        // 2. Query Firestore with admin privileges from the top-level collection
+        const certificatesRef = db.collection('certificates');
+        const query = certificatesRef
+            .where('userId', '==', userId)
+            .orderBy('completionDate', 'desc');
+
+        const snapshot = await query.get();
+
+        if (snapshot.empty) {
+            return { certificates: [] };
+        }
+
+        // 3. Normalize data for the client
+        const certificates = snapshot.docs.map((doc) => {
+            const docData = doc.data();
+            return {
+                id: doc.id,
+                ...docData,
+                // Convert Timestamps to ISO strings for JSON serialization
+                completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
+                createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+            };
+        });
+
+        return { certificates };
+    } catch (error: any) {
+        console.error('Error fetching certificates for user:', userId, error);
+        throw new functions.https.HttpsError(
+            'internal',
+            'An error occurred while fetching certificates.'
+        );
+    }
+});
