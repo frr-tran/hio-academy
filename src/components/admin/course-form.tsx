@@ -36,6 +36,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
+import { Textarea } from '../ui/textarea';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -43,10 +44,10 @@ const bilingualSchema = z.object({
 });
 
 const quizQuestionSchema = z.object({
-  question: z.string().min(1, "Câu hỏi không được để trống."),
-  options: z.array(z.string()).min(2, "Phải có ít nhất 2 lựa chọn."),
+  question: bilingualSchema,
+  options: z.array(bilingualSchema).min(2, "Phải có ít nhất 2 lựa chọn."),
   correctAnswer: z.number().min(0, "Vui lòng chọn đáp án đúng."),
-  explanation: z.string().optional(),
+  explanation: bilingualSchema,
 });
 
 const moduleSchema = z.object({
@@ -112,10 +113,10 @@ export function CourseForm({ course }: CourseFormProps) {
   };
   
   const defaultQuestion: QuizQuestionValues = {
-    question: '',
-    options: ['', ''],
+    question: { vi: '', en: '' },
+    options: [{ vi: '', en: '' }, { vi: '', en: '' }],
     correctAnswer: 0,
-    explanation: '',
+    explanation: { vi: '', en: '' },
   };
 
   const form = useForm<CourseFormValues>({
@@ -133,7 +134,12 @@ export function CourseForm({ course }: CourseFormProps) {
           fileUrl: m.fileUrl ?? undefined,
           fileName: m.fileName ?? undefined,
         })) || [defaultModule],
-      quiz: (course as any)?.quiz || [],
+      quiz: (course as any)?.quiz?.map((q: any) => ({
+        ...q,
+        question: getBilingualDefault(q.question),
+        options: q.options.map((opt: any) => getBilingualDefault(opt)),
+        explanation: getBilingualDefault(q.explanation),
+      })) || [],
     },
   });
 
@@ -157,7 +163,12 @@ export function CourseForm({ course }: CourseFormProps) {
                 fileUrl: m.fileUrl ?? undefined,
                 fileName: m.fileName ?? undefined,
             })) : [defaultModule],
-            quiz: (course as any).quiz || [],
+            quiz: (course as any)?.quiz?.map((q: any) => ({
+                ...q,
+                question: getBilingualDefault(q.question),
+                options: q.options.map((opt: any) => getBilingualDefault(opt)),
+                explanation: getBilingualDefault(q.explanation),
+            })) || [],
         });
     } else {
         form.reset({
@@ -395,8 +406,7 @@ export function CourseForm({ course }: CourseFormProps) {
         modules.forEach((module: any) => {
             let moduleVi = '';
             let moduleEn = '';
-
-            // Prioritize transcript
+    
             if (module.transcript) {
                 if (typeof module.transcript === 'string') {
                     moduleVi = module.transcript;
@@ -405,15 +415,19 @@ export function CourseForm({ course }: CourseFormProps) {
                     moduleVi = module.transcript.vi || '';
                     moduleEn = module.transcript.en || '';
                 }
-            } else if (module.type === 'text' && module.content) {
-                 if (typeof module.content === 'string') {
+            } else if (module.type === 'text') {
+                // Ensure content exists and handle both string and object cases
+                if(typeof module.content === 'string') {
                     moduleVi = module.content;
                     moduleEn = module.content;
+                } else if (typeof module.content === 'object' && module.content) {
+                    moduleVi = (module.content as any).vi || '';
+                    moduleEn = (module.content as any).en || '';
                 }
             }
-
-            if (moduleVi) content.vi += `Tiêu đề bài học: ${module.title.vi}\nNội dung:\n${moduleVi}\n\n---\n\n`;
-            if (moduleEn) content.en += `Lesson Title: ${module.title.en}\nContent:\n${moduleEn}\n\n---\n\n`;
+    
+            if (moduleVi) content.vi += `Tiêu đề bài học: ${getBilingualDefault(module.title).vi}\nNội dung:\n${moduleVi}\n\n---\n\n`;
+            if (moduleEn) content.en += `Lesson Title: ${getBilingualDefault(module.title).en}\nContent:\n${moduleEn}\n\n---\n\n`;
         });
         return content;
     };
@@ -430,7 +444,7 @@ export function CourseForm({ course }: CourseFormProps) {
       const res = await fetch('/api/ai/generate-quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseContent: courseContent, numQuestions: 10 }),
+        body: JSON.stringify({ courseContent, numQuestions: 10 }),
       });
   
       if (!res.ok) {
@@ -844,7 +858,7 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
 
     const addOption = (questionIndex: number) => {
         const options = form.getValues(`quiz.${questionIndex}.options`);
-        update(questionIndex, { ...form.getValues(`quiz.${questionIndex}`), options: [...options, ''] });
+        update(questionIndex, { ...form.getValues(`quiz.${questionIndex}`), options: [...options, { vi: '', en: '' }] });
     };
     
     const removeOption = (questionIndex: number, optionIndex: number) => {
@@ -869,64 +883,108 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
              </div>
              {fields.length > 0 && fields.map((field, questionIndex) => (
                  <div key={field.id} className="p-4 border rounded-lg space-y-4 relative bg-muted/20">
-                    <FormField
-                        control={form.control}
-                        name={`quiz.${questionIndex}.question`}
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t('quiz_question_label', { index: questionIndex + 1 })}</FormLabel>
-                                <FormControl><Input {...field} placeholder={t('quiz_question_placeholder')} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                     
-                    <FormItem>
-                        <FormLabel>{t('quiz_options_label')}</FormLabel>
-                        <div className="space-y-2">
-                        {(form.watch(`quiz.${questionIndex}.options`) as string[]).map((_, optionIndex) => (
-                           <div key={optionIndex} className="flex items-center gap-2">
-                                <FormField
-                                    control={form.control}
-                                    name={`quiz.${questionIndex}.correctAnswer`}
-                                    render={({ field }) => (
-                                       <FormControl>
-                                            <input type="radio" {...field} onChange={() => field.onChange(optionIndex)} checked={field.value === optionIndex} className="form-radio h-4 w-4 text-primary focus:ring-primary"/>
-                                       </FormControl>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name={`quiz.${questionIndex}.options.${optionIndex}`}
-                                    render={({ field }) => (
-                                        <FormControl><Input {...field} placeholder={t('quiz_option_placeholder', { index: optionIndex + 1 })} /></FormControl>
-                                    )}
-                                />
-                                {(form.watch(`quiz.${questionIndex}.options`) as string[]).length > 2 && (
-                                     <Button type="button" variant="ghost" size="icon" onClick={() => removeOption(questionIndex, optionIndex)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
+                    <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                            <TabsTrigger value="en">English</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4 space-y-2">
+                             <FormField
+                                control={form.control}
+                                name={`quiz.${questionIndex}.question.vi`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>{t('quiz_question_label', { index: questionIndex + 1 })} (VI)</FormLabel>
+                                        <FormControl><Input {...field} placeholder="Nội dung câu hỏi..." /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
                                 )}
-                           </div>
-                        ))}
-                        </div>
-                         <FormMessage>{form.formState.errors?.quiz?.[questionIndex]?.options?.message}</FormMessage>
-                        <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => addOption(questionIndex)}>
-                            <PlusCircle className="mr-2 h-4 w-4" /> {t('quiz_add_option')}
-                        </Button>
-                    </FormItem>
-
-                    <FormField
-                        control={form.control}
-                        name={`quiz.${questionIndex}.explanation`}
-                        render={({ field }) => (
+                            />
                             <FormItem>
-                                <FormLabel>Lời giải thích</FormLabel>
-                                <FormControl><Input {...field} value={field.value ?? ''} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
-                                <FormMessage />
+                                <FormLabel>{t('quiz_options_label')} (VI)</FormLabel>
+                                <div className="space-y-2">
+                                {(form.watch(`quiz.${questionIndex}.options`) as {vi: string, en: string}[]).map((_, optionIndex) => (
+                                <div key={optionIndex} className="flex items-center gap-2">
+                                    <FormField
+                                        control={form.control}
+                                        name={`quiz.${questionIndex}.correctAnswer`}
+                                        render={({ field: radioField }) => (
+                                        <FormControl>
+                                                <input type="radio" {...radioField} onChange={() => radioField.onChange(optionIndex)} checked={radioField.value === optionIndex} className="form-radio h-4 w-4 text-primary focus:ring-primary"/>
+                                        </FormControl>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name={`quiz.${questionIndex}.options.${optionIndex}.vi`}
+                                        render={({ field }) => (
+                                            <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}...`} /></FormControl>
+                                        )}
+                                    />
+                                </div>
+                                ))}
+                                </div>
                             </FormItem>
-                        )}
-                    />
+                             <FormField
+                                control={form.control}
+                                name={`quiz.${questionIndex}.explanation.vi`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Lời giải thích (VI)</FormLabel>
+                                        <FormControl><Textarea {...field} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4 space-y-2">
+                             <FormField
+                                control={form.control}
+                                name={`quiz.${questionIndex}.question.en`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Question {questionIndex + 1} (EN)</FormLabel>
+                                        <FormControl><Input {...field} placeholder="Question content..." /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormItem>
+                                <FormLabel>Options (EN)</FormLabel>
+                                <div className="space-y-2">
+                                {(form.watch(`quiz.${questionIndex}.options`) as {vi: string, en: string}[]).map((_, optionIndex) => (
+                                <div key={optionIndex} className="flex items-center gap-2">
+                                     <div className="w-4 h-4 mr-2"></div>
+                                    <FormField
+                                        control={form.control}
+                                        name={`quiz.${questionIndex}.options.${optionIndex}.en`}
+                                        render={({ field }) => (
+                                            <FormControl><Input {...field} placeholder={`Option ${optionIndex + 1}...`} /></FormControl>
+                                        )}
+                                    />
+                                </div>
+                                ))}
+                                </div>
+                            </FormItem>
+                             <FormField
+                                control={form.control}
+                                name={`quiz.${questionIndex}.explanation.en`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Explanation (EN)</FormLabel>
+                                        <FormControl><Textarea {...field} placeholder="Explain why this answer is correct..." /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </TabsContent>
+                    </Tabs>
+                    
+                    <div className="flex justify-end pt-2">
+                     <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => addOption(questionIndex)}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> {t('quiz_add_option')}
+                     </Button>
+                    </div>
 
                     <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => remove(questionIndex)}>
                         <Trash2 className="h-4 w-4" />

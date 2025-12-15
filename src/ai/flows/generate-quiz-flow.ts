@@ -8,21 +8,25 @@ import 'server-only';
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import { translateText } from './translate-text-flow';
+
+const BilingualStringSchema = z.object({
+    vi: z.string(),
+    en: z.string(),
+});
 
 const QuizQuestionSchema = z.object({
-  question: z.string().describe("The multiple-choice question text."),
-  options: z.array(z.string()).describe("An array of at least 3-4 possible answers."),
+  question: BilingualStringSchema.describe("The multiple-choice question text in both Vietnamese and English."),
+  options: z.array(BilingualStringSchema).describe("An array of at least 3-4 possible answers in both languages."),
   correctAnswer: z.number().describe("The 0-based index of the correct answer in the options array."),
-  explanation: z.string().describe("A brief explanation of why the correct answer is right."),
+  explanation: BilingualStringSchema.describe("A brief explanation of why the correct answer is right, in both languages."),
 });
 
-const BilingualContentSchema = z.object({
+const GenerateQuizInputSchema = z.object({
+  courseContent: z.object({
     vi: z.string().optional(),
     en: z.string().optional(),
-});
-
-export const GenerateQuizInputSchema = z.object({
-  courseContent: BilingualContentSchema.describe('The full text content of the course, structured by language.'),
+  }).describe('The full text content of the course, structured by language.'),
   numQuestions: z.number().optional().default(5).describe('The desired number of questions to generate.'),
 });
 export type GenerateQuizInput = z.infer<typeof GenerateQuizInputSchema>;
@@ -34,16 +38,29 @@ const GenerateQuizOutputSchema = z.object({
 export type GenerateQuizOutput = z.infer<typeof GenerateQuizOutputSchema>;
 
 
+// Schema for the initial, single-language generation step
+const VietnameseQuizQuestionSchema = z.object({
+    question: z.string(),
+    options: z.array(z.string()),
+    correctAnswer: z.number(),
+    explanation: z.string(),
+});
+
+const VietnameseQuizOutputSchema = z.object({
+    questions: z.array(VietnameseQuizQuestionSchema),
+});
+
+
 const prompt = ai.definePrompt({
   name: 'generateQuizPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateQuizInputSchema },
-  output: { schema: GenerateQuizOutputSchema },
+  output: { schema: VietnameseQuizOutputSchema },
   prompt: `You are an expert educator and curriculum designer for HioAcademy, specializing in the caregiving profession.
 
 TASK:
 Your task is to create a multiple-choice quiz based on the provided course content. The quiz should effectively test the learner's understanding of the key concepts.
-The primary language for the questions should be Vietnamese, using the provided Vietnamese content. Use the English content as a reference if needed.
+The primary language for the questions MUST BE VIETNAMESE, using the provided Vietnamese content.
 
 - Generate exactly {{{numQuestions}}} questions.
 - For each question, provide at least 3-4 distinct options.
@@ -69,15 +86,35 @@ const generateQuizFlow = ai.defineFlow(
     outputSchema: GenerateQuizOutputSchema,
   },
   async (input) => {
-    const { output } = await prompt(input);
-    
-    console.log('generateQuizFlow - raw output:', JSON.stringify(output, null, 2));
+    // Step 1: Generate the quiz in Vietnamese
+    const { output: vietnameseOutput } = await prompt(input);
 
-    if (!output || !output.questions || output.questions.length === 0) {
+    if (!vietnameseOutput || !vietnameseOutput.questions || vietnameseOutput.questions.length === 0) {
         throw new Error("AI failed to generate quiz questions in the expected format.");
     }
+    
+    // Step 2: Translate each question, its options, and explanation to English
+    const translatedQuestions: z.infer<typeof QuizQuestionSchema>[] = await Promise.all(
+        vietnameseOutput.questions.map(async (q) => {
+            const [questionEn, explanationEn, ...optionsEn] = await Promise.all([
+                translateText({ textToTranslate: q.question, targetLanguage: 'English' }).then(r => r.translatedText),
+                translateText({ textToTranslate: q.explanation, targetLanguage: 'English' }).then(r => r.translatedText),
+                ...q.options.map(opt => translateText({ textToTranslate: opt, targetLanguage: 'English' }).then(r => r.translatedText))
+            ]);
 
-    return output;
+            return {
+                question: { vi: q.question, en: questionEn },
+                options: q.options.map((optVi, index) => ({
+                    vi: optVi,
+                    en: optionsEn[index],
+                })),
+                correctAnswer: q.correctAnswer,
+                explanation: { vi: q.explanation, en: explanationEn },
+            };
+        })
+    );
+
+    return { questions: translatedQuestions };
   }
 );
 
@@ -85,4 +122,3 @@ const generateQuizFlow = ai.defineFlow(
 export async function generateQuizForCourse(input: GenerateQuizInput): Promise<GenerateQuizOutput> {
   return generateQuizFlow(input);
 }
-
