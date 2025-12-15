@@ -20,7 +20,7 @@ const BilingualContentSchema = z.object({
     en: z.string().optional(),
 });
 
-const GenerateQuizInputSchema = z.object({
+export const GenerateQuizInputSchema = z.object({
   courseContent: BilingualContentSchema.describe('The full text content of the course, structured by language.'),
   numQuestions: z.number().optional().default(5).describe('The desired number of questions to generate.'),
 });
@@ -74,6 +74,8 @@ const generateQuizFlow = ai.defineFlow(
   async (input) => {
     const { output } = await prompt(input);
     
+    console.log('generateQuizFlow - raw output:', JSON.stringify(output, null, 2));
+
     if (!output || !output.questions || output.questions.length === 0) {
         throw new Error("AI failed to generate quiz questions in the expected format.");
     }

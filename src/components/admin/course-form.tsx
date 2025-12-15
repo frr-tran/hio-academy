@@ -36,7 +36,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
-import { generateQuizForCourse } from '@/ai/flows/generate-quiz-flow';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -411,7 +410,6 @@ export function CourseForm({ course }: CourseFormProps) {
             // Fallback to content for text modules
             else if (module.type === 'text' && module.content) {
                  if (typeof module.content === 'object' && module.content !== null) {
-                    // This case shouldn't happen based on current logic, but handle it defensively
                     moduleVi = module.content.vi || '';
                     moduleEn = module.content.en || '';
                 } else if (typeof module.content === 'string') {
@@ -420,8 +418,8 @@ export function CourseForm({ course }: CourseFormProps) {
                 }
             }
 
-            if (moduleVi) content.vi += moduleVi + '\n\n';
-            if (moduleEn) content.en += moduleEn + '\n\n';
+            if (moduleVi) content.vi += `Tiêu đề bài học: ${module.title.vi}\nNội dung:\n${moduleVi}\n\n---\n\n`;
+            if (moduleEn) content.en += `Lesson Title: ${module.title.en}\nContent:\n${moduleEn}\n\n---\n\n`;
         });
         
         return content;
@@ -436,7 +434,22 @@ export function CourseForm({ course }: CourseFormProps) {
     }
 
     try {
-        const result = await generateQuizForCourse({ courseContent: courseContent, numQuestions: 5 });
+        const res = await fetch('/api/ai/generate-quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                courseContent: courseContent,
+                numQuestions: 5,
+            }),
+        });
+
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            console.error('Quiz AI API error:', errBody);
+            throw new Error(errBody?.error || 'Failed to generate quiz');
+        }
+
+        const result = await res.json();
         
         if (!result || !result.questions || result.questions.length === 0) {
             throw new Error("AI did not return any questions.");
@@ -446,7 +459,7 @@ export function CourseForm({ course }: CourseFormProps) {
         toast({ title: t('quiz_ai_generate_success_title'), description: t('quiz_ai_generate_success_desc', { count: result.questions.length }) });
     } catch (error) {
         console.error("AI Quiz Generation Error:", error);
-        toast({ variant: 'destructive', title: t('quiz_ai_generate_fail_title'), description: t('quiz_ai_generate_fail_desc') });
+        toast({ variant: "destructive", title: t('quiz_ai_generate_fail_title'), description: t('quiz_ai_generate_fail_desc') });
     } finally {
         setIsAiQuizLoading(false);
     }
