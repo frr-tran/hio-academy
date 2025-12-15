@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles, Lightbulb, MessageSquare, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles, Lightbulb, MessageSquare, Loader2, FileQuestion } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
@@ -407,6 +407,8 @@ export default function LessonDetailPage() {
   
   const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
   const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
+  const hasQuiz = course?.quiz && course.quiz.length > 0;
+  const isLastLesson = !nextLessonSlug;
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -450,15 +452,22 @@ export default function LessonDetailPage() {
                                 </Link>
                             </Button>
                         ) : <div />}
-                        {nextLessonSlug && (
+
+                        {nextLessonSlug ? (
                             <Button asChild>
                                 <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
                                     {t('next_lesson')}
                                     <ArrowRight className="ml-2 h-4 w-4" />
                                 </Link>
-
                             </Button>
-                        )}
+                        ) : isLastLesson && hasQuiz ? (
+                            <Button asChild>
+                                <Link href={`/courses/${courseId}/quiz`}>
+                                    <FileQuestion className="mr-2 h-4 w-4" />
+                                    {t('start_final_quiz')}
+                                </Link>
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
             </CardContent>
