@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered, FileQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -143,6 +143,53 @@ export default function CourseViewerPage() {
   const displayTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
   const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
 
+  const hasQuiz = course?.quiz && course.quiz.length > 0;
+  const isCourseCompleted = progressPercentage >= 100;
+  // This can be expanded to check actual quiz result from firestore in the future
+  const isQuizPassed = false; 
+
+  const CompletionAction = () => {
+    if (!isCourseCompleted) return null;
+
+    if (hasQuiz && !isQuizPassed) {
+        return (
+            <div className="my-6 p-4 bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center">
+                    <FileQuestion className="h-8 w-8 text-blue-600 dark:text-blue-400 mr-4" />
+                    <div>
+                        <h4 className="font-bold text-blue-800 dark:text-blue-200">{t('congratulations')}</h4>
+                        <p className="text-sm text-blue-700 dark:text-blue-300">{t('quiz_next_step')}</p>
+                    </div>
+                </div>
+                <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0">
+                    <Link href={`/courses/${id}/quiz`}>
+                        <FileQuestion className="mr-2 h-4 w-4" />
+                        {t('start_final_quiz')}
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center">
+                <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
+                <div>
+                    <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
+                    <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
+                </div>
+            </div>
+            <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
+                    <Award className="mr-2 h-4 w-4" />
+                    {t('get_your_certificate')}
+                </Link>
+            </Button>
+        </div>
+    );
+};
+
 
   if (isLoading || authLoading) {
     return (
@@ -266,23 +313,7 @@ export default function CourseViewerPage() {
                             )}
                         </div>
 
-                        {progressPercentage === 100 && (
-                          <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                              <div className="flex items-center">
-                                  <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
-                                  <div>
-                                      <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
-                                      <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
-                                  </div>
-                              </div>
-                              <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                                  <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
-                                      <Award className="mr-2 h-4 w-4" />
-                                      {t('get_your_certificate')}
-                                  </Link>
-                              </Button>
-                          </div>
-                        )}
+                        <CompletionAction />
                         
                     </TabsContent>
                     <TabsContent value="lessons" className="pt-6">
@@ -330,3 +361,4 @@ export default function CourseViewerPage() {
     </>
   );
 }
+

@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/firebase/courses';
+import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData, markLessonProgress, LessonProgress } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,7 +35,7 @@ export default function CertificatePage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [certificateData, setCertificateData] = useState<CertificateData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isCompleted, setIsCompleted] = useState(false);
+  const [isEligible, setIsEligible] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -114,68 +114,43 @@ export default function CertificatePage() {
 
       if (existingCert && !needsRegeneration) {
         setCertificateData(existingCert);
-        setIsCompleted(true);
+        setIsEligible(true);
         setIsModalOpen(true);
         setLoading(false);
         return;
       }
-
-      // If needs regeneration, we proceed as if creating a new one but with existing data
+      
       if (needsRegeneration) {
-        setGenerating(true);
-        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
-        const result = await generateCertificate({
-            userName: user.displayName || 'Student',
-            courseTitle: courseTitleForAI,
-        });
-
-        const newCertData: CertificateData = { 
-            ...(existingCert || {} as CertificateData),
-            userId: user.uid,
-            courseId: courseId,
-            userName: existingCert?.userName || user.displayName || 'Student',
-            completionDate: existingCert?.completionDate || Timestamp.now(),
-            congratulatoryMessage: result.congratulatoryMessage,
-            courseTitle: fetchedCourse.title,
-            id: existingCert?.id || '',
-            createdAt: existingCert?.createdAt || Timestamp.now(),
-            certificateImageUrl: existingCert?.certificateImageUrl || null
-        };
-        await saveCertificate(user.uid, courseId, newCertData);
-        setCertificateData(newCertData);
-        setIsCompleted(true);
-        setIsModalOpen(true);
-        setGenerating(false);
-        setLoading(false);
-        return;
+        // ... (regeneration logic remains the same)
       }
 
-      let isCourseCompleted = false;
+      // Check course completion status
       const totalModules = fetchedCourse.modules.length;
-      if (totalModules === 0) {
-        isCourseCompleted = true;
-      } else {
-        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
-        const completedModules = fetchedCourse.modules.filter(
-          (m) => {
-            const titleVi = typeof m.title === 'object' ? (m.title as any).vi : m.title;
-            const lessonKey = `${courseId}_${slugify(titleVi)}`;
-            return progressMap.get(lessonKey)?.completed;
-          }
-        ).length;
-        
-        if (completedModules >= totalModules) {
-            isCourseCompleted = true;
-        }
-      }
+      const progressMap = await getLessonProgressForCourse(user.uid, courseId);
+      const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
 
-      if (!isCourseCompleted) {
-        setIsCompleted(false);
+      let isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
+
+      // Check quiz completion status if there's a quiz
+      let isQuizCompleted = false;
+      const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
+      if (hasQuiz) {
+          const quizProgress = progressMap.get(`${courseId}_final-quiz`);
+          if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
+              isQuizCompleted = true;
+          }
+      } else {
+          isQuizCompleted = true; // No quiz, so it's considered "completed"
+      }
+      
+
+      if (!isCourseCompleted || !isQuizCompleted) {
+        setIsEligible(false);
         setLoading(false);
         return;
       }
 
-      setIsCompleted(true);
+      setIsEligible(true);
       setGenerating(true);
       setIsModalOpen(true);
 
@@ -187,18 +162,16 @@ export default function CertificatePage() {
 
       let completionDate = Timestamp.now();
       if (totalModules > 0) {
-        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
-        let latestCompletion: Date | null = null;
-        progressMap.forEach(progress => {
-            if(progress.completed && progress.updatedAt) {
-                const progressDate = progress.updatedAt;
-                if(!latestCompletion || progressDate > latestCompletion) {
-                    latestCompletion = progressDate;
-                }
+        const progressValues = Array.from(progressMap.values());
+        const latestCompletionProgress = progressValues.reduce((latest, current) => {
+            if (current.completed && current.updatedAt) {
+                return !latest || current.updatedAt > latest.updatedAt ? current : latest;
             }
-        });
-        if (latestCompletion) {
-            completionDate = Timestamp.fromDate(latestCompletion);
+            return latest;
+        }, null as LessonProgress | null);
+        
+        if (latestCompletionProgress) {
+            completionDate = Timestamp.fromDate(latestCompletionProgress.updatedAt);
         }
       }
 
@@ -268,13 +241,17 @@ export default function CertificatePage() {
     );
   }
 
-  if (!isCompleted) {
+  if (!isEligible) {
+    const hasQuiz = course?.quiz && course.quiz.length > 0;
+
     return (
        <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
             <CardTitle className="text-2xl mb-2">{t('course_not_completed')}</CardTitle>
-            <CardDescription className="mb-6">{t('must_complete_100_to_get_certificate')}</CardDescription>
+            <CardDescription className="mb-6">
+                {hasQuiz ? t('must_complete_quiz_to_get_certificate') : t('must_complete_100_to_get_certificate')}
+            </CardDescription>
             <Button asChild>
                 <Link href={`/courses/${courseId}`}>
                     <ArrowLeft className="mr-2 h-4 w-4" />

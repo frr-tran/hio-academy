@@ -264,6 +264,7 @@
     "could_not_prepare_download": "Không thể chuẩn bị chứng chỉ để tải xuống.",
     "course_not_completed": "Khóa học chưa hoàn thành",
     "must_complete_100_to_get_certificate": "Bạn phải hoàn thành 100% khóa học để nhận được chứng chỉ.",
+    "must_complete_quiz_to_get_certificate": "Bạn phải hoàn thành bài kiểm tra cuối khóa để nhận chứng chỉ.",
     "congrats_course_complete": "Chúc mừng! Bạn đã hoàn thành khóa học.",
     "you_are_eligible_for_certificate": "Bạn đã đủ điều kiện để nhận chứng chỉ của mình.",
     "lesson_completed": "Bài học đã hoàn thành!",
@@ -457,5 +458,17 @@
     "quiz_ai_generate_success_desc": "Đã tạo {count} câu hỏi bằng AI. Bây giờ bạn có thể xem lại và chỉnh sửa chúng.",
     "quiz_ai_generate_fail_title": "Tạo thất bại",
     "quiz_ai_generate_fail_desc": "AI không thể tạo câu hỏi. Vui lòng thử lại hoặc tạo thủ công.",
-    "quiz_header": "Kiểm tra"
+    "quiz_header": "Kiểm tra",
+    "quiz_next_step": "Bạn đã hoàn thành các bài học. Hãy làm bài kiểm tra cuối khóa để hoàn tất!",
+    "start_final_quiz": "Bắt đầu bài kiểm tra",
+    "quiz_not_found": "Không tìm thấy bài kiểm tra cho khóa học này.",
+    "quiz_load_error": "Không thể tải bài kiểm tra. Vui lòng thử lại.",
+    "quiz_passed_title": "Chúc mừng! Bạn đã vượt qua!",
+    "quiz_failed_title": "Cần cố gắng hơn!",
+    "you_scored": "Bạn đạt được {score} trên {total} điểm.",
+    "quiz_passed_desc": "Bạn đã chứng tỏ sự hiểu biết của mình về nội dung khóa học.",
+    "quiz_failed_desc": "Bạn chưa đạt điểm yêu cầu (80%). Hãy xem lại bài học và thử lại nhé.",
+    "quiz_retry": "Làm lại bài kiểm tra",
+    "submit_quiz": "Nộp bài",
+    "final_quiz_page_desc": "Hoàn thành bài kiểm tra này để hoàn tất khóa học của bạn."
 }
