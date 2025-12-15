@@ -406,12 +406,7 @@ export function CourseForm({ course }: CourseFormProps) {
                     moduleEn = module.transcript.en || '';
                 }
             } else if (module.type === 'text' && module.content) {
-                 if (typeof module.content === 'object' && module.content !== null) {
-                    // This case should ideally not happen if form logic is correct, but we handle it.
-                    moduleVi = (module.content as any).vi || '';
-                    moduleEn = (module.content as any).en || '';
-                } else if (typeof module.content === 'string') {
-                    // If content is just a string, we might assume it's for the primary language or both
+                 if (typeof module.content === 'string') {
                     moduleVi = module.content;
                     moduleEn = module.content;
                 }
@@ -435,7 +430,7 @@ export function CourseForm({ course }: CourseFormProps) {
       const res = await fetch('/api/ai/generate-quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseContent, numQuestions: 5 }),
+        body: JSON.stringify({ courseContent: courseContent, numQuestions: 10 }),
       });
   
       if (!res.ok) {
@@ -944,5 +939,7 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         </div>
     );
 }
+
+    
 
     
