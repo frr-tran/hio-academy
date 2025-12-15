@@ -1,3 +1,4 @@
+
 'use client';
 import {
   getAuth,
@@ -193,16 +194,11 @@ export function updateUserRole(uid: string, role: Role) {
 export async function getUserOnboardingStatus(uid: string): Promise<boolean> {
     ensureFirebaseInitialized();
     const userDocRef = doc(db, 'users', uid);
-    try {
-        const docSnap = await getDoc(userDocRef);
-        if (docSnap.exists()) {
-            return docSnap.data()?.onboardingCompleted || false;
-        }
-        return false;
-    } catch(err) {
-        console.error("Error getting user onboarding status:", err);
-        return false;
+    const docSnap = await getDoc(userDocRef);
+    if (docSnap.exists()) {
+        return docSnap.data()?.onboardingCompleted || false;
     }
+    return false;
 }
 
 export interface OnboardingData {

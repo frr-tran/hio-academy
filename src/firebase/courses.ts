@@ -45,10 +45,10 @@ function ensureFirebaseInitialized() {
   }
 }
   export interface QuizQuestion {
-    question: string;
-    options: string[];
+    question: string | { vi: string, en: string };
+    options: (string | { vi: string, en: string })[];
     correctAnswer: number;
-    explanation?: string;
+    explanation?: string | { vi: string, en: string };
   }
 
   export interface Module {
@@ -588,52 +588,46 @@ export async function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-  ensureFirebaseInitialized();
-  const certRef = doc(db, 'users', userId, 'certificates', courseId);
-  try {
-      const docSnap = await getDoc(certRef);
-      if (docSnap.exists()) {
-          return { id: docSnap.id, ...docSnap.data() } as CertificateData;
-      }
-      return null;
-  } catch (err: any) {
-      if (err.code === 'permission-denied') {
-          const permissionError = new FirestorePermissionError({
-              path: certRef.path,
-              operation: 'get',
-          });
-          errorEmitter.emit('permission-error', permissionError);
-      }
-      // Re-throw other errors for the caller to handle
-      throw err;
-  }
+    ensureFirebaseInitialized();
+    // Instead of querying Firestore directly, call the Cloud Function.
+    const allCertificates = await getUserCertificates(userId);
+    const specificCertificate = allCertificates.find(cert => cert.courseId === courseId);
+    
+    return specificCertificate || null;
 }
   
 export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
-  ensureFirebaseInitialized();
-  const callable = httpsCallable(functionsInstance, "getMyCertificates");
-
-  try {
-    const res = await callable({});
-    const data = res.data as { certificates?: any[] };
-
-    const list = data.certificates || [];
-    return list.map((c: any) => ({
-      ...c,
-      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-    }));
-  } catch (err) {
-    console.error("[getUserCertificates callable error]", err);
-    throw err;
+    ensureFirebaseInitialized();
+    const callable = httpsCallable(functionsInstance, "getMyCertificates");
+  
+    try {
+      const res = await callable({});
+      const data = res.data as { certificates?: any[] };
+  
+      if (!data.certificates) {
+        return [];
+      }
+  
+      // The callable function already formats the data, but we need to convert date strings back to Timestamps
+      // for consistency within the client-side app.
+      return data.certificates.map((c: any) => ({
+        ...c,
+        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+      }));
+    } catch (err) {
+      // The callable function handles its own errors, but we log if it fails.
+      console.error("[getUserCertificates callable error]", err);
+      // It's better to throw the error so the UI can handle it (e.g., show a toast).
+      throw err;
+    }
   }
-}
 
 
 
 export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
   ensureFirebaseInitialized();
-  // Always write to the root /certificates collection
+  // Always write to the root /certificates collection to trigger the Cloud Function that will then handle permissions and saving.
   const certsCol = collection(db, 'certificates');
   
   const dataToSave: any = {

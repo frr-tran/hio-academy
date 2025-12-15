@@ -356,11 +356,11 @@
         }
       },
       {
-        "path": "/users/{userId}/certificates/{certificateId}",
+        "path": "/certificates/{certificateId}",
         "definition": {
           "entityName": "Certificate",
           "schema": { "$ref": "#/backend/entities/Certificate" },
-          "description": "Stores certificates for a specific user. Only the user can access their own certificates."
+          "description": "Stores certificates for completed courses in a top-level collection. Access is managed by Cloud Functions."
         }
       },
       {

@@ -194,6 +194,13 @@ service cloud.firestore {
           allow delete: if isSignedIn() && uid() == userId;
         }
       }
+      
+      // DEPRECATED - This subcollection is no longer used for client access.
+      // All certificate access is now handled by a callable Cloud Function.
+      match /certificates/{certId} {
+        allow read, write: if false;
+      }
+
     }
 
     /* ---------- COURSES + subcollections ---------- */
@@ -255,11 +262,12 @@ service cloud.firestore {
         && request.resource.data.lessonId == resource.data.lessonId;
     }
     
-    /* ---------- CERTIFICATES (Top-level) - Used by Cloud Function ---------- */
+    /* ---------- CERTIFICATES (Top-level) ---------- */
     match /certificates/{certId} {
         // This collection is locked down from client access.
         // All reads must go through the `getMyCertificates` callable cloud function.
-        // All writes are handled by the server (e.g. generateCertificate flow).
+        // All writes are handled by the server (e.g. generateCertificate flow),
+        // which has admin privileges and bypasses these rules.
         allow read, write: if false;
     }
 
