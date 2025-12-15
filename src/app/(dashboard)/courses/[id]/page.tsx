@@ -145,8 +145,13 @@ export default function CourseViewerPage() {
 
   const hasQuiz = course?.quiz && course.quiz.length > 0;
   const isCourseCompleted = progressPercentage >= 100;
-  // This can be expanded to check actual quiz result from firestore in the future
-  const isQuizPassed = false; 
+  
+  const isQuizPassed = useMemo(() => {
+    if (!hasQuiz || !course) return false;
+    const quizProgress = progress.get(`${course.id}_final_quiz`);
+    return !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
+  }, [progress, course, hasQuiz]);
+
 
   const CompletionAction = () => {
     if (!isCourseCompleted) return null;
@@ -362,3 +367,6 @@ export default function CourseViewerPage() {
   );
 }
 
+
+
+    
