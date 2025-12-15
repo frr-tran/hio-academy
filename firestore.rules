@@ -194,46 +194,6 @@ service cloud.firestore {
           allow delete: if isSignedIn() && uid() == userId;
         }
       }
-      
-      /* ===== Certificates per-user ===== */
-      match /certificates/{certId} {
-
-        // Đọc danh sách / chi tiết:
-        // - chính chủ (userId)
-        // - hoặc admin
-        allow read: if isSignedIn() && (
-          uid() == userId || isAdmin()
-        );
-
-        // Tạo certificate:
-        // - admin
-        // - hoặc teacher là teacherOf(courseId)
-        //   (certificate luôn gắn với 1 course cụ thể)
-        allow create: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              request.resource.data.courseId is string &&
-              isTeacherOf(request.resource.data.courseId)
-            )
-          )
-          && request.resource.data.userId == userId;
-
-        // Sửa / xoá:
-        // - admin
-        // - hoặc teacher của course đó
-        allow update, delete: if isSignedIn()
-          && (
-            isAdmin() ||
-            (
-              isTeacher() &&
-              resource.data.courseId != null &&
-              isTeacherOf(resource.data.courseId)
-            )
-          );
-      }
-
     }
 
     /* ---------- COURSES + subcollections ---------- */
@@ -295,63 +255,13 @@ service cloud.firestore {
         && request.resource.data.lessonId == resource.data.lessonId;
     }
     
-    /* ---------- CERTIFICATES ---------- */
+    /* ---------- CERTIFICATES (Top-level) - Used by Cloud Function ---------- */
     match /certificates/{certId} {
-
-      // Đọc:
-      // - admin: xem tất cả
-      // - chính chủ: userId == uid()
-      // - teacher: nếu là teacher của course đó
-      allow read: if isSignedIn() && (
-        isAdmin() ||
-        (resource != null && resource.data.userId == uid()) ||
-        (isTeacher() &&
-          resource != null &&
-          resource.data.courseId != null &&
-          isTeacherOf(resource.data.courseId))
-      );
-
-      // Tạo certificate:
-      // - admin
-      // - teacher (ví dụ muốn tạo thủ công cho học viên)
-      // - hoặc chính học viên tự tạo certificate của mình
-      allow create: if isSignedIn() && (
-        isAdmin() ||
-        isTeacher() ||
-        request.resource.data.userId == uid()
-      );
-
-      // Cập nhật certificate:
-      // - admin
-      // - teacher của course đó
-      // - hoặc chính chủ (trong 1 số trường hợp bạn cần cho sửa)
-      allow update: if isSignedIn() && (
-        isAdmin() ||
-        (isTeacher() &&
-          resource.data.courseId != null &&
-          isTeacherOf(resource.data.courseId)) ||
-        (('userId' in resource.data) && resource.data.userId == uid()) ||
-        (!('userId' in resource.data) && request.resource.data.userId == uid())
-      )
-      // Không cho đổi courseId sau khi tạo
-      && (!('courseId' in resource.data) ||
-          !('courseId' in request.resource.data) ||
-          request.resource.data.courseId == resource.data.courseId);
-
-      // Xoá:
-      // - admin
-      // - chính chủ
-      // - hoặc teacher của course đó
-      allow delete: if isSignedIn() && (
-        isAdmin() ||
-        resource.data.userId == uid() ||
-        (isTeacher() &&
-          resource.data.courseId != null &&
-          isTeacherOf(resource.data.courseId))
-      );
+        // This collection is locked down from client access.
+        // All reads must go through the `getMyCertificates` callable cloud function.
+        // All writes are handled by the server (e.g. generateCertificate flow).
+        allow read, write: if false;
     }
-
-
 
 
     /* ---------- RATINGS ---------- */
