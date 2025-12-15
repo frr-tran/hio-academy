@@ -34,14 +34,9 @@ const GenerateQuizOutputSchema = z.object({
 export type GenerateQuizOutput = z.infer<typeof GenerateQuizOutputSchema>;
 
 
-export async function generateQuizForCourse(input: GenerateQuizInput): Promise<GenerateQuizOutput> {
-  return generateQuizFlow(input);
-}
-
-
 const prompt = ai.definePrompt({
   name: 'generateQuizPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateQuizInputSchema },
   output: { schema: GenerateQuizOutputSchema },
   prompt: `You are an expert educator and curriculum designer for HioAcademy, specializing in the caregiving profession.
@@ -85,4 +80,9 @@ const generateQuizFlow = ai.defineFlow(
     return output;
   }
 );
+
+
+export async function generateQuizForCourse(input: GenerateQuizInput): Promise<GenerateQuizOutput> {
+  return generateQuizFlow(input);
+}
 
