@@ -1,4 +1,3 @@
-
 // Firestore Security Rules — HioAcademy + HioTutor + Notifications (2025-10-24)
 
 rules_version = '2';
@@ -196,21 +195,51 @@ service cloud.firestore {
         }
       }
       
-      /* ===== Certificates per-user (deprecated, now use root collection) ===== */
+      /* ===== Certificates per-user ===== */
       match /certificates/{certId} {
-        // Reads are now handled by the Cloud Function, but we can allow direct GET for owners.
-        allow get: if isSignedIn() && (userId == uid() || isAdmin());
-        // Writes are now handled by the Cloud Function, so we lock this down.
-        allow create, update, delete: if false; 
-        allow list: if false;
+
+        // Đọc danh sách / chi tiết:
+        // - chính chủ (userId)
+        // - hoặc admin
+        allow read: if isSignedIn() && (
+          uid() == userId || isAdmin()
+        );
+
+        // Tạo certificate:
+        // - admin
+        // - hoặc teacher là teacherOf(courseId)
+        //   (certificate luôn gắn với 1 course cụ thể)
+        allow create: if isSignedIn()
+          && (
+            isAdmin() ||
+            (
+              isTeacher() &&
+              request.resource.data.courseId is string &&
+              isTeacherOf(request.resource.data.courseId)
+            )
+          )
+          && request.resource.data.userId == userId;
+
+        // Sửa / xoá:
+        // - admin
+        // - hoặc teacher của course đó
+        allow update, delete: if isSignedIn()
+          && (
+            isAdmin() ||
+            (
+              isTeacher() &&
+              resource.data.courseId != null &&
+              isTeacherOf(resource.data.courseId)
+            )
+          );
       }
+
     }
 
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
       allow read: if true;
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
-      // Allow teacher of course or admin to update all fields, including the new 'quiz' field.
       allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
 
       match /lessons/{lessonId} {
@@ -266,15 +295,63 @@ service cloud.firestore {
         && request.resource.data.lessonId == resource.data.lessonId;
     }
     
-    /* ---------- CERTIFICATES (Top-level) - Used by Cloud Function ---------- */
+    /* ---------- CERTIFICATES ---------- */
     match /certificates/{certId} {
-        // Writes (create, update, delete) must be handled by server-side logic (e.g., Cloud Function).
-        allow write: if false; 
-        
-        // Reads are handled by the `getMyCertificates` callable function, but allow direct GET if user is owner.
-        allow get: if isSignedIn() && resource.data.userId == uid();
-        allow list: if false; // Disallow listing from client to force use of callable function.
+
+      // Đọc:
+      // - admin: xem tất cả
+      // - chính chủ: userId == uid()
+      // - teacher: nếu là teacher của course đó
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == uid()) ||
+        (isTeacher() &&
+          resource != null &&
+          resource.data.courseId != null &&
+          isTeacherOf(resource.data.courseId))
+      );
+
+      // Tạo certificate:
+      // - admin
+      // - teacher (ví dụ muốn tạo thủ công cho học viên)
+      // - hoặc chính học viên tự tạo certificate của mình
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        isTeacher() ||
+        request.resource.data.userId == uid()
+      );
+
+      // Cập nhật certificate:
+      // - admin
+      // - teacher của course đó
+      // - hoặc chính chủ (trong 1 số trường hợp bạn cần cho sửa)
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (isTeacher() &&
+          resource.data.courseId != null &&
+          isTeacherOf(resource.data.courseId)) ||
+        (('userId' in resource.data) && resource.data.userId == uid()) ||
+        (!('userId' in resource.data) && request.resource.data.userId == uid())
+      )
+      // Không cho đổi courseId sau khi tạo
+      && (!('courseId' in resource.data) ||
+          !('courseId' in request.resource.data) ||
+          request.resource.data.courseId == resource.data.courseId);
+
+      // Xoá:
+      // - admin
+      // - chính chủ
+      // - hoặc teacher của course đó
+      allow delete: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == uid() ||
+        (isTeacher() &&
+          resource.data.courseId != null &&
+          isTeacherOf(resource.data.courseId))
+      );
     }
+
+
 
 
     /* ---------- RATINGS ---------- */

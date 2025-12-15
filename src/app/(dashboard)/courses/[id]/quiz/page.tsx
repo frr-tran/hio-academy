@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { getCourseById, Course, QuizQuestion, markLessonProgress } from '@/firebase/courses';
+import { getCourseById, Course, QuizQuestion, markLessonProgress, getLessonProgressForCourse } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { useToast } from '@/hooks/use-toast';
@@ -45,8 +45,8 @@ export default function CourseQuizPage() {
   });
 
   useEffect(() => {
-    async function fetchCourse() {
-      if (!courseId) return;
+    async function fetchCourseAndProgress() {
+      if (!courseId || !user) return;
       setLoading(true);
       try {
         const courseData = await getCourseById(courseId);
@@ -56,6 +56,19 @@ export default function CourseQuizPage() {
           return;
         }
         setCourse(courseData);
+
+        // Check for existing quiz progress
+        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
+        const quizProgress = progressMap.get(`${courseId}_final_quiz`);
+
+        if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
+            setQuizResult({
+                score: quizProgress.quizScore,
+                total: courseData.quiz.length,
+                passed: true,
+            });
+        }
+
       } catch (error) {
         console.error('Failed to fetch course quiz:', error);
         toast({ variant: 'destructive', title: t('error'), description: t('quiz_load_error') });
@@ -63,8 +76,10 @@ export default function CourseQuizPage() {
         setLoading(false);
       }
     }
-    fetchCourse();
-  }, [courseId, router, t, toast]);
+    if(!authLoading){
+        fetchCourseAndProgress();
+    }
+  }, [courseId, user, authLoading, router, t, toast]);
 
   const onSubmit = async (data: QuizFormValues) => {
     if (!course?.quiz || !user) return;
