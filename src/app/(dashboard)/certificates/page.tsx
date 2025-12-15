@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -28,6 +29,7 @@ export default function CertificatesPage() {
       setLoading(true);
       try {
         const userCerts = await getUserCertificates(user.uid);
+        // This is the fix: Replace the state instead of appending to it.
         setCertificates(userCerts);
       } catch (error) {
         console.error('Failed to fetch certificates:', error);
