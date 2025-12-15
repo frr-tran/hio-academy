@@ -58,7 +58,6 @@ function ensureFirebaseInitialized() {
     transcript: { vi: string, en: string } | string | null;
     fileUrl: string | null; // For 'videoUrl', 'videoUpload', and 'file'
     fileName: string | null; // To display the name of the uploaded file
-    quiz?: QuizQuestion[];
   }
 
   export interface Course {
@@ -77,6 +76,7 @@ function ensureFirebaseInitialized() {
     averageRating?: number;
     ratingCount?: number;
     enrollmentCount?: number;
+    quiz?: QuizQuestion[];
   }
   
   export interface Rating {

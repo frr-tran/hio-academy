@@ -456,5 +456,6 @@
     "quiz_ai_generate_success_title": "Thành công!",
     "quiz_ai_generate_success_desc": "Đã tạo {count} câu hỏi bằng AI. Bây giờ bạn có thể xem lại và chỉnh sửa chúng.",
     "quiz_ai_generate_fail_title": "Tạo thất bại",
-    "quiz_ai_generate_fail_desc": "AI không thể tạo câu hỏi. Vui lòng thử lại hoặc tạo thủ công."
+    "quiz_ai_generate_fail_desc": "AI không thể tạo câu hỏi. Vui lòng thử lại hoặc tạo thủ công.",
+    "quiz_header": "Kiểm tra"
 }

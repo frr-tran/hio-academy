@@ -12,7 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video, EyeOff, Eye, Search, ArrowDownUp, BarChart, MoveRight } from 'lucide-react';
+import { Loader2, PlusCircle, MoreHorizontal, Edit, Trash2, Video, EyeOff, Eye, Search, ArrowDownUp, BarChart, MoveRight, TestTube2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
@@ -246,6 +246,7 @@ export default function CourseManagementPage() {
                   <TableHead className="hidden md:table-cell">{t('video_header')}</TableHead>
                   <TableHead className="hidden md:table-cell whitespace-nowrap">{t('status_header')}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t('last_updated_header')}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t('quiz_header')}</TableHead>
                   <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -258,6 +259,7 @@ export default function CourseManagementPage() {
                           <TableCell className="hidden md:table-cell"><Skeleton className="h-10 w-16" /></TableCell>
                           <TableCell className="hidden md:table-cell"><Skeleton className="h-6 w-20" /></TableCell>
                           <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
+                          <TableCell className="hidden sm:table-cell"><Skeleton className="h-6 w-6 rounded-full" /></TableCell>
                           <TableCell><Skeleton className="h-6 w-6 rounded-full" /></TableCell>
                       </TableRow>
                   ))
@@ -266,6 +268,7 @@ export default function CourseManagementPage() {
                       const canManage = role === 'admin' || course.createdBy === user?.uid;
                       const title = typeof course.title === 'object' ? course.title[language] : course.title;
                       const description = typeof course.description === 'object' ? course.description[language] : course.description;
+                      const hasQuiz = (course.quiz && course.quiz.length > 0);
                       return (
                           <TableRow key={course.id}>
                               <TableCell>
@@ -305,6 +308,13 @@ export default function CourseManagementPage() {
                               </TableCell>
                               <TableCell className="hidden sm:table-cell">
                                   {formatDistanceToNow(course.updatedAt.toDate(), { addSuffix: true, locale })}
+                              </TableCell>
+                              <TableCell className="hidden sm:table-cell">
+                                {hasQuiz && (
+                                    <div className="flex items-center justify-center">
+                                        <TestTube2 className="h-5 w-5 text-blue-500" />
+                                    </div>
+                                )}
                               </TableCell>
                               <TableCell>
                               {canManage ? (
@@ -360,7 +370,7 @@ export default function CourseManagementPage() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
+                    <TableCell colSpan={7} className="h-24 text-center">
                       {t('no_courses_found_create_one')}
                     </TableCell>
                   </TableRow>
