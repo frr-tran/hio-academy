@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 
 export default function AdminCertificatesPage() {
   const { user, role, loading: authLoading } = useAuth();
@@ -108,7 +109,7 @@ export default function AdminCertificatesPage() {
                                     <TableCell>{getDisplayValue(cert.courseTitle)}</TableCell>
                                     <TableCell>{format(cert.completionDate.toDate(), 'PPP', { locale })}</TableCell>
                                     <TableCell className="text-right">
-                                        <Link href={`/courses/${cert.courseId}/certificate`}>
+                                        <Link href={`/courses/${cert.courseId}/certificate?userId=${cert.userId}`} passHref>
                                             <Button variant="ghost" size="sm">
                                                 <FileText className="h-4 w-4 mr-2" />
                                                 View

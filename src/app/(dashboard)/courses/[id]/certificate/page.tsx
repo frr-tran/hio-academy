@@ -28,7 +28,10 @@ export default function CertificatePage() {
 
   const courseId = params.id as string;
   const fromPage = searchParams.get('from');
+  const userIdForViewing = searchParams.get('userId');
   const certificateRef = useRef<HTMLDivElement>(null);
+
+  const targetUserId = role === 'admin' && userIdForViewing ? userIdForViewing : user?.uid;
 
 
   const [course, setCourse] = useState<Course | null>(null);
@@ -89,7 +92,7 @@ export default function CertificatePage() {
   };
   
   const handleGenerateNewCertificate = useCallback(async () => {
-    if (!user || !course) return;
+    if (!targetUserId || !course) return;
 
     setGenerating(true);
     try {
@@ -97,16 +100,20 @@ export default function CertificatePage() {
         ? ((course.title as any).en || (course.title as any).vi) 
         : course.title;
 
+      // This part assumes we can get the target user's name, which might not be available.
+      // For simplicity in debug, we'll use a placeholder if needed.
+      const userNameForCert = certificateData?.userName || user?.displayName || 'Student';
+
       const result = await generateCertificate({
-        userName: user.displayName || 'Student',
+        userName: userNameForCert,
         courseTitle: courseTitleForAI,
       });
 
       const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
-        userId: user.uid,
+        userId: targetUserId,
         courseId: course.id,
         courseTitle: course.title,
-        userName: user.displayName || 'Student',
+        userName: userNameForCert,
         completionDate: Timestamp.now(),
         congratulatoryMessage: result.congratulatoryMessage,
         certificateImageUrl: null,
@@ -121,7 +128,9 @@ export default function CertificatePage() {
 
       setCertificateData(finalCertData);
       setIsEligible(true);
-      setIsModalOpen(true);
+      if (targetUserId === user?.uid) {
+        setIsModalOpen(true);
+      }
 
     } catch (error: any) {
         console.error('Lỗi trong quá trình tạo chứng chỉ mới:', error);
@@ -129,11 +138,11 @@ export default function CertificatePage() {
     } finally {
         setGenerating(false);
     }
-  }, [user, course, toast, language]);
+  }, [targetUserId, course, toast, language, certificateData, user]);
 
   useEffect(() => {
     const checkEligibilityAndFetchCertificate = async () => {
-      if (!user || !courseId || !role) return;
+      if (!targetUserId || !courseId || !role) return;
   
       setLoading(true);
       try {
@@ -145,11 +154,14 @@ export default function CertificatePage() {
           }
           setCourse(fetchedCourse);
   
-          const existingCert = await getCertificate(user.uid, courseId);
+          const existingCert = await getCertificate(targetUserId, courseId);
           if (existingCert) {
               setCertificateData(existingCert);
               setIsEligible(true);
-              setIsModalOpen(true);
+              // Only open modal automatically for the user themselves, not when admin is viewing
+              if (targetUserId === user?.uid) {
+                setIsModalOpen(true);
+              }
               setLoading(false);
               return;
           }
@@ -163,7 +175,7 @@ export default function CertificatePage() {
           }
   
           const totalModules = fetchedCourse.modules.length;
-          const progressMap = await getLessonProgressForCourse(user.uid, courseId);
+          const progressMap = await getLessonProgressForCourse(targetUserId, courseId);
           const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
           const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
           
@@ -195,16 +207,16 @@ export default function CertificatePage() {
       }
     };
 
-    if (!authLoading && user) {
+    if (!authLoading && targetUserId) {
         checkEligibilityAndFetchCertificate();
     } else if (!authLoading && !user) {
         router.replace('/login');
     }
-  }, [authLoading, user, courseId, role, toast, router, handleGenerateNewCertificate]);
+  }, [authLoading, user, targetUserId, courseId, role, toast, router, handleGenerateNewCertificate]);
 
 
-  const backLink = fromPage === 'certificates' ? '/certificates' : `/courses/${courseId}`;
-  const backLinkText = fromPage === 'certificates' ? 'back_to_certificates' : 'back_to_course';
+  const backLink = fromPage === 'certificates' && role === 'user' ? '/certificates' : (role === 'admin' ? '/admin/certificates' : `/courses/${courseId}`);
+  const backLinkText = fromPage === 'certificates' && role === 'user' ? 'back_to_certificates' : (role === 'admin' ? 'Back to All Certificates' : 'back_to_course');
 
   if (loading || authLoading || generating) {
     return (
@@ -314,18 +326,16 @@ export default function CertificatePage() {
                 )}
             </div>
         )}
-         <div className="mt-6 text-center">
-          <Button variant="link" onClick={() => setIsModalOpen(true)}>
-            <FileText className="mr-2 h-4 w-4" />
-            Xem lại hướng dẫn đăng ký Hiocare
-          </Button>
-        </div>
+         {targetUserId === user?.uid && (
+            <div className="mt-6 text-center">
+                <Button variant="link" onClick={() => setIsModalOpen(true)}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    Xem lại hướng dẫn đăng ký Hiocare
+                </Button>
+            </div>
+         )}
     </div>
     <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
     </>
   );
 }
-
-    
-
-    
