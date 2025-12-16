@@ -1,13 +1,14 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData, markLessonProgress, LessonProgress } from '@/firebase/courses';
+import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Lock, Download, Loader2, FileText, Sparkles } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Loader2, Sparkles, Award } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -100,8 +101,6 @@ export default function CertificatePage() {
         ? ((course.title as any).en || (course.title as any).vi) 
         : course.title;
 
-      // This part assumes we can get the target user's name, which might not be available.
-      // For simplicity in debug, we'll use a placeholder if needed.
       const userNameForCert = certificateData?.userName || user?.displayName || 'Student';
 
       const result = await generateCertificate({
@@ -158,7 +157,6 @@ export default function CertificatePage() {
           if (existingCert) {
               setCertificateData(existingCert);
               setIsEligible(true);
-              // Only open modal automatically for the user themselves, not when admin is viewing
               if (targetUserId === user?.uid) {
                 setIsModalOpen(true);
               }
@@ -166,11 +164,9 @@ export default function CertificatePage() {
               return;
           }
   
-          // Bypass eligibility check for admins and teachers
           if (role === 'admin' || role === 'teacher') {
               setIsEligible(true);
               setLoading(false);
-              // Don't auto-generate, let them use the debug button
               return;
           }
   
@@ -190,14 +186,7 @@ export default function CertificatePage() {
               isQuizCompleted = true; // No quiz is considered passed
           }
           
-          if (!isCourseCompleted || !isQuizCompleted) {
-              setIsEligible(false);
-              setLoading(false);
-              return;
-          }
-  
-          // User is eligible, generate certificate
-          await handleGenerateNewCertificate();
+          setIsEligible(isCourseCompleted && isQuizCompleted);
   
       } catch (error: any) {
           console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
@@ -212,11 +201,11 @@ export default function CertificatePage() {
     } else if (!authLoading && !user) {
         router.replace('/login');
     }
-  }, [authLoading, user, targetUserId, courseId, role, toast, router, handleGenerateNewCertificate]);
+  }, [authLoading, user, targetUserId, courseId, role, toast, router]);
 
 
-  const backLink = fromPage === 'certificates' && role === 'user' ? '/certificates' : (role === 'admin' ? '/admin/certificates' : `/courses/${courseId}`);
-  const backLinkText = fromPage === 'certificates' && role === 'user' ? 'back_to_certificates' : (role === 'admin' ? 'Back to All Certificates' : 'back_to_course');
+  const backLink = fromPage === 'certificates' && role === 'user' ? '/certificates' : (role === 'admin' || role === 'teacher' ? '/admin/certificates' : `/courses/${courseId}`);
+  const backLinkText = fromPage === 'certificates' && role === 'user' ? 'back_to_certificates' : (role === 'admin' || role === 'teacher' ? 'Back to All Certificates' : 'back_to_course');
 
   if (loading || authLoading || generating) {
     return (
@@ -236,22 +225,90 @@ export default function CertificatePage() {
     );
   }
 
-  if (!isEligible) {
-    const hasQuiz = course?.quiz && course.quiz.length > 0;
+  // Case 1: Certificate exists, show it.
+  if (certificateData) {
+    const displayMessage = typeof certificateData.congratulatoryMessage === 'object' 
+        ? certificateData.congratulatoryMessage[language] || (certificateData.congratulatoryMessage as any).vi
+        : certificateData.congratulatoryMessage;
 
+    const displayCourseTitle = typeof certificateData.courseTitle === 'object'
+        ? certificateData.courseTitle[language] || (certificateData.courseTitle as any).vi
+        : certificateData.courseTitle;
+
+    return (
+      <>
+      <div className="max-w-4xl mx-auto">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <Button variant="ghost" asChild>
+                  <Link href={backLink}>
+                      <ArrowLeft className="mr-2 h-4 w-4" />
+                      {t(backLinkText)}
+                  </Link>
+              </Button>
+              <div className="flex items-center gap-2">
+                  <Button onClick={handleDownload} disabled={isDownloading}>
+                      {isDownloading ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                          <Download className="mr-2 h-4 w-4" />
+                      )}
+                      {t('download')}
+                  </Button>
+              </div>
+          </div>
+          <Certificate 
+              ref={certificateRef}
+              courseTitle={displayCourseTitle}
+              userName={certificateData.userName}
+              completionDate={certificateData.completionDate.toDate()}
+              congratulatoryMessage={displayMessage}
+          />
+           {targetUserId === user?.uid && (
+              <div className="mt-6 text-center">
+                  <Button variant="link" onClick={() => setIsModalOpen(true)}>
+                      Xem lại hướng dẫn đăng ký Hiocare
+                  </Button>
+              </div>
+           )}
+      </div>
+      <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
+      </>
+    );
+  }
+
+  // Case 2: Not eligible yet.
+  if (!isEligible) {
     return (
        <div className="text-center max-w-4xl mx-auto">
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
             <CardTitle className="text-2xl mb-2">{t('course_not_completed')}</CardTitle>
             <CardDescription className="mb-6">
-                {hasQuiz ? t('must_complete_quiz_to_get_certificate') : t('must_complete_100_to_get_certificate')}
+                {t('must_complete_100_to_get_certificate')}
             </CardDescription>
             <Button asChild>
                 <Link href={`/courses/${courseId}`}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     {t('back_to_course')}
                 </Link>
+            </Button>
+        </Card>
+      </div>
+    )
+  }
+  
+  // Case 3: Eligible but no certificate exists yet. Show generation button.
+  return (
+    <div className="text-center max-w-4xl mx-auto">
+        <Card className="flex flex-col items-center justify-center p-8 text-center">
+            <Award className="w-16 h-16 text-yellow-500 mb-4" />
+            <CardTitle className="text-2xl mb-2">{t('congratulations')}</CardTitle>
+            <CardDescription className="mb-6">
+                {t('you_are_eligible_for_certificate')}
+            </CardDescription>
+            <Button onClick={handleGenerateNewCertificate} disabled={generating}>
+                {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
+                {t('get_your_certificate')}
             </Button>
             
              {(role === 'admin' || role === 'teacher') && (
@@ -264,78 +321,7 @@ export default function CertificatePage() {
                 </div>
             )}
         </Card>
-      </div>
-    )
-  }
-  
-  const getDisplayValue = (field: any) => {
-    if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
-      return field[language] || field.vi;
-    }
-    return field || '';
-  };
-  
-  const displayMessage = getDisplayValue(certificateData?.congratulatoryMessage);
-  const displayCourseTitle = getDisplayValue(certificateData?.courseTitle);
-
-  return (
-    <>
-    <div className="max-w-4xl mx-auto">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" asChild>
-                <Link href={backLink}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    {t(backLinkText)}
-                </Link>
-            </Button>
-            <div className="flex items-center gap-2">
-                 {(role === 'admin' || role === 'teacher') && (
-                    <Button variant="secondary" onClick={handleGenerateNewCertificate} disabled={generating} size="sm">
-                        {generating ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4"/>}
-                        Regenerate
-                    </Button>
-                )}
-                <Button onClick={handleDownload} disabled={isDownloading}>
-                    {isDownloading ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                        <Download className="mr-2 h-4 w-4" />
-                    )}
-                    {t('download')}
-                </Button>
-            </div>
-        </div>
-        {certificateData && displayMessage && displayCourseTitle ? (
-            <Certificate 
-                ref={certificateRef}
-                courseTitle={displayCourseTitle}
-                userName={certificateData.userName}
-                completionDate={certificateData.completionDate.toDate()}
-                congratulatoryMessage={displayMessage}
-            />
-        ) : (
-            <div className="text-center p-10">
-                 {(role === 'admin' || role === 'teacher') && (
-                    <div className="mt-8 border-t pt-6 w-full">
-                        <p className="text-sm text-muted-foreground mb-4">This course has no certificate data yet. Use the debug button to create one.</p>
-                        <Button variant="destructive" onClick={handleGenerateNewCertificate} disabled={generating}>
-                            {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
-                            Force Generate Certificate (Debug)
-                        </Button>
-                    </div>
-                )}
-            </div>
-        )}
-         {targetUserId === user?.uid && (
-            <div className="mt-6 text-center">
-                <Button variant="link" onClick={() => setIsModalOpen(true)}>
-                    <FileText className="mr-2 h-4 w-4" />
-                    Xem lại hướng dẫn đăng ký Hiocare
-                </Button>
-            </div>
-         )}
     </div>
-    <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
-    </>
   );
 }
+

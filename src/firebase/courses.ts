@@ -174,14 +174,8 @@ function ensureFirebaseInitialized() {
     try {
         const r = (role ?? '').toLowerCase();
         
-        if (r === 'admin') {
+        if (r === 'admin' || r === 'teacher') {
             q = query(coursesCol, orderBy('updatedAt', 'desc'));
-        } else if (r === 'teacher' && userId) {
-            // This now correctly fetches ALL courses for a teacher, including drafts.
-            // And also public/published courses from others. This logic is used in course management list.
-            const allCourses = await getDocs(query(coursesCol, orderBy('updatedAt', 'desc')));
-            const courseList = allCourses.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course));
-            return courseList.filter(c => c.createdBy === userId || (c.isPublic && c.status === 'published'));
         }
         else {
             // Regular users only see published and public courses
@@ -206,6 +200,11 @@ function ensureFirebaseInitialized() {
                 isPublic: data.isPublic === undefined ? true : data.isPublic,
             } as Course;
         });
+
+        // For teachers, filter to only show their courses if they aren't an admin
+        if (r === 'teacher') {
+            return courseList.filter(c => c.createdBy === userId);
+        }
         
         return courseList;
     } catch (err: any) {
@@ -293,15 +292,10 @@ function ensureFirebaseInitialized() {
     if ('createdBy' in updateData) {
       delete updateData.createdBy;
     }
-
-    // Prevent overwriting quiz field with an empty array if it exists
+  
+    // Prevent overwriting quiz field with an empty array if it exists and there's no new quiz data
     if (updateData.quiz && Array.isArray(updateData.quiz) && updateData.quiz.length === 0) {
-      const currentDoc = await getDoc(courseDoc);
-      if (currentDoc.exists() && currentDoc.data().quiz) {
-         // do not update the quiz field
-      } else {
-        // if quiz does not exist, we can set it.
-      }
+        delete updateData.quiz; // Don't send empty array to update, which would delete it
     }
 
 
@@ -726,7 +720,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     });
   
     const coursesWithProgress = enrolledCourses.map(course => {
-        const courseProgressDocs = courseProgressDocs.filter(p => p.courseId === course.id);
+        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
         const completedCount = courseProgressDocs.filter(p => p.completed).length;
         const totalModules = course.modules.length;
         const progressPercentage = totalModules > 0 ? (completedCount / totalModules) * 100 : (courseProgressDocs.length > 0 ? 100 : 0);
