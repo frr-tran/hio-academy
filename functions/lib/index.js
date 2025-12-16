@@ -1,8 +1,10 @@
 'use server';
-import admin from "firebase-admin";
-import * as functions from "firebase-functions";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { logger } from "firebase-functions";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.getMyCertificates = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
+const admin = require("firebase-admin");
+const functions = require("firebase-functions");
+const firestore_1 = require("firebase-functions/v2/firestore");
+const functions_1 = require("firebase-functions");
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!admin.apps.length) {
@@ -62,7 +64,7 @@ function localize(key, params, lang) {
     }
     return message;
 }
-export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
+exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notifications/{notificationId}", async (event) => {
     const snap = event.data;
     if (!snap) {
         console.log("No data associated with the event");
@@ -166,19 +168,19 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         console.error("Error sending message:", error);
     }
 });
-export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
+exports.onProductCreate = (0, firestore_1.onDocumentCreated)("products/{productId}", (event) => {
     const snapshot = event.data;
     if (!snapshot) {
-        logger.log("No data associated with the event");
+        functions_1.logger.log("No data associated with the event");
         return;
     }
     const data = snapshot.data();
     const productName = data.name;
-    logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
+    functions_1.logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
 // ✅ 1st-gen callable function
-export const getMyCertificates = functions.https.onCall(async (data, context) => {
+exports.getMyCertificates = functions.https.onCall(async (data, context) => {
     // 1. Authentication Check
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "The function must be called while authenticated.");
