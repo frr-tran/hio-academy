@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Lock, Download, Loader2, FileText } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Loader2, FileText, Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -23,7 +23,7 @@ export default function CertificatePage() {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading: authLoading } = useAuth();
+  const { user, role, loading: authLoading } = useAuth();
   const { t, language } = useTranslation();
   const { toast } = useToast();
 
@@ -88,8 +88,51 @@ export default function CertificatePage() {
         setIsDownloading(false);
     }
   };
+  
+  const handleGenerateNewCertificate = useCallback(async () => {
+    if (!user || !course) return;
 
-  const checkAndGenerateCertificate = useCallback(async () => {
+    setGenerating(true);
+    try {
+      const courseTitleForAI = typeof course.title === 'object' 
+        ? ((course.title as any).en || (course.title as any).vi) 
+        : course.title;
+
+      const result = await generateCertificate({
+        userName: user.displayName || 'Student',
+        courseTitle: courseTitleForAI,
+      });
+
+      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
+        userId: user.uid,
+        courseId: course.id,
+        courseTitle: course.title,
+        userName: user.displayName || 'Student',
+        completionDate: Timestamp.now(),
+        congratulatoryMessage: result.congratulatoryMessage,
+        certificateImageUrl: null,
+      };
+
+      const newCertId = await saveCertificate(newCertificateData);
+      const finalCertData = {
+        ...newCertificateData,
+        id: newCertId,
+        createdAt: Timestamp.now(),
+      } as CertificateData;
+
+      setCertificateData(finalCertData);
+      setIsEligible(true);
+      if(!isModalOpen) setIsModalOpen(true);
+
+    } catch (error: any) {
+        console.error('Lỗi trong quá trình tạo chứng chỉ mới:', error);
+        toast({ variant: 'destructive', title: t('error'), description: `Không thể tạo chứng chỉ của bạn: ${error.message}` });
+    } finally {
+        setGenerating(false);
+    }
+  }, [user, course, toast, isModalOpen, language]);
+
+  const checkEligibilityAndFetchCertificate = useCallback(async () => {
     if (!user || !courseId) return;
 
     setLoading(true);
@@ -102,7 +145,6 @@ export default function CertificatePage() {
         }
         setCourse(fetchedCourse);
 
-        // This now correctly checks the single source of truth via the cloud function
         const existingCert = await getCertificate(user.uid, courseId);
         if (existingCert) {
             setCertificateData(existingCert);
@@ -112,7 +154,6 @@ export default function CertificatePage() {
             return;
         }
 
-        // If no cert, check for eligibility
         const totalModules = fetchedCourse.modules.length;
         const progressMap = await getLessonProgressForCourse(user.uid, courseId);
         const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
@@ -135,53 +176,27 @@ export default function CertificatePage() {
             return;
         }
 
-        // --- User is eligible, generate a new certificate ---
-        setIsEligible(true);
-        setGenerating(true);
-        setIsModalOpen(true);
-
-        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
-        const result = await generateCertificate({
-            userName: user.displayName || 'Student',
-            courseTitle: courseTitleForAI,
-        });
-        
-        const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
-            userId: user.uid,
-            courseId: courseId,
-            courseTitle: fetchedCourse.title,
-            userName: user.displayName || 'Student',
-            completionDate: Timestamp.now(),
-            congratulatoryMessage: result.congratulatoryMessage,
-            certificateImageUrl: null,
-        };
-
-        const newCertId = await saveCertificate(newCertificateData);
-        setCertificateData({
-            ...newCertificateData,
-            id: newCertId,
-            createdAt: Timestamp.now(),
-        } as CertificateData);
+        // User is eligible, generate certificate
+        await handleGenerateNewCertificate();
 
     } catch (error: any) {
         console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
         toast({ variant: 'destructive', title: t('error'), description: `Không thể tải hoặc tạo chứng chỉ của bạn: ${error.message}` });
     } finally {
         setLoading(false);
-        setGenerating(false);
     }
-}, [user, courseId, toast, router, language]);
+  }, [user, courseId, toast, router, handleGenerateNewCertificate]);
 
 
   useEffect(() => {
     if (!authLoading) {
       if (user) {
-        checkAndGenerateCertificate();
+        checkEligibilityAndFetchCertificate();
       } else {
         router.replace('/login');
       }
     }
-  }, [authLoading, user, checkAndGenerateCertificate, router]);
+  }, [authLoading, user, checkEligibilityAndFetchCertificate, router]);
 
   const backLink = fromPage === 'certificates' ? '/certificates' : `/courses/${courseId}`;
   const backLinkText = fromPage === 'certificates' ? 'back_to_certificates' : 'back_to_course';
@@ -221,6 +236,16 @@ export default function CertificatePage() {
                     {t('back_to_course')}
                 </Link>
             </Button>
+            
+             {(role === 'admin' || role === 'teacher') && (
+                <div className="mt-8 border-t pt-6 w-full">
+                    <p className="text-sm text-muted-foreground mb-4">Debug actions for Admins/Teachers:</p>
+                    <Button variant="destructive" onClick={handleGenerateNewCertificate} disabled={generating}>
+                        {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
+                        Force Generate Certificate (Debug)
+                    </Button>
+                </div>
+            )}
         </Card>
       </div>
     )
@@ -246,14 +271,22 @@ export default function CertificatePage() {
                     {t(backLinkText)}
                 </Link>
             </Button>
-            <Button onClick={handleDownload} disabled={isDownloading}>
-                {isDownloading ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                    <Download className="mr-2 h-4 w-4" />
+            <div className="flex items-center gap-2">
+                 {(role === 'admin' || role === 'teacher') && (
+                    <Button variant="secondary" onClick={handleGenerateNewCertificate} disabled={generating} size="sm">
+                        {generating ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4"/>}
+                        Regenerate
+                    </Button>
                 )}
-                {t('download')}
-            </Button>
+                <Button onClick={handleDownload} disabled={isDownloading}>
+                    {isDownloading ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Download className="mr-2 h-4 w-4" />
+                    )}
+                    {t('download')}
+                </Button>
+            </div>
         </div>
         {certificateData && displayMessage && displayCourseTitle ? (
             <Certificate 
@@ -279,3 +312,4 @@ export default function CertificatePage() {
     </>
   );
 }
+
