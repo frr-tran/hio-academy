@@ -224,7 +224,7 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
 
 // ✅ 1st-gen callable function
 export const getMyCertificates = functions.https.onCall(
-  async (data, context) => {
+  async (data: any, context: any) => {
     // 1. Authentication Check
     if (!context.auth) {
       throw new functions.https.HttpsError(
