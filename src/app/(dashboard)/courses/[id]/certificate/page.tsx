@@ -141,7 +141,7 @@ export default function CertificatePage() {
 
   useEffect(() => {
     const checkEligibilityAndFetchCertificate = async () => {
-      if (!targetUserId || !courseId || !role || generating) return;
+      if (!targetUserId || !courseId || !role) return;
   
       setLoading(true);
       try {
@@ -157,6 +157,7 @@ export default function CertificatePage() {
           if (existingCert) {
               setCertificateData(existingCert);
               setIsEligible(true);
+              // Open modal if user is viewing their own certificate
               if (targetUserId === user?.uid) {
                 setIsModalOpen(true);
               }
@@ -164,12 +165,14 @@ export default function CertificatePage() {
               return;
           }
   
+          // Admins/Teachers can always access to debug
           if (role === 'admin' || role === 'teacher') {
               setIsEligible(true);
               setLoading(false);
               return;
           }
   
+          // Check eligibility for regular users
           const totalModules = fetchedCourse.modules.length;
           const progressMap = await getLessonProgressForCourse(targetUserId, courseId);
           const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
@@ -186,12 +189,7 @@ export default function CertificatePage() {
               isQuizCompleted = true; // No quiz is considered passed
           }
           
-          const userIsEligible = isCourseCompleted && isQuizCompleted;
-          setIsEligible(userIsEligible);
-
-          if(userIsEligible && !existingCert) {
-            await handleGenerateNewCertificate();
-          }
+          setIsEligible(isCourseCompleted && isQuizCompleted);
   
       } catch (error: any) {
           console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
@@ -206,13 +204,13 @@ export default function CertificatePage() {
     } else if (!authLoading && !user) {
         router.replace('/login');
     }
-  }, [authLoading, user, targetUserId, courseId, role, toast, router, handleGenerateNewCertificate, generating]);
+  }, [authLoading, user, targetUserId, courseId, role, toast, router]);
 
 
   const backLink = fromPage === 'certificates' && role === 'user' ? '/certificates' : (role === 'admin' || role === 'teacher' ? '/admin/certificates' : `/courses/${courseId}`);
   const backLinkText = fromPage === 'certificates' && role === 'user' ? 'back_to_certificates' : (role === 'admin' || role === 'teacher' ? 'Back to All Certificates' : 'back_to_course');
 
-  if (loading || authLoading || generating) {
+  if (loading || authLoading) {
     return (
       <div className="max-w-4xl mx-auto p-4 sm:p-6 md:p-8">
          <Skeleton className="h-8 w-48 mb-6" />
@@ -302,8 +300,7 @@ export default function CertificatePage() {
     )
   }
   
-  // Case 3: Eligible but no certificate exists yet. This case should be handled by auto-generation.
-  // We show a loading/generating state here for robustness.
+  // Case 3: Eligible but no certificate exists yet. Show button to generate.
   return (
     <div className="text-center max-w-4xl mx-auto">
         <Card className="flex flex-col items-center justify-center p-8 text-center">
@@ -312,6 +309,13 @@ export default function CertificatePage() {
             <CardDescription className="mb-6">
                 {t('you_are_eligible_for_certificate')}
             </CardDescription>
+            
+            {role === 'user' && (
+                <Button onClick={() => handleGenerateNewCertificate()} disabled={generating}>
+                    {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
+                    {t('get_your_certificate')}
+                </Button>
+            )}
             
              {(role === 'admin' || role === 'teacher') && (
                 <div className="mt-8 border-t pt-6 w-full">
@@ -326,3 +330,6 @@ export default function CertificatePage() {
     </div>
   );
 }
+
+
+    
