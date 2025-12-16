@@ -80,7 +80,7 @@ export default function DashboardLayout({
     { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
     { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['teacher', 'admin'] },
-    { href: '/admin/certificates', labelKey: 'certificates', icon: Award, roles: ['admin'] },
+    { href: '/admin/certificates', labelKey: 'certificates', icon: Award, roles: ['admin', 'teacher'] },
   ];
 
   const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile'];
