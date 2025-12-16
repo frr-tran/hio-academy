@@ -1,3 +1,4 @@
+
 // Firestore Security Rules — HioAcademy + HioTutor + Notifications (2025-10-24)
 
 rules_version = '2';
@@ -41,7 +42,7 @@ service cloud.firestore {
       return c != null && (c.isPublic == true) && (c.status == 'published');
     }
     function isEnrolledIn(courseId) {
-      return exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
+      return isAdmin() || isTeacher() || exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
     }
     function isAuthor() {
       return (resource != null) && ('userId' in resource.data) && resource.data.userId == uid();
@@ -195,16 +196,10 @@ service cloud.firestore {
         }
       }
       
-      /* ===== Certificates per-user ===== */
+      // DEPRECATED - This subcollection is no longer used for client access.
+      // All certificate access is now handled by a callable Cloud Function.
       match /certificates/{certId} {
-          // Let user read their own certificate, and admins can read any.
-          allow get: if isSignedIn() && (userId == uid() || isAdmin());
-          
-          // Allow users to create/update their own certificates.
-          allow write: if isSignedIn() && userId == uid();
-          
-          // Disallow listing all certificates for a user and deletion from client.
-          allow list, delete: if false;
+        allow read, write: if false;
       }
 
     }
@@ -268,12 +263,16 @@ service cloud.firestore {
         && request.resource.data.lessonId == resource.data.lessonId;
     }
     
-    /* ---------- CERTIFICATES (Top-level) - Used by Cloud Function ---------- */
+    /* ---------- CERTIFICATES (Top-level) ---------- */
     match /certificates/{certId} {
-        // This collection is locked down from client access.
-        // All reads must go through the `getMyCertificates` callable cloud function.
-        // All writes are handled by the server (e.g. generateCertificate flow).
-        allow read, write: if false;
+      // Allow reads if the user is the owner or an admin.
+      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+      
+      // Allow creation if the user is creating a certificate for themselves.
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      
+      // Allow update/delete for owners or admins.
+      allow update, delete: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
     }
 
 
