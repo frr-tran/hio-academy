@@ -133,7 +133,7 @@ export default function CertificatePage() {
   }, [user, course, toast, isModalOpen, language]);
 
   const checkEligibilityAndFetchCertificate = useCallback(async () => {
-    if (!user || !courseId) return;
+    if (!user || !courseId || !role) return;
 
     setLoading(true);
     try {
@@ -151,6 +151,14 @@ export default function CertificatePage() {
             setIsEligible(true);
             setIsModalOpen(true);
             setLoading(false);
+            return;
+        }
+
+        // Bypass eligibility check for admins and teachers
+        if (role === 'admin' || role === 'teacher') {
+            setIsEligible(true);
+            setLoading(false);
+            // Don't auto-generate, let them use the debug button
             return;
         }
 
@@ -185,7 +193,7 @@ export default function CertificatePage() {
     } finally {
         setLoading(false);
     }
-  }, [user, courseId, toast, router, handleGenerateNewCertificate]);
+  }, [user, courseId, toast, router, handleGenerateNewCertificate, role]);
 
 
   useEffect(() => {
@@ -297,8 +305,16 @@ export default function CertificatePage() {
                 congratulatoryMessage={displayMessage}
             />
         ) : (
-            <div className="text-center">
-                <p>Đang tải dữ liệu chứng chỉ...</p>
+            <div className="text-center p-10">
+                 {(role === 'admin' || role === 'teacher') && (
+                    <div className="mt-8 border-t pt-6 w-full">
+                        <p className="text-sm text-muted-foreground mb-4">This course has no certificate data yet. Use the debug button to create one.</p>
+                        <Button variant="destructive" onClick={handleGenerateNewCertificate} disabled={generating}>
+                            {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
+                            Force Generate Certificate (Debug)
+                        </Button>
+                    </div>
+                )}
             </div>
         )}
          <div className="mt-6 text-center">
