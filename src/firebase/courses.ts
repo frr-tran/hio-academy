@@ -295,6 +295,11 @@ function ensureFirebaseInitialized() {
       delete updateData.createdBy;
     }
 
+    // Prevent overwriting quiz field with an empty array
+    if (updateData.quiz && Array.isArray(updateData.quiz) && updateData.quiz.length === 0) {
+      delete updateData.quiz;
+    }
+
 
     try {
         await updateDoc(courseDoc, updateData);
@@ -310,6 +315,10 @@ function ensureFirebaseInitialized() {
   }
 
   export function deleteCourse(id: string) {
+    if (!id) {
+        console.error("deleteCourse called with invalid id:", id);
+        return;
+    }
     ensureFirebaseInitialized();
     const courseDoc = doc(db, 'courses', id);
     deleteDoc(courseDoc)
@@ -589,10 +598,8 @@ export async function markLessonProgress(
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
     ensureFirebaseInitialized();
-    // Instead of querying Firestore directly, call the Cloud Function.
     const allCertificates = await getUserCertificates(userId);
     const specificCertificate = allCertificates.find(cert => cert.courseId === courseId);
-    
     return specificCertificate || null;
 }
   
@@ -608,38 +615,31 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
         return [];
       }
   
-      // The callable function already formats the data, but we need to convert date strings back to Timestamps
-      // for consistency within the client-side app.
       return data.certificates.map((c: any) => ({
         ...c,
         completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
         createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
       }));
     } catch (err) {
-      // The callable function handles its own errors, but we log if it fails.
       console.error("[getUserCertificates callable error]", err);
-      // It's better to throw the error so the UI can handle it (e.g., show a toast).
       throw err;
     }
   }
 
 
 
-export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
+export async function saveCertificate(certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
   ensureFirebaseInitialized();
-  // Always write to the root /certificates collection to trigger the Cloud Function that will then handle permissions and saving.
   const certsCol = collection(db, 'certificates');
   
   const dataToSave: any = {
     ...certificateData,
-    userId: userId,
-    courseId: courseId,
-    createdAt: serverTimestamp(), // Use server timestamp for creation
+    createdAt: serverTimestamp(),
   };
 
   try {
     const docRef = await addDoc(certsCol, dataToSave);
-    await updateDoc(docRef, { id: docRef.id }); // Add the auto-generated ID to the document itself
+    await updateDoc(docRef, { id: docRef.id });
     return docRef.id;
   } catch (serverError: any) {
     const permissionError = new FirestorePermissionError({
@@ -708,7 +708,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             });
             lastViewedLessonSlug = mostRecentProgress.lessonId;
             lastViewedAt = mostRecentProgress.updatedAt;
-        } else if (course.modules.length > 0) {
+        } else if (course.modules && course.modules.length > 0) {
             const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : (course.modules[0].title || '');
             lastViewedLessonSlug = slugify(firstModuleTitleVi);
         }

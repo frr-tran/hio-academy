@@ -94,120 +94,83 @@ export default function CertificatePage() {
 
     setLoading(true);
     try {
-      const fetchedCourse = await getCourseById(courseId);
-      if (!fetchedCourse) {
-        toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
-        router.push('/courses');
-        return;
-      }
-      setCourse(fetchedCourse);
-
-      // Fetch certificate from the correct user-specific sub-collection using raw courseId
-      const existingCert = await getCertificate(user.uid, courseId);
-      
-      const isMessageInvalid = !existingCert?.congratulatoryMessage || 
-          (typeof existingCert.congratulatoryMessage !== 'object' && typeof existingCert.congratulatoryMessage !== 'string');
-      const isTitleInvalid = !existingCert?.courseTitle || 
-          (typeof existingCert.courseTitle !== 'object' && typeof existingCert.courseTitle !== 'string');
-
-      const needsRegeneration = existingCert && (isMessageInvalid || isTitleInvalid);
-
-      if (existingCert && !needsRegeneration) {
-        setCertificateData(existingCert);
-        setIsEligible(true);
-        setIsModalOpen(true);
-        setLoading(false);
-        return;
-      }
-      
-      if (needsRegeneration) {
-        // ... (regeneration logic remains the same)
-      }
-
-      // Check course completion status
-      const totalModules = fetchedCourse.modules.length;
-      const progressMap = await getLessonProgressForCourse(user.uid, courseId);
-      const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
-
-      let isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
-
-      // Check quiz completion status if there's a quiz
-      let isQuizCompleted = false;
-      const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
-      if (hasQuiz) {
-          const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-          if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
-              isQuizCompleted = true;
-          }
-      } else {
-          isQuizCompleted = true; // No quiz, so it's considered "completed"
-      }
-      
-
-      if (!isCourseCompleted || !isQuizCompleted) {
-        setIsEligible(false);
-        setLoading(false);
-        return;
-      }
-
-      setIsEligible(true);
-      setGenerating(true);
-      setIsModalOpen(true);
-
-      const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
-      const result = await generateCertificate({
-          userName: user.displayName || 'Student',
-          courseTitle: courseTitleForAI,
-      });
-
-      let completionDate = Timestamp.now();
-      if (totalModules > 0) {
-        const progressValues = Array.from(progressMap.values());
-        const latestCompletionProgress = progressValues.reduce((latest, current) => {
-            if (current.completed && current.updatedAt) {
-                return !latest || current.updatedAt > latest.updatedAt ? current : latest;
-            }
-            return latest;
-        }, null as LessonProgress | null);
-        
-        if (latestCompletionProgress) {
-            completionDate = Timestamp.fromDate(latestCompletionProgress.updatedAt);
+        const fetchedCourse = await getCourseById(courseId);
+        if (!fetchedCourse) {
+            toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
+            router.push('/courses');
+            return;
         }
-      }
+        setCourse(fetchedCourse);
 
-      const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
-        userId: user.uid,
-        courseId: courseId,
-        courseTitle: fetchedCourse.title,
-        userName: user.displayName || 'Student',
-        completionDate: completionDate,
-        congratulatoryMessage: result.congratulatoryMessage,
-        certificateImageUrl: null,
-      };
+        // This now correctly checks the single source of truth via the cloud function
+        const existingCert = await getCertificate(user.uid, courseId);
+        if (existingCert) {
+            setCertificateData(existingCert);
+            setIsEligible(true);
+            setIsModalOpen(true);
+            setLoading(false);
+            return;
+        }
 
-      const newCertId = await saveCertificate(user.uid, courseId, newCertificateData);
-      
-      const savedCert = await getCertificate(user.uid, courseId);
-      if (savedCert) {
-        setCertificateData(savedCert);
-      } else {
-        // Fallback in case getCertificate is slow
+        // If no cert, check for eligibility
+        const totalModules = fetchedCourse.modules.length;
+        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
+        const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
+        const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
+        
+        let isQuizCompleted = false;
+        const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
+        if (hasQuiz) {
+            const quizProgress = progressMap.get(`${courseId}_final_quiz`);
+            if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
+                isQuizCompleted = true;
+            }
+        } else {
+            isQuizCompleted = true; // No quiz is considered passed
+        }
+        
+        if (!isCourseCompleted || !isQuizCompleted) {
+            setIsEligible(false);
+            setLoading(false);
+            return;
+        }
+
+        // --- User is eligible, generate a new certificate ---
+        setIsEligible(true);
+        setGenerating(true);
+        setIsModalOpen(true);
+
+        const courseTitleForAI = typeof fetchedCourse.title === 'object' ? ((fetchedCourse.title as any).en || (fetchedCourse.title as any).vi) : fetchedCourse.title;
+        const result = await generateCertificate({
+            userName: user.displayName || 'Student',
+            courseTitle: courseTitleForAI,
+        });
+        
+        const newCertificateData: Omit<CertificateData, 'id' | 'createdAt'> = {
+            userId: user.uid,
+            courseId: courseId,
+            courseTitle: fetchedCourse.title,
+            userName: user.displayName || 'Student',
+            completionDate: Timestamp.now(),
+            congratulatoryMessage: result.congratulatoryMessage,
+            certificateImageUrl: null,
+        };
+
+        const newCertId = await saveCertificate(newCertificateData);
         setCertificateData({
             ...newCertificateData,
             id: newCertId,
             createdAt: Timestamp.now(),
         } as CertificateData);
-      }
 
-
-    } catch (error) {
-      console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
-      toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải hoặc tạo chứng chỉ của bạn.' });
+    } catch (error: any) {
+        console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
+        toast({ variant: 'destructive', title: t('error'), description: `Không thể tải hoặc tạo chứng chỉ của bạn: ${error.message}` });
     } finally {
-      setLoading(false);
-      setGenerating(false);
+        setLoading(false);
+        setGenerating(false);
     }
-  }, [user, courseId, toast, router, t, language]);
+}, [user, courseId, toast, router, language]);
 
 
   useEffect(() => {
@@ -316,5 +279,3 @@ export default function CertificatePage() {
     </>
   );
 }
-
-    
