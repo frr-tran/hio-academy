@@ -1,5 +1,28 @@
 'use server';
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || function (mod) {
+    if (mod && mod.__esModule) return mod;
+    var result = {};
+    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
+    __setModuleDefault(result, mod);
+    return result;
+};
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -15,9 +38,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getMyCertificates = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
 const firebase_admin_1 = __importDefault(require("firebase-admin"));
+const functions = __importStar(require("firebase-functions"));
 const firestore_1 = require("firebase-functions/v2/firestore");
 const firebase_functions_1 = require("firebase-functions");
-const https_1 = require("firebase-functions/v2/https");
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!firebase_admin_1.default.apps.length) {
@@ -195,37 +218,35 @@ exports.onProductCreate = (0, firestore_1.onDocumentCreated)("products/{productI
     firebase_functions_1.logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
-// Directly define and export the callable function here.
-exports.getMyCertificates = (0, https_1.onCall)((request) => __awaiter(void 0, void 0, void 0, function* () {
+// ✅ 1st-gen callable function
+exports.getMyCertificates = functions.https.onCall((data, context) => __awaiter(void 0, void 0, void 0, function* () {
     var _b, _c, _d, _e;
     // 1. Authentication Check
-    if (!request.auth) {
-        throw new https_1.HttpsError('unauthenticated', 'The function must be called while authenticated.');
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
-    const userId = request.auth.uid;
+    const userId = context.auth.uid;
     try {
-        // 2. Query Firestore with admin privileges from the top-level collection
-        const certificatesRef = db.collection('certificates');
+        // 2. Query Firestore từ collection 'certificates'
+        const certificatesRef = db.collection("certificates");
         const query = certificatesRef
-            .where('userId', '==', userId)
-            .orderBy('completionDate', 'desc');
+            .where("userId", "==", userId)
+            .orderBy("completionDate", "desc");
         const snapshot = yield query.get();
         if (snapshot.empty) {
             return { certificates: [] };
         }
-        // 3. Normalize data for the client
+        // 3. Chuẩn hoá dữ liệu trả về
         const certificates = snapshot.docs.map((doc) => {
-            var _a, _b;
+            var _a, _b, _c, _d;
             const docData = doc.data();
-            return Object.assign(Object.assign({ id: doc.id }, docData), { 
-                // Convert Timestamps to ISO strings for JSON serialization
-                completionDate: (_b = (_a = docData.completionDate) === null || _a === void 0 ? void 0 : _a.toDate) === null || _b === void 0 ? void 0 : _b.call(_a).toISOString(), createdAt: (_d = (_c = docData.createdAt) === null || _c === void 0 ? void 0 : _c.toDate) === null || _d === void 0 ? void 0 : _d.call(_c).toISOString() });
+            return Object.assign(Object.assign({ id: doc.id }, docData), { completionDate: (_b = (_a = docData.completionDate) === null || _a === void 0 ? void 0 : _a.toDate) === null || _b === void 0 ? void 0 : _b.call(_a).toISOString(), createdAt: (_d = (_c = docData.createdAt) === null || _c === void 0 ? void 0 : _c.toDate) === null || _d === void 0 ? void 0 : _d.call(_c).toISOString() });
         });
         return { certificates };
     }
     catch (error) {
-        console.error('Error fetching certificates for user:', userId, error);
-        throw new https_1.HttpsError('internal', 'An error occurred while fetching certificates.');
+        console.error("Error fetching certificates for user:", userId, error);
+        throw new functions.https.HttpsError("internal", "An error occurred while fetching certificates.");
     }
 }));
 //# sourceMappingURL=index.js.map
