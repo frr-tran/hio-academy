@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
@@ -54,7 +55,8 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
       }
       setCourse(fetchedCourse);
 
-      const canAccess = fetchedCourse.isPublic || role === 'admin' || (role === 'teacher' && fetchedCourse.createdBy === user.uid);
+      // Updated access logic: Admins and Teachers can access any course.
+      const canAccess = fetchedCourse.isPublic || role === 'admin' || role === 'teacher';
       setHasAccess(canAccess);
       
       if(canAccess){
