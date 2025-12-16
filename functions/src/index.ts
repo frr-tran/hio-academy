@@ -224,7 +224,7 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
 
 // ✅ 1st-gen callable function
 export const getMyCertificates = functions.https.onCall(
-  async (data, context) => {
+  async (data: any, context: functions.https.CallableContext) => {
     // 1. Authentication Check
     if (!context.auth) {
       throw new functions.https.HttpsError(
@@ -236,7 +236,7 @@ export const getMyCertificates = functions.https.onCall(
     const userId = context.auth.uid;
 
     try {
-      // 2. Query Firestore từ collection 'certificates'
+      // 2. Query Firestore from the top-level 'certificates' collection
       const certificatesRef = db.collection("certificates");
       const query = certificatesRef
         .where("userId", "==", userId)
@@ -248,12 +248,13 @@ export const getMyCertificates = functions.https.onCall(
         return { certificates: [] };
       }
 
-      // 3. Chuẩn hoá dữ liệu trả về
+      // 3. Normalize data for the client
       const certificates = snapshot.docs.map((doc) => {
         const docData = doc.data() as any;
         return {
           id: doc.id,
           ...docData,
+          // Convert Timestamps to ISO strings for JSON serialization
           completionDate:
             docData.completionDate?.toDate?.().toISOString?.() ?? null,
           createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,

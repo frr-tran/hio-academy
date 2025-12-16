@@ -1,58 +1,20 @@
 'use server';
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMyCertificates = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
-const firebase_admin_1 = __importDefault(require("firebase-admin"));
-const functions = __importStar(require("firebase-functions"));
-const firestore_1 = require("firebase-functions/v2/firestore");
-const firebase_functions_1 = require("firebase-functions");
+import admin from "firebase-admin";
+import * as functions from "firebase-functions";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { logger } from "firebase-functions";
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
-if (!firebase_admin_1.default.apps.length) {
+if (!admin.apps.length) {
     try {
-        firebase_admin_1.default.initializeApp();
+        admin.initializeApp();
     }
     catch (e) {
         console.error('Firebase admin initialization error', e);
     }
 }
 // Get the initialized Firestore instance ONCE.
-const db = firebase_admin_1.default.firestore();
+const db = admin.firestore();
 // A mapping of language codes to translation keys for notifications.
 const translations = {
     vi: {
@@ -76,21 +38,18 @@ const translations = {
  * Gets the user's preferred language from their profile.
  * Defaults to 'vi' if not set.
  */
-function getUserLanguage(userId) {
-    return __awaiter(this, void 0, void 0, function* () {
-        var _a;
-        try {
-            const userDoc = yield db.collection("users").doc(userId).get();
-            if (userDoc.exists) {
-                return ((_a = userDoc.data()) === null || _a === void 0 ? void 0 : _a.language) || "vi";
-            }
-            return "vi";
+async function getUserLanguage(userId) {
+    try {
+        const userDoc = await db.collection("users").doc(userId).get();
+        if (userDoc.exists) {
+            return userDoc.data()?.language || "vi";
         }
-        catch (error) {
-            console.error(`Failed to get language for user ${userId}`, error);
-            return "vi";
-        }
-    });
+        return "vi";
+    }
+    catch (error) {
+        console.error(`Failed to get language for user ${userId}`, error);
+        return "vi";
+    }
 }
 /**
  * Localizes a notification message based on the user's language.
@@ -103,7 +62,7 @@ function localize(key, params, lang) {
     }
     return message;
 }
-exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notifications/{notificationId}", (event) => __awaiter(void 0, void 0, void 0, function* () {
+export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
     const snap = event.data;
     if (!snap) {
         console.log("No data associated with the event");
@@ -120,11 +79,11 @@ exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notificat
         .collection("users")
         .doc(userId)
         .collection("notifications");
-    yield userNotificationsCol.add(notification);
+    await userNotificationsCol.add(notification);
     // Delete the original document from the root collection
-    yield snap.ref.delete();
+    await snap.ref.delete();
     // Get user's language preference
-    const userLang = yield getUserLanguage(userId);
+    const userLang = await getUserLanguage(userId);
     // Localize title and message
     const title = localize(notification.titleKey, notification.messageParams, userLang);
     const body = localize(notification.messageKey, notification.messageParams, userLang);
@@ -134,7 +93,7 @@ exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notificat
     const link = notification.link ||
         "https://studio--studio-5325256781-a97f2.us-central1.hosted.app/";
     // Get FCM tokens for the user
-    const tokensSnapshot = yield db
+    const tokensSnapshot = await db
         .collection("fcmTokens")
         .where("userId", "==", userId)
         .get();
@@ -178,7 +137,7 @@ exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notificat
         },
     };
     try {
-        const response = yield firebase_admin_1.default.messaging().sendEachForMulticast(payload);
+        const response = await admin.messaging().sendEachForMulticast(payload);
         console.log("Successfully sent message:", response);
         const invalidTokens = [];
         response.responses.forEach((result, index) => {
@@ -200,47 +159,51 @@ exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notificat
                 if (match)
                     batch.delete(match.ref);
             });
-            yield batch.commit();
+            await batch.commit();
         }
     }
     catch (error) {
         console.error("Error sending message:", error);
     }
-}));
-exports.onProductCreate = (0, firestore_1.onDocumentCreated)("products/{productId}", (event) => {
+});
+export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
     const snapshot = event.data;
     if (!snapshot) {
-        firebase_functions_1.logger.log("No data associated with the event");
+        logger.log("No data associated with the event");
         return;
     }
     const data = snapshot.data();
     const productName = data.name;
-    firebase_functions_1.logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
+    logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
 // ✅ 1st-gen callable function
-exports.getMyCertificates = functions.https.onCall((data, context) => __awaiter(void 0, void 0, void 0, function* () {
-    var _b, _c, _d, _e;
+export const getMyCertificates = functions.https.onCall(async (data, context) => {
     // 1. Authentication Check
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = context.auth.uid;
     try {
-        // 2. Query Firestore từ collection 'certificates'
+        // 2. Query Firestore from the top-level 'certificates' collection
         const certificatesRef = db.collection("certificates");
         const query = certificatesRef
             .where("userId", "==", userId)
             .orderBy("completionDate", "desc");
-        const snapshot = yield query.get();
+        const snapshot = await query.get();
         if (snapshot.empty) {
             return { certificates: [] };
         }
-        // 3. Chuẩn hoá dữ liệu trả về
+        // 3. Normalize data for the client
         const certificates = snapshot.docs.map((doc) => {
-            var _a, _b, _c, _d;
             const docData = doc.data();
-            return Object.assign(Object.assign({ id: doc.id }, docData), { completionDate: (_b = (_a = docData.completionDate) === null || _a === void 0 ? void 0 : _a.toDate) === null || _b === void 0 ? void 0 : _b.call(_a).toISOString(), createdAt: (_d = (_c = docData.createdAt) === null || _c === void 0 ? void 0 : _c.toDate) === null || _d === void 0 ? void 0 : _d.call(_c).toISOString() });
+            return {
+                id: doc.id,
+                ...docData,
+                // Convert Timestamps to ISO strings for JSON serialization
+                completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
+                createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+            };
         });
         return { certificates };
     }
@@ -248,5 +211,5 @@ exports.getMyCertificates = functions.https.onCall((data, context) => __awaiter(
         console.error("Error fetching certificates for user:", userId, error);
         throw new functions.https.HttpsError("internal", "An error occurred while fetching certificates.");
     }
-}));
+});
 //# sourceMappingURL=index.js.map
