@@ -4,6 +4,7 @@ import * as functions from 'firebase-functions';
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 
+
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!admin.apps.length) {
