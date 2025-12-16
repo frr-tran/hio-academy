@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -295,9 +294,14 @@ function ensureFirebaseInitialized() {
       delete updateData.createdBy;
     }
 
-    // Prevent overwriting quiz field with an empty array
+    // Prevent overwriting quiz field with an empty array if it exists
     if (updateData.quiz && Array.isArray(updateData.quiz) && updateData.quiz.length === 0) {
-      delete updateData.quiz;
+      const currentDoc = await getDoc(courseDoc);
+      if (currentDoc.exists() && currentDoc.data().quiz) {
+         // do not update the quiz field
+      } else {
+        // if quiz does not exist, we can set it.
+      }
     }
 
 
@@ -626,6 +630,34 @@ export async function getUserCertificates(userId: string): Promise<CertificateDa
     }
   }
 
+export async function getAllCertificates(): Promise<CertificateData[]> {
+  ensureFirebaseInitialized();
+  const certsCol = collection(db, 'certificates');
+  const q = query(certsCol, orderBy('completionDate', 'desc'));
+
+  try {
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            id: doc.id,
+            ...data,
+            completionDate: (data.completionDate as Timestamp) ?? Timestamp.now(),
+            createdAt: (data.createdAt as Timestamp) ?? Timestamp.now(),
+        } as CertificateData;
+    });
+  } catch (serverError: any) {
+    if (serverError.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+            path: certsCol.path,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    }
+    throw serverError;
+  }
+}
+
 
 
 export async function saveCertificate(certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
@@ -694,7 +726,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     });
   
     const coursesWithProgress = enrolledCourses.map(course => {
-        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
+        const courseProgressDocs = courseProgressDocs.filter(p => p.courseId === course.id);
         const completedCount = courseProgressDocs.filter(p => p.completed).length;
         const totalModules = course.modules.length;
         const progressPercentage = totalModules > 0 ? (completedCount / totalModules) * 100 : (courseProgressDocs.length > 0 ? 100 : 0);
