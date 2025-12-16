@@ -7,6 +7,7 @@ import {
   getEnrolledUsersForCourse,
   Course,
   getStudentProgressForCourse,
+  deleteCourse,
 } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { UserProfile } from '@/firebase/auth';
