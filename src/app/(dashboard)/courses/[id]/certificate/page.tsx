@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -132,79 +131,77 @@ export default function CertificatePage() {
     }
   }, [user, course, toast, isModalOpen, language]);
 
-  const checkEligibilityAndFetchCertificate = useCallback(async () => {
-    if (!user || !courseId || !role) return;
-
-    setLoading(true);
-    try {
-        const fetchedCourse = await getCourseById(courseId);
-        if (!fetchedCourse) {
-            toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
-            router.push('/courses');
-            return;
-        }
-        setCourse(fetchedCourse);
-
-        const existingCert = await getCertificate(user.uid, courseId);
-        if (existingCert) {
-            setCertificateData(existingCert);
-            setIsEligible(true);
-            setIsModalOpen(true);
-            setLoading(false);
-            return;
-        }
-
-        // Bypass eligibility check for admins and teachers
-        if (role === 'admin' || role === 'teacher') {
-            setIsEligible(true);
-            setLoading(false);
-            // Don't auto-generate, let them use the debug button
-            return;
-        }
-
-        const totalModules = fetchedCourse.modules.length;
-        const progressMap = await getLessonProgressForCourse(user.uid, courseId);
-        const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
-        const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
-        
-        let isQuizCompleted = false;
-        const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
-        if (hasQuiz) {
-            const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-            if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
-                isQuizCompleted = true;
-            }
-        } else {
-            isQuizCompleted = true; // No quiz is considered passed
-        }
-        
-        if (!isCourseCompleted || !isQuizCompleted) {
-            setIsEligible(false);
-            setLoading(false);
-            return;
-        }
-
-        // User is eligible, generate certificate
-        await handleGenerateNewCertificate();
-
-    } catch (error: any) {
-        console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
-        toast({ variant: 'destructive', title: t('error'), description: `Không thể tải hoặc tạo chứng chỉ của bạn: ${error.message}` });
-    } finally {
-        setLoading(false);
-    }
-  }, [user, courseId, toast, router, handleGenerateNewCertificate, role]);
-
-
   useEffect(() => {
-    if (!authLoading) {
-      if (user) {
-        checkEligibilityAndFetchCertificate();
-      } else {
-        router.replace('/login');
+    const checkEligibilityAndFetchCertificate = async () => {
+      if (!user || !courseId || !role) return;
+  
+      setLoading(true);
+      try {
+          const fetchedCourse = await getCourseById(courseId);
+          if (!fetchedCourse) {
+              toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy khóa học.' });
+              router.push('/courses');
+              return;
+          }
+          setCourse(fetchedCourse);
+  
+          const existingCert = await getCertificate(user.uid, courseId);
+          if (existingCert) {
+              setCertificateData(existingCert);
+              setIsEligible(true);
+              setIsModalOpen(true);
+              setLoading(false);
+              return;
+          }
+  
+          // Bypass eligibility check for admins and teachers
+          if (role === 'admin' || role === 'teacher') {
+              setIsEligible(true);
+              setLoading(false);
+              // Don't auto-generate, let them use the debug button
+              return;
+          }
+  
+          const totalModules = fetchedCourse.modules.length;
+          const progressMap = await getLessonProgressForCourse(user.uid, courseId);
+          const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
+          const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
+          
+          let isQuizCompleted = false;
+          const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
+          if (hasQuiz) {
+              const quizProgress = progressMap.get(`${courseId}_final_quiz`);
+              if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
+                  isQuizCompleted = true;
+              }
+          } else {
+              isQuizCompleted = true; // No quiz is considered passed
+          }
+          
+          if (!isCourseCompleted || !isQuizCompleted) {
+              setIsEligible(false);
+              setLoading(false);
+              return;
+          }
+  
+          // User is eligible, generate certificate
+          await handleGenerateNewCertificate();
+  
+      } catch (error: any) {
+          console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
+          toast({ variant: 'destructive', title: t('error'), description: `Không thể tải hoặc tạo chứng chỉ của bạn: ${error.message}` });
+      } finally {
+          setLoading(false);
       }
+    };
+
+    if (!authLoading && user) {
+        checkEligibilityAndFetchCertificate();
+    } else if (!authLoading && !user) {
+        router.replace('/login');
     }
-  }, [authLoading, user, checkEligibilityAndFetchCertificate, router]);
+  }, [authLoading, user, courseId, role, toast, router, handleGenerateNewCertificate]);
+
 
   const backLink = fromPage === 'certificates' ? '/certificates' : `/courses/${courseId}`;
   const backLinkText = fromPage === 'certificates' ? 'back_to_certificates' : 'back_to_course';
@@ -329,3 +326,4 @@ export default function CertificatePage() {
   );
 }
 
+    
