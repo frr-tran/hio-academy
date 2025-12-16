@@ -79,7 +79,7 @@ export default function DashboardLayout({
     { href: '/certificates', labelKey: 'certificates', icon: Award, roles: ['user'] },
     { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
-    { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['teacher', 'admin'] },
+    { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['admin', 'teacher'] },
     { href: '/admin/certificates', labelKey: 'certificates', icon: Award, roles: ['admin'] },
   ];
 
