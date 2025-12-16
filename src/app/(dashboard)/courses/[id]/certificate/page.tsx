@@ -121,7 +121,7 @@ export default function CertificatePage() {
 
       setCertificateData(finalCertData);
       setIsEligible(true);
-      if(!isModalOpen) setIsModalOpen(true);
+      setIsModalOpen(true);
 
     } catch (error: any) {
         console.error('Lỗi trong quá trình tạo chứng chỉ mới:', error);
@@ -129,7 +129,7 @@ export default function CertificatePage() {
     } finally {
         setGenerating(false);
     }
-  }, [user, course, toast, isModalOpen, language]);
+  }, [user, course, toast, language]);
 
   useEffect(() => {
     const checkEligibilityAndFetchCertificate = async () => {
@@ -325,5 +325,7 @@ export default function CertificatePage() {
     </>
   );
 }
+
+    
 
     
