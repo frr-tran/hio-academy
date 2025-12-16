@@ -92,7 +92,7 @@ export default function CertificatePage() {
     }
   };
   
-  const handleGenerateNewCertificate = useCallback(async () => {
+  const handleGenerateNewCertificate = useCallback(async (isForced = false) => {
     if (!targetUserId || !course) return;
 
     setGenerating(true);
@@ -141,7 +141,7 @@ export default function CertificatePage() {
 
   useEffect(() => {
     const checkEligibilityAndFetchCertificate = async () => {
-      if (!targetUserId || !courseId || !role) return;
+      if (!targetUserId || !courseId || !role || generating) return;
   
       setLoading(true);
       try {
@@ -186,7 +186,12 @@ export default function CertificatePage() {
               isQuizCompleted = true; // No quiz is considered passed
           }
           
-          setIsEligible(isCourseCompleted && isQuizCompleted);
+          const userIsEligible = isCourseCompleted && isQuizCompleted;
+          setIsEligible(userIsEligible);
+
+          if(userIsEligible && !existingCert) {
+            await handleGenerateNewCertificate();
+          }
   
       } catch (error: any) {
           console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
@@ -201,7 +206,7 @@ export default function CertificatePage() {
     } else if (!authLoading && !user) {
         router.replace('/login');
     }
-  }, [authLoading, user, targetUserId, courseId, role, toast, router]);
+  }, [authLoading, user, targetUserId, courseId, role, toast, router, handleGenerateNewCertificate, generating]);
 
 
   const backLink = fromPage === 'certificates' && role === 'user' ? '/certificates' : (role === 'admin' || role === 'teacher' ? '/admin/certificates' : `/courses/${courseId}`);
@@ -297,7 +302,8 @@ export default function CertificatePage() {
     )
   }
   
-  // Case 3: Eligible but no certificate exists yet. Show generation button.
+  // Case 3: Eligible but no certificate exists yet. This case should be handled by auto-generation.
+  // We show a loading/generating state here for robustness.
   return (
     <div className="text-center max-w-4xl mx-auto">
         <Card className="flex flex-col items-center justify-center p-8 text-center">
@@ -306,15 +312,11 @@ export default function CertificatePage() {
             <CardDescription className="mb-6">
                 {t('you_are_eligible_for_certificate')}
             </CardDescription>
-            <Button onClick={handleGenerateNewCertificate} disabled={generating}>
-                {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
-                {t('get_your_certificate')}
-            </Button>
             
              {(role === 'admin' || role === 'teacher') && (
                 <div className="mt-8 border-t pt-6 w-full">
                     <p className="text-sm text-muted-foreground mb-4">Debug actions for Admins/Teachers:</p>
-                    <Button variant="destructive" onClick={handleGenerateNewCertificate} disabled={generating}>
+                    <Button variant="destructive" onClick={() => handleGenerateNewCertificate(true)} disabled={generating}>
                         {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
                         Force Generate Certificate (Debug)
                     </Button>
@@ -324,4 +326,3 @@ export default function CertificatePage() {
     </div>
   );
 }
-
