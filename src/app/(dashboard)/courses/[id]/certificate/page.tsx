@@ -310,26 +310,16 @@ export default function CertificatePage() {
                 {t('you_are_eligible_for_certificate')}
             </CardDescription>
             
-            {role === 'user' && (
-                <Button onClick={() => handleGenerateNewCertificate()} disabled={generating}>
-                    {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
-                    {t('get_your_certificate')}
-                </Button>
-            )}
-            
-             {(role === 'admin' || role === 'teacher') && (
-                <div className="mt-8 border-t pt-6 w-full">
-                    <p className="text-sm text-muted-foreground mb-4">Debug actions for Admins/Teachers:</p>
-                    <Button variant="destructive" onClick={() => handleGenerateNewCertificate(true)} disabled={generating}>
-                        {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
-                        Force Generate Certificate (Debug)
-                    </Button>
-                </div>
-            )}
+            <Button onClick={() => handleGenerateNewCertificate()} disabled={generating}>
+                {generating ? <Loader2 className="animate-spin mr-2" /> : <Sparkles className="mr-2"/>}
+                {t('get_your_certificate')}
+            </Button>
         </Card>
     </div>
   );
 }
 
+
+    
 
     
