@@ -347,6 +347,26 @@ export default function CourseViewerPage() {
                                         </li>
                                     )
                                 })}
+                                 {hasQuiz && (
+                                    <li className="transition-colors bg-muted/20 hover:bg-muted/50">
+                                        <Link href={`/courses/${course.id}/quiz`} className={cn("flex items-center p-4", !isCourseCompleted && "pointer-events-none opacity-50")}>
+                                             {isQuizPassed ? (
+                                                <CheckCircle className="h-5 w-5 mr-4 text-green-500" />
+                                             ) : !isCourseCompleted ? (
+                                                <Lock className="h-5 w-5 mr-4 text-muted-foreground" />
+                                             ) : (
+                                                <FileQuestion className="h-5 w-5 mr-4 text-primary" />
+                                             )}
+                                             <div className="flex-1">
+                                                <span className="font-medium text-sm text-primary">
+                                                    {t('final_quiz_title')}
+                                                </span>
+                                                {!isCourseCompleted && <p className="text-xs text-muted-foreground">{t('must_complete_100_to_get_certificate')}</p>}
+                                             </div>
+                                             <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                        </Link>
+                                    </li>
+                                 )}
                             </ul>
                         </div>
                     </TabsContent>
