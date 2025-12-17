@@ -23,13 +23,9 @@ var __importStar = (this && this.__importStar) || function (mod) {
     __setModuleDefault(result, mod);
     return result;
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMyCertificatesV2 = exports.getMyCertificates = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
+exports.getMyCertificatesV2 = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
 const admin = __importStar(require("firebase-admin"));
-const functions = __importStar(require("firebase-functions/v1"));
 const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const firebase_functions_1 = require("firebase-functions");
@@ -207,43 +203,6 @@ exports.onProductCreate = (0, firestore_1.onDocumentCreated)("products/{productI
     firebase_functions_1.logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
-// ✅ Gen1 callable function (kept for reference, but V2 is preferred)
-const getMyCertificatesHandler = async (data, context) => {
-    // 1. Authentication Check
-    if (!context.auth) {
-        throw new functions.https.HttpsError("unauthenticated", "The function must be called while authenticated.");
-    }
-    const userId = context.auth.uid;
-    try {
-        // 2. Query Firestore from the top-level 'certificates' collection
-        const certificatesRef = db.collection("certificates");
-        const query = certificatesRef
-            .where("userId", "==", userId)
-            .orderBy("completionDate", "desc");
-        const snapshot = await query.get();
-        if (snapshot.empty) {
-            return { certificates: [] };
-        }
-        // 3. Normalize data for the client
-        const certificates = snapshot.docs.map((doc) => {
-            const docData = doc.data();
-            return {
-                id: doc.id,
-                ...docData,
-                // Convert Timestamps to ISO strings for JSON serialization
-                completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
-                createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
-            };
-        });
-        return { certificates };
-    }
-    catch (error) {
-        console.error("Error fetching certificates for user:", userId, error);
-        throw new functions.https.HttpsError("internal", "An error occurred while fetching certificates.");
-    }
-};
-// Export with the specified region
-exports.getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler);
 // ✅ Gen2 callable function (NEW)
 exports.getMyCertificatesV2 = (0, https_1.onCall)({ region: "us-central1" }, async (request) => {
     if (!request.auth) {

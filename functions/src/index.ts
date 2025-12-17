@@ -1,5 +1,4 @@
 
-'use server';
 import admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {
@@ -226,57 +225,6 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
 
   // TODO: Add more logic here, e.g., send a notification to admins
 });
-
-// ✅ Gen1 callable function (kept for reference, but V2 is preferred)
-const getMyCertificatesHandler = functions.https.onCall(async (data: any, context: any) => {
-  // 1. Authentication Check
-  if (!context.auth) {
-    throw new functions.https.HttpsError(
-      "unauthenticated",
-      "The function must be called while authenticated."
-    );
-  }
-
-  const userId = context.auth.uid;
-
-  try {
-    // 2. Query Firestore from the top-level 'certificates' collection
-    const certificatesRef = db.collection("certificates");
-    const query = certificatesRef
-      .where("userId", "==", userId)
-      .orderBy("completionDate", "desc");
-
-    const snapshot = await query.get();
-
-    if (snapshot.empty) {
-      return { certificates: [] };
-    }
-
-    // 3. Normalize data for the client
-    const certificates = snapshot.docs.map((doc) => {
-      const docData = doc.data() as any;
-      return {
-        id: doc.id,
-        ...docData,
-        // Convert Timestamps to ISO strings for JSON serialization
-        completionDate:
-          docData.completionDate?.toDate?.().toISOString?.() ?? null,
-        createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
-      };
-    });
-
-    return { certificates };
-  } catch (error) {
-    console.error("Error fetching certificates for user:", userId, error);
-    throw new functions.https.HttpsError(
-      "internal",
-      "An error occurred while fetching certificates."
-    );
-  }
-});
-
-// Export with the specified region
-export const getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler);
 
 // ✅ Gen2 callable function (NEW)
 export const getMyCertificatesV2 = onCall(

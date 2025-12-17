@@ -34,6 +34,7 @@ import { createNotification } from './notifications';
 
 let db: Firestore;
 let storage: FirebaseStorage;
+
 // This global instance is problematic. We will get it from initializeFirebase instead.
 // let functionsInstance: Functions;
 
