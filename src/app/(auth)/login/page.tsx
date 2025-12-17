@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/hooks/use-translation';
 import { GoogleIcon } from '@/components/icons/google-icon';
-import { signInWithGoogle } from '@/firebase/auth';
+import { signInWithGoogle, getUserOnboardingStatus } from '@/firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
@@ -27,12 +27,17 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      await signInWithGoogle();
+      const user = await signInWithGoogle();
       toast({
         title: t('success'),
         description: t('login_success_description'),
       });
-      router.push('/');
+      const onboardingCompleted = await getUserOnboardingStatus(user.uid);
+      if (onboardingCompleted) {
+        router.push('/dashboard');
+      } else {
+        router.push('/onboarding');
+      }
     } catch (error) {
       console.error("Lỗi đăng nhập Google:", error);
       toast({
