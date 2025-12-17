@@ -1,9 +1,12 @@
-'use server';
 import admin from "firebase-admin";
 import * as functions from "firebase-functions";
-import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
+import {
+  onDocumentCreated,
+  FirestoreEvent,
+  QueryDocumentSnapshot,
+} from "firebase-functions/v2/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
-
 
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
@@ -222,18 +225,14 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// ✅ 1st-gen callable function
-export const getMyCertificates = functions.https.onCall(
-  async (data: any, context: any) => {
+// ✅ 2nd-gen callable function
+export const getMyCertificates = onCall({ region: "us-central1" }, async (request) => {
     // 1. Authentication Check
-    if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "The function must be called while authenticated."
-      );
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
 
-    const userId = context.auth.uid;
+    const userId = request.auth.uid;
 
     try {
       // 2. Query Firestore from the top-level 'certificates' collection
@@ -264,7 +263,7 @@ export const getMyCertificates = functions.https.onCall(
       return { certificates };
     } catch (error) {
       console.error("Error fetching certificates for user:", userId, error);
-      throw new functions.https.HttpsError(
+      throw new HttpsError(
         "internal",
         "An error occurred while fetching certificates."
       );
