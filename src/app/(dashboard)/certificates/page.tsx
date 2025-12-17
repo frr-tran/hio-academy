@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -23,11 +22,18 @@ export default function CertificatesPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (authLoading || !user) return;
+    // This guard is critical. We must wait until auth is no longer loading AND the user object is available.
+    if (authLoading || !user?.uid) {
+      // If auth is still loading or user is not fully authenticated, do nothing.
+      // Setting loading to true ensures we show a skeleton loader.
+      setLoading(true);
+      return;
+    }
 
     const fetchCertificates = async () => {
       setLoading(true);
       try {
+        // Now that we're sure user exists, we can safely make the authenticated call.
         const userCerts = await getUserCertificates(user.uid);
         // This is the fix: Replace the state instead of appending to it.
         setCertificates(userCerts);
