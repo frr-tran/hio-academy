@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -34,7 +35,7 @@ export default function CertificatesPage() {
       setLoading(true);
       try {
         // Now that we're sure user exists, we can safely make the authenticated call.
-        const userCerts = await getUserCertificates(user.uid);
+        const userCerts = await getUserCertificates();
         // This is the fix: Replace the state instead of appending to it.
         setCertificates(userCerts);
       } catch (error) {
