@@ -1,6 +1,6 @@
 
 import admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {
   onDocumentCreated,
   FirestoreEvent,
@@ -274,4 +274,4 @@ const getMyCertificatesHandler = functions.https.onCall(async (data: any, contex
 });
 
 // Export with the specified region
-export const getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler.run);
+export const getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler);
