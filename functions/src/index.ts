@@ -1,4 +1,3 @@
-'use server';
 import admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -223,8 +222,9 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
 });
 
 // ✅ 1st-gen callable function
-export const getMyCertificates = functions.https.onCall(
-  async (data: any, context: any) => {
+export const getMyCertificates = functions
+  .region("us-central1")
+  .https.onCall(async (data: any, context: any) => {
     // 1. Authentication Check
     if (!context.auth) {
       throw new functions.https.HttpsError(
@@ -269,5 +269,4 @@ export const getMyCertificates = functions.https.onCall(
         "An error occurred while fetching certificates."
       );
     }
-  }
-);
+  });
