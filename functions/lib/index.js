@@ -1,3 +1,4 @@
+
 import admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
@@ -177,9 +178,7 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
     // TODO: Add more logic here, e.g., send a notification to admins
 });
 // ✅ 1st-gen callable function
-export const getMyCertificates = functions
-    .region("us-central1")
-    .https.onCall(async (data, context) => {
+const getMyCertificatesHandler = functions.https.onCall(async (data, context) => {
     // 1. Authentication Check
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "The function must be called while authenticated.");
@@ -213,4 +212,6 @@ export const getMyCertificates = functions
         throw new functions.https.HttpsError("internal", "An error occurred while fetching certificates.");
     }
 });
+// Export with the specified region
+export const getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler.run);
 //# sourceMappingURL=index.js.map
