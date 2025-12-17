@@ -144,20 +144,36 @@ export default function LessonDetailPage() {
     if (!course) return;
     
     const totalModules = course.modules.length;
+    const hasQuiz = course.quiz && course.quiz.length > 0;
     
     if (totalModules > 0 && completedModules >= totalModules) {
-      toast({
-        title: t('congrats_course_complete'),
-        description: t('you_are_eligible_for_certificate'),
-        action: (
-          <Button asChild size="sm">
-            <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
-              {t('get_your_certificate')}
-            </Link>
-          </Button>
-        ),
-        duration: 8000,
-      });
+        if (hasQuiz) {
+            toast({
+                title: t('congrats_course_complete'),
+                description: t('quiz_next_step'),
+                action: (
+                    <Button asChild size="sm">
+                        <Link href={`/courses/${courseId}/quiz`}>
+                            {t('start_final_quiz')}
+                        </Link>
+                    </Button>
+                ),
+                duration: 8000,
+            });
+        } else {
+            toast({
+                title: t('congrats_course_complete'),
+                description: t('you_are_eligible_for_certificate'),
+                action: (
+                <Button asChild size="sm">
+                    <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
+                    {t('get_your_certificate')}
+                    </Link>
+                </Button>
+                ),
+                duration: 8000,
+            });
+        }
     } else {
       toast({
         title: t('lesson_completed'),
@@ -462,7 +478,7 @@ export default function LessonDetailPage() {
                                 </Link>
                             </Button>
                         ) : isLastLesson && hasQuiz ? (
-                            <Button asChild disabled={!isCourseCompleted}>
+                            <Button asChild disabled={!isCourseCompleted} variant={isCourseCompleted ? 'default' : 'secondary'} className="transition-all">
                                 <Link href={`/courses/${courseId}/quiz`} className={cn(!isCourseCompleted && "pointer-events-none")}>
                                     {!isCourseCompleted ? <Lock className="mr-2 h-4 w-4" /> : <FileQuestion className="mr-2 h-4 w-4" />}
                                     {t('start_final_quiz')}

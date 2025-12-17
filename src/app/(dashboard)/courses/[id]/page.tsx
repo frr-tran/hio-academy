@@ -358,9 +358,16 @@ export default function CourseViewerPage() {
                                                 <FileQuestion className="h-5 w-5 mr-4 text-primary" />
                                              )}
                                              <div className="flex-1">
-                                                <span className="font-medium text-sm text-primary">
-                                                    {t('final_quiz_title')}
-                                                </span>
+                                                <Button
+                                                    asChild
+                                                    variant="link"
+                                                    className={cn(
+                                                        "p-0 h-auto font-medium text-sm text-primary transition-all",
+                                                        isCourseCompleted && "text-base font-bold"
+                                                    )}
+                                                >
+                                                    <span>{t('final_quiz_title')}</span>
+                                                </Button>
                                                 {!isCourseCompleted && <p className="text-xs text-muted-foreground">{t('must_complete_100_to_get_certificate')}</p>}
                                              </div>
                                              <ChevronRight className="h-5 w-5 text-muted-foreground" />
