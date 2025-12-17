@@ -159,15 +159,15 @@ export default function CourseViewerPage() {
 
     if (hasQuiz && !isQuizPassed) {
         return (
-            <div className="my-6 p-4 bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center">
-                    <FileQuestion className="h-8 w-8 text-blue-600 dark:text-blue-400 mr-4" />
+                    <FileQuestion className="h-8 w-8 text-secondary mr-4" />
                     <div>
-                        <h4 className="font-bold text-blue-800 dark:text-blue-200">{t('congratulations')}</h4>
-                        <p className="text-sm text-blue-700 dark:text-blue-300">{t('quiz_next_step')}</p>
+                        <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
+                        <p className="text-sm text-secondary/90">{t('quiz_next_step')}</p>
                     </div>
                 </div>
-                <Button asChild variant="default" className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0 transition-all">
+                <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
                     <Link href={`/courses/${id}/quiz`}>
                         <FileQuestion className="mr-2 h-4 w-4" />
                         {t('start_final_quiz')}
@@ -361,9 +361,9 @@ export default function CourseViewerPage() {
                                              <div className="flex-1">
                                                 <Button
                                                     asChild
-                                                    variant="link"
+                                                    variant="secondary"
                                                     className={cn(
-                                                        "p-0 h-auto font-bold text-sm text-blue-600 transition-all",
+                                                        "p-0 h-auto font-bold text-sm transition-all",
                                                         isCourseCompleted && "text-base"
                                                     )}
                                                 >
