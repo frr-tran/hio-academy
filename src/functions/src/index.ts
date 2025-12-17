@@ -1,5 +1,6 @@
+
 import admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {
   onDocumentCreated,
   FirestoreEvent,
@@ -225,9 +226,10 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// ✅ 2nd-gen callable function
-export const getMyCertificates = onCall({ region: "us-central1" }, async (request) => {
-    // 1. Authentication Check
+// ✅ Gen2 callable (tên mới)
+export const getMyCertificatesV2 = onCall(
+  { region: "us-central1" },
+  async (request) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
@@ -235,27 +237,18 @@ export const getMyCertificates = onCall({ region: "us-central1" }, async (reques
     const userId = request.auth.uid;
 
     try {
-      // 2. Query Firestore from the top-level 'certificates' collection
-      const certificatesRef = db.collection("certificates");
-      const query = certificatesRef
+      const snapshot = await db
+        .collection("certificates")
         .where("userId", "==", userId)
-        .orderBy("completionDate", "desc");
+        .orderBy("completionDate", "desc")
+        .get();
 
-      const snapshot = await query.get();
-
-      if (snapshot.empty) {
-        return { certificates: [] };
-      }
-
-      // 3. Normalize data for the client
       const certificates = snapshot.docs.map((doc) => {
         const docData = doc.data() as any;
         return {
           id: doc.id,
           ...docData,
-          // Convert Timestamps to ISO strings for JSON serialization
-          completionDate:
-            docData.completionDate?.toDate?.().toISOString?.() ?? null,
+          completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
           createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
         };
       });
@@ -263,10 +256,39 @@ export const getMyCertificates = onCall({ region: "us-central1" }, async (reques
       return { certificates };
     } catch (error) {
       console.error("Error fetching certificates for user:", userId, error);
-      throw new HttpsError(
-        "internal",
-        "An error occurred while fetching certificates."
-      );
+      throw new HttpsError("internal", "An error occurred while fetching certificates.");
     }
   }
 );
+
+// This is the old, problematic Gen1 function. It is left here untouched
+// to be deleted later via the Firebase CLI. It will not be deployed if it causes issues.
+export const getMyCertificates = functions
+  .region("us-central1")
+  .https.onCall(async (data: any, context: any) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "The function must be called while authenticated."
+      );
+    }
+    const userId = context.auth.uid;
+    const snapshot = await db
+      .collection("certificates")
+      .where("userId", "==", userId)
+      .orderBy("completionDate", "desc")
+      .get();
+    const certificates = snapshot.docs.map((doc) => {
+      const docData = doc.data() as any;
+      return {
+        id: doc.id,
+        ...docData,
+        completionDate:
+          docData.completionDate?.toDate?.().toISOString?.() ?? null,
+        createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+      };
+    });
+    return { certificates };
+  });
+
+    

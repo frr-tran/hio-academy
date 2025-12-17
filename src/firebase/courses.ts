@@ -35,15 +35,11 @@ import { createNotification } from './notifications';
 let db: Firestore;
 let storage: FirebaseStorage;
 
-// This global instance is problematic. We will get it from initializeFirebase instead.
-// let functionsInstance: Functions;
-
 function ensureFirebaseInitialized() {
   if (!db || !storage) {
     const services = initializeFirebase();
     db = services.firestore;
     storage = services.storage;
-    // functionsInstance = services.functions; // Avoid setting global instance
   }
 }
   export interface QuizQuestion {
@@ -1214,3 +1210,5 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+
+    
