@@ -1,8 +1,38 @@
 
-import admin from "firebase-admin";
-import * as functions from "firebase-functions/v1";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { logger } from "firebase-functions";
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || function (mod) {
+    if (mod && mod.__esModule) return mod;
+    var result = {};
+    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
+    __setModuleDefault(result, mod);
+    return result;
+};
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.getMyCertificatesV2 = exports.getMyCertificates = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
+const admin = __importStar(require("firebase-admin"));
+const functions = __importStar(require("firebase-functions/v1"));
+const firestore_1 = require("firebase-functions/v2/firestore");
+const https_1 = require("firebase-functions/v2/https");
+const firebase_functions_1 = require("firebase-functions");
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!admin.apps.length) {
@@ -62,7 +92,7 @@ function localize(key, params, lang) {
     }
     return message;
 }
-export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
+exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notifications/{notificationId}", async (event) => {
     const snap = event.data;
     if (!snap) {
         console.log("No data associated with the event");
@@ -166,19 +196,19 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         console.error("Error sending message:", error);
     }
 });
-export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
+exports.onProductCreate = (0, firestore_1.onDocumentCreated)("products/{productId}", (event) => {
     const snapshot = event.data;
     if (!snapshot) {
-        logger.log("No data associated with the event");
+        firebase_functions_1.logger.log("No data associated with the event");
         return;
     }
     const data = snapshot.data();
     const productName = data.name;
-    logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
+    firebase_functions_1.logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
-// ✅ 1st-gen callable function
-const getMyCertificatesHandler = functions.https.onCall(async (data, context) => {
+// ✅ Gen1 callable function (kept for reference, but V2 is preferred)
+const getMyCertificatesHandler = async (data, context) => {
     // 1. Authentication Check
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "The function must be called while authenticated.");
@@ -211,7 +241,35 @@ const getMyCertificatesHandler = functions.https.onCall(async (data, context) =>
         console.error("Error fetching certificates for user:", userId, error);
         throw new functions.https.HttpsError("internal", "An error occurred while fetching certificates.");
     }
-});
+};
 // Export with the specified region
-export const getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler);
+exports.getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler);
+// ✅ Gen2 callable function (NEW)
+exports.getMyCertificatesV2 = (0, https_1.onCall)({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
+    }
+    const userId = request.auth.uid;
+    try {
+        const snapshot = await db
+            .collection("certificates")
+            .where("userId", "==", userId)
+            .orderBy("completionDate", "desc")
+            .get();
+        const certificates = snapshot.docs.map((doc) => {
+            const docData = doc.data();
+            return {
+                id: doc.id,
+                ...docData,
+                completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
+                createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+            };
+        });
+        return { certificates };
+    }
+    catch (error) {
+        console.error("Error fetching certificates for user:", userId, error);
+        throw new https_1.HttpsError("internal", "An error occurred while fetching certificates.");
+    }
+});
 //# sourceMappingURL=index.js.map

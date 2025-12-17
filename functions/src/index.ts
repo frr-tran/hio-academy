@@ -1,4 +1,5 @@
 
+'use server';
 import admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {
@@ -6,6 +7,7 @@ import {
   FirestoreEvent,
   QueryDocumentSnapshot,
 } from "firebase-functions/v2/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 
 // This file might be initialized multiple times if imported in different places,
@@ -225,7 +227,7 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// ✅ 1st-gen callable function
+// ✅ Gen1 callable function (kept for reference, but V2 is preferred)
 const getMyCertificatesHandler = functions.https.onCall(async (data: any, context: any) => {
   // 1. Authentication Check
   if (!context.auth) {
@@ -275,3 +277,38 @@ const getMyCertificatesHandler = functions.https.onCall(async (data: any, contex
 
 // Export with the specified region
 export const getMyCertificates = functions.region("us-central1").https.onCall(getMyCertificatesHandler);
+
+// ✅ Gen2 callable function (NEW)
+export const getMyCertificatesV2 = onCall(
+    { region: "us-central1" },
+    async (request) => {
+      if (!request.auth) {
+        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+      }
+  
+      const userId = request.auth.uid;
+  
+      try {
+        const snapshot = await db
+          .collection("certificates")
+          .where("userId", "==", userId)
+          .orderBy("completionDate", "desc")
+          .get();
+  
+        const certificates = snapshot.docs.map((doc) => {
+          const docData = doc.data() as any;
+          return {
+            id: doc.id,
+            ...docData,
+            completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
+            createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+          };
+        });
+  
+        return { certificates };
+      } catch (error) {
+        console.error("Error fetching certificates for user:", userId, error);
+        throw new HttpsError("internal", "An error occurred while fetching certificates.");
+      }
+    }
+  );

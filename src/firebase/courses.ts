@@ -34,14 +34,15 @@ import { createNotification } from './notifications';
 
 let db: Firestore;
 let storage: FirebaseStorage;
-let functionsInstance: Functions;
+// This global instance is problematic. We will get it from initializeFirebase instead.
+// let functionsInstance: Functions;
 
 function ensureFirebaseInitialized() {
-  if (!db || !storage || !functionsInstance) {
+  if (!db || !storage) {
     const services = initializeFirebase();
     db = services.firestore;
     storage = services.storage;
-    functionsInstance = services.functions;
+    // functionsInstance = services.functions; // Avoid setting global instance
   }
 }
   export interface QuizQuestion {
@@ -596,43 +597,41 @@ export async function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
-    ensureFirebaseInitialized();
-    const allCertificates = await getUserCertificates(); // No longer pass userId
+    const allCertificates = await getUserCertificates();
     const specificCertificate = allCertificates.find(cert => cert.userId === userId && cert.courseId === courseId);
     return specificCertificate || null;
 }
   
 export async function getUserCertificates(): Promise<CertificateData[]> {
-  ensureFirebaseInitialized();
-  const { auth, functions } = initializeFirebase();
-  const user = auth.currentUser;
-
-  if (!user) {
-    throw new Error("User must be authenticated to fetch certificates.");
-  }
-
-  await user.getIdToken(true);
-
-  const callable = httpsCallable(functions, "getMyCertificates");
-
-  try {
-    const res = await callable({});
-    const data = res.data as { certificates?: any[] };
-
-    if (!data.certificates) {
-      return [];
+    const { auth, functions } = initializeFirebase();
+    const user = auth.currentUser;
+  
+    if (!user) {
+      throw new Error("User must be authenticated to fetch certificates.");
     }
-
-    return data.certificates.map((c: any) => ({
-      ...c,
-      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-    }));
-  } catch (err) {
-    console.error("[getUserCertificates callable error]", err);
-    throw err;
+  
+    await user.getIdToken(true);
+  
+    const callable = httpsCallable(functions, "getMyCertificatesV2");
+  
+    try {
+      const res = await callable({});
+      const data = res.data as { certificates?: any[] };
+  
+      if (!data.certificates) {
+        return [];
+      }
+  
+      return data.certificates.map((c: any) => ({
+        ...c,
+        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+      }));
+    } catch (err) {
+      console.error("[getUserCertificates callable error]", err);
+      throw err;
+    }
   }
-}
 
 export async function getAllCertificates(): Promise<CertificateData[]> {
   ensureFirebaseInitialized();
