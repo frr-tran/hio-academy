@@ -167,7 +167,7 @@ export default function CourseViewerPage() {
                         <p className="text-sm text-blue-700 dark:text-blue-300">{t('quiz_next_step')}</p>
                     </div>
                 </div>
-                <Button asChild variant="default" className="flex-shrink-0 transition-all">
+                <Button asChild variant="default" className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0 transition-all">
                     <Link href={`/courses/${id}/quiz`}>
                         <FileQuestion className="mr-2 h-4 w-4" />
                         {t('start_final_quiz')}
@@ -356,15 +356,15 @@ export default function CourseViewerPage() {
                                              ) : !isCourseCompleted ? (
                                                 <Lock className="h-5 w-5 mr-4 text-muted-foreground" />
                                              ) : (
-                                                <FileQuestion className="h-5 w-5 mr-4 text-primary" />
+                                                <FileQuestion className="h-5 w-5 text-primary" />
                                              )}
                                              <div className="flex-1">
                                                 <Button
                                                     asChild
                                                     variant="link"
                                                     className={cn(
-                                                        "p-0 h-auto font-medium text-sm text-primary transition-all",
-                                                        isCourseCompleted && "text-base font-bold"
+                                                        "p-0 h-auto font-bold text-sm text-blue-600 transition-all",
+                                                        isCourseCompleted && "text-base"
                                                     )}
                                                 >
                                                     <span>{t('final_quiz_title')}</span>

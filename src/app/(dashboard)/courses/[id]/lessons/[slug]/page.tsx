@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -152,7 +153,7 @@ export default function LessonDetailPage() {
                 title: t('congrats_course_complete'),
                 description: t('quiz_next_step'),
                 action: (
-                    <Button asChild size="sm">
+                    <Button asChild size="sm" className="bg-blue-600 hover:bg-blue-700">
                         <Link href={`/courses/${courseId}/quiz`}>
                             {t('start_final_quiz')}
                         </Link>
@@ -478,7 +479,7 @@ export default function LessonDetailPage() {
                                 </Link>
                             </Button>
                         ) : isLastLesson && hasQuiz ? (
-                            <Button asChild disabled={!isCourseCompleted} variant={isCourseCompleted ? 'default' : 'secondary'} className="transition-all">
+                            <Button asChild disabled={!isCourseCompleted} className={cn("transition-all", isCourseCompleted ? "bg-blue-600 hover:bg-blue-700" : "bg-gray-400")}>
                                 <Link href={`/courses/${courseId}/quiz`} className={cn(!isCourseCompleted && "pointer-events-none")}>
                                     {!isCourseCompleted ? <Lock className="mr-2 h-4 w-4" /> : <FileQuestion className="mr-2 h-4 w-4" />}
                                     {t('start_final_quiz')}
