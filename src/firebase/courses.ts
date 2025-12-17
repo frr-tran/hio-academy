@@ -41,7 +41,7 @@ function ensureFirebaseInitialized() {
     const services = initializeFirebase();
     db = services.firestore;
     storage = services.storage;
-    functionsInstance = getFunctions(services.firebaseApp, 'us-central1');
+    functionsInstance = services.functions;
   }
 }
   export interface QuizQuestion {
@@ -603,39 +603,36 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 }
   
 export async function getUserCertificates(): Promise<CertificateData[]> {
-    ensureFirebaseInitialized();
-    const { auth } = initializeFirebase();
-    const user = auth.currentUser;
-  
-    // Guard against calling when not authenticated
-    if (!user) {
-        throw new Error("User must be authenticated to fetch certificates.");
-    }
-  
-    // Force a token refresh to avoid race conditions
-    await user.getIdToken(true);
-  
-    const callable = httpsCallable(functionsInstance, "getMyCertificates");
-  
-    try {
-      const res = await callable({}); // No data needs to be passed
-      const data = res.data as { certificates?: any[] };
-  
-      if (!data.certificates) {
-        return [];
-      }
-  
-      return data.certificates.map((c: any) => ({
-        ...c,
-        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-      }));
-    } catch (err) {
-      console.error("[getUserCertificates callable error]", err);
-      // Let the caller handle the error (e.g., show a toast)
-      throw err;
-    }
+  ensureFirebaseInitialized();
+  const { auth, functions } = initializeFirebase();
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("User must be authenticated to fetch certificates.");
   }
+
+  await user.getIdToken(true);
+
+  const callable = httpsCallable(functions, "getMyCertificates");
+
+  try {
+    const res = await callable({});
+    const data = res.data as { certificates?: any[] };
+
+    if (!data.certificates) {
+      return [];
+    }
+
+    return data.certificates.map((c: any) => ({
+      ...c,
+      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+    }));
+  } catch (err) {
+    console.error("[getUserCertificates callable error]", err);
+    throw err;
+  }
+}
 
 export async function getAllCertificates(): Promise<CertificateData[]> {
   ensureFirebaseInitialized();
