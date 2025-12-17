@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -166,7 +167,7 @@ export default function CourseViewerPage() {
                         <p className="text-sm text-blue-700 dark:text-blue-300">{t('quiz_next_step')}</p>
                     </div>
                 </div>
-                <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0">
+                <Button asChild variant="default" className="flex-shrink-0 transition-all">
                     <Link href={`/courses/${id}/quiz`}>
                         <FileQuestion className="mr-2 h-4 w-4" />
                         {t('start_final_quiz')}
