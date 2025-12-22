@@ -89,6 +89,13 @@ service cloud.firestore {
       allow create: if isSignedIn();
       allow read, write, delete: if false; // Only allow creation
     }
+    
+    /* ---------- ACTIONS (reusable for flows) ---------- */
+    match /actions/{actionId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if isSignedIn() && (resource.data.createdBy == request.auth.uid || isAdmin());
+    }
 
     /* ---------- USERS ---------- */
     match /users/{userId} {
@@ -222,13 +229,6 @@ service cloud.firestore {
 
     }
     
-    /* ---------- ACTIONS (reusable for flows) ---------- */
-    match /actions/{actionId} {
-        allow read: if isSignedIn();
-        allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
-        allow update, delete: if isSignedIn() && (resource.data.createdBy == request.auth.uid || isAdmin());
-    }
-
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
       allow read: if isSignedIn() && (
