@@ -45,6 +45,8 @@ export interface Quiz {
 }
 
 export type CreateQuizData = Omit<Quiz, 'id' | 'createdAt' | 'updatedAt'>;
+export type UpdateQuizData = Omit<Quiz, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>;
+
 
 export async function createQuiz(data: CreateQuizData): Promise<string> {
     ensureFirebaseInitialized();
@@ -58,8 +60,6 @@ export async function createQuiz(data: CreateQuizData): Promise<string> {
 
     try {
         const docRef = await addDoc(quizzesCol, newQuizData);
-        // Also update the document with its own ID for easier reference later
-        await updateDoc(docRef, { id: docRef.id });
         return docRef.id;
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
@@ -69,6 +69,28 @@ export async function createQuiz(data: CreateQuizData): Promise<string> {
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError || new Error('Failed to create quiz.');
+    }
+}
+
+export async function updateQuiz(quizId: string, data: UpdateQuizData): Promise<void> {
+    ensureFirebaseInitialized();
+    const quizDoc = doc(db, 'quizzes', quizId);
+
+    const updateData = {
+        ...data,
+        updatedAt: serverTimestamp(),
+    };
+
+    try {
+        await updateDoc(quizDoc, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: quizDoc.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to update quiz.');
     }
 }
 

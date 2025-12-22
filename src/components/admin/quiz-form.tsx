@@ -3,7 +3,7 @@
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
@@ -13,13 +13,8 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor } from 'lucide-react';
-import { RichTextEditor } from '../ui/rich-text-editor';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { cn } from '@/lib/utils';
-import { Checkbox } from '../ui/checkbox';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Textarea } from '../ui/textarea';
-import { createQuiz } from '@/firebase/quizzes'; // Import the new function
+import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes'; // Import updateQuiz and Quiz type
 
 const optionSchema = z.object({
   text: z.string().min(1, "Nội dung lựa chọn không được để trống."),
@@ -31,7 +26,7 @@ const questionSchema = z.object({
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea']),
   options: z.array(optionSchema).optional(),
   explanation: z.string().optional(),
-  hasCorrectAnswer: z.boolean().default(true), // New field to control answer visibility
+  hasCorrectAnswer: z.boolean().default(true),
 });
 
 const quizFormSchema = z.object({
@@ -43,6 +38,10 @@ const quizFormSchema = z.object({
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
 
+interface QuizFormProps {
+    quiz?: Quiz | null;
+}
+
 const defaultQuestion: z.infer<typeof questionSchema> = {
     text: '',
     type: 'single-choice',
@@ -51,7 +50,7 @@ const defaultQuestion: z.infer<typeof questionSchema> = {
     hasCorrectAnswer: true,
 };
 
-export function QuizForm() {
+export function QuizForm({ quiz }: QuizFormProps) {
   const { toast } = useToast();
   const router = useRouter();
   const { user } = useAuth();
@@ -59,7 +58,12 @@ export function QuizForm() {
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
-    defaultValues: {
+    defaultValues: quiz ? {
+        title: quiz.title,
+        description: quiz.description,
+        isPublic: quiz.isPublic,
+        questions: quiz.questions,
+    } : {
       title: '',
       description: '',
       isPublic: false,
@@ -67,28 +71,48 @@ export function QuizForm() {
     },
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: "questions"
   });
+  
+  useEffect(() => {
+    form.reset(quiz ? {
+        title: quiz.title,
+        description: quiz.description,
+        isPublic: quiz.isPublic,
+        questions: quiz.questions,
+    } : {
+      title: '',
+      description: '',
+      isPublic: false,
+      questions: [defaultQuestion],
+    });
+  }, [quiz, form]);
 
   async function onSubmit(values: QuizFormValues) {
     if (!user) {
         toast({
             variant: "destructive",
             title: "Lỗi",
-            description: "Bạn cần đăng nhập để tạo bài kiểm tra."
+            description: "Bạn cần đăng nhập để quản lý bài kiểm tra."
         });
         return;
     };
     setIsLoading(true);
     try {
-        await createQuiz({
-            ...values,
-            createdBy: user.uid,
-        });
-        toast({ title: "Thành công", description: "Bài kiểm tra đã được lưu thành công." });
+        if (quiz) {
+            await updateQuiz(quiz.id, values);
+            toast({ title: "Thành công", description: "Bài kiểm tra đã được cập nhật." });
+        } else {
+            await createQuiz({
+                ...values,
+                createdBy: user.uid,
+            });
+            toast({ title: "Thành công", description: "Bài kiểm tra đã được tạo thành công." });
+        }
         router.push('/admin/quizzes');
+        router.refresh();
     } catch (error) {
         console.error("Failed to save quiz:", error);
         toast({
@@ -114,7 +138,6 @@ export function QuizForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        {/* Quiz Details */}
         <div className="space-y-4">
             <FormField
             control={form.control}
@@ -160,7 +183,6 @@ export function QuizForm() {
             />
         </div>
 
-        {/* Questions Builder */}
         <div className="space-y-6">
             <div>
                 <h3 className="text-lg font-medium">Câu hỏi</h3>
@@ -168,7 +190,6 @@ export function QuizForm() {
             </div>
           {fields.map((field, index) => (
             <div key={field.id} className="rounded-lg border p-4 space-y-4 relative bg-muted/20">
-                {/* Question Header */}
                 <div className="flex items-center justify-between">
                      <div className="flex items-center gap-2">
                         <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
@@ -181,7 +202,6 @@ export function QuizForm() {
                             render={({ field }) => (
                                 <Select onValueChange={(value) => {
                                     field.onChange(value);
-                                    // Reset options when changing type
                                     const currentQuestion = form.getValues(`questions.${index}`);
                                     const newOptions = (value === 'single-choice' || value === 'multiple-choice') ? [{ text: '', isCorrect: false}] : [];
                                     form.setValue(`questions.${index}.options`, newOptions);
@@ -200,11 +220,10 @@ export function QuizForm() {
                                 </Select>
                             )}
                             />
-                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => fields.length > 1 && remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     </div>
                 </div>
 
-                {/* Question Content */}
                 <FormField
                     control={form.control}
                     name={`questions.${index}.text`}
@@ -217,7 +236,6 @@ export function QuizForm() {
                     )}
                 />
                 
-                {/* Options Builder */}
                 <QuestionOptionsBuilder form={form} questionIndex={index} />
             </div>
           ))}
@@ -226,7 +244,7 @@ export function QuizForm() {
 
         <Button type="submit" disabled={isLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Lưu bài kiểm tra
+          {quiz ? 'Cập nhật bài kiểm tra' : 'Lưu bài kiểm tra'}
         </Button>
       </form>
     </Form>
@@ -292,7 +310,7 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
                                    <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
                                 )}
                             />
-                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>
+                            {fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
                         </div>
                     ))}
                     <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>

@@ -1,6 +1,3 @@
-// This is a new file to handle editing an existing quiz.
-// It will fetch the quiz data based on the ID from the URL
-// and populate the QuizForm with it.
 
 'use client';
 

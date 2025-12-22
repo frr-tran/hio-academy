@@ -206,9 +206,13 @@ service cloud.firestore {
       match /flowProgress/{courseId} {
           allow read: if isSignedIn() && (uid() == userId || isTeacherOrAdmin());
           // Allow user to write only specific fields (e.g. submitting a video)
-          allow create, update: if isSignedIn() && uid() == userId;
-          // Allow teacher/admin to update status fields
-          allow write: if isTeacherOrAdmin();
+          allow create: if isSignedIn() && uid() == userId;
+          
+          allow update(newData, oldData) {
+            let userCanUpdate = isSignedIn() && uid() == userId && newData.keys().hasAny(['steps.videoSubmission']);
+            let staffCanUpdate = isTeacherOrAdmin();
+            return userCanUpdate || staffCanUpdate;
+          }
       }
 
     }
@@ -221,7 +225,7 @@ service cloud.firestore {
         isAdmin()
       );
       allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
-      allow update, delete: if isTeacherOrAdmin() && resource.data.createdBy == uid();
+      allow update, delete: if isTeacherOrAdmin() && (resource.data.createdBy == uid() || isAdmin());
     }
 
     /* ---------- COURSES + subcollections ---------- */
@@ -368,5 +372,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
