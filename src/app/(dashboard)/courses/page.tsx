@@ -2,7 +2,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails } from '@/firebase/courses';
+import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails, getCourseById } from '@/firebase/courses';
+import { getCourseFlowById } from '@/firebase/course-flows';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
@@ -89,6 +90,21 @@ export default function CoursesPage() {
     }
     setEnrolling(courseId);
     try {
+        const course = await getCourseById(courseId);
+        if (course?.courseFlowId) {
+            const flow = await getCourseFlowById(course.courseFlowId);
+            const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
+            if (beforeEnrollTrigger && beforeEnrollTrigger.actions[0]?.type === 'quiz') {
+                const quizId = beforeEnrollTrigger.actions[0].config?.quizId;
+                if(quizId) {
+                    // Redirect to the standalone quiz page
+                    router.push(`/quiz/${quizId}?courseId=${courseId}`);
+                    return;
+                }
+            }
+        }
+
+        // If no flow or no pre-enroll quiz, enroll directly
         await enrollInCourse(user.uid, courseId);
         await fetchEnrolledCourses(); // Refresh enrolled courses in context
         toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });

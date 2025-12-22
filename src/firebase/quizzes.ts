@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -11,6 +12,7 @@ import {
     doc,
     deleteDoc,
     updateDoc,
+    getDoc,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -128,5 +130,23 @@ export async function deleteQuiz(quizId: string): Promise<void> {
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError || new Error('Failed to delete quiz.');
+    }
+}
+
+export async function getQuizById(id: string): Promise<Quiz | undefined> {
+    ensureFirebaseInitialized();
+    const quizDoc = doc(db, 'quizzes', id);
+    try {
+        const docSnap = await getDoc(quizDoc);
+        return docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data() } as Quiz) : undefined;
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: quizDoc.path,
+                operation: 'get',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
     }
 }
