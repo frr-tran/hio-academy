@@ -43,7 +43,7 @@ export default function DashboardLayout({
       router.replace('/login');
       return;
     }
-    if(!loading && user && role === 'user' && pathname !== '/onboarding') {
+    if(!loading && user && role === 'user' && !pathname.startsWith('/onboarding')) {
       getUserOnboardingStatus(user.uid).then(completed => {
         if(!completed) {
           router.replace('/onboarding');
@@ -62,7 +62,7 @@ export default function DashboardLayout({
   }
 
   // Do not render sidebar for onboarding page
-  if (pathname === '/onboarding') {
+  if (pathname.startsWith('/onboarding')) {
     return (
         <main className="flex min-h-screen w-full items-center justify-center bg-background p-4">
             <div className="w-full max-w-md space-y-6">
