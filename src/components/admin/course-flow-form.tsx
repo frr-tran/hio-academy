@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, UserCheck, Bot, FileVideo } from 'lucide-react';
 import { Separator } from '../ui/separator';
+import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
 
 const actionSchema = z.object({
   type: z.enum(['quiz', 'approval'], { required_error: 'Vui lòng chọn một loại hành động.' }),
@@ -41,14 +42,24 @@ export function CourseFlowForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [availableQuizzes, setAvailableQuizzes] = useState<{ id: string; title: string }[]>([]);
+  const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
 
   useEffect(() => {
-    setAvailableQuizzes([
-        { id: 'quiz1', title: 'Bài Test Đầu Vào' },
-        { id: 'quiz2', title: 'Kiểm Tra Giữa Kỳ' },
-    ]);
-  }, []);
+    async function fetchQuizzes() {
+        try {
+            const quizzes = await getAllQuizzesForStaff();
+            setAvailableQuizzes(quizzes);
+        } catch (error) {
+            console.error("Failed to fetch quizzes for form:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Lỗi tải Quiz',
+                description: 'Không thể tải danh sách các bài kiểm tra có sẵn.'
+            });
+        }
+    }
+    fetchQuizzes();
+  }, [toast]);
 
   const form = useForm<CourseFlowFormValues>({
     resolver: zodResolver(courseFlowFormSchema),
@@ -135,7 +146,7 @@ export function CourseFlowForm() {
                     </div>
                 </div>
             ))}
-             <FormMessage>{form.formState.errors.triggerGroups?.root?.message || form.formState.errors.triggerGroups?.message}</FormMessage>
+             <FormMessage>{(form.formState.errors.triggerGroups as any)?.root?.message || (form.formState.errors.triggerGroups as any)?.message}</FormMessage>
         </div>
 
         <Button type="button" variant="outline" size="sm" onClick={() => appendTriggerGroup(defaultTriggerGroup)}>
@@ -160,7 +171,7 @@ export function CourseFlowForm() {
 }
 
 
-function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex: number, availableQuizzes: any[] }) {
+function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex: number, availableQuizzes: Quiz[] }) {
     const { fields, append, remove } = useFieldArray({
         control: form.control,
         name: `triggerGroups.${tgIndex}.actions`,
@@ -239,7 +250,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                 </div>
             ))}
              <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.message}</FormMessage>
-            <Button type="button" variant="outline" size="sm" onClick={() => append(defaultAction)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => append({ type: 'quiz', config: { quizId: '' } })}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Thêm hành động
             </Button>
