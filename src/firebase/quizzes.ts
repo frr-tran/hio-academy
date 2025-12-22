@@ -5,6 +5,9 @@ import {
     addDoc,
     serverTimestamp,
     Firestore,
+    getDocs,
+    query,
+    orderBy,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -52,6 +55,8 @@ export async function createQuiz(data: CreateQuizData): Promise<string> {
 
     try {
         const docRef = await addDoc(quizzesCol, newQuizData);
+        // Also update the document with its own ID for easier reference later
+        await updateDoc(docRef, { id: docRef.id });
         return docRef.id;
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
@@ -61,5 +66,26 @@ export async function createQuiz(data: CreateQuizData): Promise<string> {
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError || new Error('Failed to create quiz.');
+    }
+}
+
+
+export async function getAllQuizzesForStaff(): Promise<Quiz[]> {
+    ensureFirebaseInitialized();
+    const quizzesCol = collection(db, 'quizzes');
+    const q = query(quizzesCol, orderBy('updatedAt', 'desc'));
+
+    try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Quiz));
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: quizzesCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
     }
 }

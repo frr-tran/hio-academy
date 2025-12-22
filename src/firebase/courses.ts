@@ -75,6 +75,11 @@ function ensureFirebaseInitialized() {
     ratingCount?: number;
     enrollmentCount?: number;
     quiz?: QuizQuestion[];
+    courseFlow?: {
+        isEnabled: boolean;
+        beforeEnroll?: { type: string, description?: string, quizId?: string }[];
+        afterLearning?: { type: string, description?: string, prompt?: string }[];
+    };
   }
   
   export interface Rating {
@@ -726,7 +731,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     });
   
     const coursesWithProgress = enrolledCourses.map(course => {
-        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
+        const courseProgressDocs = courseProgressDocs.filter(p => p.courseId === course.id);
         const completedCount = courseProgressDocs.filter(p => p.completed).length;
         const totalModules = course.modules.length;
         const progressPercentage = totalModules > 0 ? (completedCount / totalModules) * 100 : (courseProgressDocs.length > 0 ? 100 : 0);
@@ -1210,5 +1215,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
-    
