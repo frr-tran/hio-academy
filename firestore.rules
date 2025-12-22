@@ -216,6 +216,13 @@ service cloud.firestore {
 
     }
     
+    /* ---------- ACTIONS (reusable for flows) ---------- */
+    match /actions/{actionId} {
+        allow read: if isTeacherOrAdmin();
+        allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
+        allow update, delete: if isTeacherOrAdmin() && (resource.data.createdBy == uid() || isAdmin());
+    }
+
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
       allow read: if isSignedIn() && (
