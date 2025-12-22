@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, UserCheck, Bot, FileVideo } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, UserCheck } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
+import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
 
 const actionSchema = z.object({
   type: z.enum(['quiz', 'approval'], { required_error: 'Vui lòng chọn một loại hành động.' }),
@@ -34,10 +35,14 @@ const courseFlowFormSchema = z.object({
 
 type CourseFlowFormValues = z.infer<typeof courseFlowFormSchema>;
 
+interface CourseFlowFormProps {
+    flow?: CourseFlow;
+}
+
 const defaultAction: z.infer<typeof actionSchema> = { type: 'quiz', config: { quizId: '' } };
 const defaultTriggerGroup: z.infer<typeof triggerGroupSchema> = { triggerType: 'before-enroll', actions: [defaultAction] };
 
-export function CourseFlowForm() {
+export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -63,7 +68,10 @@ export function CourseFlowForm() {
 
   const form = useForm<CourseFlowFormValues>({
     resolver: zodResolver(courseFlowFormSchema),
-    defaultValues: {
+    defaultValues: flow ? {
+        name: flow.name,
+        triggerGroups: flow.triggerGroups,
+    } : {
       name: '',
       triggerGroups: [defaultTriggerGroup],
     },
@@ -75,15 +83,37 @@ export function CourseFlowForm() {
   });
 
   async function onSubmit(values: CourseFlowFormValues) {
+    if (!user) {
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Bạn cần đăng nhập để thực hiện.'});
+        return;
+    }
     setIsLoading(true);
-    console.log("Submitting Course Flow:", values);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    toast({
-      title: "Đã lưu Course Flow!",
-      description: `Flow "${values.name}" đã được lưu thành công.`,
-    });
-    setIsLoading(false);
-    router.push('/admin/course-flows');
+    try {
+        if (flow) {
+            await updateCourseFlow(flow.id, values);
+            toast({
+                title: "Đã cập nhật Course Flow!",
+                description: `Flow "${values.name}" đã được cập nhật thành công.`,
+            });
+        } else {
+            await createCourseFlow({ ...values, createdBy: user.uid });
+            toast({
+              title: "Đã tạo Course Flow!",
+              description: `Flow "${values.name}" đã được lưu thành công.`,
+            });
+        }
+        router.push('/admin/course-flows');
+        router.refresh();
+    } catch(error) {
+        console.error("Lỗi lưu Course Flow:", error);
+        toast({
+            variant: "destructive",
+            title: "Lưu thất bại",
+            description: "Đã xảy ra lỗi khi lưu. Vui lòng thử lại."
+        })
+    } finally {
+        setIsLoading(false);
+    }
   }
 
   return (
@@ -159,7 +189,7 @@ export function CourseFlowForm() {
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={isLoading}>
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Lưu Course Flow
+            {flow ? 'Cập nhật Flow' : 'Lưu Course Flow'}
           </Button>
           <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isLoading}>
             Hủy
