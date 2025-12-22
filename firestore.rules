@@ -228,6 +228,14 @@ service cloud.firestore {
       allow update, delete: if isTeacherOrAdmin() && (resource.data.createdBy == uid() || isAdmin());
     }
 
+    /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
+    match /quizSubmissions/{submissionId} {
+      allow read: if isTeacherOrAdmin();
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      allow update: if isTeacherOrAdmin();
+      allow delete: if isTeacherOrAdmin();
+    }
+
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
       allow read: if true;
