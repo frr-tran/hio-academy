@@ -89,7 +89,7 @@ service cloud.firestore {
       allow create: if isSignedIn();
       allow read, write, delete: if false; // Only allow creation
     }
-
+    
     /* ---------- USERS ---------- */
     match /users/{userId} {
       allow read:  if isSignedIn();
@@ -211,18 +211,14 @@ service cloud.firestore {
     
     /* ---------- COURSE FLOWS ---------- */
     match /courseFlows/{flowId} {
-      allow read: if isTeacherOrAdmin();
+      allow read: if isSignedIn();
       allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
       allow update, delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.createdBy == uid());
     }
     
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
-      allow read: if isSignedIn() && (
-        resource.data.isPublic == true || 
-        resource.data.createdBy == uid() || 
-        isAdmin()
-      );
+      allow read: if isSignedIn();
       allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
       allow update, delete: if isTeacherOrAdmin() && (resource.data.createdBy == uid() || isAdmin());
     }
