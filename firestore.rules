@@ -75,6 +75,12 @@ service cloud.firestore {
       allow read: if isSignedIn() &&
         (isAdmin() || (resource != null && 'userId' in resource.data && resource.data.userId == uid()));
     }
+    
+    // quizSubmissions (collection-group)
+    match /{path=**}/quizSubmissions/{submissionId} {
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
+    }
+
 
     /* ---------- Root-level NOTIFICATIONS for Functions ---------- */
     match /notifications/{notificationId} {
@@ -219,8 +225,8 @@ service cloud.firestore {
     /* ---------- ACTIONS (reusable for flows) ---------- */
     match /actions/{actionId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() && request.resource.data.createdBy == uid();
-        allow update, delete: if isSignedIn() && (resource.data.createdBy == uid() || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if isSignedIn() && (resource.data.createdBy == request.auth.uid || isAdmin());
     }
 
     /* ---------- QUIZZES (standalone) ---------- */
