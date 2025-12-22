@@ -1,4 +1,3 @@
-
 // Firestore Security Rules — HioAcademy + HioTutor + Notifications (2025-10-24)
 
 rules_version = '2';
@@ -230,7 +229,8 @@ service cloud.firestore {
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
     match /quizSubmissions/{submissionId} {
-      allow read: if isTeacherOrAdmin();
+      allow get: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
+      allow list: if isTeacherOrAdmin();
       allow create: if isSignedIn() && request.resource.data.userId == uid();
       allow update: if isTeacherOrAdmin();
       allow delete: if isTeacherOrAdmin();
