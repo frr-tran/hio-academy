@@ -208,7 +208,7 @@ service cloud.firestore {
       }
 
     }
-
+    
     /* ---------- COURSE FLOWS ---------- */
     match /courseFlows/{flowId} {
       allow read: if isTeacherOrAdmin();
