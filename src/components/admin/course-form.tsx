@@ -300,12 +300,13 @@ export function CourseForm({ course }: CourseFormProps) {
       const status = values.isPublic ? 'published' : 'draft';
 
       if (course) {
-        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> & { quiz?: any } = {
+        const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> & { quiz?: any, courseFlow?: any } = {
             ...values,
             status,
             videoUrl: newVideoUrl,
             thumbnailUrl: newThumbnailUrl,
             modules: processedModules,
+            courseFlow: values.courseFlow
         };
 
         await updateCourse(course.id, courseData);
@@ -314,7 +315,7 @@ export function CourseForm({ course }: CourseFormProps) {
           description: t('course_updated_desc'),
         });
       } else {
-        const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> & { quiz?: any } = {
+        const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> & { quiz?: any, courseFlow?: any } = {
             ...values,
             status,
             videoUrl: newVideoUrl,
@@ -323,6 +324,7 @@ export function CourseForm({ course }: CourseFormProps) {
             createdBy: user.uid,
             averageRating: 0,
             ratingCount: 0,
+            courseFlow: values.courseFlow
         };
         await createCourse(courseData);
         toast({
