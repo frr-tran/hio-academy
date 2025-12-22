@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { Checkbox } from '../ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Textarea } from '../ui/textarea';
+import { createQuiz } from '@/firebase/quizzes'; // Import the new function
 
 const optionSchema = z.object({
   text: z.string().min(1, "Nội dung lựa chọn không được để trống."),
@@ -70,14 +71,32 @@ export function QuizForm() {
   });
 
   async function onSubmit(values: QuizFormValues) {
-    if (!user) return;
+    if (!user) {
+        toast({
+            variant: "destructive",
+            title: "Lỗi",
+            description: "Bạn cần đăng nhập để tạo bài kiểm tra."
+        });
+        return;
+    };
     setIsLoading(true);
-    console.log("Submitting quiz:", values);
-    // TODO: Implement Firestore write operation
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    toast({ title: "Thành công", description: "Bài kiểm tra đã được lưu (mô phỏng)." });
-    setIsLoading(false);
-    router.push('/admin/quizzes');
+    try {
+        await createQuiz({
+            ...values,
+            createdBy: user.uid,
+        });
+        toast({ title: "Thành công", description: "Bài kiểm tra đã được lưu thành công." });
+        router.push('/admin/quizzes');
+    } catch (error) {
+        console.error("Failed to save quiz:", error);
+        toast({
+            variant: "destructive",
+            title: "Lưu thất bại",
+            description: "Đã xảy ra lỗi khi lưu bài kiểm tra. Vui lòng thử lại."
+        });
+    } finally {
+        setIsLoading(false);
+    }
   }
 
   const QuestionTypeIcon = ({type}: {type: string}) => {
