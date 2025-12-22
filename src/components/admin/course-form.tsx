@@ -38,6 +38,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { useTranslation } from '@/hooks/use-translation';
 import { Textarea } from '../ui/textarea';
 import { cn } from '@/lib/utils';
+import { getAllActions, Action as ActionData } from '@/firebase/actions';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -110,6 +111,20 @@ export function CourseForm({ course }: CourseFormProps) {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useTranslation();
+  const [availableActions, setAvailableActions] = useState<ActionData[]>([]);
+
+  useEffect(() => {
+    async function fetchActions() {
+        try {
+            const actions = await getAllActions();
+            setAvailableActions(actions);
+        } catch (error) {
+            console.error("Failed to fetch actions:", error);
+            toast({ variant: 'destructive', title: "Lỗi tải hành động", description: "Không thể tải thư viện hành động."});
+        }
+    }
+    fetchActions();
+  }, [toast]);
 
   const getBilingualDefault = (field: any) => {
     if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
@@ -809,7 +824,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 </div>
             </TabsContent>
             <TabsContent value="flow" className="mt-6">
-                <CourseFlowBuilder form={form} />
+                <CourseFlowBuilder form={form} availableActions={availableActions} />
             </TabsContent>
             <TabsContent value="settings" className="mt-6">
                 <div className="space-y-6">
@@ -1023,7 +1038,7 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
 }
 
 // Sub-component for Course Flow configuration
-const CourseFlowBuilder = ({ form }: { form: any }) => {
+const CourseFlowBuilder = ({ form, availableActions }: { form: any, availableActions: ActionData[] }) => {
     const { fields: beforeEnrollFields, append: appendBefore, remove: removeBefore } = useFieldArray({
       control: form.control,
       name: "courseFlow.beforeEnroll",
@@ -1034,16 +1049,16 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
       name: "courseFlow.afterLearning",
     });
   
-    const [draggedItem, setDraggedItem] = useState<{ type: CourseFlowActionType } | null>(null);
+    const [draggedItem, setDraggedItem] = useState<ActionData | null>(null);
 
-    const availableActions: { type: CourseFlowActionType; name: string; icon: React.ElementType, stage: 'before' | 'after' | 'both' }[] = [
-        { type: 'quiz', name: 'Làm bài kiểm tra', icon: TestTube2, stage: 'before' },
-        { type: 'approval', name: 'Chờ duyệt', icon: UserCheck, stage: 'before' },
-        { type: 'videoSubmission', name: 'Nộp Video', icon: Workflow, stage: 'after' },
-        { type: 'interview', name: 'Phỏng vấn', icon: Workflow, stage: 'after' },
-    ];
+    const actionIcons: Record<ActionData['type'], React.ElementType> = {
+        quiz: TestTube2,
+        approval: UserCheck,
+        videoSubmission: Workflow,
+        interview: Workflow,
+    };
 
-    const handleDragStart = (e: DragEvent<HTMLDivElement>, item: { type: CourseFlowActionType }) => {
+    const handleDragStart = (e: DragEvent<HTMLDivElement>, item: ActionData) => {
         setDraggedItem(item);
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', item.type);
@@ -1054,9 +1069,9 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
 
         const actionDefaults = { 
             type: draggedItem.type,
-            description: '',
-            quizId: '',
-            prompt: '',
+            description: draggedItem.defaultConfig?.description || '',
+            quizId: draggedItem.defaultConfig?.quizId || '',
+            prompt: draggedItem.defaultConfig?.prompt || '',
         };
 
         if (targetList === 'before') {
@@ -1073,7 +1088,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
     };
 
     const DraggableActionCard = ({ action, from, index }: { action: any, from: 'before' | 'after', index: number }) => {
-        const actionMeta = availableActions.find(a => a.type === action.type)!;
+        const Icon = actionIcons[action.type] || GripVertical;
 
         return (
             <div
@@ -1082,8 +1097,8 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                 <GripVertical className="h-5 w-5 mt-1 text-muted-foreground" />
                 <div className="flex-1 space-y-2">
                     <p className="font-medium flex items-center gap-2">
-                        <actionMeta.icon className="h-5 w-5 text-primary" />
-                        {actionMeta.name}
+                        <Icon className="h-5 w-5 text-primary" />
+                        {action.type}
                     </p>
                     <FormField
                         control={form.control}
@@ -1092,7 +1107,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                             <FormItem>
                                 <FormLabel className="text-xs">Mô tả/Hướng dẫn</FormLabel>
                                 <FormControl>
-                                    <Textarea {...field} placeholder={`Ví dụ: ${action.type === 'quiz' ? "Hoàn thành bài test tư duy đầu vào..." : "Hồ sơ của bạn sẽ được duyệt trong 24h..."}`} />
+                                    <Textarea {...field} value={field.value ?? ''} placeholder={`Ví dụ: ${action.type === 'quiz' ? "Hoàn thành bài test tư duy đầu vào..." : "Hồ sơ của bạn sẽ được duyệt trong 24h..."}`} />
                                 </FormControl>
                             </FormItem>
                         )}
@@ -1105,7 +1120,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                                 <FormItem>
                                     <FormLabel className="text-xs">Quiz ID</FormLabel>
                                     <FormControl>
-                                        <Input {...field} placeholder="Nhập ID của bài quiz..." />
+                                        <Input {...field} value={field.value ?? ''} placeholder="Nhập ID của bài quiz..." />
                                     </FormControl>
                                 </FormItem>
                             )}
@@ -1119,7 +1134,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                           <FormItem>
                             <FormLabel className="text-xs">Yêu cầu cho Video</FormLabel>
                             <FormControl>
-                              <Textarea {...field} placeholder="Ví dụ: Quay video 3-5 phút, không cắt ghép, giới thiệu về..." />
+                              <Textarea {...field} value={field.value ?? ''} placeholder="Ví dụ: Quay video 3-5 phút, không cắt ghép, giới thiệu về..." />
                             </FormControl>
                           </FormItem>
                         )}
@@ -1156,17 +1171,20 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                     <div className="md:col-span-1 space-y-4">
                         <h4 className="font-semibold text-lg">Thư viện hành động</h4>
                         <div className="space-y-2">
-                           {availableActions.map(action => (
-                                <div 
-                                    key={action.type}
-                                    draggable
-                                    onDragStart={(e) => handleDragStart(e, action)}
-                                    className="flex items-center gap-3 p-3 border rounded-lg bg-background cursor-grab active:cursor-grabbing hover:bg-muted/50 transition-colors"
-                                >
-                                    <action.icon className="h-5 w-5 text-muted-foreground" />
-                                    <span className="font-medium text-sm">{action.name}</span>
-                                </div>
-                           ))}
+                           {availableActions.map(action => {
+                                const Icon = actionIcons[action.type] || GripVertical;
+                                return (
+                                    <div 
+                                        key={action.id}
+                                        draggable
+                                        onDragStart={(e) => handleDragStart(e, action)}
+                                        className="flex items-center gap-3 p-3 border rounded-lg bg-background cursor-grab active:cursor-grabbing hover:bg-muted/50 transition-colors"
+                                    >
+                                        <Icon className="h-5 w-5 text-muted-foreground" />
+                                        <span className="font-medium text-sm">{action.name}</span>
+                                    </div>
+                                )
+                           })}
                         </div>
                     </div>
 
