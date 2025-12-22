@@ -1052,7 +1052,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
     const handleDrop = (targetList: 'before' | 'after') => {
         if (!draggedItem) return;
 
-        const actionDefaults: any = { 
+        const actionDefaults = { 
             type: draggedItem.type,
             description: '',
             quizId: '',
