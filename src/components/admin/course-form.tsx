@@ -87,7 +87,7 @@ interface CourseFormProps {
 export function CourseForm({ course }: CourseFormProps) {
   const { toast } = useToast();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isAiQuizLoading, setIsAiQuizLoading] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -100,6 +100,7 @@ export function CourseForm({ course }: CourseFormProps) {
 
   useEffect(() => {
     async function fetchFlows() {
+      if (role === 'admin' || role === 'teacher') {
         try {
             const flows = await getAllCourseFlows();
             setCourseFlows(flows);
@@ -107,9 +108,10 @@ export function CourseForm({ course }: CourseFormProps) {
             console.error("Failed to fetch course flows:", error);
             toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải danh sách course flow.' });
         }
+      }
     }
     fetchFlows();
-  }, [toast]);
+  }, [toast, role]);
 
   const getBilingualDefault = (field: any) => {
     if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
