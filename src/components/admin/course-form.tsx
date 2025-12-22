@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -299,10 +298,13 @@ export function CourseForm({ course }: CourseFormProps) {
         });
 
       const status = values.isPublic ? 'published' : 'draft';
+      
+      const finalCourseFlowId = values.courseFlowId === 'none' ? '' : values.courseFlowId;
 
       if (course) {
         const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = {
             ...values,
+            courseFlowId: finalCourseFlowId,
             status,
             videoUrl: newVideoUrl,
             thumbnailUrl: newThumbnailUrl,
@@ -317,6 +319,7 @@ export function CourseForm({ course }: CourseFormProps) {
       } else {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = {
             ...values,
+            courseFlowId: finalCourseFlowId,
             status,
             videoUrl: newVideoUrl,
             thumbnailUrl: newThumbnailUrl,
@@ -835,14 +838,14 @@ export function CourseForm({ course }: CourseFormProps) {
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Course Flow</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value} disabled={courseFlows.length === 0}>
+                            <Select onValueChange={field.onChange} value={field.value || 'none'} disabled={courseFlows.length === 0}>
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select a flow to apply..." />
                                 </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                    <SelectItem value="">None</SelectItem>
+                                    <SelectItem value="none">None</SelectItem>
                                     {courseFlows.map(flow => (
                                         <SelectItem key={flow.id} value={flow.id}>{flow.name}</SelectItem>
                                     ))}
@@ -1034,4 +1037,3 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         </div>
     );
 }
-
