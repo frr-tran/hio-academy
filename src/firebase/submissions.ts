@@ -48,7 +48,15 @@ export async function getSubmissions(): Promise<QuizSubmission[]> {
 
     try {
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuizSubmission));
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+            return { 
+                id: doc.id, 
+                ...data,
+                // Convert Firestore Timestamp to JS Date object
+                submittedAt: (data.submittedAt as Timestamp),
+             } as QuizSubmission
+        });
     } catch (serverError: any) {
         if (serverError.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
