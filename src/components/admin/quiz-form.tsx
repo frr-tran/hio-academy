@@ -15,6 +15,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor } from 'lucide-react';
 import { Textarea } from '../ui/textarea';
 import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Checkbox } from '../ui/checkbox';
 
 const optionSchema = z.object({
   text: z.string().min(1, "Nội dung lựa chọn không được để trống."),
