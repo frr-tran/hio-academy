@@ -228,13 +228,19 @@ service cloud.firestore {
     }
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
+    // Rule for listing the entire collection
+    match /quizSubmissions {
+      allow list: if isTeacherOrAdmin();
+    }
+    
+    // Rules for individual documents
     match /quizSubmissions/{submissionId} {
       allow get: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
-      allow list: if isTeacherOrAdmin();
       allow create: if isSignedIn() && request.resource.data.userId == uid();
       allow update: if isTeacherOrAdmin();
       allow delete: if isTeacherOrAdmin();
     }
+
 
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
