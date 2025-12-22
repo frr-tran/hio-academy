@@ -12,6 +12,7 @@ import {
     deleteDoc,
     updateDoc,
     Timestamp,
+    getDoc,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -87,6 +88,27 @@ export async function updateAction(actionId: string, data: UpdateActionData): Pr
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError || new Error('Failed to update action.');
+    }
+}
+
+export async function getActionById(id: string): Promise<Action | undefined> {
+    ensureFirebaseInitialized();
+    const docRef = doc(db, 'actions', id);
+    try {
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        return { id: docSnap.id, ...docSnap.data() } as Action;
+      }
+      return undefined;
+    } catch (serverError: any) {
+      if (serverError.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      }
+      throw serverError;
     }
 }
 
