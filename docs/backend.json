@@ -268,8 +268,101 @@
             },
             "required": ["question", "options", "correctAnswer"]
           }
-        }
+        },
+        "courseFlow": {
+            "type": "object",
+            "description": "Defines a custom, multi-step certification flow.",
+            "properties": {
+              "isEnabled": { "type": "boolean" },
+              "beforeEnroll": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["quiz", "approval"] },
+                    "quizId": { "type": "string" },
+                    "description": { "type": "string" }
+                  }
+                }
+              },
+              "afterLearning": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["videoSubmission", "interview"] },
+                    "prompt": { "type": "string" },
+                    "description": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
       }
+    },
+    "FlowProgress": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Flow Progress",
+        "type": "object",
+        "description": "Tracks a user's progress through a custom course flow.",
+        "properties": {
+            "courseId": { "type": "string" },
+            "userId": { "type": "string" },
+            "currentStage": { "type": "string", "enum": ["beforeEnroll", "afterLearning"] },
+            "steps": {
+                "type": "object",
+                "properties": {
+                    "entryQuiz": { "type": "object", "properties": { "status": {"type": "string", "enum": ["passed", "failed"]}, "score": { "type": "number" }}},
+                    "enrollmentApproval": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "approved", "rejected"]}, "reviewedBy": { "type": "string" }}},
+                    "videoSubmission": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "submitted", "approved", "rejected"]}, "videoUrl": { "type": "string" }, "submittedAt": { "type": "string", "format": "date-time" }}},
+                    "interview": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "passed", "failed"]}, "interviewedBy": { "type": "string" }}}
+                }
+            },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        }
+    },
+    "Quiz": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Quiz",
+        "type": "object",
+        "description": "Represents a standalone, reusable quiz.",
+        "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "isPublic": { "type": "boolean", "default": false },
+            "createdBy": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "updatedAt": { "type": "string", "format": "date-time" },
+            "questions": {
+                "type": "array",
+                "items": { "$ref": "#/backend/entities/QuizQuestion" }
+            }
+        },
+        "required": ["title", "createdBy", "questions", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Quiz Question",
+        "type": "object",
+        "description": "Represents a single question within a Quiz.",
+        "properties": {
+            "text": { "type": "string" },
+            "type": { "type": "string", "enum": ["single-choice", "multiple-choice", "text", "textarea"] },
+            "options": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string" },
+                        "isCorrect": { "type": "boolean" }
+                    },
+                    "required": ["text"]
+                }
+            },
+            "explanation": { "type": "string" }
+        },
+        "required": ["text", "type"]
     }
   },
   "auth": {
@@ -295,6 +388,22 @@
               "description": "The unique identifier for the user."
             }
           ]
+        }
+      },
+      {
+        "path": "/users/{userId}/flowProgress/{courseId}",
+        "definition": {
+            "entityName": "FlowProgress",
+            "schema": { "$ref": "#/backend/entities/FlowProgress" },
+            "description": "Tracks a user's progress for a specific course flow."
+        }
+      },
+      {
+        "path": "/quizzes/{quizId}",
+        "definition": {
+            "entityName": "Quiz",
+            "schema": { "$ref": "#/backend/entities/Quiz" },
+            "description": "Stores standalone, reusable quizzes created by teachers/admins."
         }
       },
       {

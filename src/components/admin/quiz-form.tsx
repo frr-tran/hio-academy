@@ -1,0 +1,289 @@
+'use client';
+
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor } from 'lucide-react';
+import { RichTextEditor } from '../ui/rich-text-editor';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { cn } from '@/lib/utils';
+import { Checkbox } from '../ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Textarea } from '../ui/textarea';
+
+const optionSchema = z.object({
+  text: z.string().min(1, "Nội dung lựa chọn không được để trống."),
+  isCorrect: z.boolean().default(false),
+});
+
+const questionSchema = z.object({
+  text: z.string().min(1, "Nội dung câu hỏi không được để trống."),
+  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea']),
+  options: z.array(optionSchema).optional(),
+  explanation: z.string().optional(),
+});
+
+const quizFormSchema = z.object({
+  title: z.string().min(3, "Tiêu đề phải có ít nhất 3 ký tự."),
+  description: z.string().optional(),
+  isPublic: z.boolean().default(false),
+  questions: z.array(questionSchema).min(1, "Bài kiểm tra phải có ít nhất một câu hỏi."),
+});
+
+type QuizFormValues = z.infer<typeof quizFormSchema>;
+
+const defaultQuestion: z.infer<typeof questionSchema> = {
+    text: '',
+    type: 'single-choice',
+    options: [{ text: '', isCorrect: true }, { text: '', isCorrect: false }],
+    explanation: '',
+};
+
+export function QuizForm() {
+  const { toast } = useToast();
+  const router = useRouter();
+  const { user } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const form = useForm<QuizFormValues>({
+    resolver: zodResolver(quizFormSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      isPublic: false,
+      questions: [defaultQuestion],
+    },
+  });
+
+  const { fields, append, remove, update } = useFieldArray({
+    control: form.control,
+    name: "questions"
+  });
+
+  async function onSubmit(values: QuizFormValues) {
+    if (!user) return;
+    setIsLoading(true);
+    console.log("Submitting quiz:", values);
+    // TODO: Implement Firestore write operation
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    toast({ title: "Thành công", description: "Bài kiểm tra đã được lưu (mô phỏng)." });
+    setIsLoading(false);
+    router.push('/admin/quizzes');
+  }
+
+  const QuestionTypeIcon = ({type}: {type: string}) => {
+    switch (type) {
+        case 'single-choice': return <Baseline className="h-4 w-4 text-muted-foreground" />;
+        case 'multiple-choice': return <CheckSquare className="h-4 w-4 text-muted-foreground" />;
+        case 'text': return <TextCursor className="h-4 w-4 text-muted-foreground" />;
+        case 'textarea': return <FileText className="h-4 w-4 text-muted-foreground" />;
+        default: return null;
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        {/* Quiz Details */}
+        <div className="space-y-4">
+            <FormField
+            control={form.control}
+            name="title"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Tiêu đề bài kiểm tra</FormLabel>
+                <FormControl><Input placeholder="Ví dụ: Bài kiểm tra kiến thức cơ bản" {...field} /></FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Mô tả (Tùy chọn)</FormLabel>
+                <FormControl><Textarea placeholder="Mô tả ngắn gọn về mục đích của bài kiểm tra này..." {...field} /></FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <FormField
+                control={form.control}
+                name="isPublic"
+                render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                    <div className="space-y-0.5">
+                    <FormLabel>Công khai</FormLabel>
+                    <FormDescription>
+                        Cho phép giáo viên khác sử dụng bài kiểm tra này.
+                    </FormDescription>
+                    </div>
+                    <FormControl>
+                    <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                    />
+                    </FormControl>
+                </FormItem>
+                )}
+            />
+        </div>
+
+        {/* Questions Builder */}
+        <div className="space-y-6">
+            <div>
+                <h3 className="text-lg font-medium">Câu hỏi</h3>
+                <p className="text-sm text-muted-foreground">Xây dựng các câu hỏi cho bài kiểm tra của bạn.</p>
+            </div>
+          {fields.map((field, index) => (
+            <div key={field.id} className="rounded-lg border p-4 space-y-4 relative bg-muted/20">
+                {/* Question Header */}
+                <div className="flex items-center justify-between">
+                     <div className="flex items-center gap-2">
+                        <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
+                        <span className="font-semibold">Câu {index + 1}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <FormField
+                            control={form.control}
+                            name={`questions.${index}.type`}
+                            render={({ field }) => (
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger className="w-[180px]">
+                                            <SelectValue placeholder="Chọn loại câu hỏi" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="single-choice"><Baseline className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
+                                        <SelectItem value="multiple-choice"><CheckSquare className="inline-block mr-2 h-4 w-4" />Nhiều lựa chọn</SelectItem>
+                                        <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
+                                        <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )}
+                            />
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </div>
+                </div>
+
+                {/* Question Content */}
+                <FormField
+                    control={form.control}
+                    name={`questions.${index}.text`}
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="sr-only">Nội dung câu hỏi</FormLabel>
+                            <FormControl><Textarea placeholder="Nhập nội dung câu hỏi ở đây..." {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                
+                {/* Options Builder */}
+                <QuestionOptionsBuilder form={form} questionIndex={index} />
+            </div>
+          ))}
+          <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}><PlusCircle className="mr-2 h-4 w-4" />Thêm câu hỏi</Button>
+        </div>
+
+        <Button type="submit" disabled={isLoading}>
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Lưu bài kiểm tra
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+
+function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIndex: number }) {
+    const questionType = useWatch({ control: form.control, name: `questions.${questionIndex}.type` });
+    const { fields, append, remove } = useFieldArray({ control: form.control, name: `questions.${questionIndex}.options` });
+
+    if (questionType === 'text' || questionType === 'textarea') {
+        return (
+            <FormItem>
+                <FormLabel>Đáp án đúng (Tùy chọn)</FormLabel>
+                <FormDescription>Bạn có thể cung cấp một hoặc nhiều đáp án đúng để tham khảo. Hệ thống sẽ không tự động chấm điểm cho loại câu hỏi này.</FormDescription>
+                <FormControl><Input placeholder="Nhập đáp án mẫu..." /></FormControl>
+            </FormItem>
+        );
+    }
+    
+    const handleRadioChange = (optionIndex: number) => {
+        fields.forEach((_, index) => {
+            form.setValue(`questions.${questionIndex}.options.${index}.isCorrect`, index === optionIndex);
+        });
+    }
+
+    if (questionType === 'single-choice') {
+        return (
+             <div className="space-y-2">
+                <FormLabel>Các lựa chọn và đáp án đúng</FormLabel>
+                <RadioGroup className="space-y-2" onValueChange={(value) => handleRadioChange(parseInt(value))}>
+                    {fields.map((item, optionIndex) => (
+                        <div key={item.id} className="flex items-center gap-2">
+                            <FormControl><RadioGroupItem value={String(optionIndex)} /></FormControl>
+                            <FormField
+                                control={form.control}
+                                name={`questions.${questionIndex}.options.${optionIndex}.text`}
+                                render={({ field }) => (
+                                   <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
+                                )}
+                            />
+                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                    ))}
+                </RadioGroup>
+                <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
+                    <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
+                </Button>
+             </div>
+        )
+    }
+
+    if (questionType === 'multiple-choice') {
+        return (
+            <div className="space-y-2">
+                <FormLabel>Các lựa chọn và đáp án đúng</FormLabel>
+                 {fields.map((item, optionIndex) => (
+                    <div key={item.id} className="flex items-center gap-2">
+                         <FormField
+                            control={form.control}
+                            name={`questions.${questionIndex}.options.${optionIndex}.isCorrect`}
+                            render={({ field }) => (
+                                <FormControl>
+                                    <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                                </FormControl>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name={`questions.${questionIndex}.options.${optionIndex}.text`}
+                            render={({ field }) => (
+                               <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
+                            )}
+                        />
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
+                    <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
+                </Button>
+            </div>
+        )
+    }
+
+    return null;
+}
