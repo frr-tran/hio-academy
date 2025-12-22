@@ -228,12 +228,17 @@ service cloud.firestore {
     }
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
-    // Rule for listing the entire collection
     match /quizSubmissions/{submissionId} {
-      allow list: if isTeacherOrAdmin();
-      allow get: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
+      // Teachers/admins can read any submission. Users can read their own.
+      allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
+      
+      // Only users can create their own submissions.
       allow create: if isSignedIn() && request.resource.data.userId == uid();
+      
+      // Only teachers/admins can update (e.g., to approve/reject).
       allow update: if isTeacherOrAdmin();
+      
+      // Only teachers/admins can delete.
       allow delete: if isTeacherOrAdmin();
     }
 
