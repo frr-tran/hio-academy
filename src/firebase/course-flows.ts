@@ -89,7 +89,8 @@ export async function updateCourseFlow(id: string, data: UpdateCourseFlowData): 
 export async function getAllCourseFlows(): Promise<CourseFlow[]> {
     ensureFirebaseInitialized();
     const flowsCol = collection(db, 'courseFlows');
-    const q = query(flowsCol, orderBy('name', 'asc'));
+    // Removed orderBy to fix permission issue due to missing index
+    const q = query(flowsCol);
 
     try {
         const snapshot = await getDocs(q);
