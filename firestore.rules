@@ -209,6 +209,13 @@ service cloud.firestore {
 
     }
     
+    /* ---------- COURSE FLOWS ---------- */
+    match /courseFlows/{flowId} {
+      allow read: if isTeacherOrAdmin();
+      allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
+      allow update, delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.createdBy == uid());
+    }
+    
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
       allow read: if isSignedIn() && (
@@ -374,3 +381,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
