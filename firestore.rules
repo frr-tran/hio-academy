@@ -220,11 +220,7 @@ service cloud.firestore {
           // Allow user to write only specific fields (e.g. submitting a video)
           allow create: if isSignedIn() && uid() == userId;
           
-          allow update(newData, oldData) {
-            let userCanUpdate = isSignedIn() && uid() == userId && newData.keys().hasAny(['steps.videoSubmission']);
-            let staffCanUpdate = isTeacherOrAdmin();
-            return userCanUpdate || staffCanUpdate;
-          }
+          allow update: if (isSignedIn() && uid() == userId && request.resource.data.keys().hasAny(['steps.videoSubmission'])) || isTeacherOrAdmin();
       }
 
     }
