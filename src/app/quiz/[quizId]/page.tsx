@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -42,6 +43,7 @@ export default function StandaloneQuizPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -52,12 +54,11 @@ export default function StandaloneQuizPage() {
     async function fetchQuizAndCheckStatus() {
       if (!quizId || !user) return;
       setLoading(true);
+      setLoadError(null);
       try {
         const fetchedQuiz = await getQuizById(quizId);
         if (!fetchedQuiz) {
-          toast({ variant: 'destructive', title: t('error'), description: 'Không tìm thấy bài kiểm tra này.' });
-          router.replace('/courses');
-          return;
+          throw new Error('Không tìm thấy bài kiểm tra này.');
         }
         setQuiz(fetchedQuiz);
 
@@ -75,15 +76,18 @@ export default function StandaloneQuizPage() {
                 });
             }
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error('Lỗi tải quiz:', error);
+        setLoadError(error.message || 'Không thể tải bài kiểm tra.');
         toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải bài kiểm tra.' });
       } finally {
         setLoading(false);
       }
     }
-    if (!authLoading) {
+    if (!authLoading && user) {
       fetchQuizAndCheckStatus();
+    } else if (!authLoading) {
+      router.push('/login');
     }
   }, [quizId, user, authLoading, router, t, toast]);
 
@@ -153,6 +157,22 @@ export default function StandaloneQuizPage() {
   
   if (loading || authLoading) {
     return <Skeleton className="h-96 w-full" />;
+  }
+
+  if (loadError) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-destructive">{t('error')}</CardTitle>
+                <CardDescription>{loadError}</CardDescription>
+            </CardHeader>
+             <CardFooter>
+                 <Button asChild variant="outline" className="w-full">
+                    <Link href="/courses">Trở lại trang khóa học</Link>
+                </Button>
+            </CardFooter>
+        </Card>
+    )
   }
 
   if (!quiz) return null;

@@ -218,11 +218,7 @@ service cloud.firestore {
     
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
-      allow read: if isSignedIn() && (
-        resource.data.isPublic == true || 
-        resource.data.createdBy == uid() || 
-        isAdmin()
-      );
+      allow read: if isSignedIn();
       allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
       allow update, delete: if isTeacherOrAdmin() && (resource.data.createdBy == uid() || isAdmin());
     }
