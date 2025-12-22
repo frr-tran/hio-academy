@@ -29,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2, Workflow } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2, Workflow, UserCheck } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
@@ -1020,11 +1020,20 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
 
 // Sub-component for Course Flow configuration
 function CourseFlowBuilder({ form }: { form: any }) {
+    const { fields: beforeEnrollFields, append: appendBefore, remove: removeBefore } = useFieldArray({
+      control: form.control,
+      name: "courseFlow.beforeEnroll",
+    });
+
     const { fields: afterLearningFields, append: appendAfter, remove: removeAfter } = useFieldArray({
       control: form.control,
       name: "courseFlow.afterLearning",
     });
   
+    const addBeforeEnrollStep = (type: 'quiz' | 'approval') => {
+        appendBefore({ type, description: '', quizId: '' });
+    };
+
     const addAfterLearningStep = (type: 'videoSubmission' | 'interview') => {
       appendAfter({ type, prompt: '', description: '' });
     };
@@ -1039,7 +1048,7 @@ function CourseFlowBuilder({ form }: { form: any }) {
               <div className="space-y-0.5">
                 <FormLabel className="text-base">Bật Luồng học tập tùy chỉnh</FormLabel>
                 <FormDescription>
-                  Bật tính năng này để tạo quy trình sàng lọc nhiều bước sau khi học viên hoàn thành khóa học.
+                  Bật tính năng này để tạo quy trình sàng lọc nhiều bước cho học viên.
                 </FormDescription>
               </div>
               <FormControl>
@@ -1050,6 +1059,65 @@ function CourseFlowBuilder({ form }: { form: any }) {
         />
   
         {form.watch('courseFlow.isEnabled') && (
+        <div className="space-y-6">
+          {/* Before Enroll Section */}
+          <div className="space-y-4 rounded-lg border p-4">
+            <h4 className="font-semibold text-lg">Các bước trước khi đăng ký</h4>
+            <div className="space-y-4">
+              {beforeEnrollFields.map((field, index) => (
+                <div key={field.id} className="flex items-start gap-4 rounded-md border bg-muted/30 p-4 relative">
+                   <div className="flex-shrink-0 mt-1">
+                        {field.type === 'quiz' ? <TestTube2 className="h-5 w-5 text-primary" /> : <UserCheck className="h-5 w-5 text-primary" />}
+                   </div>
+                  <div className="flex-1 space-y-2">
+                    <p className="font-medium">
+                      Bước {index + 1}: {field.type === 'quiz' ? 'Làm bài kiểm tra' : 'Chờ duyệt'}
+                    </p>
+                    <FormField
+                        control={form.control}
+                        name={`courseFlow.beforeEnroll.${index}.description`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Mô tả/Hướng dẫn</FormLabel>
+                            <FormControl>
+                              <Textarea {...field} placeholder={field.type === 'quiz' ? "Ví dụ: Hoàn thành bài test tư duy đầu vào..." : "Ví dụ: Hồ sơ của bạn sẽ được duyệt trong 24h..."} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    {field.type === 'quiz' && (
+                      <FormField
+                        control={form.control}
+                        name={`courseFlow.beforeEnroll.${index}.quizId`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Quiz ID</FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="Nhập ID của bài quiz (từ một khóa học khác)..." />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => removeBefore(index)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => addBeforeEnrollStep('quiz')}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Quiz
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => addBeforeEnrollStep('approval')}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Chờ duyệt
+              </Button>
+            </div>
+          </div>
+
+
+          {/* After Learning Section */}
           <div className="space-y-4 rounded-lg border p-4">
             <h4 className="font-semibold text-lg">Các bước sau khi học xong</h4>
             <div className="space-y-4">
@@ -1104,10 +1172,9 @@ function CourseFlowBuilder({ form }: { form: any }) {
               </Button>
             </div>
           </div>
+        </div>
         )}
       </div>
     );
   }
-    
 
-    
