@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor } from 'lucide-react';
 import { Textarea } from '../ui/textarea';
-import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes'; // Import updateQuiz and Quiz type
+import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes';
 
 const optionSchema = z.object({
   text: z.string().min(1, "Nội dung lựa chọn không được để trống."),
@@ -58,17 +58,12 @@ export function QuizForm({ quiz }: QuizFormProps) {
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
-    defaultValues: quiz ? {
-        title: quiz.title,
-        description: quiz.description,
-        isPublic: quiz.isPublic,
-        questions: quiz.questions,
-    } : {
+    defaultValues: {
       title: '',
       description: '',
       isPublic: false,
       questions: [defaultQuestion],
-    },
+    }
   });
 
   const { fields, append, remove } = useFieldArray({
@@ -77,17 +72,22 @@ export function QuizForm({ quiz }: QuizFormProps) {
   });
   
   useEffect(() => {
-    form.reset(quiz ? {
-        title: quiz.title,
-        description: quiz.description,
-        isPublic: quiz.isPublic,
-        questions: quiz.questions,
-    } : {
-      title: '',
-      description: '',
-      isPublic: false,
-      questions: [defaultQuestion],
-    });
+    // Only reset the form if the quiz data is actually available or if it's a new quiz (quiz is null)
+    if (quiz) {
+        form.reset({
+            title: quiz.title,
+            description: quiz.description,
+            isPublic: quiz.isPublic,
+            questions: quiz.questions,
+        });
+    } else {
+        form.reset({
+            title: '',
+            description: '',
+            isPublic: false,
+            questions: [defaultQuestion],
+        });
+    }
   }, [quiz, form]);
 
   async function onSubmit(values: QuizFormValues) {
