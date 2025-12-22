@@ -75,6 +75,7 @@ function ensureFirebaseInitialized() {
     ratingCount?: number;
     enrollmentCount?: number;
     quiz?: QuizQuestion[];
+    courseFlowId?: string;
   }
   
   export interface Rating {

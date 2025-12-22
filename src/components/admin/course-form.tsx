@@ -73,6 +73,7 @@ const courseFormSchema = z.object({
   isPublic: z.boolean(),
   modules: z.array(moduleSchema).min(1, { message: "Khóa học phải có ít nhất một mô-đun."}),
   quiz: z.array(quizQuestionSchema).optional(),
+  courseFlowId: z.string().optional(),
 });
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
@@ -96,6 +97,20 @@ export function CourseForm({ course }: CourseFormProps) {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useTranslation();
+
+  useEffect(() => {
+    async function fetchFlows() {
+        if(role === 'admin' || role === 'teacher') {
+            try {
+                const flows = await getAllCourseFlows();
+                setCourseFlows(flows);
+            } catch (error) {
+                console.error("Failed to fetch course flows:", error);
+            }
+        }
+    }
+    fetchFlows();
+  }, [role]);
 
   const getBilingualDefault = (field: any) => {
     if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
@@ -142,6 +157,7 @@ export function CourseForm({ course }: CourseFormProps) {
         options: q.options.map((opt: any) => getBilingualDefault(opt)),
         explanation: getBilingualDefault(q.explanation),
       })) || [],
+      courseFlowId: course?.courseFlowId || '',
     },
   });
 
@@ -171,6 +187,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 options: q.options.map((opt: any) => getBilingualDefault(opt)),
                 explanation: getBilingualDefault(q.explanation),
             })) || [],
+            courseFlowId: course.courseFlowId || '',
         });
     } else {
         form.reset({
@@ -180,6 +197,7 @@ export function CourseForm({ course }: CourseFormProps) {
             isPublic: false,
             modules: [defaultModule],
             quiz: [],
+            courseFlowId: '',
         });
     }
     setVideoFile(null);
@@ -808,6 +826,32 @@ export function CourseForm({ course }: CourseFormProps) {
                                         disabled={isLoading}
                                     />
                                 </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="courseFlowId"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Course Flow</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value} disabled={courseFlows.length === 0}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a flow to apply..." />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    <SelectItem value="">None</SelectItem>
+                                    {courseFlows.map(flow => (
+                                        <SelectItem key={flow.id} value={flow.id}>{flow.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                             <FormDescription>
+                                Apply a pre-defined workflow of triggers and actions to this course.
+                            </FormDescription>
+                            <FormMessage />
                             </FormItem>
                         )}
                     />
