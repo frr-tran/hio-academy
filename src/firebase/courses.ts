@@ -75,7 +75,6 @@ function ensureFirebaseInitialized() {
     ratingCount?: number;
     enrollmentCount?: number;
     quiz?: QuizQuestion[];
-    courseFlowId?: string;
   }
   
   export interface Rating {
@@ -1211,4 +1210,3 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
-
