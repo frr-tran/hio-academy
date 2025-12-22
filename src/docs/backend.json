@@ -46,6 +46,29 @@
         "role"
       ]
     },
+    "Action": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Action",
+        "type": "object",
+        "description": "Represents a reusable action for Course Flows.",
+        "properties": {
+            "name": { "type": "string" },
+            "description": { "type": "string" },
+            "type": { "type": "string", "enum": ["quiz", "approval", "videoSubmission", "interview"] },
+            "defaultConfig": { 
+                "type": "object",
+                "properties": {
+                    "quizId": { "type": "string" },
+                    "prompt": { "type": "string" },
+                    "description": { "type": "string" }
+                }
+            },
+            "createdBy": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["name", "type", "createdBy"]
+    },
     "Product": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Product",
@@ -276,25 +299,11 @@
               "isEnabled": { "type": "boolean" },
               "beforeEnroll": {
                 "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "type": { "type": "string", "enum": ["quiz", "approval"] },
-                    "quizId": { "type": "string" },
-                    "description": { "type": "string" }
-                  }
-                }
+                "items": { "type": "object" }
               },
               "afterLearning": {
                 "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "type": { "type": "string", "enum": ["videoSubmission", "interview"] },
-                    "prompt": { "type": "string" },
-                    "description": { "type": "string" }
-                  }
-                }
+                "items": { "type": "object" }
               }
             }
           }
@@ -427,6 +436,14 @@
             "entityName": "FlowProgress",
             "schema": { "$ref": "#/backend/entities/FlowProgress" },
             "description": "Tracks a user's progress for a specific course flow."
+        }
+      },
+      {
+        "path": "/actions/{actionId}",
+        "definition": {
+            "entityName": "Action",
+            "schema": { "$ref": "#/backend/entities/Action" },
+            "description": "Stores reusable actions for course flows."
         }
       },
       {
