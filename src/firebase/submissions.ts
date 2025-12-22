@@ -1,0 +1,62 @@
+'use client';
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    serverTimestamp,
+    Firestore,
+    getDocs,
+    query,
+    orderBy,
+    doc,
+    deleteDoc,
+    updateDoc,
+    Timestamp,
+} from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
+import { errorEmitter } from './error-emitter';
+import { FirestorePermissionError } from './errors';
+
+let db: Firestore;
+
+function ensureFirebaseInitialized() {
+    if (!db) {
+        const services = initializeFirebase();
+        db = services.firestore;
+    }
+}
+
+export interface QuizSubmission {
+    id: string;
+    quizId: string;
+    quizTitle: string;
+    userId: string;
+    userName: string;
+    submittedAt: Timestamp;
+    status: 'pending-approval' | 'approved' | 'rejected' | 'auto-passed';
+    score?: number;
+    requiresApproval: boolean;
+    reviewedBy?: string;
+    reviewedAt?: Timestamp;
+    answers: { questionText: string; answer: any }[];
+}
+
+export async function getSubmissions(): Promise<QuizSubmission[]> {
+    ensureFirebaseInitialized();
+    const submissionsCol = collection(db, 'quizSubmissions');
+    const q = query(submissionsCol, orderBy('submittedAt', 'desc'));
+
+    try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuizSubmission));
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: submissionsCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
+    }
+}
