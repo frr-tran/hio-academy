@@ -75,11 +75,7 @@ function ensureFirebaseInitialized() {
     ratingCount?: number;
     enrollmentCount?: number;
     quiz?: QuizQuestion[];
-    courseFlow?: {
-        isEnabled: boolean;
-        beforeEnroll?: { type: string, description?: string, quizId?: string, prompt?: string }[];
-        afterLearning?: { type: string, description?: string, quizId?: string, prompt?: string }[];
-    };
+    courseFlowId?: string;
   }
   
   export interface Rating {
@@ -1215,3 +1211,4 @@ export async function deleteCourseComment(courseId: string, commentId: string): 
         throw serverError || new Error('Failed to delete comment.');
     });
 }
+

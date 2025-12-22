@@ -37,6 +37,7 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
 import { Textarea } from '../ui/textarea';
+import { CourseFlow, getAllCourseFlows } from '@/firebase/course-flows';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -70,6 +71,7 @@ const courseFormSchema = z.object({
     required_error: "Bạn cần chọn một cấp độ khóa học.",
   }),
   isPublic: z.boolean(),
+  courseFlowId: z.string().optional(),
   modules: z.array(moduleSchema).min(1, { message: "Khóa học phải có ít nhất một mô-đun."}),
   quiz: z.array(quizQuestionSchema).optional(),
 });
@@ -91,9 +93,23 @@ export function CourseForm({ course }: CourseFormProps) {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [courseFlows, setCourseFlows] = useState<CourseFlow[]>([]);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useTranslation();
+
+  useEffect(() => {
+    async function fetchFlows() {
+        try {
+            const flows = await getAllCourseFlows();
+            setCourseFlows(flows);
+        } catch (error) {
+            console.error("Failed to fetch course flows:", error);
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải danh sách course flow.' });
+        }
+    }
+    fetchFlows();
+  }, [toast]);
 
   const getBilingualDefault = (field: any) => {
     if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
@@ -126,6 +142,7 @@ export function CourseForm({ course }: CourseFormProps) {
       description: getBilingualDefault(course?.description),
       level: course?.level || 'beginner',
       isPublic: course?.isPublic === undefined ? false : course.isPublic,
+      courseFlowId: course?.courseFlowId || '',
       modules: course?.modules.map(m => ({
           ...m,
           title: getBilingualDefault(m.title), 
@@ -155,6 +172,7 @@ export function CourseForm({ course }: CourseFormProps) {
             description: getBilingualDefault(course.description),
             level: course.level || 'beginner',
             isPublic: course.isPublic === undefined ? false : course.isPublic,
+            courseFlowId: course.courseFlowId || '',
             modules: course.modules && course.modules.length > 0 ? course.modules.map(m => ({
                 ...m,
                 title: getBilingualDefault(m.title),
@@ -176,6 +194,7 @@ export function CourseForm({ course }: CourseFormProps) {
             description: { vi: '', en: '' },
             level: 'beginner',
             isPublic: false,
+            courseFlowId: '',
             modules: [defaultModule],
             quiz: [],
         });
@@ -809,6 +828,32 @@ export function CourseForm({ course }: CourseFormProps) {
                             </FormItem>
                         )}
                     />
+                    <FormField
+                        control={form.control}
+                        name="courseFlowId"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Course Flow</FormLabel>
+                             <FormDescription>
+                                Gán một quy trình tùy chỉnh cho khóa học này.
+                            </FormDescription>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Chọn một course flow..." />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                <SelectItem value="">(Không có)</SelectItem>
+                                {courseFlows.map(flow => (
+                                    <SelectItem key={flow.id} value={flow.id}>{flow.name}</SelectItem>
+                                ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                 </div>
             </TabsContent>
         </Tabs>
@@ -988,3 +1033,4 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         </div>
     );
 }
+
