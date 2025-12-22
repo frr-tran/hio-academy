@@ -36,6 +36,7 @@ const quizFormSchema = z.object({
   title: z.string().min(3, "Tiêu đề phải có ít nhất 3 ký tự."),
   description: z.string().optional(),
   isPublic: z.boolean().default(false),
+  requiresApproval: z.boolean().default(false),
   questions: z.array(questionSchema).min(1, "Bài kiểm tra phải có ít nhất một câu hỏi."),
 });
 
@@ -65,6 +66,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
       title: '',
       description: '',
       isPublic: false,
+      requiresApproval: false,
       questions: [defaultQuestion],
     }
   });
@@ -75,12 +77,12 @@ export function QuizForm({ quiz }: QuizFormProps) {
   });
   
   useEffect(() => {
-    // Only reset the form if the quiz data is actually available or if it's a new quiz (quiz is null)
     if (quiz) {
         form.reset({
             title: quiz.title,
             description: quiz.description,
             isPublic: quiz.isPublic,
+            requiresApproval: quiz.requiresApproval || false,
             questions: quiz.questions,
         });
     } else {
@@ -88,6 +90,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
             title: '',
             description: '',
             isPublic: false,
+            requiresApproval: false,
             questions: [defaultQuestion],
         });
     }
@@ -163,6 +166,26 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 <FormMessage />
                 </FormItem>
             )}
+            />
+             <FormField
+                control={form.control}
+                name="requiresApproval"
+                render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                    <div className="space-y-0.5">
+                    <FormLabel>Yêu cầu phê duyệt thủ công</FormLabel>
+                    <FormDescription>
+                        Nếu bật, kết quả sẽ ở trạng thái chờ cho đến khi được admin/giáo viên duyệt.
+                    </FormDescription>
+                    </div>
+                    <FormControl>
+                    <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                    />
+                    </FormControl>
+                </FormItem>
+                )}
             />
             <FormField
                 control={form.control}

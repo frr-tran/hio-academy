@@ -38,6 +38,7 @@ export interface Quiz {
     title: string;
     description?: string;
     isPublic: boolean;
+    requiresApproval?: boolean;
     questions: QuizQuestion[];
     createdBy: string;
     createdAt: any;
@@ -45,7 +46,7 @@ export interface Quiz {
 }
 
 export type CreateQuizData = Omit<Quiz, 'id' | 'createdAt' | 'updatedAt'>;
-export type UpdateQuizData = Omit<Quiz, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>;
+export type UpdateQuizData = Partial<Omit<Quiz, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>>;
 
 
 export async function createQuiz(data: CreateQuizData): Promise<string> {

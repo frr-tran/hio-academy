@@ -331,6 +331,7 @@
             "title": { "type": "string" },
             "description": { "type": "string" },
             "isPublic": { "type": "boolean", "default": false },
+            "requiresApproval": { "type": "boolean", "default": false, "description": "If true, quiz submissions need manual approval." },
             "createdBy": { "type": "string" },
             "createdAt": { "type": "string", "format": "date-time" },
             "updatedAt": { "type": "string", "format": "date-time" },
@@ -360,7 +361,8 @@
                     "required": ["text"]
                 }
             },
-            "explanation": { "type": "string" }
+            "explanation": { "type": "string" },
+            "hasCorrectAnswer": { "type": "boolean", "default": true }
         },
         "required": ["text", "type"]
     }
