@@ -77,8 +77,8 @@ function ensureFirebaseInitialized() {
     quiz?: QuizQuestion[];
     courseFlow?: {
         isEnabled: boolean;
-        beforeEnroll?: { type: string, description?: string, quizId?: string }[];
-        afterLearning?: { type: string, description?: string, prompt?: string }[];
+        beforeEnroll?: { type: string, description?: string, quizId?: string, prompt?: string }[];
+        afterLearning?: { type: string, description?: string, quizId?: string, prompt?: string }[];
     };
   }
   
@@ -731,7 +731,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
     });
   
     const coursesWithProgress = enrolledCourses.map(course => {
-        const courseProgressDocs = courseProgressDocs.filter(p => p.courseId === course.id);
+        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
         const completedCount = courseProgressDocs.filter(p => p.completed).length;
         const totalModules = course.modules.length;
         const progressPercentage = totalModules > 0 ? (completedCount / totalModules) * 100 : (courseProgressDocs.length > 0 ? 100 : 0);
