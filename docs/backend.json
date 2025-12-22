@@ -268,44 +268,8 @@
             },
             "required": ["question", "options", "correctAnswer"]
           }
-        },
-        "courseFlow": {
-            "type": "object",
-            "description": "Defines a custom, multi-step certification flow.",
-            "properties": {
-              "isEnabled": { "type": "boolean" },
-              "beforeEnroll": {
-                "type": "array",
-                "items": { "type": "object" }
-              },
-              "afterLearning": {
-                "type": "array",
-                "items": { "type": "object" }
-              }
-            }
-          }
-      }
-    },
-    "FlowProgress": {
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "title": "Flow Progress",
-        "type": "object",
-        "description": "Tracks a user's progress through a custom course flow.",
-        "properties": {
-            "courseId": { "type": "string" },
-            "userId": { "type": "string" },
-            "currentStage": { "type": "string", "enum": ["beforeEnroll", "afterLearning"] },
-            "steps": {
-                "type": "object",
-                "properties": {
-                    "entryQuiz": { "type": "object", "properties": { "status": {"type": "string", "enum": ["passed", "failed"]}, "score": { "type": "number" }}},
-                    "enrollmentApproval": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "approved", "rejected"]}, "reviewedBy": { "type": "string" }}},
-                    "videoSubmission": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "submitted", "approved", "rejected"]}, "videoUrl": { "type": "string" }, "submittedAt": { "type": "string", "format": "date-time" }}},
-                    "interview": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "passed", "failed"]}, "interviewedBy": { "type": "string" }}}
-                }
-            },
-            "updatedAt": { "type": "string", "format": "date-time" }
         }
+      }
     },
     "Quiz": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -405,14 +369,6 @@
               "description": "The unique identifier for the user."
             }
           ]
-        }
-      },
-      {
-        "path": "/users/{userId}/flowProgress/{courseId}",
-        "definition": {
-            "entityName": "FlowProgress",
-            "schema": { "$ref": "#/backend/entities/FlowProgress" },
-            "description": "Tracks a user's progress for a specific course flow."
         }
       },
       {

@@ -4,7 +4,7 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState, useRef, useEffect, DragEvent } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2, Workflow, UserCheck, GripVertical } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
@@ -37,8 +37,6 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
 import { Textarea } from '../ui/textarea';
-import { cn } from '@/lib/utils';
-import { getAllActions, Action as ActionData } from '@/firebase/actions';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -65,19 +63,6 @@ const moduleSchema = z.object({
     fileName: z.string().optional(),
 });
 
-const courseFlowActionSchema = z.object({
-    type: z.enum(['quiz', 'approval', 'videoSubmission', 'interview']),
-    description: z.string().optional(),
-    prompt: z.string().optional(),
-    quizId: z.string().optional(),
-});
-
-const courseFlowSchema = z.object({
-    isEnabled: z.boolean().default(false),
-    beforeEnroll: z.array(courseFlowActionSchema).optional(),
-    afterLearning: z.array(courseFlowActionSchema).optional(),
-})
-
 const courseFormSchema = z.object({
   title: bilingualSchema,
   description: bilingualSchema,
@@ -87,12 +72,10 @@ const courseFormSchema = z.object({
   isPublic: z.boolean(),
   modules: z.array(moduleSchema).min(1, { message: "Khóa học phải có ít nhất một mô-đun."}),
   quiz: z.array(quizQuestionSchema).optional(),
-  courseFlow: courseFlowSchema.optional(),
 });
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
 type QuizQuestionValues = z.infer<typeof quizQuestionSchema>;
-export type CourseFlowActionType = z.infer<typeof courseFlowActionSchema>['type'];
 
 
 interface CourseFormProps {
@@ -111,20 +94,6 @@ export function CourseForm({ course }: CourseFormProps) {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const { t, language } = useTranslation();
-  const [availableActions, setAvailableActions] = useState<ActionData[]>([]);
-
-  useEffect(() => {
-    async function fetchActions() {
-        try {
-            const actions = await getAllActions();
-            setAvailableActions(actions);
-        } catch (error) {
-            console.error("Failed to fetch actions:", error);
-            toast({ variant: 'destructive', title: "Lỗi tải hành động", description: "Không thể tải thư viện hành động."});
-        }
-    }
-    fetchActions();
-  }, [toast]);
 
   const getBilingualDefault = (field: any) => {
     if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
@@ -171,7 +140,6 @@ export function CourseForm({ course }: CourseFormProps) {
         options: q.options.map((opt: any) => getBilingualDefault(opt)),
         explanation: getBilingualDefault(q.explanation),
       })) || [],
-      courseFlow: (course as any)?.courseFlow || { isEnabled: false, beforeEnroll: [], afterLearning: [] },
     },
   });
 
@@ -201,7 +169,6 @@ export function CourseForm({ course }: CourseFormProps) {
                 options: q.options.map((opt: any) => getBilingualDefault(opt)),
                 explanation: getBilingualDefault(q.explanation),
             })) || [],
-            courseFlow: (course as any)?.courseFlow || { isEnabled: false, beforeEnroll: [], afterLearning: [] },
         });
     } else {
         form.reset({
@@ -211,7 +178,6 @@ export function CourseForm({ course }: CourseFormProps) {
             isPublic: false,
             modules: [defaultModule],
             quiz: [],
-            courseFlow: { isEnabled: false, beforeEnroll: [], afterLearning: [] },
         });
     }
     setVideoFile(null);
@@ -321,7 +287,6 @@ export function CourseForm({ course }: CourseFormProps) {
             videoUrl: newVideoUrl,
             thumbnailUrl: newThumbnailUrl,
             modules: processedModules,
-            courseFlow: values.courseFlow
         };
 
         await updateCourse(course.id, courseData);
@@ -339,7 +304,6 @@ export function CourseForm({ course }: CourseFormProps) {
             createdBy: user.uid,
             averageRating: 0,
             ratingCount: 0,
-            courseFlow: values.courseFlow
         };
         await createCourse(courseData);
         toast({
@@ -516,11 +480,10 @@ export function CourseForm({ course }: CourseFormProps) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Tabs defaultValue="info" className="w-full">
-            <TabsList className="grid w-full grid-cols-5 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+            <TabsList className="grid w-full grid-cols-4 bg-muted/80 backdrop-blur-sm rounded-[14px]">
                 <TabsTrigger value="info" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('course_info')}</TabsTrigger>
                 <TabsTrigger value="modules" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('modules')}</TabsTrigger>
                 <TabsTrigger value="quiz" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('quiz_tab_title')}</TabsTrigger>
-                <TabsTrigger value="flow" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Course Flow</TabsTrigger>
                 <TabsTrigger value="settings" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('settings')}</TabsTrigger>
             </TabsList>
             <TabsContent value="info" className="mt-6">
@@ -823,9 +786,6 @@ export function CourseForm({ course }: CourseFormProps) {
                     <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
                 </div>
             </TabsContent>
-            <TabsContent value="flow" className="mt-6">
-                <CourseFlowBuilder form={form} availableActions={availableActions} />
-            </TabsContent>
             <TabsContent value="settings" className="mt-6">
                 <div className="space-y-6">
                     <FormField
@@ -900,14 +860,6 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         update(questionIndex, { ...form.getValues(`quiz.${questionIndex}`), options: [...options, { vi: '', en: '' }] });
     };
     
-    const removeOption = (questionIndex: number, optionIndex: number) => {
-        const options = form.getValues(`quiz.${questionIndex}.options`);
-        if (options.length > 2) {
-            const newOptions = options.filter((_: any, i: number) => i !== optionIndex);
-            update(questionIndex, { ...form.getValues(`quiz.${questionIndex}`), options: newOptions });
-        }
-    };
-
     return (
         <div className="space-y-4">
              <div className="flex justify-between items-center">
@@ -1036,191 +988,3 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
         </div>
     );
 }
-
-// Sub-component for Course Flow configuration
-const CourseFlowBuilder = ({ form, availableActions }: { form: any, availableActions: ActionData[] }) => {
-    const { fields: beforeEnrollFields, append: appendBefore, remove: removeBefore } = useFieldArray({
-      control: form.control,
-      name: "courseFlow.beforeEnroll",
-    });
-  
-    const { fields: afterLearningFields, append: appendAfter, remove: removeAfter } = useFieldArray({
-      control: form.control,
-      name: "courseFlow.afterLearning",
-    });
-  
-    const [draggedItem, setDraggedItem] = useState<ActionData | null>(null);
-
-    const actionIcons: Record<ActionData['type'], React.ElementType> = {
-        quiz: TestTube2,
-        approval: UserCheck,
-        videoSubmission: Workflow,
-        interview: Workflow,
-    };
-
-    const handleDragStart = (e: DragEvent<HTMLDivElement>, item: ActionData) => {
-        setDraggedItem(item);
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', item.type);
-    };
-
-    const handleDrop = (targetList: 'before' | 'after') => {
-        if (!draggedItem) return;
-
-        const actionDefaults = { 
-            type: draggedItem.type,
-            description: draggedItem.defaultConfig?.description || '',
-            quizId: draggedItem.defaultConfig?.quizId || '',
-            prompt: draggedItem.defaultConfig?.prompt || '',
-        };
-
-        if (targetList === 'before') {
-            appendBefore(actionDefaults);
-        } else {
-            appendAfter(actionDefaults);
-        }
-        
-        setDraggedItem(null);
-    };
-    
-    const onDragOver = (e: DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-    };
-
-    const DraggableActionCard = ({ action, from, index }: { action: any, from: 'before' | 'after', index: number }) => {
-        const Icon = actionIcons[action.type] || GripVertical;
-
-        return (
-            <div
-                className="flex items-start gap-4 rounded-md border bg-muted/30 p-4 relative"
-            >
-                <GripVertical className="h-5 w-5 mt-1 text-muted-foreground" />
-                <div className="flex-1 space-y-2">
-                    <p className="font-medium flex items-center gap-2">
-                        <Icon className="h-5 w-5 text-primary" />
-                        {action.type}
-                    </p>
-                    <FormField
-                        control={form.control}
-                        name={`courseFlow.${from}.${index}.description`}
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel className="text-xs">Mô tả/Hướng dẫn</FormLabel>
-                                <FormControl>
-                                    <Textarea {...field} value={field.value ?? ''} placeholder={`Ví dụ: ${action.type === 'quiz' ? "Hoàn thành bài test tư duy đầu vào..." : "Hồ sơ của bạn sẽ được duyệt trong 24h..."}`} />
-                                </FormControl>
-                            </FormItem>
-                        )}
-                    />
-                    {action.type === 'quiz' && (
-                        <FormField
-                            control={form.control}
-                            name={`courseFlow.${from}.${index}.quizId`}
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel className="text-xs">Quiz ID</FormLabel>
-                                    <FormControl>
-                                        <Input {...field} value={field.value ?? ''} placeholder="Nhập ID của bài quiz..." />
-                                    </FormControl>
-                                </FormItem>
-                            )}
-                        />
-                    )}
-                     {action.type === 'videoSubmission' && (
-                      <FormField
-                        control={form.control}
-                        name={`courseFlow.${from}.${index}.prompt`}
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-xs">Yêu cầu cho Video</FormLabel>
-                            <FormControl>
-                              <Textarea {...field} value={field.value ?? ''} placeholder="Ví dụ: Quay video 3-5 phút, không cắt ghép, giới thiệu về..." />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                    )}
-                </div>
-                <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => from === 'before' ? removeBefore(index) : removeAfter(index)}>
-                    <Trash2 className="h-4 w-4" />
-                </Button>
-            </div>
-        )
-    };
-  
-    return (
-        <div className="space-y-6">
-            <FormField
-                control={form.control}
-                name="courseFlow.isEnabled"
-                render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                            <FormLabel className="text-base">Bật Luồng học tập tùy chỉnh</FormLabel>
-                            <FormDescription>Bật tính năng này để tạo quy trình sàng lọc nhiều bước cho học viên.</FormDescription>
-                        </div>
-                        <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                    </FormItem>
-                )}
-            />
-
-            {form.watch('courseFlow.isEnabled') && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="md:col-span-1 space-y-4">
-                        <h4 className="font-semibold text-lg">Thư viện hành động</h4>
-                        <div className="space-y-2">
-                           {availableActions.map(action => {
-                                const Icon = actionIcons[action.type] || GripVertical;
-                                return (
-                                    <div 
-                                        key={action.id}
-                                        draggable
-                                        onDragStart={(e) => handleDragStart(e, action)}
-                                        className="flex items-center gap-3 p-3 border rounded-lg bg-background cursor-grab active:cursor-grabbing hover:bg-muted/50 transition-colors"
-                                    >
-                                        <Icon className="h-5 w-5 text-muted-foreground" />
-                                        <span className="font-medium text-sm">{action.name}</span>
-                                    </div>
-                                )
-                           })}
-                        </div>
-                    </div>
-
-                    <div className="md:col-span-2 grid grid-cols-1 gap-6">
-                         {/* Before Enroll Section */}
-                        <div
-                            onDrop={() => handleDrop('before')}
-                            onDragOver={onDragOver}
-                            className="space-y-4 rounded-lg border border-dashed p-4 min-h-[200px]"
-                        >
-                            <h4 className="font-semibold text-lg">Các bước trước khi đăng ký</h4>
-                            <div className="space-y-4">
-                                {beforeEnrollFields.map((field, index) => (
-                                    <DraggableActionCard key={field.id} action={field} from="before" index={index} />
-                                ))}
-                                {beforeEnrollFields.length === 0 && <p className="text-sm text-muted-foreground text-center pt-10">Kéo hành động từ thư viện vào đây</p>}
-                            </div>
-                        </div>
-
-                        {/* After Learning Section */}
-                        <div 
-                            onDrop={() => handleDrop('after')}
-                            onDragOver={onDragOver}
-                            className="space-y-4 rounded-lg border border-dashed p-4 min-h-[200px]"
-                        >
-                            <h4 className="font-semibold text-lg">Các bước sau khi học xong</h4>
-                            <div className="space-y-4">
-                                {afterLearningFields.map((field, index) => (
-                                    <DraggableActionCard key={field.id} action={field} from="after" index={index} />
-                                ))}
-                                {afterLearningFields.length === 0 && <p className="text-sm text-muted-foreground text-center pt-10">Kéo hành động từ thư viện vào đây</p>}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-};

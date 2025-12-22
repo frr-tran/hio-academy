@@ -90,13 +90,6 @@ service cloud.firestore {
       allow read, write, delete: if false; // Only allow creation
     }
     
-    /* ---------- ACTIONS (reusable for flows) ---------- */
-    match /actions/{actionId} {
-        allow read: if isTeacherOrAdmin();
-        allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == request.auth.uid;
-        allow update, delete: if (isTeacherOrAdmin() && resource.data.createdBy == request.auth.uid) || isAdmin();
-    }
-
     /* ---------- USERS ---------- */
     match /users/{userId} {
       allow read:  if isSignedIn();
@@ -212,15 +205,6 @@ service cloud.firestore {
       // All certificate access is now handled by a callable Cloud Function.
       match /certificates/{certId} {
         allow read, write: if false;
-      }
-      
-      // NEW: Course Flow Progress
-      match /flowProgress/{courseId} {
-          allow read: if isSignedIn() && (uid() == userId || isTeacherOrAdmin());
-          // Allow user to write only specific fields (e.g. submitting a video)
-          allow create: if isSignedIn() && uid() == userId;
-          
-          allow update: if (isSignedIn() && uid() == userId && request.resource.data.keys().hasAny(['steps.videoSubmission'])) || isTeacherOrAdmin();
       }
 
     }
