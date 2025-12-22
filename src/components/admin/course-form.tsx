@@ -1092,7 +1092,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                             <FormItem>
                                 <FormLabel className="text-xs">Mô tả/Hướng dẫn</FormLabel>
                                 <FormControl>
-                                    <Textarea {...field} value={field.value || ''} placeholder={`Ví dụ: ${action.type === 'quiz' ? "Hoàn thành bài test tư duy đầu vào..." : "Hồ sơ của bạn sẽ được duyệt trong 24h..."}`} />
+                                    <Textarea {...field} placeholder={`Ví dụ: ${action.type === 'quiz' ? "Hoàn thành bài test tư duy đầu vào..." : "Hồ sơ của bạn sẽ được duyệt trong 24h..."}`} />
                                 </FormControl>
                             </FormItem>
                         )}
@@ -1105,7 +1105,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                                 <FormItem>
                                     <FormLabel className="text-xs">Quiz ID</FormLabel>
                                     <FormControl>
-                                        <Input {...field} value={field.value || ''} placeholder="Nhập ID của bài quiz..." />
+                                        <Input {...field} placeholder="Nhập ID của bài quiz..." />
                                     </FormControl>
                                 </FormItem>
                             )}
@@ -1119,7 +1119,7 @@ const CourseFlowBuilder = ({ form }: { form: any }) => {
                           <FormItem>
                             <FormLabel className="text-xs">Yêu cầu cho Video</FormLabel>
                             <FormControl>
-                              <Textarea {...field} value={field.value || ''} placeholder="Ví dụ: Quay video 3-5 phút, không cắt ghép, giới thiệu về..." />
+                              <Textarea {...field} placeholder="Ví dụ: Quay video 3-5 phút, không cắt ghép, giới thiệu về..." />
                             </FormControl>
                           </FormItem>
                         )}
