@@ -29,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2 } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2, Workflow } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
@@ -63,6 +63,18 @@ const moduleSchema = z.object({
     fileName: z.string().optional(),
 });
 
+const courseFlowActionSchema = z.object({
+    type: z.enum(['quiz', 'approval', 'videoSubmission', 'interview']),
+    description: z.string().optional(),
+    prompt: z.string().optional(),
+    quizId: z.string().optional(),
+});
+
+const courseFlowSchema = z.object({
+    isEnabled: z.boolean().default(false),
+    beforeEnroll: z.array(courseFlowActionSchema).optional(),
+    afterLearning: z.array(courseFlowActionSchema).optional(),
+})
 
 const courseFormSchema = z.object({
   title: bilingualSchema,
@@ -73,6 +85,7 @@ const courseFormSchema = z.object({
   isPublic: z.boolean(),
   modules: z.array(moduleSchema).min(1, { message: "Khóa học phải có ít nhất một mô-đun."}),
   quiz: z.array(quizQuestionSchema).optional(),
+  courseFlow: courseFlowSchema.optional(),
 });
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
@@ -140,6 +153,7 @@ export function CourseForm({ course }: CourseFormProps) {
         options: q.options.map((opt: any) => getBilingualDefault(opt)),
         explanation: getBilingualDefault(q.explanation),
       })) || [],
+      courseFlow: (course as any)?.courseFlow || { isEnabled: false, beforeEnroll: [], afterLearning: [] },
     },
   });
 
@@ -169,6 +183,7 @@ export function CourseForm({ course }: CourseFormProps) {
                 options: q.options.map((opt: any) => getBilingualDefault(opt)),
                 explanation: getBilingualDefault(q.explanation),
             })) || [],
+            courseFlow: (course as any)?.courseFlow || { isEnabled: false, beforeEnroll: [], afterLearning: [] },
         });
     } else {
         form.reset({
@@ -178,6 +193,7 @@ export function CourseForm({ course }: CourseFormProps) {
             isPublic: false,
             modules: [defaultModule],
             quiz: [],
+            courseFlow: { isEnabled: false, beforeEnroll: [], afterLearning: [] },
         });
     }
     setVideoFile(null);
@@ -481,10 +497,11 @@ export function CourseForm({ course }: CourseFormProps) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Tabs defaultValue="info" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+            <TabsList className="grid w-full grid-cols-5 bg-muted/80 backdrop-blur-sm rounded-[14px]">
                 <TabsTrigger value="info" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('course_info')}</TabsTrigger>
                 <TabsTrigger value="modules" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('modules')}</TabsTrigger>
                 <TabsTrigger value="quiz" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('quiz_tab_title')}</TabsTrigger>
+                <TabsTrigger value="flow" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">Course Flow</TabsTrigger>
                 <TabsTrigger value="settings" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('settings')}</TabsTrigger>
             </TabsList>
             <TabsContent value="info" className="mt-6">
@@ -787,6 +804,9 @@ export function CourseForm({ course }: CourseFormProps) {
                     <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
                 </div>
             </TabsContent>
+            <TabsContent value="flow" className="mt-6">
+                <CourseFlowBuilder form={form} />
+            </TabsContent>
             <TabsContent value="settings" className="mt-6">
                 <div className="space-y-6">
                     <FormField
@@ -998,6 +1018,96 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
     );
 }
 
+// Sub-component for Course Flow configuration
+function CourseFlowBuilder({ form }: { form: any }) {
+    const { fields: afterLearningFields, append: appendAfter, remove: removeAfter } = useFieldArray({
+      control: form.control,
+      name: "courseFlow.afterLearning",
+    });
+  
+    const addAfterLearningStep = (type: 'videoSubmission' | 'interview') => {
+      appendAfter({ type, prompt: '', description: '' });
+    };
+  
+    return (
+      <div className="space-y-6">
+        <FormField
+          control={form.control}
+          name="courseFlow.isEnabled"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+              <div className="space-y-0.5">
+                <FormLabel className="text-base">Bật Luồng học tập tùy chỉnh</FormLabel>
+                <FormDescription>
+                  Bật tính năng này để tạo quy trình sàng lọc nhiều bước sau khi học viên hoàn thành khóa học.
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Switch checked={field.value} onCheckedChange={field.onChange} />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+  
+        {form.watch('courseFlow.isEnabled') && (
+          <div className="space-y-4 rounded-lg border p-4">
+            <h4 className="font-semibold text-lg">Các bước sau khi học xong</h4>
+            <div className="space-y-4">
+              {afterLearningFields.map((field, index) => (
+                <div key={field.id} className="flex items-start gap-4 rounded-md border bg-muted/30 p-4 relative">
+                  <Workflow className="h-5 w-5 mt-1 text-primary" />
+                  <div className="flex-1 space-y-2">
+                    <p className="font-medium">
+                      Bước {index + 1}: {field.type === 'videoSubmission' ? 'Nộp Video' : 'Phỏng vấn'}
+                    </p>
+                    {field.type === 'videoSubmission' && (
+                      <FormField
+                        control={form.control}
+                        name={`courseFlow.afterLearning.${index}.prompt`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Yêu cầu cho Video</FormLabel>
+                            <FormControl>
+                              <Textarea {...field} placeholder="Ví dụ: Quay video 3-5 phút, không cắt ghép, giới thiệu về..." />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                    {field.type === 'interview' && (
+                      <FormField
+                        control={form.control}
+                        name={`courseFlow.afterLearning.${index}.description`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Hướng dẫn Phỏng vấn</FormLabel>
+                            <FormControl>
+                              <Textarea {...field} placeholder="Ví dụ: Đặt lịch phỏng vấn với bộ phận QA qua email..." />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => removeAfter(index)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => addAfterLearningStep('videoSubmission')}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Nộp Video
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => addAfterLearningStep('interview')}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Phỏng vấn
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
     
 
     

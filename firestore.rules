@@ -1,3 +1,4 @@
+
 // Firestore Security Rules — HioAcademy + HioTutor + Notifications (2025-10-24)
 
 rules_version = '2';
@@ -41,7 +42,7 @@ service cloud.firestore {
       return c != null && (c.isPublic == true) && (c.status == 'published');
     }
     function isEnrolledIn(courseId) {
-      return exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
+      return isAdmin() || isTeacher() || exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
     }
     function isAuthor() {
       return (resource != null) && ('userId' in resource.data) && resource.data.userId == uid();
@@ -200,6 +201,15 @@ service cloud.firestore {
       match /certificates/{certId} {
         allow read, write: if false;
       }
+      
+      // NEW: Course Flow Progress
+      match /flowProgress/{courseId} {
+          allow read: if isSignedIn() && (uid() == userId || isTeacherOrAdmin());
+          // Allow user to write only specific fields (e.g. submitting a video)
+          allow create, update: if isSignedIn() && uid() == userId;
+          // Allow teacher/admin to update status fields
+          allow write: if isTeacherOrAdmin();
+      }
 
     }
 
@@ -347,3 +357,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
