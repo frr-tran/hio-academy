@@ -8,6 +8,9 @@ import {
     getDocs,
     query,
     orderBy,
+    doc,
+    deleteDoc,
+    updateDoc,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -87,5 +90,20 @@ export async function getAllQuizzesForStaff(): Promise<Quiz[]> {
             errorEmitter.emit('permission-error', permissionError);
         }
         throw serverError;
+    }
+}
+
+export async function deleteQuiz(quizId: string): Promise<void> {
+    ensureFirebaseInitialized();
+    const quizDoc = doc(db, 'quizzes', quizId);
+    try {
+        await deleteDoc(quizDoc);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: quizDoc.path,
+            operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError || new Error('Failed to delete quiz.');
     }
 }

@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getAllQuizzesForStaff, Quiz } from '@/firebase/quizzes';
+import { getAllQuizzesForStaff, Quiz, deleteQuiz } from '@/firebase/quizzes';
 import { formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +61,24 @@ export default function AdminQuizzesPage() {
     useEffect(() => {
         fetchData();
     }, [fetchData]);
+
+    const handleDelete = async (quizId: string) => {
+        try {
+            await deleteQuiz(quizId);
+            toast({
+                title: 'Đã xóa!',
+                description: 'Bài kiểm tra đã được xóa thành công.',
+            });
+            fetchData(); // Refresh the list
+        } catch(error) {
+            console.error('Failed to delete quiz:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Xóa thất bại',
+                description: 'Không thể xóa bài kiểm tra. Vui lòng thử lại.'
+            });
+        }
+    };
 
     return (
         <Card>
@@ -125,13 +143,13 @@ export default function AdminQuizzesPage() {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem asChild disabled>
+                                                        <DropdownMenuItem asChild>
                                                             <Link href={`/admin/quizzes/${quiz.id}`}>
                                                                 <Edit className="mr-2 h-4 w-4" /> {t('edit')}
                                                             </Link>
                                                         </DropdownMenuItem>
                                                         <AlertDialogTrigger asChild>
-                                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" disabled>
+                                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                                                                 <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                                                             </DropdownMenuItem>
                                                         </AlertDialogTrigger>
@@ -141,13 +159,13 @@ export default function AdminQuizzesPage() {
                                                     <AlertDialogHeader>
                                                         <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
                                                         <AlertDialogDescription>
-                                                            Hành động này không thể hoàn tác.
+                                                            Hành động này không thể hoàn tác. Bài quiz sẽ bị xóa vĩnh viễn.
                                                         </AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
                                                         <AlertDialogCancel>Hủy</AlertDialogCancel>
                                                         <AlertDialogAction
-                                                            // onClick={() => handleDelete(quiz.id)}
+                                                            onClick={() => handleDelete(quiz.id)}
                                                             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                                                         >
                                                             Xóa
