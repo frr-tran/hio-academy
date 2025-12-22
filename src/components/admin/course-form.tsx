@@ -4,7 +4,7 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { createCourse, updateCourse, uploadVideo, uploadModuleFile, Course, Module, uploadThumbnail } from '@/firebase/courses';
-import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2, Workflow, UserCheck } from 'lucide-react';
+import { Loader2, Upload, PlusCircle, Trash2, File as FileIcon, Link as LinkIcon, Type, Image as ImageIcon, Sparkles, TestTube2, Workflow, UserCheck, GripVertical } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/use-auth';
@@ -37,6 +37,7 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useTranslation } from '@/hooks/use-translation';
 import { Textarea } from '../ui/textarea';
+import { cn } from '@/lib/utils';
 
 const bilingualSchema = z.object({
     vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
@@ -90,6 +91,8 @@ const courseFormSchema = z.object({
 
 type CourseFormValues = z.infer<typeof courseFormSchema>;
 type QuizQuestionValues = z.infer<typeof quizQuestionSchema>;
+export type CourseFlowActionType = z.infer<typeof courseFlowActionSchema>['type'];
+
 
 interface CourseFormProps {
   course?: Course;
@@ -432,7 +435,6 @@ export function CourseForm({ course }: CourseFormProps) {
                     moduleEn = module.transcript.en || '';
                 }
             } else if (module.type === 'text') {
-                // Ensure content exists and handle both string and object cases
                 if(typeof module.content === 'string') {
                     moduleVi = module.content;
                     moduleEn = module.content;
@@ -1019,119 +1021,108 @@ function QuizBuilder({ form, defaultQuestion, isAiQuizLoading, handleGenerateQui
 }
 
 // Sub-component for Course Flow configuration
-function CourseFlowBuilder({ form }: { form: any }) {
-    const { fields: beforeEnrollFields, append: appendBefore, remove: removeBefore } = useFieldArray({
+const CourseFlowBuilder = ({ form }: { form: any }) => {
+    const { fields: beforeEnrollFields, append: appendBefore, remove: removeBefore, move: moveBefore } = useFieldArray({
       control: form.control,
       name: "courseFlow.beforeEnroll",
     });
-
-    const { fields: afterLearningFields, append: appendAfter, remove: removeAfter } = useFieldArray({
+  
+    const { fields: afterLearningFields, append: appendAfter, remove: removeAfter, move: moveAfter } = useFieldArray({
       control: form.control,
       name: "courseFlow.afterLearning",
     });
   
-    const addBeforeEnrollStep = (type: 'quiz' | 'approval') => {
-        appendBefore({ type, description: '', quizId: '' });
+    const [draggedItem, setDraggedItem] = useState<{ type: CourseFlowActionType } | null>(null);
+    const [draggedFrom, setDraggedFrom] = useState<'library' | 'before' | 'after' | null>(null);
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+
+    const availableActions: { type: CourseFlowActionType; name: string; icon: React.ElementType, stage: 'before' | 'after' | 'both' }[] = [
+        { type: 'quiz', name: 'Làm bài kiểm tra', icon: TestTube2, stage: 'before' },
+        { type: 'approval', name: 'Chờ duyệt', icon: UserCheck, stage: 'before' },
+        { type: 'videoSubmission', name: 'Nộp Video', icon: Workflow, stage: 'after' },
+        { type: 'interview', name: 'Phỏng vấn', icon: Workflow, stage: 'after' },
+    ];
+
+    const handleDragStart = (e: DragEvent<HTMLDivElement>, item: { type: CourseFlowActionType }, from: 'library' | 'before' | 'after', index?: number) => {
+        setDraggedItem(item);
+        setDraggedFrom(from);
+        setDraggedIndex(index ?? null);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', item.type);
     };
 
-    const addAfterLearningStep = (type: 'videoSubmission' | 'interview') => {
-      appendAfter({ type, prompt: '', description: '' });
+    const handleDrop = (targetList: 'before' | 'after') => {
+        if (!draggedItem) return;
+
+        // Remove from original list if it's not from the library
+        if (draggedFrom === 'before' && draggedIndex !== null) {
+            removeBefore(draggedIndex);
+        } else if (draggedFrom === 'after' && draggedIndex !== null) {
+            removeAfter(draggedIndex);
+        }
+
+        // Add to the new list
+        const actionDefaults: any = { type: draggedItem.type };
+        if (targetList === 'before') {
+            appendBefore(actionDefaults);
+        } else {
+            appendAfter(actionDefaults);
+        }
+        
+        setDraggedItem(null);
+        setDraggedFrom(null);
+        setDraggedIndex(null);
     };
-  
-    return (
-      <div className="space-y-6">
-        <FormField
-          control={form.control}
-          name="courseFlow.isEnabled"
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-              <div className="space-y-0.5">
-                <FormLabel className="text-base">Bật Luồng học tập tùy chỉnh</FormLabel>
-                <FormDescription>
-                  Bật tính năng này để tạo quy trình sàng lọc nhiều bước cho học viên.
-                </FormDescription>
-              </div>
-              <FormControl>
-                <Switch checked={field.value} onCheckedChange={field.onChange} />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-  
-        {form.watch('courseFlow.isEnabled') && (
-        <div className="space-y-6">
-          {/* Before Enroll Section */}
-          <div className="space-y-4 rounded-lg border p-4">
-            <h4 className="font-semibold text-lg">Các bước trước khi đăng ký</h4>
-            <div className="space-y-4">
-              {beforeEnrollFields.map((field, index) => (
-                <div key={field.id} className="flex items-start gap-4 rounded-md border bg-muted/30 p-4 relative">
-                   <div className="flex-shrink-0 mt-1">
-                        {field.type === 'quiz' ? <TestTube2 className="h-5 w-5 text-primary" /> : <UserCheck className="h-5 w-5 text-primary" />}
-                   </div>
-                  <div className="flex-1 space-y-2">
-                    <p className="font-medium">
-                      Bước {index + 1}: {field.type === 'quiz' ? 'Làm bài kiểm tra' : 'Chờ duyệt'}
+    
+    const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+    };
+
+    const DraggableActionCard = ({ action, from, index }: { action: any, from: 'before' | 'after', index: number }) => {
+        const actionMeta = availableActions.find(a => a.type === action.type)!;
+
+        return (
+            <div
+                draggable
+                onDragStart={(e) => handleDragStart(e, action, from, index)}
+                className="flex items-start gap-4 rounded-md border bg-muted/30 p-4 relative cursor-grab active:cursor-grabbing"
+            >
+                <GripVertical className="h-5 w-5 mt-1 text-muted-foreground" />
+                <div className="flex-1 space-y-2">
+                    <p className="font-medium flex items-center gap-2">
+                        <actionMeta.icon className="h-5 w-5 text-primary" />
+                        {actionMeta.name}
                     </p>
                     <FormField
                         control={form.control}
-                        name={`courseFlow.beforeEnroll.${index}.description`}
+                        name={`courseFlow.${from}.${index}.description`}
                         render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-xs">Mô tả/Hướng dẫn</FormLabel>
-                            <FormControl>
-                              <Textarea {...field} placeholder={field.type === 'quiz' ? "Ví dụ: Hoàn thành bài test tư duy đầu vào..." : "Ví dụ: Hồ sơ của bạn sẽ được duyệt trong 24h..."} />
-                            </FormControl>
-                          </FormItem>
+                            <FormItem>
+                                <FormLabel className="text-xs">Mô tả/Hướng dẫn</FormLabel>
+                                <FormControl>
+                                    <Textarea {...field} placeholder={`Ví dụ: ${action.type === 'quiz' ? "Hoàn thành bài test tư duy đầu vào..." : "Hồ sơ của bạn sẽ được duyệt trong 24h..."}`} />
+                                </FormControl>
+                            </FormItem>
                         )}
-                      />
-                    {field.type === 'quiz' && (
-                      <FormField
-                        control={form.control}
-                        name={`courseFlow.beforeEnroll.${index}.quizId`}
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-xs">Quiz ID</FormLabel>
-                            <FormControl>
-                              <Input {...field} placeholder="Nhập ID của bài quiz (từ một khóa học khác)..." />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
+                    />
+                    {action.type === 'quiz' && (
+                        <FormField
+                            control={form.control}
+                            name={`courseFlow.${from}.${index}.quizId`}
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="text-xs">Quiz ID</FormLabel>
+                                    <FormControl>
+                                        <Input {...field} placeholder="Nhập ID của bài quiz..." />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
                     )}
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => removeBefore(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => addBeforeEnrollStep('quiz')}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Quiz
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => addBeforeEnrollStep('approval')}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Chờ duyệt
-              </Button>
-            </div>
-          </div>
-
-
-          {/* After Learning Section */}
-          <div className="space-y-4 rounded-lg border p-4">
-            <h4 className="font-semibold text-lg">Các bước sau khi học xong</h4>
-            <div className="space-y-4">
-              {afterLearningFields.map((field, index) => (
-                <div key={field.id} className="flex items-start gap-4 rounded-md border bg-muted/30 p-4 relative">
-                  <Workflow className="h-5 w-5 mt-1 text-primary" />
-                  <div className="flex-1 space-y-2">
-                    <p className="font-medium">
-                      Bước {index + 1}: {field.type === 'videoSubmission' ? 'Nộp Video' : 'Phỏng vấn'}
-                    </p>
-                    {field.type === 'videoSubmission' && (
+                     {action.type === 'videoSubmission' && (
                       <FormField
                         control={form.control}
-                        name={`courseFlow.afterLearning.${index}.prompt`}
+                        name={`courseFlow.${from}.${index}.prompt`}
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs">Yêu cầu cho Video</FormLabel>
@@ -1142,39 +1133,85 @@ function CourseFlowBuilder({ form }: { form: any }) {
                         )}
                       />
                     )}
-                    {field.type === 'interview' && (
-                      <FormField
-                        control={form.control}
-                        name={`courseFlow.afterLearning.${index}.description`}
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-xs">Hướng dẫn Phỏng vấn</FormLabel>
-                            <FormControl>
-                              <Textarea {...field} placeholder="Ví dụ: Đặt lịch phỏng vấn với bộ phận QA qua email..." />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                    )}
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => removeAfter(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
                 </div>
-              ))}
+                <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => from === 'before' ? removeBefore(index) : removeAfter(index)}>
+                    <Trash2 className="h-4 w-4" />
+                </Button>
             </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => addAfterLearningStep('videoSubmission')}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Nộp Video
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => addAfterLearningStep('interview')}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Thêm bước Phỏng vấn
-              </Button>
-            </div>
-          </div>
+        )
+    };
+  
+    return (
+        <div className="space-y-6">
+            <FormField
+                control={form.control}
+                name="courseFlow.isEnabled"
+                render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <div className="space-y-0.5">
+                            <FormLabel className="text-base">Bật Luồng học tập tùy chỉnh</FormLabel>
+                            <FormDescription>Bật tính năng này để tạo quy trình sàng lọc nhiều bước cho học viên.</FormDescription>
+                        </div>
+                        <FormControl>
+                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                    </FormItem>
+                )}
+            />
+
+            {form.watch('courseFlow.isEnabled') && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="md:col-span-1 space-y-4">
+                        <h4 className="font-semibold text-lg">Thư viện hành động</h4>
+                        <div className="space-y-2">
+                           {availableActions.map(action => (
+                                <div 
+                                    key={action.type}
+                                    draggable
+                                    onDragStart={(e) => handleDragStart(e, action, 'library')}
+                                    className="flex items-center gap-3 p-3 border rounded-lg bg-background cursor-grab active:cursor-grabbing hover:bg-muted/50 transition-colors"
+                                >
+                                    <action.icon className="h-5 w-5 text-muted-foreground" />
+                                    <span className="font-medium text-sm">{action.name}</span>
+                                </div>
+                           ))}
+                        </div>
+                    </div>
+
+                    <div className="md:col-span-2 grid grid-cols-1 gap-6">
+                         {/* Before Enroll Section */}
+                        <div
+                            onDrop={() => handleDrop('before')}
+                            onDragOver={onDragOver}
+                            className="space-y-4 rounded-lg border border-dashed p-4 min-h-[200px]"
+                        >
+                            <h4 className="font-semibold text-lg">Các bước trước khi đăng ký</h4>
+                            <div className="space-y-4">
+                                {beforeEnrollFields.map((field, index) => (
+                                    <DraggableActionCard key={field.id} action={field} from="before" index={index} />
+                                ))}
+                                {beforeEnrollFields.length === 0 && <p className="text-sm text-muted-foreground text-center pt-10">Kéo hành động từ thư viện vào đây</p>}
+                            </div>
+                        </div>
+
+                        {/* After Learning Section */}
+                        <div 
+                            onDrop={() => handleDrop('after')}
+                            onDragOver={onDragOver}
+                            className="space-y-4 rounded-lg border border-dashed p-4 min-h-[200px]"
+                        >
+                            <h4 className="font-semibold text-lg">Các bước sau khi học xong</h4>
+                            <div className="space-y-4">
+                                {afterLearningFields.map((field, index) => (
+                                    <DraggableActionCard key={field.id} action={field} from="after" index={index} />
+                                ))}
+                                {afterLearningFields.length === 0 && <p className="text-sm text-muted-foreground text-center pt-10">Kéo hành động từ thư viện vào đây</p>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
-        )}
-      </div>
     );
-  }
+};
 
