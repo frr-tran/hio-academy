@@ -46,28 +46,35 @@
         "role"
       ]
     },
-    "Action": {
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "title": "Action",
-        "type": "object",
-        "description": "Represents a reusable action for Course Flows.",
-        "properties": {
-            "name": { "type": "string" },
-            "description": { "type": "string" },
-            "type": { "type": "string", "enum": ["quiz", "approval", "videoSubmission", "interview"] },
-            "defaultConfig": { 
+    "CourseFlow": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Course Flow",
+      "type": "object",
+      "description": "Represents a custom workflow of actions triggered at specific points in a course lifecycle.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "trigger": { "type": "string", "enum": ["before-enroll", "after-learning"] },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "enum": ["quiz", "approval"] },
+              "config": {
                 "type": "object",
                 "properties": {
-                    "quizId": { "type": "string" },
-                    "prompt": { "type": "string" },
-                    "description": { "type": "string" }
+                  "quizId": { "type": "string" }
                 }
-            },
-            "createdBy": { "type": "string" },
-            "createdAt": { "type": "string", "format": "date-time" },
-            "updatedAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
         },
-        "required": ["name", "type", "createdBy"]
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "trigger", "actions", "createdBy"]
     },
     "Product": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -291,44 +298,8 @@
             },
             "required": ["question", "options", "correctAnswer"]
           }
-        },
-        "courseFlow": {
-            "type": "object",
-            "description": "Defines a custom, multi-step certification flow.",
-            "properties": {
-              "isEnabled": { "type": "boolean" },
-              "beforeEnroll": {
-                "type": "array",
-                "items": { "type": "object" }
-              },
-              "afterLearning": {
-                "type": "array",
-                "items": { "type": "object" }
-              }
-            }
-          }
-      }
-    },
-    "FlowProgress": {
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "title": "Flow Progress",
-        "type": "object",
-        "description": "Tracks a user's progress through a custom course flow.",
-        "properties": {
-            "courseId": { "type": "string" },
-            "userId": { "type": "string" },
-            "currentStage": { "type": "string", "enum": ["beforeEnroll", "afterLearning"] },
-            "steps": {
-                "type": "object",
-                "properties": {
-                    "entryQuiz": { "type": "object", "properties": { "status": {"type": "string", "enum": ["passed", "failed"]}, "score": { "type": "number" }}},
-                    "enrollmentApproval": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "approved", "rejected"]}, "reviewedBy": { "type": "string" }}},
-                    "videoSubmission": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "submitted", "approved", "rejected"]}, "videoUrl": { "type": "string" }, "submittedAt": { "type": "string", "format": "date-time" }}},
-                    "interview": { "type": "object", "properties": { "status": {"type": "string", "enum": ["pending", "passed", "failed"]}, "interviewedBy": { "type": "string" }}}
-                }
-            },
-            "updatedAt": { "type": "string", "format": "date-time" }
         }
+      }
     },
     "Quiz": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -431,19 +402,11 @@
         }
       },
       {
-        "path": "/users/{userId}/flowProgress/{courseId}",
+        "path": "/courseFlows/{flowId}",
         "definition": {
-            "entityName": "FlowProgress",
-            "schema": { "$ref": "#/backend/entities/FlowProgress" },
-            "description": "Tracks a user's progress for a specific course flow."
-        }
-      },
-      {
-        "path": "/actions/{actionId}",
-        "definition": {
-            "entityName": "Action",
-            "schema": { "$ref": "#/backend/entities/Action" },
-            "description": "Stores reusable actions for course flows."
+            "entityName": "CourseFlow",
+            "schema": { "$ref": "#/backend/entities/CourseFlow" },
+            "description": "Stores custom course workflows."
         }
       },
       {

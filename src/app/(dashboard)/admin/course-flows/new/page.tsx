@@ -1,6 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CourseFlowForm } from '@/components/admin/course-flow-form';
 import { useTranslation } from '@/hooks/use-translation';
 
 export default function NewCourseFlowPage() {
@@ -15,9 +16,7 @@ export default function NewCourseFlowPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="text-center py-10 border-2 border-dashed rounded-lg">
-            <p className="text-muted-foreground">Form tạo Course Flow sẽ được xây dựng ở đây.</p>
-        </div>
+        <CourseFlowForm />
       </CardContent>
     </Card>
   );

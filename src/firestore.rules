@@ -206,29 +206,16 @@ service cloud.firestore {
       match /certificates/{certId} {
         allow read, write: if false;
       }
-      
-      // NEW: Course Flow Progress
-      match /flowProgress/{courseId} {
-          allow read: if isSignedIn() && (uid() == userId || isTeacherOrAdmin());
-          // Allow user to write only specific fields (e.g. submitting a video)
-          allow create: if isSignedIn() && uid() == userId;
-          
-          allow update(newData, oldData) {
-            let userCanUpdate = isSignedIn() && uid() == userId && newData.keys().hasAny(['steps.videoSubmission']);
-            let staffCanUpdate = isTeacherOrAdmin();
-            return userCanUpdate || staffCanUpdate;
-          }
-      }
 
+    }
+
+    /* ---------- COURSE FLOWS ---------- */
+    match /courseFlows/{flowId} {
+      allow read: if isTeacherOrAdmin();
+      allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
+      allow update, delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.createdBy == uid());
     }
     
-    /* ---------- ACTIONS (reusable for flows) ---------- */
-    match /actions/{actionId} {
-        allow read: if isSignedIn();
-        allow create: if isSignedIn() && request.resource.data.createdBy == uid();
-        allow update, delete: if isSignedIn() && (resource.data.createdBy == uid() || isAdmin());
-    }
-
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
       allow read: if isSignedIn() && (
@@ -391,11 +378,6 @@ service cloud.firestore {
     match /fcmTokens/{token} {
       allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
       allow create: if isSignedIn() && request.resource.data.userId == uid();
-    }
-
-    /* ---------- ADMIN ---------- */
-    match /admin/{anyPath=**} {
-      allow read, write: if isSignedIn() && isAdmin();
     }
   }
 }
