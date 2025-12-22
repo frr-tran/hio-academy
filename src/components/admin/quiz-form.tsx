@@ -31,6 +31,7 @@ const questionSchema = z.object({
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea']),
   options: z.array(optionSchema).optional(),
   explanation: z.string().optional(),
+  hasCorrectAnswer: z.boolean().default(true), // New field to control answer visibility
 });
 
 const quizFormSchema = z.object({
@@ -47,6 +48,7 @@ const defaultQuestion: z.infer<typeof questionSchema> = {
     type: 'single-choice',
     options: [{ text: '', isCorrect: true }, { text: '', isCorrect: false }],
     explanation: '',
+    hasCorrectAnswer: true,
 };
 
 export function QuizForm() {
@@ -177,7 +179,13 @@ export function QuizForm() {
                             control={form.control}
                             name={`questions.${index}.type`}
                             render={({ field }) => (
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select onValueChange={(value) => {
+                                    field.onChange(value);
+                                    // Reset options when changing type
+                                    const currentQuestion = form.getValues(`questions.${index}`);
+                                    const newOptions = (value === 'single-choice' || value === 'multiple-choice') ? [{ text: '', isCorrect: false}] : [];
+                                    form.setValue(`questions.${index}.options`, newOptions);
+                                }} defaultValue={field.value}>
                                     <FormControl>
                                         <SelectTrigger className="w-[180px]">
                                             <SelectValue placeholder="Chọn loại câu hỏi" />
@@ -228,32 +236,55 @@ export function QuizForm() {
 
 function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIndex: number }) {
     const questionType = useWatch({ control: form.control, name: `questions.${questionIndex}.type` });
+    const hasCorrectAnswer = useWatch({ control: form.control, name: `questions.${questionIndex}.hasCorrectAnswer` });
     const { fields, append, remove } = useFieldArray({ control: form.control, name: `questions.${questionIndex}.options` });
 
-    if (questionType === 'text' || questionType === 'textarea') {
-        return (
-            <FormItem>
-                <FormLabel>Đáp án đúng (Tùy chọn)</FormLabel>
-                <FormDescription>Bạn có thể cung cấp một hoặc nhiều đáp án đúng để tham khảo. Hệ thống sẽ không tự động chấm điểm cho loại câu hỏi này.</FormDescription>
-                <FormControl><Input placeholder="Nhập đáp án mẫu..." /></FormControl>
-            </FormItem>
-        );
-    }
-    
+    const showOptions = questionType === 'single-choice' || questionType === 'multiple-choice';
+
     const handleRadioChange = (optionIndex: number) => {
         fields.forEach((_, index) => {
-            form.setValue(`questions.${questionIndex}.options.${index}.isCorrect`, index === optionIndex);
+            form.setValue(`questions.${questionIndex}.options.${index}.isCorrect`, index === optionIndex, { shouldValidate: true });
         });
     }
 
-    if (questionType === 'single-choice') {
-        return (
-             <div className="space-y-2">
-                <FormLabel>Các lựa chọn và đáp án đúng</FormLabel>
-                <RadioGroup className="space-y-2" onValueChange={(value) => handleRadioChange(parseInt(value))}>
+    return (
+        <div className="space-y-4">
+            <FormField
+                control={form.control}
+                name={`questions.${questionIndex}.hasCorrectAnswer`}
+                render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border bg-background p-3 shadow-sm">
+                        <div className="space-y-0.5">
+                            <FormLabel>Cung cấp đáp án đúng</FormLabel>
+                            <FormDescription>Bật nếu bạn muốn hệ thống chấm điểm câu hỏi này.</FormDescription>
+                        </div>
+                        <FormControl>
+                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                    </FormItem>
+                )}
+            />
+            {showOptions && (
+                 <div className="space-y-2 pl-4 border-l-2">
+                    <FormLabel>Các lựa chọn</FormLabel>
                     {fields.map((item, optionIndex) => (
                         <div key={item.id} className="flex items-center gap-2">
-                            <FormControl><RadioGroupItem value={String(optionIndex)} /></FormControl>
+                            {hasCorrectAnswer && (
+                                <FormControl>
+                                    {questionType === 'single-choice' ? (
+                                        <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} >
+                                            <RadioGroupItem value={String(optionIndex)} checked={form.watch(`questions.${questionIndex}.options.${optionIndex}.isCorrect`)} />
+                                        </RadioGroup>
+                                    ) : (
+                                        <Checkbox 
+                                            checked={form.watch(`questions.${questionIndex}.options.${optionIndex}.isCorrect`)}
+                                            onCheckedChange={(checked) => {
+                                                form.setValue(`questions.${questionIndex}.options.${optionIndex}.isCorrect`, !!checked, { shouldValidate: true });
+                                            }}
+                                        />
+                                    )}
+                                </FormControl>
+                            )}
                             <FormField
                                 control={form.control}
                                 name={`questions.${questionIndex}.options.${optionIndex}.text`}
@@ -264,45 +295,25 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
                             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                     ))}
-                </RadioGroup>
-                <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
-                    <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
-                </Button>
-             </div>
-        )
-    }
-
-    if (questionType === 'multiple-choice') {
-        return (
-            <div className="space-y-2">
-                <FormLabel>Các lựa chọn và đáp án đúng</FormLabel>
-                 {fields.map((item, optionIndex) => (
-                    <div key={item.id} className="flex items-center gap-2">
-                         <FormField
-                            control={form.control}
-                            name={`questions.${questionIndex}.options.${optionIndex}.isCorrect`}
-                            render={({ field }) => (
-                                <FormControl>
-                                    <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                                </FormControl>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name={`questions.${questionIndex}.options.${optionIndex}.text`}
-                            render={({ field }) => (
-                               <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
-                            )}
-                        />
-                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>
-                    </div>
-                ))}
-                <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
-                    <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
-                </Button>
-            </div>
-        )
-    }
-
-    return null;
+                    <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
+                        <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
+                    </Button>
+                </div>
+            )}
+            
+            {hasCorrectAnswer && (
+                <FormField
+                    control={form.control}
+                    name={`questions.${questionIndex}.explanation`}
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Lời giải thích (Tùy chọn)</FormLabel>
+                            <FormControl><Textarea {...field} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            )}
+        </div>
+    );
 }

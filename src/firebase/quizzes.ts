@@ -24,6 +24,7 @@ export interface QuizQuestion {
     type: 'single-choice' | 'multiple-choice' | 'text' | 'textarea';
     options?: { text: string; isCorrect: boolean }[];
     explanation?: string;
+    hasCorrectAnswer?: boolean;
 }
 
 export interface Quiz {
