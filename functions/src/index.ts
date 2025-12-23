@@ -1,10 +1,7 @@
 
+'use server';
 import admin from "firebase-admin";
-import {
-  onDocumentCreated,
-  FirestoreEvent,
-  QueryDocumentSnapshot,
-} from "firebase-functions/v2/firestore";
+import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 
@@ -18,7 +15,6 @@ if (!admin.apps.length) {
   }
 }
 
-// Get the initialized Firestore instance ONCE.
 const db = admin.firestore();
 
 // A mapping of language codes to translation keys for notifications.
@@ -225,7 +221,6 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-// ✅ Gen2 callable function (NEW)
 export const getMyCertificatesV2 = onCall(
     { region: "us-central1" },
     async (request) => {
@@ -259,3 +254,82 @@ export const getMyCertificatesV2 = onCall(
       }
     }
   );
+
+export const handleQuizFlow = onCall(
+    { region: "us-central1" },
+    async (request) => {
+        if (!request.auth) {
+            throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
+        }
+        
+        const { uid, token } = request.auth;
+        const { action, quizId, answers } = request.data;
+        
+        switch (action) {
+            case 'getQuiz':
+                if (!quizId) throw new HttpsError('invalid-argument', 'Quiz ID is required.');
+                try {
+                    const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                    if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
+
+                    const submissionDoc = await db.collection('quizSubmissions').doc(`${uid}_${quizId}`).get();
+                    
+                    return {
+                        quiz: { id: quizDoc.id, ...quizDoc.data() },
+                        submission: submissionDoc.exists() ? submissionDoc.data() : null,
+                    };
+                } catch (error: any) {
+                    logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);
+                    throw new HttpsError('internal', error.message);
+                }
+
+            case 'submitQuiz':
+                if (!quizId || !answers) throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
+                
+                try {
+                    const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                    if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
+                    
+                    const quizData = quizDoc.data()!;
+                    let correctAnswers = 0;
+                    const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer);
+                    
+                    questionsWithAnswers.forEach((question: any, index: number) => {
+                        const userAnswerIndex = parseInt(answers[String(index)], 10);
+                        if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
+                            correctAnswers++;
+                        }
+                    });
+
+                    const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+                    const passed = score >= 80;
+                    const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => !q.hasCorrectAnswer);
+                    const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+
+                    const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
+                    await submissionRef.set({
+                        quizId: quizId,
+                        quizTitle: quizData.title,
+                        userId: uid,
+                        userName: token.name || 'Anonymous',
+                        submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        status: status,
+                        score: requiresApproval ? null : score,
+                        requiresApproval: requiresApproval,
+                        answers: Object.entries(answers).map(([qIndex, answer]) => ({
+                            questionText: quizData.questions[parseInt(qIndex)].text,
+                            answer: answer,
+                        })),
+                    });
+
+                    return { passed, score, status };
+                } catch (error: any) {
+                    logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
+                    throw new HttpsError('internal', error.message);
+                }
+
+            default:
+                throw new HttpsError('invalid-argument', 'Invalid action specified.');
+        }
+    }
+);

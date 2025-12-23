@@ -13,17 +13,21 @@ import {
     deleteDoc,
     updateDoc,
     getDoc,
+    where
 } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
 
 let db: Firestore;
+let functions: any;
 
 function ensureFirebaseInitialized() {
     if (!db) {
         const services = initializeFirebase();
         db = services.firestore;
+        functions = services.functions;
     }
 }
 
@@ -46,6 +50,22 @@ export interface Quiz {
     createdAt: any;
     updatedAt: any;
 }
+
+export interface QuizSubmission {
+    id: string;
+    quizId: string;
+    quizTitle: string;
+    userId: string;
+    userName: string;
+    submittedAt: any;
+    status: 'pending-approval' | 'approved' | 'rejected' | 'auto-passed';
+    score?: number;
+    requiresApproval: boolean;
+    reviewedBy?: string;
+    reviewedAt?: any;
+    answers: { questionText: string; answer: any }[];
+}
+
 
 export type CreateQuizData = Omit<Quiz, 'id' | 'createdAt' | 'updatedAt'>;
 export type UpdateQuizData = Partial<Omit<Quiz, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>>;
@@ -133,20 +153,28 @@ export async function deleteQuiz(quizId: string): Promise<void> {
     }
 }
 
-export async function getQuizById(id: string): Promise<Quiz | undefined> {
+// Client-side function to call the new Cloud Function
+export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Quiz | null; submission: QuizSubmission | null }> {
     ensureFirebaseInitialized();
-    const quizDoc = doc(db, 'quizzes', id);
+    const getQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
-        const docSnap = await getDoc(quizDoc);
-        return docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data() } as Quiz) : undefined;
-    } catch (serverError: any) {
-        if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: quizDoc.path,
-                operation: 'get',
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        }
-        throw serverError;
+        const result = await getQuiz({ action: 'getQuiz', quizId });
+        return (result.data as { quiz: Quiz | null; submission: QuizSubmission | null });
+    } catch (error) {
+        console.error("Cloud function 'getQuiz' failed:", error);
+        throw error;
+    }
+}
+
+// Client-side function to submit quiz answers via Cloud Function
+export async function submitQuizViaFunction(quizId: string, answers: Record<string, string>): Promise<{ passed: boolean; score: number; status: string; }> {
+    ensureFirebaseInitialized();
+    const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
+    try {
+        const result = await submitQuiz({ action: 'submitQuiz', quizId, answers });
+        return result.data as { passed: boolean; score: number; status: string; };
+    } catch (error) {
+        console.error("Cloud function 'submitQuiz' failed:", error);
+        throw error;
     }
 }

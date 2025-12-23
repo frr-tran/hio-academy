@@ -14,12 +14,11 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Check, X, ArrowLeft, Loader2, Award, FileQuestion } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion } from 'lucide-react';
 import Link from 'next/link';
-import { getQuizById, Quiz } from '@/firebase/quizzes';
-import { getFirestore, doc, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase';
+import { Quiz, getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import { enrollInCourse } from '@/firebase/courses';
+import { Timestamp } from 'firebase/firestore';
 
 const quizFormSchema = z.object({
   answers: z.record(z.string()),
@@ -42,7 +41,7 @@ export default function StandaloneQuizPage() {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean } | null>(null);
+  const [quizResult, setQuizResult] = useState<{ score: number; passed: boolean } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   
   const form = useForm<QuizFormValues>({
@@ -56,30 +55,27 @@ export default function StandaloneQuizPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        const fetchedQuiz = await getQuizById(quizId);
-        if (!fetchedQuiz) {
-          throw new Error('Không tìm thấy bài kiểm tra này.');
+        const result = await getQuizByIdViaFunction(quizId);
+        
+        if (!result || !result.quiz) {
+          throw new Error('Không tìm thấy bài kiểm tra này hoặc bạn không có quyền truy cập.');
         }
-        setQuiz(fetchedQuiz);
+        setQuiz(result.quiz);
 
-        const { firestore } = initializeFirebase();
-        const submissionRef = doc(firestore, 'quizSubmissions', `${user.uid}_${quizId}`);
-        const submissionSnap = await getDoc(submissionRef);
-
-        if (submissionSnap.exists()) {
-            const data = submissionSnap.data();
-            if (data.status === 'auto-passed' || data.status === 'approved') {
+        if (result.submission) {
+            const { submission } = result;
+            if (submission.status === 'auto-passed' || submission.status === 'approved') {
                  setQuizResult({
-                    score: data.score,
-                    total: fetchedQuiz.questions.length,
+                    score: submission.score || 0,
                     passed: true,
                 });
             }
         }
       } catch (error: any) {
         console.error('Lỗi tải quiz:', error);
-        setLoadError(error.message || 'Không thể tải bài kiểm tra.');
-        toast({ variant: 'destructive', title: t('error'), description: 'Không thể tải bài kiểm tra.' });
+        const errorMessage = error.message || 'Không thể tải bài kiểm tra.';
+        setLoadError(errorMessage);
+        toast({ variant: 'destructive', title: t('error'), description: errorMessage });
       } finally {
         setLoading(false);
       }
@@ -95,54 +91,18 @@ export default function StandaloneQuizPage() {
     if (!quiz || !user) return;
     setIsSubmitting(true);
 
-    let correctAnswers = 0;
-    const totalQuestions = quiz.questions.length;
-    const requiresApproval = quiz.requiresApproval || quiz.questions.some(q => !q.hasCorrectAnswer);
-    
-    quiz.questions.forEach((question, index) => {
-        if (!question.hasCorrectAnswer || question.type === 'text' || question.type === 'textarea') return;
-        
-        const answerIndices: number[] = [];
-        if (question.type === 'single-choice') {
-            const userAnswerIndex = parseInt(data.answers[String(index)], 10);
-            if (!isNaN(userAnswerIndex)) answerIndices.push(userAnswerIndex);
+    try {
+        const result = await submitQuizViaFunction(quiz.id, data.answers);
+
+        if(result.status === 'pending-approval') {
+            toast({ title: "Đã nộp bài!", description: "Bài làm của bạn đã được gửi và đang chờ phê duyệt." });
+            router.push('/courses');
+            return;
         }
-        // TODO: Handle multiple-choice if ever implemented
 
-        const correctOptions = question.options?.map((opt, i) => opt.isCorrect ? i : -1).filter(i => i !== -1) || [];
+        setQuizResult({ score: result.score, passed: result.passed });
 
-        if (answerIndices.length === correctOptions.length && answerIndices.every(i => correctOptions.includes(i))) {
-            correctAnswers++;
-        }
-    });
-
-    const score = totalQuestions > 0 ? (correctAnswers / quiz.questions.filter(q=>q.hasCorrectAnswer).length) * 100 : 100;
-    const passed = score >= 80;
-
-    const { firestore } = initializeFirebase();
-    const submissionRef = doc(firestore, 'quizSubmissions', `${user.uid}_${quizId}`);
-    
-    await setDoc(submissionRef, {
-        quizId: quiz.id,
-        quizTitle: quiz.title,
-        userId: user.uid,
-        userName: user.displayName,
-        submittedAt: serverTimestamp(),
-        status: requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected'),
-        score: requiresApproval ? null : score,
-        requiresApproval: requiresApproval,
-        answers: Object.entries(data.answers).map(([qIndex, answer]) => ({
-            questionText: quiz.questions[parseInt(qIndex)].text,
-            answer,
-        })),
-    });
-
-    if (requiresApproval) {
-        toast({ title: "Đã nộp bài!", description: "Bài làm của bạn đã được gửi và đang chờ phê duyệt." });
-        router.push('/courses');
-    } else {
-        setQuizResult({ score, total: totalQuestions, passed });
-        if (passed && courseId) {
+        if (result.passed && courseId) {
             try {
                 await enrollInCourse(user.uid, courseId);
                 toast({ title: "Đã qua & Đã đăng ký!", description: `Bạn đã được đăng ký vào khóa học.` });
@@ -150,18 +110,30 @@ export default function StandaloneQuizPage() {
                 toast({ variant: 'destructive', title: "Lỗi đăng ký", description: "Không thể tự động đăng ký vào khóa học."});
             }
         }
+    } catch(error: any) {
+        console.error("Lỗi nộp bài:", error);
+        toast({ variant: 'destructive', title: 'Nộp bài thất bại', description: error.message || 'Đã có lỗi xảy ra.' });
     }
     
     setIsSubmitting(false);
   };
   
   if (loading || authLoading) {
-    return <Skeleton className="h-96 w-full" />;
+    return (
+        <Card className="max-w-2xl mx-auto">
+            <CardHeader><Skeleton className="h-8 w-3/4" /></CardHeader>
+            <CardContent className="space-y-4">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-10 w-full" />
+            </CardContent>
+        </Card>
+    );
   }
 
   if (loadError) {
     return (
-        <Card>
+        <Card className="max-w-2xl mx-auto">
             <CardHeader>
                 <CardTitle className="text-destructive">{t('error')}</CardTitle>
                 <CardDescription>{loadError}</CardDescription>
@@ -177,19 +149,40 @@ export default function StandaloneQuizPage() {
 
   if (!quiz) return null;
 
-  if (quizResult?.passed) {
+  if (quizResult) {
      return (
-        <Card>
+        <Card className="max-w-2xl mx-auto">
             <CardHeader className="text-center">
-                <div className="mx-auto w-fit p-4 rounded-full bg-muted mb-4"><Award className="h-12 w-12 text-green-500"/></div>
-                <CardTitle className="text-2xl">Chúc mừng! Bạn đã qua.</CardTitle>
+                <div className="mx-auto w-fit p-4 rounded-full bg-muted mb-4">
+                    {quizResult.passed ? <Award className="h-12 w-12 text-green-500"/> : <FileQuestion className="h-12 w-12 text-destructive"/>}
+                </div>
+                <CardTitle className="text-2xl">{quizResult.passed ? t('quiz_passed_title') : t('quiz_failed_title')}</CardTitle>
                 <CardDescription>
-                    Bạn đã đủ điều kiện để đăng ký khóa học này.
+                    {t('you_scored', { score: quizResult.score.toFixed(0), total: quiz.questions.length })}
                 </CardDescription>
             </CardHeader>
-            <CardFooter>
-                 <Button asChild className="w-full" onClick={() => courseId && router.push(`/courses/${courseId}`)}>
-                    <Link href={`/courses/${courseId}`}>Đi tới khóa học</Link>
+            <CardContent>
+                {quizResult.passed ? (
+                    <p className="text-center text-green-600">{t('quiz_passed_desc')}</p>
+                ) : (
+                    <p className="text-center text-destructive">{t('quiz_failed_desc')}</p>
+                )}
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+                {quizResult.passed && courseId ? (
+                    <Button asChild className="w-full">
+                        <Link href={`/courses/${courseId}`}>Đi tới khóa học</Link>
+                    </Button>
+                ) : !quizResult.passed ? (
+                     <Button onClick={() => {
+                        setQuizResult(null);
+                        form.reset({ answers: {} });
+                    }} className="w-full">
+                        {t('quiz_retry')}
+                    </Button>
+                ) : null}
+                 <Button asChild variant="outline" className="w-full">
+                    <Link href="/courses">Trở lại trang khóa học</Link>
                 </Button>
             </CardFooter>
       </Card>
@@ -197,7 +190,7 @@ export default function StandaloneQuizPage() {
   }
 
   return (
-    <Card>
+    <Card className="max-w-2xl mx-auto">
       <CardHeader>
         <CardTitle>{quiz.title}</CardTitle>
         <CardDescription>{quiz.description || "Hoàn thành bài kiểm tra này để tiếp tục."}</CardDescription>
