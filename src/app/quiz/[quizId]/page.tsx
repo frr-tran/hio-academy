@@ -14,20 +14,88 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { Quiz, getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
+import { Quiz, getQuizByIdViaFunction, submitQuizViaFunction, QuizSubmission } from '@/firebase/quizzes';
 import { enrollInCourse } from '@/firebase/courses';
 import { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 
 const quizFormSchema = z.object({
   answers: z.record(z.any()),
 });
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
+
+const SubmissionResult = ({ quiz, submission, courseId }: { quiz: Quiz, submission: QuizSubmission, courseId: string | null }) => {
+    const { t } = useTranslation();
+
+    const getStatusInfo = (status: QuizSubmission['status']) => {
+        switch (status) {
+            case 'approved':
+            case 'auto-passed':
+                return { 
+                    icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
+                    title: t('quiz_passed_title'),
+                    desc: submission.score ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length }) : "Bài làm của bạn đã được duyệt.",
+                    variant: 'default'
+                };
+            case 'rejected':
+                return { 
+                    icon: <XCircle className="h-12 w-12 text-destructive"/>, 
+                    title: "Bài làm chưa đạt",
+                    desc: "Bài làm của bạn đã bị từ chối. Vui lòng thử lại.",
+                    variant: 'destructive'
+                };
+            case 'pending-approval':
+            default:
+                return { 
+                    icon: <Clock className="h-12 w-12 text-yellow-500"/>, 
+                    title: "Đang chờ duyệt",
+                    desc: "Bài làm của bạn đã được gửi và đang chờ giáo viên phê duyệt.",
+                    variant: 'secondary'
+                };
+        }
+    };
+
+    const info = getStatusInfo(submission.status);
+
+    return (
+        <Card className="max-w-2xl mx-auto">
+            <CardHeader className="text-center">
+                <div className="mx-auto w-fit p-4 rounded-full bg-muted mb-4">
+                    {info.icon}
+                </div>
+                <CardTitle className="text-2xl">{info.title}</CardTitle>
+                <CardDescription>{info.desc}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    <h4 className="font-semibold">Câu trả lời của bạn:</h4>
+                    {submission.answers.map((ans, index) => (
+                        <div key={index} className="p-3 border rounded-md bg-muted/50">
+                            <p className="font-medium text-sm">{ans.questionText}</p>
+                            <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{typeof ans.answer === 'object' ? Object.values(ans.answer).join(', ') : ans.answer}</p>
+                        </div>
+                    ))}
+                </div>
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+                {(submission.status === 'approved' || submission.status === 'auto-passed') && courseId ? (
+                    <Button asChild className="w-full">
+                        <Link href={`/courses/${courseId}`}>Đi tới khóa học</Link>
+                    </Button>
+                ) : null}
+                 <Button asChild variant="outline" className="w-full">
+                    <Link href="/courses">Trở lại trang khóa học</Link>
+                </Button>
+            </CardFooter>
+      </Card>
+    )
+}
 
 export default function StandaloneQuizPage() {
   const params = useParams();
@@ -42,9 +110,9 @@ export default function StandaloneQuizPage() {
   const courseId = searchParams.get('courseId');
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [existingSubmission, setExistingSubmission] = useState<QuizSubmission | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [quizResult, setQuizResult] = useState<{ score: number; passed: boolean } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   
   const form = useForm<QuizFormValues>({
@@ -66,13 +134,7 @@ export default function StandaloneQuizPage() {
         setQuiz(result.quiz);
 
         if (result.submission) {
-            const { submission } = result;
-            if (submission.status === 'auto-passed' || submission.status === 'approved') {
-                 setQuizResult({
-                    score: submission.score || 0,
-                    passed: true,
-                });
-            }
+            setExistingSubmission(result.submission);
         }
       } catch (error: any) {
         console.error('Lỗi tải quiz:', error);
@@ -97,13 +159,26 @@ export default function StandaloneQuizPage() {
     try {
         const result = await submitQuizViaFunction(quiz.id, data.answers);
 
+        // Immediately update UI to show submission status
+        setExistingSubmission({
+            id: `${user.uid}_${quiz.id}`,
+            quizId: quiz.id,
+            quizTitle: quiz.title,
+            userId: user.uid,
+            userName: user.displayName || 'Anonymous',
+            submittedAt: Timestamp.now(),
+            status: result.status as QuizSubmission['status'],
+            score: result.score,
+            requiresApproval: quiz.requiresApproval || quiz.questions.some(q => !q.hasCorrectAnswer),
+            answers: Object.entries(data.answers).map(([qIndex, answer]) => ({
+                questionText: quiz.questions[parseInt(qIndex)].text,
+                answer: answer,
+            })),
+        });
+
         if(result.status === 'pending-approval') {
             toast({ title: "Đã nộp bài!", description: "Bài làm của bạn đã được gửi và đang chờ phê duyệt." });
-            router.push('/courses');
-            return;
         }
-
-        setQuizResult({ score: result.score, passed: result.passed });
 
         if (result.passed && courseId) {
             try {
@@ -152,44 +227,8 @@ export default function StandaloneQuizPage() {
 
   if (!quiz) return null;
 
-  if (quizResult) {
-     return (
-        <Card className="max-w-2xl mx-auto">
-            <CardHeader className="text-center">
-                <div className="mx-auto w-fit p-4 rounded-full bg-muted mb-4">
-                    {quizResult.passed ? <Award className="h-12 w-12 text-green-500"/> : <FileQuestion className="h-12 w-12 text-destructive"/>}
-                </div>
-                <CardTitle className="text-2xl">{quizResult.passed ? t('quiz_passed_title') : t('quiz_failed_title')}</CardTitle>
-                <CardDescription>
-                    {t('you_scored', { score: quizResult.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length })}
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                {quizResult.passed ? (
-                    <p className="text-center text-green-600">{t('quiz_passed_desc')}</p>
-                ) : (
-                    <p className="text-center text-destructive">{t('quiz_failed_desc')}</p>
-                )}
-            </CardContent>
-            <CardFooter className="flex-col gap-4">
-                {quizResult.passed && courseId ? (
-                    <Button asChild className="w-full">
-                        <Link href={`/courses/${courseId}`}>Đi tới khóa học</Link>
-                    </Button>
-                ) : !quizResult.passed ? (
-                     <Button onClick={() => {
-                        setQuizResult(null);
-                        form.reset({ answers: {} });
-                    }} className="w-full">
-                        {t('quiz_retry')}
-                    </Button>
-                ) : null}
-                 <Button asChild variant="outline" className="w-full">
-                    <Link href="/courses">Trở lại trang khóa học</Link>
-                </Button>
-            </CardFooter>
-      </Card>
-     )
+  if (existingSubmission) {
+     return <SubmissionResult quiz={quiz} submission={existingSubmission} courseId={courseId} />
   }
 
   return (
