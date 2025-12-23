@@ -19,9 +19,12 @@ import Link from 'next/link';
 import { Quiz, getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import { enrollInCourse } from '@/firebase/courses';
 import { Timestamp } from 'firebase/firestore';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const quizFormSchema = z.object({
-  answers: z.record(z.string()),
+  answers: z.record(z.any()),
 });
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
@@ -158,7 +161,7 @@ export default function StandaloneQuizPage() {
                 </div>
                 <CardTitle className="text-2xl">{quizResult.passed ? t('quiz_passed_title') : t('quiz_failed_title')}</CardTitle>
                 <CardDescription>
-                    {t('you_scored', { score: quizResult.score.toFixed(0), total: quiz.questions.length })}
+                    {t('you_scored', { score: quizResult.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length })}
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -207,14 +210,41 @@ export default function StandaloneQuizPage() {
                   <FormItem className="space-y-3 border p-4 rounded-lg">
                     <FormLabel className="font-semibold text-base">{qIndex + 1}. {q.text}</FormLabel>
                     <FormControl>
-                      <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
-                        {q.options?.map((option, oIndex) => (
-                          <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                            <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
-                            <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
-                          </FormItem>
-                        ))}
-                      </RadioGroup>
+                        {q.type === 'single-choice' && q.options ? (
+                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
+                                {q.options.map((option, oIndex) => (
+                                <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                                    <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
+                                    <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
+                                </FormItem>
+                                ))}
+                            </RadioGroup>
+                        ) : q.type === 'multiple-choice' && q.options ? (
+                            <div className="flex flex-col space-y-2">
+                                {q.options.map((option, oIndex) => (
+                                    <FormField
+                                        key={oIndex}
+                                        control={form.control}
+                                        name={`answers.${qIndex}.${oIndex}`}
+                                        render={({ field: checkField }) => (
+                                            <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                                                <FormControl>
+                                                    <Checkbox
+                                                        checked={checkField.value}
+                                                        onCheckedChange={checkField.onChange}
+                                                    />
+                                                </FormControl>
+                                                <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
+                                            </FormItem>
+                                        )}
+                                    />
+                                ))}
+                            </div>
+                        ) : q.type === 'text' ? (
+                            <Input {...field} />
+                        ) : q.type === 'textarea' ? (
+                            <Textarea {...field} />
+                        ) : null}
                     </FormControl>
                     <FormMessage />
                   </FormItem>
