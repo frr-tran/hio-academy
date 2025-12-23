@@ -646,12 +646,21 @@ export const handleSlackInteraction = onRequest(
             if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
                 const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
                 
-                const handleQuizFlowFunction = admin.functions().httpsCallable('handleQuizFlow');
-                
-                await handleQuizFlowFunction({
-                    action: 'approveSubmission',
-                    submissionId: submissionId,
+                const batch = db.batch();
+                // Update main submission status
+                batch.update(submissionRef, {
+                    status: newStatus,
+                    reviewedBy: userWhoClicked.id, // Use Slack user ID
+                    reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                 });
+
+                // Update sub-collection status if courseId exists
+                if (submissionData.courseId) {
+                    const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+                    batch.update(flowSubmissionRef, { status: newStatus });
+                }
+
+                await batch.commit();
 
                 if (submissionData.courseId && newStatus === 'approved') {
                     await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
@@ -663,7 +672,10 @@ export const handleSlackInteraction = onRequest(
                     elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
                 };
 
-                await axios.post(responseUrl, originalMessage);
+                await axios.post(responseUrl, {
+                    replace_original: "true",
+                    ...originalMessage
+                });
             }
 
             res.status(200).send();
