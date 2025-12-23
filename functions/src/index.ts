@@ -214,103 +214,140 @@ export const sendNotificationOnCreate = onDocumentCreated(
 );
 
 export const sendSubmissionNotificationToSlack = onDocumentCreated(
-  {
-    document: "quizSubmissions/{submissionId}",
-    secrets: [SLACK_WEBHOOK_URL],
-  },
-  async (event) => {
-    const snapshot = event.data;
-    if (!snapshot) {
-      logger.log("No data associated with the event for Slack notification.");
-      return;
-    }
-
-    const submission = snapshot.data();
-    const submissionId = snapshot.id;
-
-    if (!submission.requiresApproval) {
-      logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
-      return;
-    }
-
-    const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
-    if (!slackWebhookUrl) {
-      logger.error("SLACK_WEBHOOK_URL is not configured.");
-      return;
-    }
-
-    const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
-    const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
-
-    const slackMessage = {
-      blocks: [
-        {
-          type: "header",
-          text: {
-            type: "plain_text",
-            text: ":pencil2: New Quiz Submission for Approval",
-            emoji: true,
-          },
-        },
-        {
-          type: "section",
-          fields: [
-            { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
-            { type: "mrkdwn", text: `*Quiz:*\n${submission.quizTitle}` },
-            { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
-          ],
-        },
-        {
-          type: "actions",
-          elements: [
-            {
-              type: "button",
-              text: { type: "plain_text", text: "Approve", emoji: true },
-              style: "primary",
-              value: submissionId,
-              action_id: "approve_submission_action",
-            },
-            {
-              type: "button",
-              text: { type: "plain_text", text: "Reject", emoji: true },
-              style: "danger",
-              value: submissionId,
-              action_id: "reject_submission_action",
-            },
-            {
-              type: "button",
-              text: { type: "plain_text", text: "View in App", emoji: true },
-              url: `${appUrl}/admin/submissions`,
-            },
-          ],
-        },
-      ],
-    };
-
-    try {
-      const response = await fetch(slackWebhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(slackMessage),
-      });
-
-      if (!response.ok) {
-        const responseText = await response.text();
-        logger.error("Error sending Slack notification for quiz submission:", response.status, responseText);
-      } else {
-        const responseData = await response.json();
-        if (responseData.ok && responseData.channel && responseData.ts) {
-          // Save the channel ID and message timestamp to update it later
-          await snapshot.ref.update({
-            slackChannelId: responseData.channel,
-            slackMessageTs: responseData.ts,
-          });
+    {
+        document: "quizSubmissions/{submissionId}",
+        secrets: [SLACK_WEBHOOK_URL],
+    },
+    async (event) => {
+        const snapshot = event.data;
+        if (!snapshot) {
+            logger.log("No data associated with the event for Slack notification.");
+            return;
         }
-      }
-    } catch (error) {
-      logger.error("Exception when sending quiz submission to Slack:", error);
+
+        const submission = snapshot.data();
+        const submissionId = snapshot.id;
+
+        if (!submission.requiresApproval) {
+            logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
+            return;
+        }
+
+        const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
+        if (!slackWebhookUrl) {
+            logger.error("SLACK_WEBHOOK_URL is not configured.");
+            return;
+        }
+
+        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+
+        // Build blocks for each question and answer
+        const answerBlocks: any[] = [];
+        if (Array.isArray(submission.answers)) {
+            submission.answers.forEach((ans: any, index: number) => {
+                let answerText = "N/A";
+                if (typeof ans.answer === 'string') {
+                    answerText = ans.answer;
+                } else if (typeof ans.answer === 'object' && ans.answer !== null) {
+                    // Handle multiple choice answers
+                    answerText = Object.entries(ans.answer)
+                        .filter(([, value]) => value === true)
+                        .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
+                        .join("\\n");
+                }
+
+                answerBlocks.push({
+                    type: "divider"
+                });
+                answerBlocks.push({
+                    type: "section",
+                    text: {
+                        type: "mrkdwn",
+                        text: `*Question ${index + 1}:* ${ans.questionText}`
+                    }
+                });
+                answerBlocks.push({
+                    type: "section",
+                    text: {
+                        type: "mrkdwn",
+                        text: `*Answer:*\\n${answerText}`
+                    }
+                });
+            });
+        }
+
+
+        const slackMessage = {
+            blocks: [
+                {
+                    type: "header",
+                    text: {
+                        type: "plain_text",
+                        text: ":pencil2: New Quiz Submission for Approval",
+                        emoji: true,
+                    },
+                },
+                {
+                    type: "section",
+                    fields: [
+                        { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
+                        { type: "mrkdwn", text: `*Quiz:*\n${submission.quizTitle}` },
+                        { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
+                    ],
+                },
+                ...answerBlocks, // Add the question/answer blocks here
+                { type: "divider" },
+                {
+                    type: "actions",
+                    elements: [
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Approve", emoji: true },
+                            style: "primary",
+                            value: submissionId,
+                            action_id: "approve_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Reject", emoji: true },
+                            style: "danger",
+                            value: submissionId,
+                            action_id: "reject_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "View in App", emoji: true },
+                            url: `${appUrl}/admin/submissions`,
+                        },
+                    ],
+                },
+            ],
+        };
+
+        try {
+            const response = await fetch(slackWebhookUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(slackMessage),
+            });
+
+            if (!response.ok) {
+                const responseText = await response.text();
+                logger.error("Error sending Slack notification for quiz submission:", response.status, responseText);
+            } else {
+                const responseData = await response.json();
+                if (responseData.ok && responseData.channel && responseData.ts) {
+                    await snapshot.ref.update({
+                        slackChannelId: responseData.channel,
+                        slackMessageTs: responseData.ts,
+                    });
+                }
+            }
+        } catch (error) {
+            logger.error("Exception when sending quiz submission to Slack:", error);
+        }
     }
-  }
 );
 
 
@@ -666,15 +703,19 @@ export const handleSlackInteraction = onRequest(
                     await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
                 }
 
-                // Update Slack message
-                originalMessage.blocks[2] = { // Replace actions block
-                    type: "context",
-                    elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
-                };
+                // Find the actions block and replace it with a context block
+                const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
+                if (actionsBlockIndex !== -1) {
+                    originalMessage.blocks[actionsBlockIndex] = {
+                        type: "context",
+                        elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
+                    };
+                }
+
 
                 await axios.post(responseUrl, {
                     replace_original: "true",
-                    ...originalMessage
+                    blocks: originalMessage.blocks
                 });
             }
 
