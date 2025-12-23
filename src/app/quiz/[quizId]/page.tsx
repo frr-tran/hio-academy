@@ -38,8 +38,8 @@ const SubmissionResult = ({ quiz, submission, courseId, onRetry }: { quiz: Quiz,
             case 'auto-passed':
                 return { 
                     icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
-                    title: t('quiz_passed_title'),
-                    desc: submission.score ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length }) : "Bài làm của bạn đã được duyệt.",
+                    title: submission.score !== null ? t('quiz_passed_title') : 'Bài làm đã được duyệt',
+                    desc: submission.score !== null ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length }) : "Bài làm của bạn đã được giáo viên phê duyệt.",
                     variant: 'default'
                 };
             case 'rejected':
@@ -86,7 +86,7 @@ const SubmissionResult = ({ quiz, submission, courseId, onRetry }: { quiz: Quiz,
             <CardFooter className="flex-col gap-4">
                 {(submission.status === 'approved' || submission.status === 'auto-passed') && courseId ? (
                     <Button asChild className="w-full">
-                        <Link href={`/courses/${courseId}`}>Đi tới khóa học</Link>
+                        <Link href={`/courses/${courseId}/certificate`}>{t('get_your_certificate')}</Link>
                     </Button>
                 ) : null}
 
