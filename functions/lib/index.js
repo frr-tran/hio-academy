@@ -269,8 +269,8 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
                 }
                 await batch.commit();
-                if (status === 'auto-passed') {
-                    await checkAndEnrollUser(uid, courseId);
+                if (status === 'auto-passed' && courseId) {
+                    await checkAndEnrollUserAfterSubmission(uid, courseId);
                 }
                 return { passed, score, status };
             }
@@ -297,7 +297,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const submissionDoc = await submissionRef.get();
                 const submissionData = submissionDoc.data();
                 if (submissionData?.courseId) {
-                    await checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
             }
@@ -309,7 +309,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
-async function checkAndEnrollUser(userId, courseId) {
+async function checkAndEnrollUserAfterSubmission(userId, courseId) {
     logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
     const courseDoc = await db.collection('courses').doc(courseId).get();
     if (!courseDoc.exists) {
@@ -319,8 +319,7 @@ async function checkAndEnrollUser(userId, courseId) {
     const courseData = courseDoc.data();
     const flowId = courseData.courseFlowId;
     if (!flowId) {
-        logger.log(`Course ${courseId} has no flowId, skipping auto-enrollment.`);
-        // Enroll directly if there's no flow
+        logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
         return;
     }
@@ -335,7 +334,7 @@ async function checkAndEnrollUser(userId, courseId) {
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
         logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
-        return; // No requirements to meet, enroll directly.
+        return;
     }
     let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
@@ -343,7 +342,6 @@ async function checkAndEnrollUser(userId, courseId) {
             const requiredQuizId = action.config?.quizId;
             if (!requiredQuizId)
                 continue;
-            // Check the main submissions collection
             const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
             if (!submissionDoc.exists) {
                 allRequirementsMet = false;
@@ -358,9 +356,6 @@ async function checkAndEnrollUser(userId, courseId) {
             }
         }
         else if (action.type === 'approval') {
-            // This is a placeholder for manual approval logic.
-            // For now, if this action exists, we assume it's a blocker until manually resolved.
-            // A real implementation would check for an "approval" document.
             allRequirementsMet = false;
             logger.log(`Requirement not met: Manual approval action is present and not yet implemented.`);
             break;

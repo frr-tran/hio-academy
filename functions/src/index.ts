@@ -353,16 +353,28 @@ export const handleQuizFlow = onCall(
                 }
                  try {
                     const submissionRef = db.collection('quizSubmissions').doc(submissionId);
-                    await submissionRef.update({
+                    const submissionDoc = await submissionRef.get();
+                    if (!submissionDoc.exists) throw new HttpsError('not-found', 'Submission not found.');
+                    
+                    const submissionData = submissionDoc.data()!;
+                    const batch = db.batch();
+
+                    // Update main submission
+                    batch.update(submissionRef, {
                         status: 'approved',
                         reviewedBy: uid,
                         reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                     });
 
-                    const submissionDoc = await submissionRef.get();
-                    const submissionData = submissionDoc.data();
+                    // Also update the subcollection status if it exists
+                    if (submissionData.courseId) {
+                         const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+                         batch.update(flowSubmissionRef, { status: 'approved' });
+                    }
+
+                    await batch.commit();
                     
-                    if (submissionData?.courseId) {
+                    if (submissionData.courseId) {
                          await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
                     }
                     return { success: true, message: "Submission approved." };
