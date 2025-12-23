@@ -263,7 +263,7 @@ export const handleQuizFlow = onCall(
         }
         
         const { uid, token } = request.auth;
-        const { action, quizId, answers, courseId } = request.data;
+        const { action, quizId, submissionId, answers, courseId } = request.data;
         
         switch (action) {
             case 'getQuiz':
@@ -331,8 +331,7 @@ export const handleQuizFlow = onCall(
 
                     await batch.commit();
 
-                    // If the quiz was passed and associated with a course, check for auto-enrollment
-                    if ((status === 'auto-passed') && courseId) {
+                    if ((status === 'auto-passed' || status === 'approved') && courseId) {
                         await checkAndEnrollUser(uid, courseId);
                     }
 
@@ -341,6 +340,35 @@ export const handleQuizFlow = onCall(
                     logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
                     throw new HttpsError('internal', error.message);
                 }
+            
+            case 'approveSubmission':
+                 if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
+                 // Check if the caller is an admin or teacher
+                const userRecord = await admin.auth().getUser(uid);
+                const userRole = userRecord.customClaims?.role;
+                if (userRole !== 'admin' && userRole !== 'teacher') {
+                    throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
+                }
+                 try {
+                    const submissionRef = db.collection('quizSubmissions').doc(submissionId);
+                    await submissionRef.update({
+                        status: 'approved',
+                        reviewedBy: uid,
+                        reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+
+                    const submissionDoc = await submissionRef.get();
+                    const submissionData = submissionDoc.data();
+                    
+                    if (submissionData?.courseId) {
+                        await checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    }
+                    return { success: true, message: "Submission approved." };
+                 } catch (error: any) {
+                    logger.error(`Error approving submission ${submissionId}:`, error);
+                    throw new HttpsError('internal', error.message);
+                 }
+
 
             default:
                 throw new HttpsError('invalid-argument', 'Invalid action specified.');
@@ -362,20 +390,24 @@ async function checkAndEnrollUser(userId: string, courseId: string) {
 
     if (!flowId) {
         logger.log(`Course ${courseId} has no flowId, skipping auto-enrollment.`);
-        return; // No flow to check
+        // Enroll directly if there's no flow
+        await enrollUserInCourse(userId, courseId);
+        return;
     }
 
     const flowDoc = await db.collection('courseFlows').doc(flowId).get();
     if (!flowDoc.exists) {
-        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}.`);
+        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
+        await enrollUserInCourse(userId, courseId);
         return;
     }
     const flowData = flowDoc.data()!;
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
 
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
-        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}.`);
-        return; // No requirements to meet
+        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
+        await enrollUserInCourse(userId, courseId);
+        return; // No requirements to meet, enroll directly.
     }
 
     let allRequirementsMet = true;
@@ -384,41 +416,48 @@ async function checkAndEnrollUser(userId: string, courseId: string) {
             const requiredQuizId = action.config?.quizId;
             if (!requiredQuizId) continue;
 
-            const submissionSnapshot = await db.collection('quizSubmissions')
-                .where('userId', '==', userId)
-                .where('quizId', '==', requiredQuizId)
-                .get();
+            // Check the main submissions collection
+            const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
 
-            if (submissionSnapshot.empty) {
+            if (!submissionDoc.exists) {
                 allRequirementsMet = false;
+                logger.log(`Requirement not met: Quiz ${requiredQuizId} not submitted by user ${userId}.`);
                 break;
             }
             
-            const submission = submissionSnapshot.docs[0].data();
+            const submission = submissionDoc.data()!;
             if (submission.status !== 'auto-passed' && submission.status !== 'approved') {
                 allRequirementsMet = false;
+                logger.log(`Requirement not met: Quiz ${requiredQuizId} submission status is '${submission.status}'.`);
                 break;
             }
         } else if (action.type === 'approval') {
-            // Logic for manual approval check would go here.
-            // For now, if this action exists, we assume it's not met automatically.
+            // This is a placeholder for manual approval logic.
+            // For now, if this action exists, we assume it's a blocker until manually resolved.
+            // A real implementation would check for an "approval" document.
             allRequirementsMet = false;
+            logger.log(`Requirement not met: Manual approval action is present and not yet implemented.`);
             break;
         }
     }
 
     if (allRequirementsMet) {
-        logger.log(`All requirements met. Enrolling user ${userId} into course ${courseId}.`);
-        const batch = db.batch();
-        const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
-        batch.set(userEnrollmentRef, { courseId: courseId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
-
-        const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${userId}`);
-        batch.set(courseEnrollmentRef, { userId: userId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
-        
-        await batch.commit();
-        logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
+        logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
+        await enrollUserInCourse(userId, courseId);
     } else {
-        logger.log(`Not all requirements met for user ${userId} in course ${courseId}.`);
+        logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
     }
+}
+
+
+async function enrollUserInCourse(userId: string, courseId: string) {
+    const batch = db.batch();
+    const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
+    batch.set(userEnrollmentRef, { courseId: courseId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
+
+    const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${userId}`);
+    batch.set(courseEnrollmentRef, { userId: userId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
+    
+    await batch.commit();
+    logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
 }
