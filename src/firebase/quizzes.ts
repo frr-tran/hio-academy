@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -131,17 +130,29 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
-    userId: string,
-    quizId: string, 
-    answers: Record<string, string>,
-    courseId: string | null
+    answers: Record<string, any>,
+    courseId: string | null,
+    fetchEnrolledCourses: () => Promise<void>
 ): Promise<{ passed: boolean; score: number; status: string; }> {
     ensureFirebaseInitialized();
+    const { auth } = initializeFirebase();
+    const user = auth.currentUser;
+    if (!user) throw new Error("User not authenticated.");
+
+    const quizId = (document.location.pathname.split('/').pop() as string) || '';
+
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
         const result = await submitQuiz({ action: 'submitQuiz', quizId, answers, courseId });
-        // The cloud function now handles auto-enrollment, so we don't need extra client-side logic for it.
-        return result.data as { passed: boolean; score: number; status: string; };
+        const data = result.data as { passed: boolean; score: number; status: string; };
+
+        // If the submission was successful and related to a course,
+        // refresh the client's enrolled courses state.
+        if (courseId) {
+            await fetchEnrolledCourses();
+        }
+
+        return data;
     } catch (error) {
         console.error("Cloud function 'submitQuiz' failed:", error);
         throw error;

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -18,7 +17,6 @@ import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle } 
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission } from '@/models/quiz';
-import { enrollInCourse } from '@/firebase/courses';
 import { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -157,7 +155,7 @@ export default function StandaloneQuizPage() {
     setIsSubmitting(true);
 
     try {
-        const result = await submitQuizViaFunction(user.uid, quiz.id, data.answers, courseId);
+        const result = await submitQuizViaFunction(data.answers, courseId, fetchEnrolledCourses);
 
         // Immediately update UI to show submission status
         setExistingSubmission({
@@ -181,7 +179,6 @@ export default function StandaloneQuizPage() {
         }
 
         if (result.passed && courseId) {
-            await fetchEnrolledCourses(); // Refresh auth context
             toast({ title: "Đã qua & Đã đăng ký!", description: `Bạn đã được đăng ký vào khóa học.` });
         }
     } catch(error: any) {

@@ -208,7 +208,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
         throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
     }
     const { uid, token } = request.auth;
-    const { action, quizId, answers } = request.data;
+    const { action, quizId, answers, courseId } = request.data;
     switch (action) {
         case 'getQuiz':
             if (!quizId)
@@ -247,8 +247,9 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q) => !q.hasCorrectAnswer);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
-                await submissionRef.set({
+                batch.set(submissionRef, {
                     quizId: quizId,
                     quizTitle: quizData.title,
                     userId: uid,
@@ -262,6 +263,15 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                         answer: answer,
                     })),
                 });
+                if (courseId) {
+                    const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
+                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
+                }
+                await batch.commit();
+                // If the quiz was passed and associated with a course, check for auto-enrollment
+                if ((status === 'auto-passed') && courseId) {
+                    await checkAndEnrollUser(uid, courseId);
+                }
                 return { passed, score, status };
             }
             catch (error) {
@@ -272,4 +282,69 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
+async function checkAndEnrollUser(userId, courseId) {
+    logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
+    const courseDoc = await db.collection('courses').doc(courseId).get();
+    if (!courseDoc.exists) {
+        logger.warn(`Course ${courseId} not found for auto-enrollment check.`);
+        return;
+    }
+    const courseData = courseDoc.data();
+    const flowId = courseData.courseFlowId;
+    if (!flowId) {
+        logger.log(`Course ${courseId} has no flowId, skipping auto-enrollment.`);
+        return; // No flow to check
+    }
+    const flowDoc = await db.collection('courseFlows').doc(flowId).get();
+    if (!flowDoc.exists) {
+        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}.`);
+        return;
+    }
+    const flowData = flowDoc.data();
+    const beforeEnrollTrigger = flowData.triggerGroups.find((tg) => tg.triggerType === 'before-enroll');
+    if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
+        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}.`);
+        return; // No requirements to meet
+    }
+    let allRequirementsMet = true;
+    for (const action of beforeEnrollTrigger.actions) {
+        if (action.type === 'quiz') {
+            const requiredQuizId = action.config?.quizId;
+            if (!requiredQuizId)
+                continue;
+            const submissionSnapshot = await db.collection('quizSubmissions')
+                .where('userId', '==', userId)
+                .where('quizId', '==', requiredQuizId)
+                .get();
+            if (submissionSnapshot.empty) {
+                allRequirementsMet = false;
+                break;
+            }
+            const submission = submissionSnapshot.docs[0].data();
+            if (submission.status !== 'auto-passed' && submission.status !== 'approved') {
+                allRequirementsMet = false;
+                break;
+            }
+        }
+        else if (action.type === 'approval') {
+            // Logic for manual approval check would go here.
+            // For now, if this action exists, we assume it's not met automatically.
+            allRequirementsMet = false;
+            break;
+        }
+    }
+    if (allRequirementsMet) {
+        logger.log(`All requirements met. Enrolling user ${userId} into course ${courseId}.`);
+        const batch = db.batch();
+        const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
+        batch.set(userEnrollmentRef, { courseId: courseId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
+        const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${userId}`);
+        batch.set(courseEnrollmentRef, { userId: userId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
+        await batch.commit();
+        logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
+    }
+    else {
+        logger.log(`Not all requirements met for user ${userId} in course ${courseId}.`);
+    }
+}
 //# sourceMappingURL=index.js.map
