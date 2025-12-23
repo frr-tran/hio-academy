@@ -79,7 +79,7 @@ service cloud.firestore {
     
     // quizSubmissions (collection-group)
     match /{path=**}/quizSubmissions/{submissionId} {
-        allow read: if false; // All access via cloud function
+        allow read: if isTeacherOrAdmin();
     }
 
 
@@ -99,6 +99,10 @@ service cloud.firestore {
       match /enrollments/{courseId} {
         allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
         allow write: if isSignedIn() && (uid() == userId || isAdmin());
+      }
+      
+      match /flowSubmissions/{courseId} {
+      	allow get: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
       }
 
       match /progress/{lessonId} {
@@ -225,8 +229,20 @@ service cloud.firestore {
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
     match /quizSubmissions/{submissionId} {
-      // Locked down. All access must go through the handleQuizFlow cloud function.
-      allow read, write: if false;
+      // Only teachers/admins can list all submissions.
+      allow list: if isTeacherOrAdmin();
+      
+      // Users can get their own submissions, teachers/admins can get any.
+      allow get: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
+      
+      // Only users can create their own submissions.
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      
+      // Only teachers/admins can update (e.g., to approve/reject).
+      allow update: if isTeacherOrAdmin();
+      
+      // Only teachers/admins can delete.
+      allow delete: if isTeacherOrAdmin();
     }
 
 
@@ -235,6 +251,10 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
       allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+      
+      match /flowSubmissions/{userId} {
+      	allow get: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
+      }
 
       match /lessons/{lessonId} {
         allow read: if true;
