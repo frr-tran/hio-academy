@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -12,13 +11,14 @@ import {
     doc,
     deleteDoc,
     updateDoc,
-    getDoc,
     where
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
+import { Quiz, QuizSubmission, CreateQuizData, UpdateQuizData } from '@/models/quiz';
+import { enrollInCourse } from './courses';
 
 let db: Firestore;
 let functions: any;
@@ -31,44 +31,7 @@ function ensureFirebaseInitialized() {
     }
 }
 
-export interface QuizQuestion {
-    text: string;
-    type: 'single-choice' | 'multiple-choice' | 'text' | 'textarea';
-    options?: { text: string; isCorrect: boolean }[];
-    explanation?: string;
-    hasCorrectAnswer?: boolean;
-}
-
-export interface Quiz {
-    id: string;
-    title: string;
-    description?: string;
-    isPublic: boolean;
-    requiresApproval?: boolean;
-    questions: QuizQuestion[];
-    createdBy: string;
-    createdAt: any;
-    updatedAt: any;
-}
-
-export interface QuizSubmission {
-    id: string;
-    quizId: string;
-    quizTitle: string;
-    userId: string;
-    userName: string;
-    submittedAt: any;
-    status: 'pending-approval' | 'approved' | 'rejected' | 'auto-passed';
-    score?: number;
-    requiresApproval: boolean;
-    reviewedBy?: string;
-    reviewedAt?: any;
-    answers: { questionText: string; answer: any }[];
-}
-
-
-export type CreateQuizData = Omit<Quiz, 'id' | 'createdAt' | 'updatedAt'>;
-export type UpdateQuizData = Partial<Omit<Quiz, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>>;
+export { type Quiz, type QuizSubmission, type CreateQuizData, type UpdateQuizData };
 
 
 export async function createQuiz(data: CreateQuizData): Promise<string> {
@@ -167,12 +130,30 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 }
 
 // Client-side function to submit quiz answers via Cloud Function
-export async function submitQuizViaFunction(quizId: string, answers: Record<string, string>): Promise<{ passed: boolean; score: number; status: string; }> {
+export async function submitQuizViaFunction(
+    userId: string,
+    quizId: string, 
+    answers: Record<string, string>,
+    courseId: string | null
+): Promise<{ passed: boolean; score: number; status: string; }> {
     ensureFirebaseInitialized();
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
-        const result = await submitQuiz({ action: 'submitQuiz', quizId, answers });
-        return result.data as { passed: boolean; score: number; status: string; };
+        const result = await submitQuiz({ action: 'submitQuiz', quizId, answers, courseId });
+        const data = result.data as { passed: boolean; score: number; status: string; };
+
+        // If the user passed and there's a courseId, enroll them automatically
+        if (data.passed && courseId) {
+            try {
+                await enrollInCourse(userId, courseId);
+            } catch (enrollError) {
+                console.error(`Auto-enrollment failed for course ${courseId} after passing quiz:`, enrollError);
+                // We don't re-throw here, as the quiz submission was successful.
+                // The user can still enroll manually. We could show a toast here if needed.
+            }
+        }
+
+        return data;
     } catch (error) {
         console.error("Cloud function 'submitQuiz' failed:", error);
         throw error;

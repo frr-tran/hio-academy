@@ -16,13 +16,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { Quiz, getQuizByIdViaFunction, submitQuizViaFunction, QuizSubmission } from '@/firebase/quizzes';
+import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
+import type { Quiz, QuizSubmission } from '@/models/quiz';
 import { enrollInCourse } from '@/firebase/courses';
 import { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
 
 const quizFormSchema = z.object({
   answers: z.record(z.any()),
@@ -102,7 +102,7 @@ export default function StandaloneQuizPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, fetchEnrolledCourses } = useAuth();
   const { t, language } = useTranslation();
   const { toast } = useToast();
   
@@ -157,7 +157,7 @@ export default function StandaloneQuizPage() {
     setIsSubmitting(true);
 
     try {
-        const result = await submitQuizViaFunction(quiz.id, data.answers);
+        const result = await submitQuizViaFunction(user.uid, quiz.id, data.answers, courseId);
 
         // Immediately update UI to show submission status
         setExistingSubmission({
@@ -181,12 +181,8 @@ export default function StandaloneQuizPage() {
         }
 
         if (result.passed && courseId) {
-            try {
-                await enrollInCourse(user.uid, courseId);
-                toast({ title: "Đã qua & Đã đăng ký!", description: `Bạn đã được đăng ký vào khóa học.` });
-            } catch(e) {
-                toast({ variant: 'destructive', title: "Lỗi đăng ký", description: "Không thể tự động đăng ký vào khóa học."});
-            }
+            await fetchEnrolledCourses(); // Refresh auth context
+            toast({ title: "Đã qua & Đã đăng ký!", description: `Bạn đã được đăng ký vào khóa học.` });
         }
     } catch(error: any) {
         console.error("Lỗi nộp bài:", error);
