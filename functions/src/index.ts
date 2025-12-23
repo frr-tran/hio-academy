@@ -1,11 +1,16 @@
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, onRequest } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
+import * as crypto from "crypto";
+import axios from 'axios';
+
 
 const SLACK_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
+const SLACK_SIGNING_SECRET = defineSecret("SLACK_SIGNING_SECRET");
+
 
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
@@ -571,3 +576,100 @@ async function enrollUserInCourse(userId: string, courseId: string) {
     await batch.commit();
     logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
 }
+
+
+export const handleSlackInteraction = onRequest(
+    { secrets: [SLACK_SIGNING_SECRET] },
+    async (req, res) => {
+        const signingSecret = SLACK_SIGNING_SECRET.value();
+        if (!signingSecret) {
+            logger.error("Slack signing secret is not configured.");
+            res.status(500).send("Internal Server Error: Missing secret");
+            return;
+        }
+
+        const slackSignature = req.headers["x-slack-signature"] as string;
+        const requestTimestamp = Number(req.headers["x-slack-request-timestamp"]);
+        const body = req.rawBody.toString();
+
+        // Verify request signature
+        const hmac = crypto.createHmac("sha256", signingSecret);
+        const sigBasestring = `v0:${requestTimestamp}:${body}`;
+        hmac.update(sigBasestring);
+        const mySignature = `v0=${hmac.digest("hex")}`;
+
+        if (!crypto.timingSafeEqual(Buffer.from(mySignature, "utf8"), Buffer.from(slackSignature, "utf8"))) {
+            logger.warn("Slack signature verification failed.");
+            res.status(403).send("Forbidden");
+            return;
+        }
+
+        if (req.method !== "POST") {
+            res.status(405).send("Method Not Allowed");
+            return;
+        }
+
+        try {
+            const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
+
+            if (payload.type !== "block_actions") {
+                res.status(200).send();
+                return;
+            }
+
+            const action = payload.actions[0];
+            const actionId = action.action_id;
+            const responseUrl = payload.response_url;
+            const originalMessage = payload.message;
+            const userWhoClicked = payload.user;
+
+            const submissionId = action.value;
+
+            // Get user info to display in the updated message
+            const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
+            const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
+
+            const submissionRef = db.collection("quizSubmissions").doc(submissionId);
+            const submissionDoc = await submissionRef.get();
+
+            if (!submissionDoc.exists) {
+                await axios.post(responseUrl, {
+                    replace_original: "true",
+                    text: `Error: Submission with ID ${submissionId} not found.`,
+                });
+                res.status(200).send();
+                return;
+            }
+            
+            const submissionData = submissionDoc.data()!;
+
+            if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
+                const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+                
+                const handleQuizFlowFunction = admin.functions().httpsCallable('handleQuizFlow');
+                
+                await handleQuizFlowFunction({
+                    action: 'approveSubmission',
+                    submissionId: submissionId,
+                });
+
+                if (submissionData.courseId && newStatus === 'approved') {
+                    await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
+                }
+
+                // Update Slack message
+                originalMessage.blocks[2] = { // Replace actions block
+                    type: "context",
+                    elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
+                };
+
+                await axios.post(responseUrl, originalMessage);
+            }
+
+            res.status(200).send();
+        } catch (error) {
+            logger.error("Error handling Slack interaction:", error);
+            res.status(500).send("Internal Server Error");
+        }
+    }
+);

@@ -4,7 +4,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
-const SLACK_QUIZ_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
+const SLACK_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!admin.apps.length) {
@@ -169,7 +169,7 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
 });
 export const sendSubmissionNotificationToSlack = onDocumentCreated({
     document: "quizSubmissions/{submissionId}",
-    secrets: [SLACK_QUIZ_WEBHOOK_URL],
+    secrets: [SLACK_WEBHOOK_URL],
 }, async (event) => {
     const snapshot = event.data;
     if (!snapshot) {
@@ -182,7 +182,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
         return;
     }
-    const slackWebhookUrl = SLACK_QUIZ_WEBHOOK_URL.value();
+    const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
         logger.error("SLACK_WEBHOOK_URL is not configured.");
         return;
@@ -351,7 +351,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     status: status,
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
-                    courseId: courseId,
+                    courseId: courseId, // Save courseId with submission
                     answers: Object.entries(answers).map(([qIndex, answer]) => ({
                         questionText: quizData.questions[parseInt(qIndex)].text,
                         answer: answer,
