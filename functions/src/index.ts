@@ -215,7 +215,7 @@ export const sendNotificationOnCreate = onDocumentCreated(
 
 export const sendSubmissionNotificationToSlack = onDocumentCreated(
     {
-        document: "quizSubmissions/{submissionId}",
+        document: "submissionNotifications/{notificationId}",
         secrets: [SLACK_WEBHOOK_URL],
     },
     async (event) => {
@@ -225,13 +225,21 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             return;
         }
 
-        const submission = snapshot.data();
-        const submissionId = snapshot.id;
+        const notificationData = snapshot.data();
+        const { submissionId, requiresApproval } = notificationData;
 
-        if (!submission.requiresApproval) {
+        if (!requiresApproval) {
             logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
             return;
         }
+        
+        const submissionSnapshot = await db.collection('quizSubmissions').doc(submissionId).get();
+        if (!submissionSnapshot.exists) {
+            logger.error(`Submission document ${submissionId} not found.`);
+            return;
+        }
+        const submission = submissionSnapshot.data()!;
+
 
         const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
         if (!slackWebhookUrl) {
@@ -254,7 +262,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     answerText = Object.entries(ans.answer)
                         .filter(([, value]) => value === true)
                         .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
-                        .join("\n");
+                        .join("\\n");
                 }
 
                 answerBlocks.push({
@@ -340,7 +348,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             } else {
                 const responseData = await response.json();
                 if (responseData.ok && responseData.channel && responseData.ts) {
-                    await snapshot.ref.update({
+                    await submissionSnapshot.ref.update({
                         slackChannelId: responseData.channel,
                         slackMessageTs: responseData.ts,
                     });
@@ -455,7 +463,7 @@ export const handleQuizFlow = onCall(
                     const batch = db.batch();
 
                     const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
-                    batch.set(submissionRef, {
+                    const submissionData = {
                         quizId: quizId,
                         quizTitle: quizData.title,
                         userId: uid,
@@ -469,11 +477,23 @@ export const handleQuizFlow = onCall(
                             questionText: quizData.questions[parseInt(qIndex)].text,
                             answer: answer,
                         })),
-                    });
+                    };
+
+                    batch.set(submissionRef, submissionData);
 
                     if (courseId) {
                         const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                         batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
+                    }
+                    
+                    // Add a document to trigger Slack notification
+                    if (requiresApproval) {
+                        const notificationTriggerRef = db.collection('submissionNotifications').doc();
+                        batch.set(notificationTriggerRef, {
+                            submissionId: submissionRef.id,
+                            requiresApproval: true,
+                            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                        });
                     }
 
                     await batch.commit();
@@ -728,3 +748,5 @@ export const handleSlackInteraction = onRequest(
         }
     }
 );
+
+    
