@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -13,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission } from '@/models/quiz';
@@ -28,7 +29,7 @@ const quizFormSchema = z.object({
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
 
-const SubmissionResult = ({ quiz, submission, courseId }: { quiz: Quiz, submission: QuizSubmission, courseId: string | null }) => {
+const SubmissionResult = ({ quiz, submission, courseId, onRetry }: { quiz: Quiz, submission: QuizSubmission, courseId: string | null, onRetry: () => void }) => {
     const { t } = useTranslation();
 
     const getStatusInfo = (status: QuizSubmission['status']) => {
@@ -60,6 +61,7 @@ const SubmissionResult = ({ quiz, submission, courseId }: { quiz: Quiz, submissi
     };
 
     const info = getStatusInfo(submission.status);
+    const isRejected = submission.status === 'rejected';
 
     return (
         <Card className="max-w-2xl mx-auto">
@@ -76,7 +78,7 @@ const SubmissionResult = ({ quiz, submission, courseId }: { quiz: Quiz, submissi
                     {submission.answers.map((ans, index) => (
                         <div key={index} className="p-3 border rounded-md bg-muted/50">
                             <p className="font-medium text-sm">{ans.questionText}</p>
-                            <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{typeof ans.answer === 'object' ? Object.values(ans.answer).join(', ') : ans.answer}</p>
+                            <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{typeof ans.answer === 'object' && ans.answer !== null ? Object.keys(ans.answer).filter(k => ans.answer[k] === true).map(k => `Lựa chọn ${parseInt(k) + 1}`).join(', ') : ans.answer}</p>
                         </div>
                     ))}
                 </div>
@@ -87,6 +89,14 @@ const SubmissionResult = ({ quiz, submission, courseId }: { quiz: Quiz, submissi
                         <Link href={`/courses/${courseId}`}>Đi tới khóa học</Link>
                     </Button>
                 ) : null}
+
+                {isRejected && (
+                    <Button onClick={onRetry} className="w-full">
+                         <RefreshCw className="mr-2 h-4 w-4" />
+                         Thử lại
+                    </Button>
+                )}
+
                  <Button asChild variant="outline" className="w-full">
                     <Link href="/courses">Trở lại trang khóa học</Link>
                 </Button>
@@ -221,7 +231,15 @@ export default function StandaloneQuizPage() {
   if (!quiz) return null;
 
   if (existingSubmission) {
-     return <SubmissionResult quiz={quiz} submission={existingSubmission} courseId={courseId} />
+     return <SubmissionResult 
+        quiz={quiz} 
+        submission={existingSubmission} 
+        courseId={courseId} 
+        onRetry={() => {
+            setExistingSubmission(null);
+            form.reset({ answers: {} });
+        }}
+    />
   }
 
   return (
@@ -273,9 +291,9 @@ export default function StandaloneQuizPage() {
                                 ))}
                             </div>
                         ) : q.type === 'text' ? (
-                            <Input {...field} />
+                            <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
                         ) : q.type === 'textarea' ? (
-                            <Textarea {...field} />
+                            <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
                         ) : null}
                     </FormControl>
                     <FormMessage />
@@ -293,3 +311,5 @@ export default function StandaloneQuizPage() {
     </Card>
   );
 }
+
+    
