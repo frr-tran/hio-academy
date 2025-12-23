@@ -331,7 +331,7 @@ export const handleQuizFlow = onCall(
 
                     await batch.commit();
 
-                    if ((status === 'auto-passed' || status === 'approved') && courseId) {
+                    if (status === 'auto-passed' && courseId) {
                         await checkAndEnrollUser(uid, courseId);
                     }
 
