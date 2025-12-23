@@ -276,7 +276,7 @@ export const handleQuizFlow = onCall(
                     
                     return {
                         quiz: { id: quizDoc.id, ...quizDoc.data() },
-                        submission: submissionDoc.exists() ? submissionDoc.data() : null,
+                        submission: submissionDoc.exists ? submissionDoc.data() : null,
                     };
                 } catch (error: any) {
                     logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);

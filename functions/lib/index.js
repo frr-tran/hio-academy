@@ -1,34 +1,9 @@
 
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMyCertificatesV2 = exports.onProductCreate = exports.sendNotificationOnCreate = void 0;
-const admin = __importStar(require("firebase-admin"));
-const firestore_1 = require("firebase-functions/v2/firestore");
-const https_1 = require("firebase-functions/v2/https");
-const firebase_functions_1 = require("firebase-functions");
+'use server';
+import admin from "firebase-admin";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions";
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!admin.apps.length) {
@@ -39,7 +14,6 @@ if (!admin.apps.length) {
         console.error('Firebase admin initialization error', e);
     }
 }
-// Get the initialized Firestore instance ONCE.
 const db = admin.firestore();
 // A mapping of language codes to translation keys for notifications.
 const translations = {
@@ -88,7 +62,7 @@ function localize(key, params, lang) {
     }
     return message;
 }
-exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notifications/{notificationId}", async (event) => {
+export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
     const snap = event.data;
     if (!snap) {
         console.log("No data associated with the event");
@@ -192,21 +166,20 @@ exports.sendNotificationOnCreate = (0, firestore_1.onDocumentCreated)("notificat
         console.error("Error sending message:", error);
     }
 });
-exports.onProductCreate = (0, firestore_1.onDocumentCreated)("products/{productId}", (event) => {
+export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
     const snapshot = event.data;
     if (!snapshot) {
-        firebase_functions_1.logger.log("No data associated with the event");
+        logger.log("No data associated with the event");
         return;
     }
     const data = snapshot.data();
     const productName = data.name;
-    firebase_functions_1.logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
+    logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
     // TODO: Add more logic here, e.g., send a notification to admins
 });
-// ✅ Gen2 callable function (NEW)
-exports.getMyCertificatesV2 = (0, https_1.onCall)({ region: "us-central1" }, async (request) => {
+export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
-        throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
+        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
     try {
@@ -228,7 +201,76 @@ exports.getMyCertificatesV2 = (0, https_1.onCall)({ region: "us-central1" }, asy
     }
     catch (error) {
         console.error("Error fetching certificates for user:", userId, error);
-        throw new https_1.HttpsError("internal", "An error occurred while fetching certificates.");
+        throw new HttpsError("internal", "An error occurred while fetching certificates.");
+    }
+});
+export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
+    }
+    const { uid, token } = request.auth;
+    const { action, quizId, answers } = request.data;
+    switch (action) {
+        case 'getQuiz':
+            if (!quizId)
+                throw new HttpsError('invalid-argument', 'Quiz ID is required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists)
+                    throw new HttpsError('not-found', 'Quiz not found.');
+                const submissionDoc = await db.collection('quizSubmissions').doc(`${uid}_${quizId}`).get();
+                return {
+                    quiz: { id: quizDoc.id, ...quizDoc.data() },
+                    submission: submissionDoc.exists ? submissionDoc.data() : null,
+                };
+            }
+            catch (error) {
+                logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+        case 'submitQuiz':
+            if (!quizId || !answers)
+                throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists)
+                    throw new HttpsError('not-found', 'Quiz not found.');
+                const quizData = quizDoc.data();
+                let correctAnswers = 0;
+                const questionsWithAnswers = quizData.questions.filter((q) => q.hasCorrectAnswer);
+                questionsWithAnswers.forEach((question, index) => {
+                    const userAnswerIndex = parseInt(answers[String(index)], 10);
+                    if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
+                        correctAnswers++;
+                    }
+                });
+                const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+                const passed = score >= 80;
+                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q) => !q.hasCorrectAnswer);
+                const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
+                await submissionRef.set({
+                    quizId: quizId,
+                    quizTitle: quizData.title,
+                    userId: uid,
+                    userName: token.name || 'Anonymous',
+                    submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    status: status,
+                    score: requiresApproval ? null : score,
+                    requiresApproval: requiresApproval,
+                    answers: Object.entries(answers).map(([qIndex, answer]) => ({
+                        questionText: quizData.questions[parseInt(qIndex)].text,
+                        answer: answer,
+                    })),
+                });
+                return { passed, score, status };
+            }
+            catch (error) {
+                logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+        default:
+            throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
 //# sourceMappingURL=index.js.map
