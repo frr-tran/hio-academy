@@ -292,7 +292,7 @@ export const handleQuizFlow = onCall(
                     
                     const quizData = quizDoc.data()!;
                     let correctAnswers = 0;
-                    const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer);
+                    const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
                     
                     questionsWithAnswers.forEach((question: any, index: number) => {
                         const userAnswerIndex = parseInt(answers[String(index)], 10);
@@ -303,7 +303,7 @@ export const handleQuizFlow = onCall(
 
                     const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
                     const passed = score >= 80;
-                    const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => !q.hasCorrectAnswer);
+                    const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
                     const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                     
                     const batch = db.batch();
@@ -318,6 +318,7 @@ export const handleQuizFlow = onCall(
                         status: status,
                         score: requiresApproval ? null : score,
                         requiresApproval: requiresApproval,
+                        courseId: courseId, // Save courseId with submission
                         answers: Object.entries(answers).map(([qIndex, answer]) => ({
                             questionText: quizData.questions[parseInt(qIndex)].text,
                             answer: answer,
@@ -331,7 +332,7 @@ export const handleQuizFlow = onCall(
 
                     await batch.commit();
 
-                    if (status === 'auto-passed' && courseId) {
+                    if (status === 'auto-passed') {
                         await checkAndEnrollUser(uid, courseId);
                     }
 
@@ -344,8 +345,9 @@ export const handleQuizFlow = onCall(
             case 'approveSubmission':
                  if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
                  // Check if the caller is an admin or teacher
-                const userRecord = await admin.auth().getUser(uid);
-                const userRole = userRecord.customClaims?.role;
+                const userDoc = await db.collection('users').doc(uid).get();
+                const userRole = userDoc.exists ? userDoc.data()?.role : null;
+                
                 if (userRole !== 'admin' && userRole !== 'teacher') {
                     throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
                 }

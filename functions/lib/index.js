@@ -268,7 +268,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
                 }
                 await batch.commit();
-                if ((status === 'auto-passed' || status === 'approved') && courseId) {
+                if (status === 'auto-passed' && courseId) {
                     await checkAndEnrollUser(uid, courseId);
                 }
                 return { passed, score, status };
