@@ -192,6 +192,40 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     }
     const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+    // Build blocks for each question and answer
+    const answerBlocks = [];
+    if (Array.isArray(submission.answers)) {
+        submission.answers.forEach((ans, index) => {
+            let answerText = "N/A";
+            if (typeof ans.answer === 'string') {
+                answerText = ans.answer;
+            }
+            else if (typeof ans.answer === 'object' && ans.answer !== null) {
+                // Handle multiple choice answers
+                answerText = Object.entries(ans.answer)
+                    .filter(([, value]) => value === true)
+                    .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
+                    .join("\\n");
+            }
+            answerBlocks.push({
+                type: "divider"
+            });
+            answerBlocks.push({
+                type: "section",
+                text: {
+                    type: "mrkdwn",
+                    text: `*Question ${index + 1}:* ${ans.questionText}`
+                }
+            });
+            answerBlocks.push({
+                type: "section",
+                text: {
+                    type: "mrkdwn",
+                    text: `*Answer:*\\n${answerText}`
+                }
+            });
+        });
+    }
     const slackMessage = {
         blocks: [
             {
@@ -210,6 +244,8 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                     { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
                 ],
             },
+            ...answerBlocks, // Add the question/answer blocks here
+            { type: "divider" },
             {
                 type: "actions",
                 elements: [
@@ -249,7 +285,6 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         else {
             const responseData = await response.json();
             if (responseData.ok && responseData.channel && responseData.ts) {
-                // Save the channel ID and message timestamp to update it later
                 await snapshot.ref.update({
                     slackChannelId: responseData.channel,
                     slackMessageTs: responseData.ts,
@@ -551,14 +586,17 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             if (submissionData.courseId && newStatus === 'approved') {
                 await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
             }
-            // Update Slack message
-            originalMessage.blocks[2] = {
-                type: "context",
-                elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
-            };
+            // Find the actions block and replace it with a context block
+            const actionsBlockIndex = originalMessage.blocks.findIndex((block) => block.type === 'actions');
+            if (actionsBlockIndex !== -1) {
+                originalMessage.blocks[actionsBlockIndex] = {
+                    type: "context",
+                    elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
+                };
+            }
             await axios.post(responseUrl, {
                 replace_original: "true",
-                ...originalMessage
+                blocks: originalMessage.blocks
             });
         }
         res.status(200).send();
