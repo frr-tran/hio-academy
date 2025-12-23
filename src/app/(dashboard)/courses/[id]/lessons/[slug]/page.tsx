@@ -21,6 +21,7 @@ import { AssistantOutput } from '@/ai/flows/assistant-schemas';
 import type { AssistantInput } from '@/ai/flows/assistant-schemas';
 import { translateText } from '@/ai/flows/translate-text-flow';
 import { useCourseLessonContext } from '../../layout';
+import { getCourseFlowById } from '@/firebase/course-flows';
 
 
 type AssistantRef = {
@@ -141,13 +142,38 @@ export default function LessonDetailPage() {
   }, [course, currentLessonIndex, getViTitle]);
 
 
-  const showCompletionToast = useCallback((completedModules: number) => {
+  const showCompletionToast = useCallback(async (completedModules: number) => {
     if (!course) return;
-    
+
     const totalModules = course.modules.length;
     const hasQuiz = course.quiz && course.quiz.length > 0;
-    
-    if (totalModules > 0 && completedModules >= totalModules) {
+    const isCourseCompleted = totalModules > 0 && completedModules >= totalModules;
+
+    if (isCourseCompleted) {
+        // Check for after-learning trigger in course flow
+        if (course.courseFlowId) {
+            const flow = await getCourseFlowById(course.courseFlowId);
+            const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            const quizAction = afterLearningTrigger?.actions.find(a => a.type === 'quiz');
+
+            if (quizAction && quizAction.config?.quizId) {
+                toast({
+                    title: t('congrats_course_complete'),
+                    description: "Để hoàn tất, bạn cần làm một bài kiểm tra ngắn.",
+                    action: (
+                        <Button asChild size="sm" variant="secondary">
+                            <Link href={`/quiz/${quizAction.config.quizId}?courseId=${course.id}`}>
+                                Bắt đầu kiểm tra
+                            </Link>
+                        </Button>
+                    ),
+                    duration: 8000,
+                });
+                return; // Exit after showing the flow-based toast
+            }
+        }
+
+        // Default behavior if no after-learning trigger is found
         if (hasQuiz) {
             toast({
                 title: t('congrats_course_complete'),
@@ -189,7 +215,7 @@ export default function LessonDetailPage() {
         duration: 8000,
       });
     }
-  }, [course, courseId, nextLessonSlug, t, toast]);
+}, [course, courseId, nextLessonSlug, t, toast]);
 
   useEffect(() => {
     const video = videoRef.current;

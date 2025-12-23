@@ -171,7 +171,7 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
     }
 });
 export const sendSubmissionNotificationToSlack = onDocumentCreated({
-    document: "quizSubmissions/{submissionId}",
+    document: "submissionNotifications/{notificationId}",
     secrets: [SLACK_WEBHOOK_URL],
 }, async (event) => {
     const snapshot = event.data;
@@ -179,12 +179,18 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         logger.log("No data associated with the event for Slack notification.");
         return;
     }
-    const submission = snapshot.data();
-    const submissionId = snapshot.id;
-    if (!submission.requiresApproval) {
+    const notificationData = snapshot.data();
+    const { submissionId, requiresApproval } = notificationData;
+    if (!requiresApproval) {
         logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
         return;
     }
+    const submissionSnapshot = await db.collection('quizSubmissions').doc(submissionId).get();
+    if (!submissionSnapshot.exists) {
+        logger.error(`Submission document ${submissionId} not found.`);
+        return;
+    }
+    const submission = submissionSnapshot.data();
     const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
         logger.error("SLACK_WEBHOOK_URL is not configured.");
@@ -218,11 +224,13 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                 }
             });
             answerBlocks.push({
-                type: "section",
-                text: {
-                    type: "mrkdwn",
-                    text: `*Answer:*\\n${answerText}`
-                }
+                type: "context",
+                elements: [
+                    {
+                        type: "mrkdwn",
+                        text: `*Answer:* ${answerText}`
+                    }
+                ]
             });
         });
     }
@@ -285,7 +293,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         else {
             const responseData = await response.json();
             if (responseData.ok && responseData.channel && responseData.ts) {
-                await snapshot.ref.update({
+                await submissionSnapshot.ref.update({
                     slackChannelId: responseData.channel,
                     slackMessageTs: responseData.ts,
                 });
@@ -380,7 +388,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
-                batch.set(submissionRef, {
+                const submissionData = {
                     quizId: quizId,
                     quizTitle: quizData.title,
                     userId: uid,
@@ -394,10 +402,20 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                         questionText: quizData.questions[parseInt(qIndex)].text,
                         answer: answer,
                     })),
-                });
+                };
+                batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                     batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
+                }
+                // Add a document to trigger Slack notification
+                if (requiresApproval) {
+                    const notificationTriggerRef = db.collection('submissionNotifications').doc();
+                    batch.set(notificationTriggerRef, {
+                        submissionId: submissionRef.id,
+                        requiresApproval: true,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
                 }
                 await batch.commit();
                 if (status === 'auto-passed' && courseId) {
