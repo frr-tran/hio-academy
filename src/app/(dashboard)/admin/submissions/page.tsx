@@ -15,7 +15,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Eye, Check, X } from 'lucide-react';
+import { Eye, Check, X, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -28,12 +28,13 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 
 export default function SubmissionsPage() {
   const { t, language } = useTranslation();
-  const { user, role } = useAuth();
+  const { user, role, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const locale = language === 'vi' ? vi : enUS;
 
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [viewingSubmission, setViewingSubmission] = useState<QuizSubmission | null>(null);
 
   const fetchData = useCallback(async () => {
@@ -59,6 +60,7 @@ export default function SubmissionsPage() {
   }, [fetchData]);
 
   const handleUpdateStatus = async (submissionId: string, status: 'approved' | 'rejected') => {
+    setIsUpdating(submissionId);
     try {
       await updateSubmissionStatus(submissionId, status, user!.uid);
       toast({
@@ -66,6 +68,9 @@ export default function SubmissionsPage() {
         description: `Bài nộp đã được ${status === 'approved' ? 'phê duyệt' : 'từ chối'}.`,
       });
       fetchData(); // Refresh the list
+      if (status === 'approved') {
+          await fetchEnrolledCourses(); // Refresh enrollment status on client
+      }
     } catch (error) {
       console.error(`Failed to ${status} submission:`, error);
       toast({
@@ -73,6 +78,8 @@ export default function SubmissionsPage() {
         title: "Lỗi",
         description: "Không thể cập nhật trạng thái bài nộp."
       });
+    } finally {
+        setIsUpdating(null);
     }
   };
 
@@ -91,6 +98,7 @@ export default function SubmissionsPage() {
         case 'approved': return 'Đã duyệt';
         case 'rejected': return 'Bị từ chối';
         case 'pending-approval': return 'Chờ duyệt';
+        case 'auto-passed': return 'Tự động qua';
         default: return 'Đã nộp';
       }
   }
@@ -145,9 +153,11 @@ export default function SubmissionsPage() {
                     <TableCell className="text-right">
                       {submission.status === 'pending-approval' ? (
                         <div className="flex gap-2 justify-end">
-                            <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> Xem</Button>
-                            <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(submission.id, 'approved')}><Check className="mr-2 h-4 w-4" /> Duyệt</Button>
-                            <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(submission.id, 'rejected')}><X className="mr-2 h-4 w-4" /> Từ chối</Button>
+                            <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)} disabled={!!isUpdating}><Eye className="mr-2 h-4 w-4" /> Xem</Button>
+                            <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(submission.id, 'approved')} disabled={!!isUpdating}>
+                                {isUpdating === submission.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} Duyệt
+                            </Button>
+                            <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(submission.id, 'rejected')} disabled={!!isUpdating}><X className="mr-2 h-4 w-4" /> Từ chối</Button>
                         </div>
                       ) : (
                         <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> Xem</Button>

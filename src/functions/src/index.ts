@@ -1,4 +1,3 @@
-
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -263,7 +262,7 @@ export const handleQuizFlow = onCall(
         }
         
         const { uid, token } = request.auth;
-        const { action, quizId, answers, courseId } = request.data;
+        const { action, quizId, submissionId, answers, courseId } = request.data;
         
         switch (action) {
             case 'getQuiz':
@@ -331,7 +330,6 @@ export const handleQuizFlow = onCall(
 
                     await batch.commit();
 
-                    // If the quiz was passed and associated with a course, check for auto-enrollment
                     if ((status === 'auto-passed' || status === 'approved') && courseId) {
                         await checkAndEnrollUser(uid, courseId);
                     }
@@ -341,6 +339,35 @@ export const handleQuizFlow = onCall(
                     logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
                     throw new HttpsError('internal', error.message);
                 }
+            
+            case 'approveSubmission':
+                 if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
+                 // Check if the caller is an admin or teacher
+                const userRecord = await admin.auth().getUser(uid);
+                const userRole = userRecord.customClaims?.role;
+                if (userRole !== 'admin' && userRole !== 'teacher') {
+                    throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
+                }
+                 try {
+                    const submissionRef = db.collection('quizSubmissions').doc(submissionId);
+                    await submissionRef.update({
+                        status: 'approved',
+                        reviewedBy: uid,
+                        reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+
+                    const submissionDoc = await submissionRef.get();
+                    const submissionData = submissionDoc.data();
+                    
+                    if (submissionData?.courseId) {
+                        await checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    }
+                    return { success: true, message: "Submission approved." };
+                 } catch (error: any) {
+                    logger.error(`Error approving submission ${submissionId}:`, error);
+                    throw new HttpsError('internal', error.message);
+                 }
+
 
             default:
                 throw new HttpsError('invalid-argument', 'Invalid action specified.');
@@ -433,4 +460,3 @@ async function enrollUserInCourse(userId: string, courseId: string) {
     await batch.commit();
     logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
 }
-
