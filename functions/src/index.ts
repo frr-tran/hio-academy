@@ -5,7 +5,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 
-const SLACK_QUIZ_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
+const SLACK_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
 
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
@@ -211,7 +211,7 @@ export const sendNotificationOnCreate = onDocumentCreated(
 export const sendSubmissionNotificationToSlack = onDocumentCreated(
   {
     document: "quizSubmissions/{submissionId}",
-    secrets: [SLACK_QUIZ_WEBHOOK_URL],
+    secrets: [SLACK_WEBHOOK_URL],
   },
   async (event) => {
     const snapshot = event.data;
@@ -228,7 +228,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
       return;
     }
 
-    const slackWebhookUrl = SLACK_QUIZ_WEBHOOK_URL.value();
+    const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
       logger.error("SLACK_WEBHOOK_URL is not configured.");
       return;

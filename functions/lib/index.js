@@ -3,6 +3,8 @@ import admin from "firebase-admin";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
+import { defineSecret } from "firebase-functions/params";
+const SLACK_QUIZ_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
 if (!admin.apps.length) {
@@ -165,6 +167,97 @@ export const sendNotificationOnCreate = onDocumentCreated("notifications/{notifi
         console.error("Error sending message:", error);
     }
 });
+export const sendSubmissionNotificationToSlack = onDocumentCreated({
+    document: "quizSubmissions/{submissionId}",
+    secrets: [SLACK_QUIZ_WEBHOOK_URL],
+}, async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) {
+        logger.log("No data associated with the event for Slack notification.");
+        return;
+    }
+    const submission = snapshot.data();
+    const submissionId = snapshot.id;
+    if (!submission.requiresApproval) {
+        logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
+        return;
+    }
+    const slackWebhookUrl = SLACK_QUIZ_WEBHOOK_URL.value();
+    if (!slackWebhookUrl) {
+        logger.error("SLACK_WEBHOOK_URL is not configured.");
+        return;
+    }
+    const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+    const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+    const slackMessage = {
+        blocks: [
+            {
+                type: "header",
+                text: {
+                    type: "plain_text",
+                    text: ":pencil2: New Quiz Submission for Approval",
+                    emoji: true,
+                },
+            },
+            {
+                type: "section",
+                fields: [
+                    { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
+                    { type: "mrkdwn", text: `*Quiz:*\n${submission.quizTitle}` },
+                    { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
+                ],
+            },
+            {
+                type: "actions",
+                elements: [
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "Approve", emoji: true },
+                        style: "primary",
+                        value: submissionId,
+                        action_id: "approve_submission_action",
+                    },
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "Reject", emoji: true },
+                        style: "danger",
+                        value: submissionId,
+                        action_id: "reject_submission_action",
+                    },
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "View in App", emoji: true },
+                        url: `${appUrl}/admin/submissions`,
+                    },
+                ],
+            },
+        ],
+    };
+    try {
+        const response = await fetch(slackWebhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(slackMessage),
+        });
+        if (!response.ok) {
+            const responseText = await response.text();
+            logger.error("Error sending Slack notification for quiz submission:", response.status, responseText);
+        }
+        else {
+            const responseData = await response.json();
+            if (responseData.ok && responseData.channel && responseData.ts) {
+                // Save the channel ID and message timestamp to update it later
+                await snapshot.ref.update({
+                    slackChannelId: responseData.channel,
+                    slackMessageTs: responseData.ts,
+                });
+            }
+        }
+    }
+    catch (error) {
+        logger.error("Exception when sending quiz submission to Slack:", error);
+    }
+});
 export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
     const snapshot = event.data;
     if (!snapshot) {
@@ -281,7 +374,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
         case 'approveSubmission':
             if (!submissionId)
                 throw new HttpsError('invalid-argument', 'Submission ID is required.');
-            // Check if the caller is an admin or teacher
             const userDoc = await db.collection('users').doc(uid).get();
             const userRole = userDoc.exists ? userDoc.data()?.role : null;
             if (userRole !== 'admin' && userRole !== 'teacher') {
@@ -289,14 +381,24 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             }
             try {
                 const submissionRef = db.collection('quizSubmissions').doc(submissionId);
-                await submissionRef.update({
+                const submissionDoc = await submissionRef.get();
+                if (!submissionDoc.exists)
+                    throw new HttpsError('not-found', 'Submission not found.');
+                const submissionData = submissionDoc.data();
+                const batch = db.batch();
+                // Update main submission
+                batch.update(submissionRef, {
                     status: 'approved',
                     reviewedBy: uid,
                     reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                 });
-                const submissionDoc = await submissionRef.get();
-                const submissionData = submissionDoc.data();
-                if (submissionData?.courseId) {
+                // Also update the subcollection status if it exists
+                if (submissionData.courseId) {
+                    const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+                    batch.update(flowSubmissionRef, { status: 'approved' });
+                }
+                await batch.commit();
+                if (submissionData.courseId) {
                     await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
