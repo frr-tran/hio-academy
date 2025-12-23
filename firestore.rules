@@ -223,8 +223,8 @@ service cloud.firestore {
     
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
-      // Locked down. All access must go through the handleQuizFlow cloud function.
-      allow read, write: if false;
+      // Allow teachers and admins to manage quizzes.
+      allow read, write: if isTeacherOrAdmin();
     }
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
@@ -389,3 +389,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
