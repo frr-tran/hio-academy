@@ -14,10 +14,12 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission } from '@/models/quiz';
+import { getCourseById } from '@/firebase/courses';
+import { getCourseFlowById } from '@/firebase/course-flows';
 import { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -29,7 +31,19 @@ const quizFormSchema = z.object({
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
 
-const SubmissionResult = ({ quiz, submission, courseId, onRetry }: { quiz: Quiz, submission: QuizSubmission, courseId: string | null, onRetry: () => void }) => {
+const SubmissionResult = ({ 
+    quiz, 
+    submission, 
+    courseId, 
+    onRetry,
+    triggerType
+}: { 
+    quiz: Quiz, 
+    submission: QuizSubmission, 
+    courseId: string | null, 
+    onRetry: () => void,
+    triggerType: 'before-enroll' | 'after-learning' | null 
+}) => {
     const { t } = useTranslation();
 
     const getStatusInfo = (status: QuizSubmission['status']) => {
@@ -54,14 +68,44 @@ const SubmissionResult = ({ quiz, submission, courseId, onRetry }: { quiz: Quiz,
                 return { 
                     icon: <Clock className="h-12 w-12 text-yellow-500"/>, 
                     title: "Đang chờ duyệt",
-                    desc: "Bài làm của bạn đã được gửi và đang chờ giáo viên phê duyệt.",
+                    desc: "Bài làm của bạn đã được gửi và đang chờ phê duyệt.",
                     variant: 'secondary'
                 };
         }
     };
 
     const info = getStatusInfo(submission.status);
+    const isPassed = submission.status === 'approved' || submission.status === 'auto-passed';
     const isRejected = submission.status === 'rejected';
+
+    const renderPrimaryButton = () => {
+        if (!isPassed || !courseId) return null;
+
+        if (triggerType === 'after-learning') {
+            return (
+                <Button asChild className="w-full">
+                    <Link href={`/courses/${courseId}/certificate`}>
+                        <Award className="mr-2 h-4 w-4" />
+                        {t('get_your_certificate')}
+                    </Link>
+                </Button>
+            );
+        }
+
+        if (triggerType === 'before-enroll') {
+            return (
+                 <Button asChild className="w-full">
+                    <Link href={`/courses/${courseId}`}>
+                       <BookOpen className="mr-2 h-4 w-4" />
+                       Đi tới khóa học
+                    </Link>
+                </Button>
+            )
+        }
+        
+        return null;
+    }
+
 
     return (
         <Card className="max-w-2xl mx-auto">
@@ -84,11 +128,7 @@ const SubmissionResult = ({ quiz, submission, courseId, onRetry }: { quiz: Quiz,
                 </div>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-                {(submission.status === 'approved' || submission.status === 'auto-passed') && courseId ? (
-                    <Button asChild className="w-full">
-                        <Link href={`/courses/${courseId}/certificate`}>{t('get_your_certificate')}</Link>
-                    </Button>
-                ) : null}
+                {renderPrimaryButton()}
 
                 {isRejected && (
                     <Button onClick={onRetry} className="w-full">
@@ -122,6 +162,7 @@ export default function StandaloneQuizPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [triggerType, setTriggerType] = useState<'before-enroll' | 'after-learning' | null>(null);
   
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -129,7 +170,7 @@ export default function StandaloneQuizPage() {
   });
 
   useEffect(() => {
-    async function fetchQuizAndCheckStatus() {
+    async function fetchQuizAndContext() {
       if (!quizId || !user) return;
       setLoading(true);
       setLoadError(null);
@@ -144,6 +185,19 @@ export default function StandaloneQuizPage() {
         if (result.submission) {
             setExistingSubmission(result.submission);
         }
+        
+        // Fetch course and flow context to determine button action
+        if (courseId) {
+            const courseData = await getCourseById(courseId);
+            if (courseData?.courseFlowId) {
+                const flowData = await getCourseFlowById(courseData.courseFlowId);
+                const relevantTrigger = flowData?.triggerGroups.find(tg => tg.actions.some(a => a.type === 'quiz' && a.config?.quizId === quizId));
+                if (relevantTrigger) {
+                    setTriggerType(relevantTrigger.triggerType as 'before-enroll' | 'after-learning');
+                }
+            }
+        }
+
       } catch (error: any) {
         console.error('Lỗi tải quiz:', error);
         const errorMessage = error.message || 'Không thể tải bài kiểm tra.';
@@ -154,11 +208,11 @@ export default function StandaloneQuizPage() {
       }
     }
     if (!authLoading && user) {
-      fetchQuizAndCheckStatus();
+      fetchQuizAndContext();
     } else if (!authLoading) {
       router.push('/login');
     }
-  }, [quizId, user, authLoading, router, t, toast]);
+  }, [quizId, user, authLoading, router, t, toast, courseId]);
 
   const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
@@ -167,7 +221,6 @@ export default function StandaloneQuizPage() {
     try {
         const result = await submitQuizViaFunction(data.answers, courseId, fetchEnrolledCourses);
 
-        // Immediately update UI to show submission status
         setExistingSubmission({
             id: `${user.uid}_${quiz.id}`,
             quizId: quiz.id,
@@ -235,6 +288,7 @@ export default function StandaloneQuizPage() {
         quiz={quiz} 
         submission={existingSubmission} 
         courseId={courseId} 
+        triggerType={triggerType}
         onRetry={() => {
             setExistingSubmission(null);
             form.reset({ answers: {} });
@@ -311,5 +365,3 @@ export default function StandaloneQuizPage() {
     </Card>
   );
 }
-
-    
