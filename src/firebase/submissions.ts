@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -62,6 +63,31 @@ export async function getSubmissions(): Promise<QuizSubmission[]> {
             const permissionError = new FirestorePermissionError({
                 path: submissionsCol.path,
                 operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
+    }
+}
+
+
+export async function updateSubmissionStatus(submissionId: string, status: 'approved' | 'rejected', reviewerId: string): Promise<void> {
+    ensureFirebaseInitialized();
+    const submissionRef = doc(db, 'quizSubmissions', submissionId);
+    const updateData = {
+        status: status,
+        reviewedBy: reviewerId,
+        reviewedAt: serverTimestamp(),
+    };
+
+    try {
+        await updateDoc(submissionRef, updateData);
+    } catch(serverError: any) {
+         if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: submissionRef.path,
+                operation: 'update',
+                requestResourceData: updateData
             });
             errorEmitter.emit('permission-error', permissionError);
         }

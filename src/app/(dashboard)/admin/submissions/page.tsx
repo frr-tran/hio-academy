@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -5,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { getSubmissions, QuizSubmission } from '@/firebase/submissions';
+import { getSubmissions, updateSubmissionStatus, QuizSubmission } from '@/firebase/submissions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDistanceToNow } from 'date-fns';
@@ -16,16 +17,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Eye, Check, X } from 'lucide-react';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export default function SubmissionsPage() {
   const { t, language } = useTranslation();
@@ -35,6 +34,7 @@ export default function SubmissionsPage() {
 
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewingSubmission, setViewingSubmission] = useState<QuizSubmission | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
@@ -58,6 +58,25 @@ export default function SubmissionsPage() {
     fetchData();
   }, [fetchData]);
 
+  const handleUpdateStatus = async (submissionId: string, status: 'approved' | 'rejected') => {
+    try {
+      await updateSubmissionStatus(submissionId, status, user!.uid);
+      toast({
+        title: "Thành công!",
+        description: `Bài nộp đã được ${status === 'approved' ? 'phê duyệt' : 'từ chối'}.`,
+      });
+      fetchData(); // Refresh the list
+    } catch (error) {
+      console.error(`Failed to ${status} submission:`, error);
+      toast({
+        variant: 'destructive',
+        title: "Lỗi",
+        description: "Không thể cập nhật trạng thái bài nộp."
+      });
+    }
+  };
+
+
   const getStatusVariant = (status: QuizSubmission['status']) => {
     switch (status) {
       case 'approved': return 'default';
@@ -77,6 +96,7 @@ export default function SubmissionsPage() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Xem bài nộp</CardTitle>
@@ -102,7 +122,7 @@ export default function SubmissionsPage() {
                     <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
-                    <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                   </TableRow>
                 ))
               ) : submissions.length > 0 ? (
@@ -125,12 +145,12 @@ export default function SubmissionsPage() {
                     <TableCell className="text-right">
                       {submission.status === 'pending-approval' ? (
                         <div className="flex gap-2 justify-end">
-                            <Button variant="outline" size="sm"><Eye className="mr-2 h-4 w-4" /> Xem</Button>
-                            <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white"><Check className="mr-2 h-4 w-4" /> Duyệt</Button>
-                            <Button variant="destructive" size="sm"><X className="mr-2 h-4 w-4" /> Từ chối</Button>
+                            <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> Xem</Button>
+                            <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(submission.id, 'approved')}><Check className="mr-2 h-4 w-4" /> Duyệt</Button>
+                            <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(submission.id, 'rejected')}><X className="mr-2 h-4 w-4" /> Từ chối</Button>
                         </div>
                       ) : (
-                        <Button variant="outline" size="sm"><Eye className="mr-2 h-4 w-4" /> Xem</Button>
+                        <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> Xem</Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -147,5 +167,39 @@ export default function SubmissionsPage() {
         </div>
       </CardContent>
     </Card>
+    
+    <Dialog open={!!viewingSubmission} onOpenChange={(isOpen) => !isOpen && setViewingSubmission(null)}>
+        <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+                <DialogTitle>Chi tiết bài nộp</DialogTitle>
+                <DialogDescription>
+                    Xem lại câu trả lời của {viewingSubmission?.userName} cho bài kiểm tra "{viewingSubmission?.quizTitle}".
+                </DialogDescription>
+            </DialogHeader>
+            {viewingSubmission && (
+                <ScrollArea className="max-h-[60vh] pr-4">
+                    <div className="space-y-4 py-4">
+                        {viewingSubmission.answers.map((ans, index) => (
+                            <div key={index} className="p-4 border rounded-lg bg-muted/50">
+                                <p className="font-semibold text-sm">{index + 1}. {ans.questionText}</p>
+                                <div className="mt-2 p-3 rounded-md bg-background whitespace-pre-wrap text-sm">
+                                    {typeof ans.answer === 'object' && ans.answer !== null
+                                    ? Object.entries(ans.answer)
+                                        .filter(([, value]) => value === true)
+                                        .map(([key]) => <div key={key}>- Lựa chọn {parseInt(key) + 1}</div>)
+                                    : <p>{ans.answer}</p>
+                                    }
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            )}
+             <DialogFooter>
+                <Button onClick={() => setViewingSubmission(null)}>Đóng</Button>
+             </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
