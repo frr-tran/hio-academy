@@ -18,7 +18,6 @@ import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
 import { Quiz, QuizSubmission, CreateQuizData, UpdateQuizData } from '@/models/quiz';
-import { enrollInCourse } from './courses';
 
 let db: Firestore;
 let functions: any;
@@ -140,20 +139,8 @@ export async function submitQuizViaFunction(
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
         const result = await submitQuiz({ action: 'submitQuiz', quizId, answers, courseId });
-        const data = result.data as { passed: boolean; score: number; status: string; };
-
-        // If the user passed and there's a courseId, enroll them automatically
-        if (data.passed && courseId) {
-            try {
-                await enrollInCourse(userId, courseId);
-            } catch (enrollError) {
-                console.error(`Auto-enrollment failed for course ${courseId} after passing quiz:`, enrollError);
-                // We don't re-throw here, as the quiz submission was successful.
-                // The user can still enroll manually. We could show a toast here if needed.
-            }
-        }
-
-        return data;
+        // The cloud function now handles auto-enrollment, so we don't need extra client-side logic for it.
+        return result.data as { passed: boolean; score: number; status: string; };
     } catch (error) {
         console.error("Cloud function 'submitQuiz' failed:", error);
         throw error;
