@@ -9,11 +9,12 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
 import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
-import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video } from 'lucide-react';
 import { addDays, format, isBefore } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
 
 function AppointmentBooking() {
   const router = useRouter();
@@ -145,7 +146,19 @@ function AppointmentBooking() {
                 <p>Khóa học: <strong>{course ? (typeof course.title === 'string' ? course.title : course.title.vi) : ''}</strong></p>
                 <p>Thời gian yêu cầu: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
                 {existingAppointment.status === 'pending' && <p className="text-muted-foreground">Vui lòng chờ giáo viên xác nhận. Bạn sẽ nhận được thông báo khi có kết quả.</p>}
-                {existingAppointment.status === 'approved' && <p className="text-green-600 font-semibold">Giáo viên đã xác nhận lịch hẹn của bạn. Hãy kiểm tra thông báo để biết thêm chi tiết.</p>}
+                {existingAppointment.status === 'approved' && (
+                    <div className="space-y-4">
+                        <p className="text-green-600 font-semibold">Giáo viên đã xác nhận lịch hẹn của bạn!</p>
+                        {existingAppointment.callLink && (
+                             <Button asChild>
+                                <Link href={existingAppointment.callLink}>
+                                    <Video className="mr-2 h-4 w-4" />
+                                    Tham gia cuộc gọi
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
+                )}
             </CardContent>
         </Card>
     )
