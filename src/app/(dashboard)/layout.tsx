@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -16,7 +17,7 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award, ClipboardPen, FileCheck, Workflow } from 'lucide-react';
+import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award, ClipboardPen, FileCheck, Workflow, CalendarDays } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
@@ -83,6 +84,7 @@ export default function DashboardLayout({
     { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['admin', 'teacher'] },
     { href: '/admin/quizzes', labelKey: 'quiz_list', icon: ClipboardPen, roles: ['admin', 'teacher'] },
     { href: '/admin/submissions', labelKey: 'submissions', icon: FileCheck, roles: ['admin', 'teacher'] },
+    { href: '/admin/appointments', labelKey: 'appointments', icon: CalendarDays, roles: ['admin', 'teacher'] },
     { href: '/admin/certificates', labelKey: 'certificates', icon: Award, roles: ['admin'] },
   ];
 
@@ -145,3 +147,5 @@ export default function DashboardLayout({
     </SidebarProvider>
   );
 }
+
+    

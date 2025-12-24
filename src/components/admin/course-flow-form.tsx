@@ -12,15 +12,16 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, Calendar } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
 import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
 
 const actionSchema = z.object({
-  type: z.enum(['quiz'], { required_error: 'Vui lòng chọn một loại hành động.' }),
+  type: z.enum(['quiz', 'book-appointment'], { required_error: 'Vui lòng chọn một loại hành động.' }),
   config: z.object({
     quizId: z.string().optional(),
+    appointmentTitle: z.string().optional(),
   }).default({}),
 });
 
@@ -236,6 +237,23 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
             />
         );
         }
+        if (actionType === 'book-appointment') {
+          return (
+            <FormField
+              control={form.control}
+              name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.appointmentTitle`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tiêu đề cuộc hẹn</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Ví dụ: Tư vấn lộ trình học" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          );
+        }
         return null;
     };
 
@@ -269,6 +287,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                                     </FormControl>
                                     <SelectContent>
                                         <SelectItem value="quiz"><FileQuestion className="inline-block mr-2 h-4 w-4" />Làm bài kiểm tra</SelectItem>
+                                        <SelectItem value="book-appointment"><Calendar className="inline-block mr-2 h-4 w-4" />Đặt lịch hẹn</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FormMessage />
@@ -287,3 +306,5 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
         </div>
     )
 }
+
+    
