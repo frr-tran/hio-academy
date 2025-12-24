@@ -4,6 +4,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/firebase/courses';
+import { getCourseFlowById } from '@/firebase/course-flows';
+import { getSubmissionStatus } from '@/firebase/submissions';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -157,7 +159,6 @@ export default function CertificatePage() {
           if (existingCert) {
               setCertificateData(existingCert);
               setIsEligible(true);
-              // Open modal if user is viewing their own certificate
               if (targetUserId === user?.uid) {
                 setIsModalOpen(true);
               }
@@ -165,31 +166,50 @@ export default function CertificatePage() {
               return;
           }
   
-          // Admins/Teachers can always access to debug
           if (role === 'admin' || role === 'teacher') {
               setIsEligible(true);
               setLoading(false);
               return;
           }
   
-          // Check eligibility for regular users
           const totalModules = fetchedCourse.modules.length;
           const progressMap = await getLessonProgressForCourse(targetUserId, courseId);
           const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
           const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
           
-          let isQuizCompleted = false;
-          const hasQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
-          if (hasQuiz) {
-              const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-              if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
-                  isQuizCompleted = true;
-              }
+          let hasPassedAllQuizzes = false;
+
+          // Check for course flow quiz
+          if (fetchedCourse.courseFlowId) {
+            const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
+            const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            const quizAction = afterLearningTrigger?.actions.find(a => a.type === 'quiz');
+
+            if (quizAction && quizAction.config?.quizId) {
+                const submissionStatus = await getSubmissionStatus(targetUserId, quizAction.config.quizId);
+                hasPassedAllQuizzes = submissionStatus === 'approved' || submissionStatus === 'auto-passed';
+            } else {
+                // If no after-learning quiz, we check the legacy quiz
+                const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
+                if (hasLegacyQuiz) {
+                    const quizProgress = progressMap.get(`${courseId}_final_quiz`);
+                    hasPassedAllQuizzes = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
+                } else {
+                    hasPassedAllQuizzes = true; // No quiz means passed
+                }
+            }
           } else {
-              isQuizCompleted = true; // No quiz is considered passed
+            // Legacy check if no flow is attached
+            const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
+            if (hasLegacyQuiz) {
+                const quizProgress = progressMap.get(`${courseId}_final_quiz`);
+                hasPassedAllQuizzes = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
+            } else {
+                hasPassedAllQuizzes = true; // No quiz means passed
+            }
           }
-          
-          setIsEligible(isCourseCompleted && isQuizCompleted);
+
+          setIsEligible(isCourseCompleted && hasPassedAllQuizzes);
   
       } catch (error: any) {
           console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);
@@ -318,8 +338,3 @@ export default function CertificatePage() {
     </div>
   );
 }
-
-
-    
-
-    

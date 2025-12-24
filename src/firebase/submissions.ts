@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -12,11 +13,13 @@ import {
     deleteDoc,
     updateDoc,
     Timestamp,
+    getDoc,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { QuizSubmission } from '@/models/quiz';
 
 
 let db: Firestore;
@@ -30,21 +33,7 @@ function ensureFirebaseInitialized() {
     }
 }
 
-export interface QuizSubmission {
-    id: string;
-    quizId: string;
-    quizTitle: string;
-    userId: string;
-    userName: string;
-    submittedAt: Timestamp;
-    status: 'pending-approval' | 'approved' | 'rejected' | 'auto-passed';
-    score?: number;
-    requiresApproval: boolean;
-    reviewedBy?: string;
-    reviewedAt?: Timestamp;
-    answers: { questionText: string; answer: any }[];
-    courseId?: string; // Add courseId to submission
-}
+export { type QuizSubmission };
 
 export async function getSubmissions(): Promise<QuizSubmission[]> {
     ensureFirebaseInitialized();
@@ -107,5 +96,22 @@ export async function updateSubmissionStatus(submissionId: string, status: 'appr
             }
             throw serverError;
         }
+    }
+}
+
+export async function getSubmissionStatus(userId: string, quizId: string): Promise<QuizSubmission['status'] | null> {
+    ensureFirebaseInitialized();
+    const submissionId = `${userId}_${quizId}`;
+    const submissionRef = doc(db, 'quizSubmissions', submissionId);
+
+    try {
+        const docSnap = await getDoc(submissionRef);
+        if (docSnap.exists()) {
+            return (docSnap.data() as QuizSubmission).status;
+        }
+        return null;
+    } catch (error) {
+        console.error(`Failed to get submission status for quiz ${quizId}:`, error);
+        return null;
     }
 }
