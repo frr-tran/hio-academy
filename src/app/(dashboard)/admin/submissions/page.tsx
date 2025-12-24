@@ -103,6 +103,10 @@ export default function SubmissionsPage() {
       }
   }
 
+  const isVideoUrl = (text: any): text is string => {
+    return typeof text === 'string' && text.includes('firebasestorage.googleapis.com');
+  };
+
   return (
     <>
     <Card>
@@ -192,13 +196,20 @@ export default function SubmissionsPage() {
                         {viewingSubmission.answers.map((ans, index) => (
                             <div key={index} className="p-4 border rounded-lg bg-muted/50">
                                 <p className="font-semibold text-sm">{index + 1}. {ans.questionText}</p>
-                                <div className="mt-2 p-3 rounded-md bg-background whitespace-pre-wrap text-sm">
-                                    {typeof ans.answer === 'object' && ans.answer !== null
-                                    ? Object.entries(ans.answer)
-                                        .filter(([, value]) => value === true)
-                                        .map(([key]) => <div key={key}>- Lựa chọn {parseInt(key) + 1}</div>)
-                                    : <p>{ans.answer}</p>
-                                    }
+                                <div className="mt-2 p-3 rounded-md bg-background text-sm">
+                                    {isVideoUrl(ans.answer) ? (
+                                        <div className="aspect-video w-full">
+                                            <video controls src={ans.answer} className="w-full h-full rounded-lg bg-black">
+                                                Your browser does not support the video tag.
+                                            </video>
+                                        </div>
+                                    ) : typeof ans.answer === 'object' && ans.answer !== null ? (
+                                        Object.entries(ans.answer)
+                                            .filter(([, value]) => value === true)
+                                            .map(([key]) => <div key={key}>- Lựa chọn {parseInt(key) + 1}</div>)
+                                    ) : (
+                                        <p className="whitespace-pre-wrap">{ans.answer}</p>
+                                    )}
                                 </div>
                             </div>
                         ))}
