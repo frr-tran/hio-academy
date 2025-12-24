@@ -1,0 +1,107 @@
+'use client';
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    serverTimestamp,
+    Firestore,
+    getDocs,
+    query,
+    orderBy,
+    doc,
+    updateDoc,
+    Timestamp
+} from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
+import { errorEmitter } from './error-emitter';
+import { FirestorePermissionError } from './errors';
+
+let db: Firestore;
+
+function ensureFirebaseInitialized() {
+    if (!db) {
+        const services = initializeFirebase();
+        db = services.firestore;
+    }
+}
+
+export interface Appointment {
+    id?: string;
+    studentId: string;
+    studentName: string;
+    courseId: string;
+    courseTitle: string;
+    teacherId: string;
+    requestedSlot: Date;
+    status: 'pending' | 'approved' | 'rejected';
+    createdAt?: Timestamp;
+    updatedAt?: Timestamp;
+}
+
+export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
+    ensureFirebaseInitialized();
+    const appointmentsCol = collection(db, 'appointments');
+    const newAppointmentData = {
+        ...data,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+    };
+    try {
+        const docRef = await addDoc(appointmentsCol, newAppointmentData);
+        return docRef.id;
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: appointmentsCol.path,
+            operation: 'create',
+            requestResourceData: newAppointmentData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+export async function getAppointments(): Promise<Appointment[]> {
+    ensureFirebaseInitialized();
+    const appointmentsCol = collection(db, 'appointments');
+    const q = query(appointmentsCol, orderBy('createdAt', 'desc'));
+    try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                requestedSlot: (data.requestedSlot as Timestamp).toDate(),
+                createdAt: data.createdAt,
+                updatedAt: data.updatedAt,
+            } as Appointment;
+        });
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: appointmentsCol.path,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+export async function updateAppointmentStatus(appointmentId: string, status: 'approved' | 'rejected'): Promise<void> {
+    ensureFirebaseInitialized();
+    const appointmentDoc = doc(db, 'appointments', appointmentId);
+    const updateData = {
+        status,
+        updatedAt: serverTimestamp(),
+    };
+    try {
+        await updateDoc(appointmentDoc, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: appointmentDoc.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
