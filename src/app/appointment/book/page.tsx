@@ -19,13 +19,17 @@ export default function BookAppointmentPage() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
 
-  const courseId = searchParams.get('courseId');
   const [course, setCourse] = useState<Course | null>(null);
   const [existingAppointment, setExistingAppointment] = useState<Appointment | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [courseId, setCourseId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCourseId(searchParams.get('courseId'));
+  }, [searchParams]);
 
   const checkExistingAppointment = useCallback(async () => {
     if (!user || !courseId) return;
@@ -49,12 +53,12 @@ export default function BookAppointmentPage() {
   }, [user, courseId, router, toast]);
 
   useEffect(() => {
-    if (user) {
+    if (user && courseId) {
         checkExistingAppointment();
-    } else {
+    } else if(!user) {
         setIsLoading(false);
     }
-  }, [user, checkExistingAppointment]);
+  }, [user, courseId, checkExistingAppointment]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -136,7 +140,7 @@ export default function BookAppointmentPage() {
             </CardHeader>
             <CardContent className="flex flex-col items-center justify-center space-y-4 text-center">
                  {getStatusBadge(existingAppointment.status)}
-                <p>Khóa học: <strong>{typeof course?.title === 'string' ? course?.title : course?.title?.vi}</strong></p>
+                <p>Khóa học: <strong>{course ? (typeof course.title === 'string' ? course.title : course.title.vi) : ''}</strong></p>
                 <p>Thời gian yêu cầu: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
                 {existingAppointment.status === 'pending' && <p className="text-muted-foreground">Vui lòng chờ giáo viên xác nhận. Bạn sẽ nhận được thông báo khi có kết quả.</p>}
                 {existingAppointment.status === 'approved' && <p className="text-green-600 font-semibold">Giáo viên đã xác nhận lịch hẹn của bạn. Hãy kiểm tra thông báo để biết thêm chi tiết.</p>}
