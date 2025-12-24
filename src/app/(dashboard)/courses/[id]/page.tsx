@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { withdrawFromCourse } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
@@ -33,6 +33,8 @@ import { CommentsSection } from '@/components/course/comments-section';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useCourseLessonContext } from './layout'; // Import the shared context
 import type { Course, Module } from '@/firebase/courses';
+import { getCourseFlowById } from '@/firebase/course-flows';
+import { getSubmissionStatus } from '@/firebase/submissions';
 
 
 export default function CourseViewerPage() {
@@ -52,6 +54,8 @@ export default function CourseViewerPage() {
   const [ratingDetails, setRatingDetails] = useState({ averageRating: 0, ratingCount: 0});
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
+  const [afterLearningQuizId, setAfterLearningQuizId] = useState<string | null>(null);
+  const [isAfterLearningQuizPassed, setIsAfterLearningQuizPassed] = useState(false);
   
   // This part can be simplified as well, but for now we keep it to avoid breaking things.
   // Ideally, ratings and enrollment counts would also be in the context if needed frequently.
@@ -59,6 +63,23 @@ export default function CourseViewerPage() {
       setRatingDetails({ averageRating: course?.averageRating ?? 0, ratingCount: course?.ratingCount ?? 0 });
       setEnrollmentCount(course?.enrollmentCount ?? 0);
   }, [course]);
+
+    useEffect(() => {
+    async function checkFlowStatus() {
+        if (!user || !course || !course.courseFlowId) return;
+
+        const flow = await getCourseFlowById(course.courseFlowId);
+        const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+        const quizAction = afterLearningTrigger?.actions.find(a => a.type === 'quiz');
+
+        if (quizAction && quizAction.config?.quizId) {
+            setAfterLearningQuizId(quizAction.config.quizId);
+            const submissionStatus = await getSubmissionStatus(user.uid, quizAction.config.quizId);
+            setIsAfterLearningQuizPassed(submissionStatus === 'approved' || submissionStatus === 'auto-passed');
+        }
+    }
+    checkFlowStatus();
+  }, [user, course]);
 
   const handleWithdraw = async () => {
     if (!user || !id) return;
@@ -144,20 +165,42 @@ export default function CourseViewerPage() {
   const displayTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
   const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
 
-  const hasQuiz = course?.quiz && course.quiz.length > 0;
+  const hasLegacyQuiz = course?.quiz && course.quiz.length > 0;
   const isCourseCompleted = progressPercentage >= 100;
   
-  const isQuizPassed = useMemo(() => {
-    if (!hasQuiz || !course) return false;
+  const isLegacyQuizPassed = useMemo(() => {
+    if (!hasLegacyQuiz || !course) return false;
     const quizProgress = progress.get(`${course.id}_final_quiz`);
     return !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
-  }, [progress, course, hasQuiz]);
+  }, [progress, course, hasLegacyQuiz]);
 
 
   const CompletionAction = () => {
     if (!isCourseCompleted) return null;
 
-    if (hasQuiz && !isQuizPassed) {
+    // Case 1: Course has an after-learning flow quiz that is not yet passed
+    if (afterLearningQuizId && !isAfterLearningQuizPassed) {
+        return (
+            <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                 <div className="flex items-center">
+                    <FileQuestion className="h-8 w-8 text-secondary mr-4" />
+                    <div>
+                        <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
+                        <p className="text-sm text-secondary/90">Bạn đã hoàn thành tất cả bài học. Hoàn thành yêu cầu cuối để nhận chứng chỉ.</p>
+                    </div>
+                </div>
+                <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
+                    <Link href={`/quiz/${afterLearningQuizId}?courseId=${id}`}>
+                        <FileQuestion className="mr-2 h-4 w-4" />
+                        Finish Requirements
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
+    
+    // Case 2: Course has a legacy quiz that is not yet passed
+    if (hasLegacyQuiz && !isLegacyQuizPassed) {
         return (
             <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center">
@@ -177,6 +220,7 @@ export default function CourseViewerPage() {
         );
     }
 
+    // Case 3: All requirements met, eligible for certificate
     return (
         <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center">
@@ -348,10 +392,10 @@ export default function CourseViewerPage() {
                                         </li>
                                     )
                                 })}
-                                 {hasQuiz && (
+                                 {hasLegacyQuiz && (
                                     <li className="transition-colors bg-muted/20 hover:bg-muted/50">
                                         <Link href={`/courses/${course.id}/quiz`} className={cn("flex items-center p-4", !isCourseCompleted && "pointer-events-none opacity-50")}>
-                                             {isQuizPassed ? (
+                                             {isLegacyQuizPassed ? (
                                                 <CheckCircle className="h-5 w-5 mr-4 text-green-500" />
                                              ) : !isCourseCompleted ? (
                                                 <Lock className="h-5 w-5 mr-4 text-muted-foreground" />
@@ -398,3 +442,4 @@ export default function CourseViewerPage() {
 
 
     
+
