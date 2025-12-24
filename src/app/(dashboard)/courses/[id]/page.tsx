@@ -54,8 +54,9 @@ export default function CourseViewerPage() {
   const [ratingDetails, setRatingDetails] = useState({ averageRating: 0, ratingCount: 0});
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
-  const [afterLearningQuizId, setAfterLearningQuizId] = useState<string | null>(null);
-  const [isAfterLearningQuizPassed, setIsAfterLearningQuizPassed] = useState(false);
+  const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
+  const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
+
   
   // This part can be simplified as well, but for now we keep it to avoid breaking things.
   // Ideally, ratings and enrollment counts would also be in the context if needed frequently.
@@ -65,20 +66,28 @@ export default function CourseViewerPage() {
   }, [course]);
 
     useEffect(() => {
-    async function checkFlowStatus() {
-        if (!user || !course || !course.courseFlowId) return;
+        async function checkFlowStatus() {
+            if (!user || !course || !course.courseFlowId) return;
+    
+            const flow = await getCourseFlowById(course.courseFlowId);
+            const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            
+            if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
+                setAfterLearningActions(afterLearningTrigger.actions);
 
-        const flow = await getCourseFlowById(course.courseFlowId);
-        const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
-        const quizAction = afterLearningTrigger?.actions.find(a => a.type === 'quiz');
-
-        if (quizAction && quizAction.config?.quizId) {
-            setAfterLearningQuizId(quizAction.config.quizId);
-            const submissionStatus = await getSubmissionStatus(user.uid, quizAction.config.quizId);
-            setIsAfterLearningQuizPassed(submissionStatus === 'approved' || submissionStatus === 'auto-passed');
+                const newCompletedActions = new Set<string>();
+                for (const action of afterLearningTrigger.actions) {
+                    if (action.type === 'quiz' && action.config?.quizId) {
+                        const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
+                        if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
+                            newCompletedActions.add(action.config.quizId);
+                        }
+                    }
+                }
+                setCompletedActions(newCompletedActions);
+            }
         }
-    }
-    checkFlowStatus();
+        checkFlowStatus();
   }, [user, course]);
 
   const handleWithdraw = async () => {
@@ -178,25 +187,35 @@ export default function CourseViewerPage() {
   const CompletionAction = () => {
     if (!isCourseCompleted) return null;
 
-    // Case 1: Course has an after-learning flow quiz that is not yet passed
-    if (afterLearningQuizId && !isAfterLearningQuizPassed) {
-        return (
-            <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                 <div className="flex items-center">
-                    <FileQuestion className="h-8 w-8 text-secondary mr-4" />
-                    <div>
-                        <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
-                        <p className="text-sm text-secondary/90">Bạn đã hoàn thành tất cả bài học. Hoàn thành yêu cầu cuối để nhận chứng chỉ.</p>
+    // Case 1: Course has an after-learning flow
+    if (afterLearningActions.length > 0) {
+        const nextAction = afterLearningActions.find(action => {
+            if (action.type === 'quiz' && action.config?.quizId) {
+                return !completedActions.has(action.config.quizId);
+            }
+            // Add logic for other action types here if needed
+            return false;
+        });
+
+        if (nextAction) {
+             return (
+                <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                     <div className="flex items-center">
+                        <FileQuestion className="h-8 w-8 text-secondary mr-4" />
+                        <div>
+                            <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
+                            <p className="text-sm text-secondary/90">Bạn đã hoàn thành tất cả bài học. Hoàn thành yêu cầu cuối để nhận chứng chỉ.</p>
+                        </div>
                     </div>
+                    <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
+                        <Link href={`/quiz/${nextAction.config.quizId}?courseId=${id}`}>
+                            <FileQuestion className="mr-2 h-4 w-4" />
+                            Finish Requirements
+                        </Link>
+                    </Button>
                 </div>
-                <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
-                    <Link href={`/quiz/${afterLearningQuizId}?courseId=${id}`}>
-                        <FileQuestion className="mr-2 h-4 w-4" />
-                        Finish Requirements
-                    </Link>
-                </Button>
-            </div>
-        );
+            );
+        }
     }
     
     // Case 2: Course has a legacy quiz that is not yet passed
@@ -442,4 +461,5 @@ export default function CourseViewerPage() {
 
 
     
+
 

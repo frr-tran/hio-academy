@@ -609,9 +609,14 @@ async function checkAndEnrollUserAfterSubmission(userId: string, courseId: strin
                 break;
             }
         } else if (action.type === 'approval') {
-            allRequirementsMet = false;
-            logger.log(`Requirement not met: Manual approval action is present and not yet implemented.`);
-            break;
+            // This is a placeholder for manual approval logic.
+            // In a real scenario, you'd check a field in the user's flow submission document.
+            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.status !== 'approved') {
+                 allRequirementsMet = false;
+                 logger.log(`Requirement not met: Manual approval is pending for user ${userId} in course ${courseId}.`);
+                 break;
+            }
         }
     }
 
