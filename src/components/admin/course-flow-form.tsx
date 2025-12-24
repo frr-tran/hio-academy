@@ -12,13 +12,13 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, UserCheck, Upload } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
 import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
 
 const actionSchema = z.object({
-  type: z.enum(['quiz', 'approval', 'upload-video'], { required_error: 'Vui lòng chọn một loại hành động.' }),
+  type: z.enum(['quiz'], { required_error: 'Vui lòng chọn một loại hành động.' }),
   config: z.object({
     quizId: z.string().optional(),
   }).default({}),
@@ -268,9 +268,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                                     </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                    <SelectItem value="quiz"><FileQuestion className="inline-block mr-2 h-4 w-4" />Làm bài kiểm tra</SelectItem>
-                                    <SelectItem value="approval"><UserCheck className="inline-block mr-2 h-4 w-4" />Chờ phê duyệt</SelectItem>
-                                    <SelectItem value="upload-video"><Upload className="inline-block mr-2 h-4 w-4" />Tải video lên</SelectItem>
+                                        <SelectItem value="quiz"><FileQuestion className="inline-block mr-2 h-4 w-4" />Làm bài kiểm tra</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FormMessage />
