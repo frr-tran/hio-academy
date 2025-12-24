@@ -56,6 +56,7 @@ export default function CourseViewerPage() {
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
+  const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
 
   
   // This part can be simplified as well, but for now we keep it to avoid breaking things.
@@ -67,8 +68,12 @@ export default function CourseViewerPage() {
 
     useEffect(() => {
         async function checkFlowStatus() {
-            if (!user || !course || !course.courseFlowId) return;
-    
+            if (!user || !course || !course.courseFlowId) {
+                setCheckingFlowStatus(false);
+                return;
+            };
+            
+            setCheckingFlowStatus(true);
             const flow = await getCourseFlowById(course.courseFlowId);
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
             
@@ -86,6 +91,7 @@ export default function CourseViewerPage() {
                 }
                 setCompletedActions(newCompletedActions);
             }
+            setCheckingFlowStatus(false);
         }
         checkFlowStatus();
   }, [user, course]);
@@ -186,6 +192,9 @@ export default function CourseViewerPage() {
 
   const CompletionAction = () => {
     if (!isCourseCompleted) return null;
+    if (checkingFlowStatus) {
+        return <Skeleton className="h-24 w-full my-6" />
+    }
 
     // Case 1: Course has an after-learning flow
     if (afterLearningActions.length > 0) {
@@ -461,6 +470,7 @@ export default function CourseViewerPage() {
 
 
     
+
 
 
 
