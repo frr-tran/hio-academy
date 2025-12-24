@@ -66,10 +66,13 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "enum": ["quiz", "approval"] },
+                    "type": { "type": "string", "enum": ["quiz", "book-appointment"] },
                     "config": {
                       "type": "object",
-                      "properties": { "quizId": { "type": "string" } }
+                      "properties": { 
+                        "quizId": { "type": "string" },
+                        "appointmentTitle": { "type": "string" }
+                      }
                     }
                   }
                 }
@@ -381,6 +384,27 @@
         }
       },
       "required": ["quizId", "userId", "submittedAt", "status", "answers"]
+    },
+     "Appointment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Appointment",
+      "type": "object",
+      "description": "Represents a booking request from a student.",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "requestedSlot": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "callLink": { "type": "string", "format": "uri-reference" },
+        "callStatus": { "type": "string", "enum": ["passed", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "courseId", "requestedSlot", "status"]
     }
   },
   "auth": {
@@ -521,8 +545,18 @@
             "schema": { "$ref": "#/backend/entities/FCMToken" },
             "description": "Stores FCM tokens for user devices to enable push notifications."
         }
+      },
+      {
+        "path": "/appointments/{appointmentId}",
+        "definition": {
+            "entityName": "Appointment",
+            "schema": { "$ref": "#/backend/entities/Appointment" },
+            "description": "Stores appointment booking requests from students."
+        }
       }
     ],
     "reasoning": "Given the requirements for user authentication, role-based access control, and admin user search, the following structure is recommended. We will leverage path-based ownership for user profiles and a dedicated collection for admin roles, emphasizing authorization independence. The user collection stores user profile information. The admin roles collection facilitates quick role checks without needing to read user documents.  This design avoids hierarchical authorization dependencies, allowing atomic operations and easier debugging. To resolve the initial Firestore connection error, this design does not impact the network connectivity problems, which are related to the NextJS configuration and not the data model. QAPs are supported via structural segregation, as user documents are stored in a dedicated collection with uniform security requirements.  Role based filtering for admin user search is supported as the admin role is independent of the users document."
   }
 }
+
+    

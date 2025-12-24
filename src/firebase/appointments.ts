@@ -36,6 +36,8 @@ export interface Appointment {
     teacherId: string;
     requestedSlot: Date;
     status: 'pending' | 'approved' | 'rejected';
+    callLink?: string;
+    callStatus?: 'passed' | 'failed';
     createdAt?: Timestamp;
     updatedAt?: Timestamp;
 }
@@ -91,8 +93,35 @@ export async function getAppointments(): Promise<Appointment[]> {
 export async function updateAppointmentStatus(appointmentId: string, status: 'approved' | 'rejected'): Promise<void> {
     ensureFirebaseInitialized();
     const appointmentDoc = doc(db, 'appointments', appointmentId);
-    const updateData = {
+    
+    const updateData: any = {
         status,
+        updatedAt: serverTimestamp(),
+    };
+    
+    // Generate a call link when the appointment is approved
+    if (status === 'approved') {
+        updateData.callLink = `/call/${appointmentId}`;
+    }
+
+    try {
+        await updateDoc(appointmentDoc, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: appointmentDoc.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed'): Promise<void> {
+    ensureFirebaseInitialized();
+    const appointmentDoc = doc(db, 'appointments', appointmentId);
+    const updateData = {
+        callStatus,
         updatedAt: serverTimestamp(),
     };
     try {
@@ -145,3 +174,5 @@ export async function getAppointmentForCourse(userId: string, courseId: string):
         throw serverError;
     }
 }
+
+    

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { getAppointments, updateAppointmentStatus, Appointment } from '@/firebase/appointments';
+import { getAppointments, updateAppointmentStatus, Appointment, updateCallStatus } from '@/firebase/appointments';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
@@ -14,7 +14,8 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, Loader2, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff } from 'lucide-react';
+import Link from 'next/link';
 
 export default function AppointmentsPage() {
   const { t, language } = useTranslation();
@@ -68,6 +69,27 @@ export default function AppointmentsPage() {
       setIsUpdating(null);
     }
   };
+  
+  const handleCallStatusUpdate = async (appointmentId: string, callStatus: 'passed' | 'failed') => {
+    setIsUpdating(appointmentId);
+    try {
+      await updateCallStatus(appointmentId, callStatus);
+      toast({
+        title: "Thành công!",
+        description: `Trạng thái cuộc gọi đã được cập nhật.`,
+      });
+      fetchData();
+    } catch (error) {
+       console.error(`Failed to update call status:`, error);
+       toast({
+        variant: 'destructive',
+        title: "Lỗi",
+        description: "Không thể cập nhật trạng thái cuộc gọi."
+      });
+    } finally {
+        setIsUpdating(null);
+    }
+  }
 
   const getStatusBadge = (status: Appointment['status']) => {
     switch (status) {
@@ -79,6 +101,17 @@ export default function AppointmentsPage() {
         return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Đã bị từ chối</Badge>;
     }
   };
+
+  const getCallStatusBadge = (status: Appointment['callStatus']) => {
+    switch(status) {
+        case 'passed':
+            return <Badge><CheckCircle className="mr-1 h-3 w-3" />Hoàn thành</Badge>;
+        case 'failed':
+            return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Thất bại</Badge>;
+        default:
+            return <Badge variant="outline">Chưa gọi</Badge>
+    }
+  }
 
   return (
     <Card>
@@ -95,6 +128,7 @@ export default function AppointmentsPage() {
                 <TableHead>Khóa học</TableHead>
                 <TableHead>Thời gian yêu cầu</TableHead>
                 <TableHead>Trạng thái</TableHead>
+                <TableHead>Cuộc gọi</TableHead>
                 <TableHead className="text-right">Hành động</TableHead>
               </TableRow>
             </TableHeader>
@@ -105,6 +139,7 @@ export default function AppointmentsPage() {
                     <TableCell><Skeleton className="h-10 w-40" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
                     <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                   </TableRow>
@@ -124,6 +159,7 @@ export default function AppointmentsPage() {
                     <TableCell>{appointment.courseTitle}</TableCell>
                     <TableCell>{format(appointment.requestedSlot, 'HH:mm, dd/MM/yyyy', { locale })}</TableCell>
                     <TableCell>{getStatusBadge(appointment.status)}</TableCell>
+                    <TableCell>{getCallStatusBadge(appointment.callStatus)}</TableCell>
                     <TableCell className="text-right">
                       {appointment.status === 'pending' ? (
                         <div className="flex gap-2 justify-end">
@@ -134,6 +170,24 @@ export default function AppointmentsPage() {
                             <X className="mr-2 h-4 w-4" /> Từ chối
                           </Button>
                         </div>
+                      ) : appointment.status === 'approved' ? (
+                         <div className="flex gap-2 justify-end">
+                            <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
+                                <Link href={appointment.callLink || '#'}>
+                                    <Video className="mr-2 h-4 w-4" /> Bắt đầu gọi
+                                </Link>
+                            </Button>
+                            {appointment.callStatus !== 'passed' && (
+                                <Button size="sm" onClick={() => handleCallStatusUpdate(appointment.id!, 'passed')} disabled={isUpdating === appointment.id}>
+                                    <Phone className="mr-2 h-4 w-4"/> Đánh dấu thành công
+                                </Button>
+                            )}
+                            {appointment.callStatus !== 'failed' && (
+                                <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment.id!, 'failed')} disabled={isUpdating === appointment.id}>
+                                    <PhoneOff className="mr-2 h-4 w-4"/> Đánh dấu thất bại
+                                </Button>
+                            )}
+                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">Đã xử lý</span>
                       )}
@@ -142,7 +196,7 @@ export default function AppointmentsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     Chưa có lịch hẹn nào.
                   </TableCell>
                 </TableRow>
@@ -154,3 +208,5 @@ export default function AppointmentsPage() {
     </Card>
   );
 }
+
+    
