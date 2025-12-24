@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -94,17 +95,20 @@ export default function CoursesPage() {
         if (course?.courseFlowId) {
             const flow = await getCourseFlowById(course.courseFlowId);
             const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
-            if (beforeEnrollTrigger && beforeEnrollTrigger.actions[0]?.type === 'quiz') {
-                const quizId = beforeEnrollTrigger.actions[0].config?.quizId;
-                if(quizId) {
-                    // Redirect to the standalone quiz page
-                    router.push(`/quiz/${quizId}?courseId=${courseId}`);
+            if (beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
+                const firstAction = beforeEnrollTrigger.actions[0];
+                if (firstAction.type === 'quiz' && firstAction.config?.quizId) {
+                    router.push(`/quiz/${firstAction.config.quizId}?courseId=${courseId}`);
+                    return;
+                }
+                if (firstAction.type === 'book-appointment') {
+                    router.push(`/appointment/book?courseId=${courseId}&flowId=${course.courseFlowId}`);
                     return;
                 }
             }
         }
 
-        // If no flow or no pre-enroll quiz, enroll directly
+        // If no flow or no pre-enroll quiz/appointment, enroll directly
         await enrollInCourse(user.uid, courseId);
         await fetchEnrolledCourses(); // Refresh enrolled courses in context
         toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
@@ -248,3 +252,4 @@ export default function CoursesPage() {
     </div>
   );
 }
+
