@@ -76,6 +76,10 @@ const SubmissionResult = ({
                 };
         }
     };
+    
+    const isVideoUrl = (text: any): text is string => {
+        return typeof text === 'string' && text.includes('firebasestorage.googleapis.com');
+    };
 
     const info = getStatusInfo(submission.status);
     const isPassed = submission.status === 'approved' || submission.status === 'auto-passed';
@@ -125,7 +129,19 @@ const SubmissionResult = ({
                     {submission.answers.map((ans, index) => (
                         <div key={index} className="p-3 border rounded-md bg-muted/50">
                             <p className="font-medium text-sm">{ans.questionText}</p>
-                            <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{typeof ans.answer === 'object' && ans.answer !== null ? Object.keys(ans.answer).filter(k => ans.answer[k] === true).map(k => `Lựa chọn ${parseInt(k) + 1}`).join(', ') : ans.answer}</p>
+                             <div className="mt-2 text-sm text-foreground">
+                                {isVideoUrl(ans.answer) ? (
+                                    <div className="aspect-video w-full rounded-md overflow-hidden bg-black">
+                                        <video controls src={ans.answer} className="w-full h-full">
+                                            Your browser does not support the video tag.
+                                        </video>
+                                    </div>
+                                ) : typeof ans.answer === 'object' && ans.answer !== null ? (
+                                    <p>{Object.keys(ans.answer).filter(k => ans.answer[k] === true).map(k => `Lựa chọn ${parseInt(k) + 1}`).join(', ')}</p>
+                                ) : (
+                                    <p className="whitespace-pre-wrap">{ans.answer}</p>
+                                )}
+                            </div>
                         </div>
                     ))}
                 </div>
