@@ -3,7 +3,7 @@
 
 import path from 'path';
 
-export function getFfmpegPath(): string {
+export async function getFfmpegPath(): Promise<string> {
   // Check if running inside the Next.js build environment (which is Linux)
   // or a local environment.
   // The project root for the build environment is /workspace

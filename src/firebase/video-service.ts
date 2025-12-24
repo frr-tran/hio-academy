@@ -1,3 +1,4 @@
+
 'use server';
 
 import { spawn } from 'child_process';
@@ -9,7 +10,7 @@ import { getFfmpegPath } from '@/server/ffmpeg-path';
 // Trả về mảng frame dưới dạng dataURL base64 (ảnh jpg)
 export async function extractFramesDirect(videoUrl: string): Promise<string[]> {
   // 👇 QUAN TRỌNG: lấy ffmpegPath ngay trong hàm, KHÔNG ở top-level
-  const ffmpegPath = getFfmpegPath();
+  const ffmpegPath = await getFfmpegPath();
 
   // log để debug runtime thực sự dùng path nào
   console.log('[extractFramesDirect] ffmpegPath at runtime =', ffmpegPath);
