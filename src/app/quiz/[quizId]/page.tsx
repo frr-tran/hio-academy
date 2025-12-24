@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission } from '@/models/quiz';
@@ -24,6 +24,9 @@ import { Timestamp } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { uploadFile } from '@/firebase/storage';
+import { Progress } from '@/components/ui/progress';
+
 
 const quizFormSchema = z.object({
   answers: z.record(z.any()),
@@ -163,6 +166,9 @@ export default function StandaloneQuizPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [triggerType, setTriggerType] = useState<'before-enroll' | 'after-learning' | null>(null);
+  const [videoFiles, setVideoFiles] = useState<Record<string, File | null>>({});
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -214,12 +220,33 @@ export default function StandaloneQuizPage() {
     }
   }, [quizId, user, authLoading, router, t, toast, courseId]);
 
+  const handleVideoFileChange = (qIndex: number, event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+        setVideoFiles(prev => ({...prev, [qIndex]: file}));
+    }
+  };
+
   const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
+    setUploadProgress({});
+
+    const finalAnswers = { ...data.answers };
 
     try {
-        const result = await submitQuizViaFunction(data.answers, courseId, fetchEnrolledCourses);
+        for (const qIndexStr in videoFiles) {
+            const qIndex = parseInt(qIndexStr);
+            const file = videoFiles[qIndex];
+            if (file) {
+                const url = await uploadFile(file, `quiz_submissions/${user.uid}`, (progress) => {
+                    setUploadProgress(prev => ({...prev, [qIndex]: progress}));
+                });
+                finalAnswers[qIndex] = url; // Replace file with URL
+            }
+        }
+
+        const result = await submitQuizViaFunction(finalAnswers, courseId, fetchEnrolledCourses);
 
         setExistingSubmission({
             id: `${user.uid}_${quiz.id}`,
@@ -231,7 +258,7 @@ export default function StandaloneQuizPage() {
             status: result.status as QuizSubmission['status'],
             score: result.score,
             requiresApproval: quiz.requiresApproval || quiz.questions.some(q => !q.hasCorrectAnswer),
-            answers: Object.entries(data.answers).map(([qIndex, answer]) => ({
+            answers: Object.entries(finalAnswers).map(([qIndex, answer]) => ({
                 questionText: quiz.questions[parseInt(qIndex)].text,
                 answer: answer,
             })),
@@ -291,6 +318,7 @@ export default function StandaloneQuizPage() {
         triggerType={triggerType}
         onRetry={() => {
             setExistingSubmission(null);
+            setVideoFiles({});
             form.reset({ answers: {} });
         }}
     />
@@ -348,6 +376,22 @@ export default function StandaloneQuizPage() {
                             <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
                         ) : q.type === 'textarea' ? (
                             <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                        ) : q.type === 'video' ? (
+                            <div className="space-y-2">
+                                <Input 
+                                    type="file" 
+                                    accept="video/*"
+                                    className="hidden"
+                                    ref={el => fileInputRefs.current[qIndex] = el}
+                                    onChange={(e) => handleVideoFileChange(qIndex, e)}
+                                />
+                                <Button type="button" variant="outline" onClick={() => fileInputRefs.current[qIndex]?.click()}>
+                                    <Upload className="mr-2 h-4 w-4" />
+                                    {videoFiles[qIndex] ? "Thay đổi video" : "Tải lên video"}
+                                </Button>
+                                {videoFiles[qIndex] && <p className="text-sm text-muted-foreground">Đã chọn: {videoFiles[qIndex]?.name}</p>}
+                                {uploadProgress[qIndex] > 0 && <Progress value={uploadProgress[qIndex]} className="w-full" />}
+                            </div>
                         ) : null}
                     </FormControl>
                     <FormMessage />

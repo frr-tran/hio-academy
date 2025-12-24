@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor, Video } from 'lucide-react';
 import { Textarea } from '../ui/textarea';
 import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -26,7 +26,7 @@ const optionSchema = z.object({
 
 const questionSchema = z.object({
   text: z.string().min(1, "Nội dung câu hỏi không được để trống."),
-  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea']),
+  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video']),
   options: z.array(optionSchema).optional(),
   explanation: z.string().optional(),
   hasCorrectAnswer: z.boolean().default(true),
@@ -137,6 +137,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
         case 'multiple-choice': return <CheckSquare className="h-4 w-4 text-muted-foreground" />;
         case 'text': return <TextCursor className="h-4 w-4 text-muted-foreground" />;
         case 'textarea': return <FileText className="h-4 w-4 text-muted-foreground" />;
+        case 'video': return <Video className="h-4 w-4 text-muted-foreground" />;
         default: return null;
     }
   }
@@ -242,6 +243,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
                                         <SelectItem value="multiple-choice"><CheckSquare className="inline-block mr-2 h-4 w-4" />Nhiều lựa chọn</SelectItem>
                                         <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
                                         <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                                        <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
                                     </SelectContent>
                                 </Select>
                             )}
@@ -289,6 +291,14 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
         fields.forEach((_, index) => {
             form.setValue(`questions.${questionIndex}.options.${index}.isCorrect`, index === optionIndex, { shouldValidate: true });
         });
+    }
+
+    if (questionType === 'video') {
+        return (
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border bg-background p-3 shadow-sm text-muted-foreground">
+                <p className="text-sm">Người dùng sẽ thấy một nút tải lên video để trả lời câu hỏi này.</p>
+            </FormItem>
+        )
     }
 
     return (
