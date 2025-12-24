@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,10 @@ import { createAppointment, getAppointmentForCourse, Appointment } from '@/fireb
 import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle } from 'lucide-react';
 import { addDays, format, isBefore } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default function BookAppointmentPage() {
+function AppointmentBooking() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, profile } = useAuth();
@@ -26,7 +28,7 @@ export default function BookAppointmentPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [courseId, setCourseId] = useState<string | null>(null);
-
+  
   useEffect(() => {
     setCourseId(searchParams.get('courseId'));
   }, [searchParams]);
@@ -116,7 +118,7 @@ export default function BookAppointmentPage() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="text-center pt-12">Đang tải thông tin lịch hẹn...</CardTitle>
+                <Skeleton className="h-8 w-3/4 mx-auto" />
             </CardHeader>
             <CardContent className="flex justify-center items-center h-48">
                 <Loader2 className="h-8 w-8 animate-spin"/>
@@ -148,7 +150,6 @@ export default function BookAppointmentPage() {
         </Card>
     )
   }
-
 
   return (
     <Card>
@@ -201,4 +202,41 @@ export default function BookAppointmentPage() {
       </CardContent>
     </Card>
   );
+}
+
+
+function AppointmentBookingSkeleton() {
+  return (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-8 w-3/4 mx-auto" />
+        <Skeleton className="h-4 w-1/2 mx-auto" />
+      </CardHeader>
+      <CardContent className="grid md:grid-cols-2 gap-8">
+        <Skeleton className="h-80 w-full" />
+        <div className="space-y-4">
+          <Skeleton className="h-6 w-1/3" />
+          <div className="grid grid-cols-3 gap-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        </div>
+      </CardContent>
+      <CardContent>
+        <Skeleton className="h-10 w-full" />
+      </CardContent>
+    </Card>
+  )
+}
+
+export default function BookAppointmentPage() {
+    return (
+        <Suspense fallback={<AppointmentBookingSkeleton />}>
+            <AppointmentBooking />
+        </Suspense>
+    )
 }
