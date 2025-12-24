@@ -382,6 +382,14 @@ service cloud.firestore {
         && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
     }
 
+    /* ---------- APPOINTMENTS (Top-level) ---------- */
+    match /appointments/{appointmentId} {
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.studentId == uid());
+        allow create: if isSignedIn() && request.resource.data.studentId == uid();
+        allow update: if isTeacherOrAdmin();
+        allow delete: if isTeacherOrAdmin();
+    }
+
     /* ---------- FCM TOKENS ---------- */
     match /fcmTokens/{token} {
       allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
@@ -389,5 +397,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
