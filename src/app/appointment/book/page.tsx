@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,9 +8,10 @@ import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
-import { createAppointment, Appointment } from '@/firebase/appointments';
-import { Loader2, ArrowLeft } from 'lucide-react';
+import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
+import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle } from 'lucide-react';
 import { addDays, format, isBefore } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
 
 export default function BookAppointmentPage() {
   const router = useRouter();
@@ -20,18 +21,40 @@ export default function BookAppointmentPage() {
 
   const courseId = searchParams.get('courseId');
   const [course, setCourse] = useState<Course | null>(null);
+  const [existingAppointment, setExistingAppointment] = useState<Appointment | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const checkExistingAppointment = useCallback(async () => {
+    if (!user || !courseId) return;
+    setIsLoading(true);
+    try {
+        const appointment = await getAppointmentForCourse(user.uid, courseId);
+        setExistingAppointment(appointment);
+        const courseData = await getCourseById(courseId);
+        if (!courseData) {
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy thông tin khóa học.' });
+            router.push('/courses');
+            return;
+        }
+        setCourse(courseData);
+    } catch (error) {
+        console.error("Lỗi kiểm tra lịch hẹn:", error);
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải thông tin lịch hẹn.' });
+    } finally {
+        setIsLoading(false);
+    }
+  }, [user, courseId, router, toast]);
 
   useEffect(() => {
-    if (!courseId) {
-      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy thông tin khóa học.' });
-      router.push('/courses');
-      return;
+    if (user) {
+        checkExistingAppointment();
+    } else {
+        setIsLoading(false);
     }
-    getCourseById(courseId).then(setCourse);
-  }, [courseId, router, toast]);
+  }, [user, checkExistingAppointment]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -43,7 +66,7 @@ export default function BookAppointmentPage() {
       toast({ variant: 'destructive', title: 'Lỗi', description: 'Vui lòng chọn ngày và giờ.' });
       return;
     }
-    setIsLoading(true);
+    setIsSubmitting(true);
     
     const [hours, minutes] = selectedTime.split(':').map(Number);
     const requestedSlot = new Date(selectedDate);
@@ -64,14 +87,64 @@ export default function BookAppointmentPage() {
         title: 'Đã gửi yêu cầu!',
         description: 'Yêu cầu đặt lịch của bạn đã được gửi. Vui lòng chờ giáo viên xác nhận.',
       });
-      router.push(`/courses`);
+      // Re-fetch the appointment status
+      checkExistingAppointment();
     } catch (error) {
       console.error("Lỗi đặt lịch hẹn:", error);
       toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể đặt lịch hẹn. Vui lòng thử lại.' });
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
+
+  const getStatusBadge = (status: Appointment['status']) => {
+    switch (status) {
+      case 'pending':
+        return <Badge variant="secondary"><Clock className="mr-1 h-3 w-3" />Đang chờ duyệt</Badge>;
+      case 'approved':
+        return <Badge><CheckCircle className="mr-1 h-3 w-3" />Đã được duyệt</Badge>;
+      case 'rejected':
+        return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Đã bị từ chối</Badge>;
+    }
+  };
+
+  if (isLoading) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-center pt-12">Đang tải thông tin lịch hẹn...</CardTitle>
+            </CardHeader>
+            <CardContent className="flex justify-center items-center h-48">
+                <Loader2 className="h-8 w-8 animate-spin"/>
+            </CardContent>
+        </Card>
+    )
+  }
+
+  if (existingAppointment && existingAppointment.status !== 'rejected') {
+    return (
+        <Card>
+             <CardHeader>
+                <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Quay lại
+                </Button>
+                <CardTitle className="text-center pt-12">Trạng thái lịch hẹn</CardTitle>
+                <CardDescription className="text-center">
+                    Bạn đã có một yêu cầu đặt lịch cho khóa học này.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center justify-center space-y-4 text-center">
+                 {getStatusBadge(existingAppointment.status)}
+                <p>Khóa học: <strong>{typeof course?.title === 'string' ? course?.title : course?.title?.vi}</strong></p>
+                <p>Thời gian yêu cầu: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
+                {existingAppointment.status === 'pending' && <p className="text-muted-foreground">Vui lòng chờ giáo viên xác nhận. Bạn sẽ nhận được thông báo khi có kết quả.</p>}
+                {existingAppointment.status === 'approved' && <p className="text-green-600 font-semibold">Giáo viên đã xác nhận lịch hẹn của bạn. Hãy kiểm tra thông báo để biết thêm chi tiết.</p>}
+            </CardContent>
+        </Card>
+    )
+  }
+
 
   return (
     <Card>
@@ -82,6 +155,8 @@ export default function BookAppointmentPage() {
         </Button>
         <CardTitle className="text-center pt-12">Đặt lịch hẹn tư vấn</CardTitle>
         <CardDescription className="text-center">
+          {existingAppointment?.status === 'rejected' && <span className="text-destructive font-semibold">Yêu cầu trước đó của bạn đã bị từ chối. Vui lòng chọn một lịch mới.</span>}
+          <br/>
           Chọn một khung giờ phù hợp để gặp giáo viên cho khóa học: {course ? (typeof course.title === 'string' ? course.title : course.title.vi) : <Loader2 className="inline-block h-4 w-4 animate-spin"/>}
         </CardDescription>
       </CardHeader>
@@ -113,10 +188,10 @@ export default function BookAppointmentPage() {
       <CardContent>
          <Button 
             className="w-full" 
-            disabled={!selectedDate || !selectedTime || isLoading}
+            disabled={!selectedDate || !selectedTime || isSubmitting}
             onClick={handleBookAppointment}
         >
-            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Xác nhận đặt lịch
         </Button>
       </CardContent>

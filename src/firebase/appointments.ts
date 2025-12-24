@@ -10,7 +10,9 @@ import {
     orderBy,
     doc,
     updateDoc,
-    Timestamp
+    Timestamp,
+    where,
+    limit,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -102,6 +104,44 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
             requestResourceData: updateData,
         });
         errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+
+export async function getAppointmentForCourse(userId: string, courseId: string): Promise<Appointment | null> {
+    ensureFirebaseInitialized();
+    const appointmentsCol = collection(db, 'appointments');
+    const q = query(
+        appointmentsCol,
+        where('studentId', '==', userId),
+        where('courseId', '==', courseId),
+        orderBy('createdAt', 'desc'),
+        limit(1)
+    );
+
+    try {
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+            return null;
+        }
+        const doc = snapshot.docs[0];
+        const data = doc.data();
+        return {
+            id: doc.id,
+            ...data,
+            requestedSlot: (data.requestedSlot as Timestamp).toDate(),
+            createdAt: data.createdAt,
+            updatedAt: data.updatedAt,
+        } as Appointment;
+    } catch (serverError: any) {
+        // Don't throw a global error if permission is denied, just return null
+        if (serverError.code === 'permission-denied') {
+             console.warn("Permission denied when checking for existing appointment. This may be expected for non-admins.");
+             return null;
+        }
+        // For other errors, log it and re-throw
+        console.error("Error fetching appointment for course:", serverError);
         throw serverError;
     }
 }
