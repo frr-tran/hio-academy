@@ -17,13 +17,16 @@ import {
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 let db: Firestore;
+let functions: any;
 
 function ensureFirebaseInitialized() {
     if (!db) {
         const services = initializeFirebase();
         db = services.firestore;
+        functions = getFunctions(services.firebaseApp, 'us-central1');
     }
 }
 
@@ -117,23 +120,15 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
     }
 }
 
-export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed'): Promise<void> {
+export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string): Promise<void> {
     ensureFirebaseInitialized();
-    const appointmentDoc = doc(db, 'appointments', appointmentId);
-    const updateData = {
-        callStatus,
-        updatedAt: serverTimestamp(),
-    };
+    const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
+    
     try {
-        await updateDoc(appointmentDoc, updateData);
-    } catch (serverError: any) {
-        const permissionError = new FirestorePermissionError({
-            path: appointmentDoc.path,
-            operation: 'update',
-            requestResourceData: updateData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
+        await updateStatusFunction({ appointmentId, callStatus, courseId, studentId });
+    } catch (error: any) {
+        console.error("Cloud function 'updateAppointmentCallStatus' failed:", error);
+        throw new Error(error.message || "Failed to update call status via cloud function.");
     }
 }
 

@@ -608,18 +608,18 @@ async function checkAndEnrollUserAfterSubmission(userId: string, courseId: strin
                 logger.log(`Requirement not met: Quiz ${requiredQuizId} submission status is '${submission.status}'.`);
                 break;
             }
-        } else if (action.type === 'approval') {
-            // This logic assumes a manual approval step is represented by a submission
-            // with a status of 'approved'. A more robust implementation might use a dedicated
-            // document or field to track manual approval status.
-            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+        } else if (action.type === 'book-appointment') {
+            const appointmentSnapshot = await db.collection('appointments')
+                .where('studentId', '==', userId)
+                .where('courseId', '==', courseId)
+                .where('callStatus', '==', 'passed')
+                .limit(1)
+                .get();
             
-            // Check if there is ANY submission marked as 'approved' by an admin/teacher.
-            // This is a simplification; a real app might need to distinguish approvals for different steps.
-            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.status !== 'approved') {
-                 allRequirementsMet = false;
-                 logger.log(`Requirement not met: Manual approval is pending or not granted for user ${userId} in course ${courseId}.`);
-                 break;
+            if (appointmentSnapshot.empty) {
+                allRequirementsMet = false;
+                logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
+                break;
             }
         }
     }
@@ -646,116 +646,144 @@ async function enrollUserInCourse(userId: string, courseId: string) {
 }
 
 
-export const handleSlackInteraction = onRequest(
-    { secrets: [SLACK_SIGNING_SECRET] },
-    async (req, res) => {
-        const signingSecret = SLACK_SIGNING_SECRET.value();
-        if (!signingSecret) {
-            logger.error("Slack signing secret is not configured.");
-            res.status(500).send("Internal Server Error: Missing secret");
-            return;
-        }
+export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET] }, async (req, res) => {
+    const signingSecret = SLACK_SIGNING_SECRET.value();
+    if (!signingSecret) {
+        logger.error("Slack signing secret is not configured.");
+        res.status(500).send("Internal Server Error: Missing secret");
+        return;
+    }
 
-        const slackSignature = req.headers["x-slack-signature"] as string;
-        const requestTimestamp = Number(req.headers["x-slack-request-timestamp"]);
-        const body = req.rawBody.toString();
+    const slackSignature = req.headers["x-slack-signature"] as string;
+    const requestTimestamp = Number(req.headers["x-slack-request-timestamp"]);
+    const body = req.rawBody.toString();
 
-        // Verify request signature
-        const hmac = crypto.createHmac("sha256", signingSecret);
-        const sigBasestring = `v0:${requestTimestamp}:${body}`;
-        hmac.update(sigBasestring);
-        const mySignature = `v0=${hmac.digest("hex")}`;
+    // Verify request signature
+    const hmac = crypto.createHmac("sha256", signingSecret);
+    const sigBasestring = `v0:${requestTimestamp}:${body}`;
+    hmac.update(sigBasestring);
+    const mySignature = `v0=${hmac.digest("hex")}`;
 
-        if (!crypto.timingSafeEqual(Buffer.from(mySignature, "utf8"), Buffer.from(slackSignature, "utf8"))) {
-            logger.warn("Slack signature verification failed.");
-            res.status(403).send("Forbidden");
-            return;
-        }
+    if (!crypto.timingSafeEqual(Buffer.from(mySignature, "utf8"), Buffer.from(slackSignature, "utf8"))) {
+        logger.warn("Slack signature verification failed.");
+        res.status(403).send("Forbidden");
+        return;
+    }
 
-        if (req.method !== "POST") {
-            res.status(405).send("Method Not Allowed");
-            return;
-        }
+    if (req.method !== "POST") {
+        res.status(405).send("Method Not Allowed");
+        return;
+    }
 
-        try {
-            const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
+    try {
+        const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
 
-            if (payload.type !== "block_actions") {
-                res.status(200).send();
-                return;
-            }
-
-            const action = payload.actions[0];
-            const actionId = action.action_id;
-            const responseUrl = payload.response_url;
-            const originalMessage = payload.message;
-            const userWhoClicked = payload.user;
-
-            const submissionId = action.value;
-
-            // Get user info to display in the updated message
-            const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
-            const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
-
-            const submissionRef = db.collection("quizSubmissions").doc(submissionId);
-            const submissionDoc = await submissionRef.get();
-
-            if (!submissionDoc.exists) {
-                await axios.post(responseUrl, {
-                    replace_original: "true",
-                    text: `Error: Submission with ID ${submissionId} not found.`,
-                });
-                res.status(200).send();
-                return;
-            }
-            
-            const submissionData = submissionDoc.data()!;
-
-            if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
-                const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
-                
-                const batch = db.batch();
-                // Update main submission status
-                batch.update(submissionRef, {
-                    status: newStatus,
-                    reviewedBy: userWhoClicked.id, // Use Slack user ID
-                    reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
-                });
-
-                // Update sub-collection status if courseId exists
-                if (submissionData.courseId) {
-                    const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.update(flowSubmissionRef, { status: newStatus });
-                }
-
-                await batch.commit();
-
-                if (submissionData.courseId && newStatus === 'approved') {
-                    await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
-                }
-
-                // Find the actions block and replace it with a context block
-                const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
-                if (actionsBlockIndex !== -1) {
-                    originalMessage.blocks[actionsBlockIndex] = {
-                        type: "context",
-                        elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
-                    };
-                }
-
-
-                await axios.post(responseUrl, {
-                    replace_original: "true",
-                    blocks: originalMessage.blocks
-                });
-            }
-
+        if (payload.type !== "block_actions") {
             res.status(200).send();
-        } catch (error) {
-            logger.error("Error handling Slack interaction:", error);
-            res.status(500).send("Internal Server Error");
+            return;
+        }
+
+        const action = payload.actions[0];
+        const actionId = action.action_id;
+        const responseUrl = payload.response_url;
+        const originalMessage = payload.message;
+        const userWhoClicked = payload.user;
+
+        const submissionId = action.value;
+
+        // Get user info to display in the updated message
+        const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
+        const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
+
+        const submissionRef = db.collection("quizSubmissions").doc(submissionId);
+        const submissionDoc = await submissionRef.get();
+
+        if (!submissionDoc.exists) {
+            await axios.post(responseUrl, {
+                replace_original: "true",
+                text: `Error: Submission with ID ${submissionId} not found.`,
+            });
+            res.status(200).send();
+            return;
+        }
+        
+        const submissionData = submissionDoc.data()!;
+
+        if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
+            const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            
+            const batch = db.batch();
+            // Update main submission status
+            batch.update(submissionRef, {
+                status: newStatus,
+                reviewedBy: userWhoClicked.id, // Use Slack user ID
+                reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            // Update sub-collection status if courseId exists
+            if (submissionData.courseId) {
+                const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+                batch.update(flowSubmissionRef, { status: newStatus });
+            }
+
+            await batch.commit();
+
+            if (submissionData.courseId && newStatus === 'approved') {
+                await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
+            }
+
+            // Find the actions block and replace it with a context block
+            const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
+            if (actionsBlockIndex !== -1) {
+                originalMessage.blocks[actionsBlockIndex] = {
+                    type: "context",
+                    elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
+                };
+            }
+
+
+            await axios.post(responseUrl, {
+                replace_original: "true",
+                blocks: originalMessage.blocks
+            });
+        }
+
+        res.status(200).send();
+    } catch (error) {
+        logger.error("Error handling Slack interaction:", error);
+        res.status(500).send("Internal Server Error");
+    }
+});
+
+export const updateAppointmentCallStatus = onCall(
+    { secrets: [SLACK_SIGNING_SECRET] },
+    async (request) => {
+        if (!request.auth) {
+            throw new HttpsError("unauthenticated", "You must be logged in.");
+        }
+        const { appointmentId, callStatus, courseId, studentId } = request.data;
+        if (!appointmentId || !callStatus || !courseId || !studentId) {
+            throw new HttpsError("invalid-argument", "Missing required parameters.");
+        }
+        
+        const appointmentRef = db.collection('appointments').doc(appointmentId);
+        
+        try {
+            await appointmentRef.update({
+                callStatus: callStatus,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            if (callStatus === 'passed') {
+                await checkAndEnrollUserAfterSubmission(studentId, courseId);
+            }
+
+            return { success: true };
+
+        } catch (error: any) {
+            logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
+            throw new HttpsError("internal", "Failed to update call status.");
         }
     }
 );
-
     

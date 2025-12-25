@@ -70,10 +70,11 @@ export default function AppointmentsPage() {
     }
   };
   
-  const handleCallStatusUpdate = async (appointmentId: string, callStatus: 'passed' | 'failed') => {
-    setIsUpdating(appointmentId);
+  const handleCallStatusUpdate = async (appointment: Appointment, callStatus: 'passed' | 'failed') => {
+    if (!appointment.id) return;
+    setIsUpdating(appointment.id);
     try {
-      await updateCallStatus(appointmentId, callStatus);
+      await updateCallStatus(appointment.id, callStatus, appointment.courseId, appointment.studentId);
       toast({
         title: "Thành công!",
         description: `Trạng thái cuộc gọi đã được cập nhật.`,
@@ -178,12 +179,12 @@ export default function AppointmentsPage() {
                                 </Link>
                             </Button>
                             {appointment.callStatus !== 'passed' && (
-                                <Button size="sm" onClick={() => handleCallStatusUpdate(appointment.id!, 'passed')} disabled={isUpdating === appointment.id}>
+                                <Button size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
                                     <Phone className="mr-2 h-4 w-4"/> Đánh dấu thành công
                                 </Button>
                             )}
                             {appointment.callStatus !== 'failed' && (
-                                <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment.id!, 'failed')} disabled={isUpdating === appointment.id}>
+                                <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'failed')} disabled={isUpdating === appointment.id}>
                                     <PhoneOff className="mr-2 h-4 w-4"/> Đánh dấu thất bại
                                 </Button>
                             )}
@@ -208,5 +209,3 @@ export default function AppointmentsPage() {
     </Card>
   );
 }
-
-    
