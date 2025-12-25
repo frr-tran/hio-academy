@@ -828,6 +828,7 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         if (callStatus === 'passed') {
+            // Trigger the check to see if the user can now be enrolled
             await checkAndEnrollUserAfterSubmission(studentId, courseId);
         }
         return { success: true };
