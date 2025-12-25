@@ -156,9 +156,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         switch(status) {
             case 'pending-approval':
             case 'pending':
-                return <Badge variant="secondary">Chờ duyệt</Badge>;
+                return <Badge variant="secondary">Chờ xác nhận</Badge>;
             case 'approved':
-                 return <Badge className="bg-blue-500 hover:bg-blue-600">Đã duyệt</Badge>;
+                 return <Badge className="bg-blue-500 hover:bg-blue-600">Đã xác nhận</Badge>;
             case 'auto-passed':
             case 'passed':
                 return <Badge>Đã qua</Badge>;
