@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
 import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { useTranslation } from '@/hooks/use-translation';
 
 const servers = {
   iceServers: [
@@ -25,6 +26,7 @@ export default function CallPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { t } = useTranslation();
   
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -76,8 +78,8 @@ export default function CallPage() {
       setHasCameraPermission(false);
       toast({
         variant: 'destructive',
-        title: 'Lỗi truy cập thiết bị',
-        description: 'Vui lòng cấp quyền truy cập camera và microphone.',
+        title: t('device_access_error'),
+        description: t('grant_device_permission'),
       });
       return;
     }
@@ -92,7 +94,7 @@ export default function CallPage() {
       }
     };
     setIsJoined(true);
-  }, [toast]);
+  }, [toast, t]);
   
 
   const handleJoinCall = useCallback(async () => {
@@ -225,7 +227,7 @@ export default function CallPage() {
       return (
           <div className="h-screen w-screen flex flex-col items-center justify-center bg-background">
               <Loader2 className="h-12 w-12 animate-spin text-primary" />
-              <p className="mt-4 text-muted-foreground">Initializing call...</p>
+              <p className="mt-4 text-muted-foreground">{t('initializing_call')}</p>
           </div>
       )
   }
@@ -233,15 +235,15 @@ export default function CallPage() {
   if (!isJoined) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
-            <h1 className="text-3xl font-bold">Cuộc gọi Video</h1>
-            <p className="text-muted-foreground mt-2">Cuộc gọi cho lịch hẹn: {params.id}</p>
+            <h1 className="text-3xl font-bold">{t('video_call_title')}</h1>
+            <p className="text-muted-foreground mt-2">{t('call_for_appointment', { id: params.id })}</p>
             <div className="relative aspect-video w-full max-w-xl bg-black/50 rounded-lg overflow-hidden flex items-center justify-center my-8">
                  <User className="h-24 w-24 text-gray-400" />
             </div>
-            <Button onClick={handleJoinCall} size="lg" className="rounded-full h-16 w-48 text-lg">Tham gia cuộc gọi</Button>
+            <Button onClick={handleJoinCall} size="lg" className="rounded-full h-16 w-48 text-lg">{t('join_call_button')}</Button>
              <Button onClick={() => router.back()} variant="ghost" className="absolute top-4 left-4 text-white">
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Quay lại
+                {t('go_back')}
             </Button>
         </div>
     )
@@ -254,7 +256,7 @@ export default function CallPage() {
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
               <div className="flex flex-col items-center gap-4">
                 <Loader2 className="h-12 w-12 animate-spin" />
-                <p className="text-xl">Đang chờ người kia tham gia...</p>
+                <p className="text-xl">{t('waiting_for_other_user')}</p>
               </div>
             </div>
         )}
@@ -273,9 +275,9 @@ export default function CallPage() {
         {!hasCameraPermission && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-30 p-4">
               <Alert variant="destructive" className="max-w-sm">
-                <AlertTitle>Yêu cầu truy cập</AlertTitle>
+                <AlertTitle>{t('access_required')}</AlertTitle>
                 <AlertDescription>
-                  Bạn đã từ chối quyền truy cập camera và micrô. Vui lòng bật lại trong cài đặt trình duyệt để tiếp tục.
+                  {t('permission_denied_instructions')}
                 </AlertDescription>
               </Alert>
             </div>
@@ -297,3 +299,5 @@ export default function CallPage() {
     </div>
   );
 }
+
+    
