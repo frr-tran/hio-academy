@@ -327,101 +327,116 @@ export default function StandaloneQuizPage() {
   if (!quiz) return null;
 
   if (existingSubmission) {
-     return <SubmissionResult 
-        quiz={quiz} 
-        submission={existingSubmission} 
-        courseId={courseId} 
-        triggerType={triggerType}
-        onRetry={() => {
-            setExistingSubmission(null);
-            setVideoFiles({});
-            form.reset({ answers: {} });
-        }}
-    />
+     return (
+        <div>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                {t('go_back')}
+            </Button>
+            <SubmissionResult 
+                quiz={quiz} 
+                submission={existingSubmission} 
+                courseId={courseId} 
+                triggerType={triggerType}
+                onRetry={() => {
+                    setExistingSubmission(null);
+                    setVideoFiles({});
+                    form.reset({ answers: {} });
+                }}
+            />
+        </div>
+     );
   }
 
   return (
-    <Card className="max-w-2xl mx-auto">
-      <CardHeader>
-        <CardTitle>{quiz.title}</CardTitle>
-        <CardDescription>{quiz.description || t('quiz_default_desc')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            {quiz.questions?.map((q, qIndex) => (
-              <FormField
-                key={qIndex}
-                control={form.control}
-                name={`answers.${qIndex}`}
-                render={({ field }) => (
-                  <FormItem className="space-y-3 border p-4 rounded-lg">
-                    <FormLabel className="font-semibold text-base">{qIndex + 1}. {q.text}</FormLabel>
-                    <FormControl>
-                        {q.type === 'single-choice' && q.options ? (
-                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
-                                {q.options.map((option, oIndex) => (
-                                <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                                    <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
-                                    <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
-                                </FormItem>
-                                ))}
-                            </RadioGroup>
-                        ) : q.type === 'multiple-choice' && q.options ? (
-                            <div className="flex flex-col space-y-2">
-                                {q.options.map((option, oIndex) => (
-                                    <FormField
-                                        key={oIndex}
-                                        control={form.control}
-                                        name={`answers.${qIndex}.${oIndex}`}
-                                        render={({ field: checkField }) => (
-                                            <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                                                <FormControl>
-                                                    <Checkbox
-                                                        checked={checkField.value}
-                                                        onCheckedChange={checkField.onChange}
-                                                    />
-                                                </FormControl>
-                                                <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
-                                            </FormItem>
-                                        )}
+    <div>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {t('go_back')}
+        </Button>
+        <Card className="max-w-2xl mx-auto">
+        <CardHeader>
+            <CardTitle>{quiz.title}</CardTitle>
+            <CardDescription>{quiz.description || t('quiz_default_desc')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                {quiz.questions?.map((q, qIndex) => (
+                <FormField
+                    key={qIndex}
+                    control={form.control}
+                    name={`answers.${qIndex}`}
+                    render={({ field }) => (
+                    <FormItem className="space-y-3 border p-4 rounded-lg">
+                        <FormLabel className="font-semibold text-base">{qIndex + 1}. {q.text}</FormLabel>
+                        <FormControl>
+                            {q.type === 'single-choice' && q.options ? (
+                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
+                                    {q.options.map((option, oIndex) => (
+                                    <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                                        <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
+                                        <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
+                                    </FormItem>
+                                    ))}
+                                </RadioGroup>
+                            ) : q.type === 'multiple-choice' && q.options ? (
+                                <div className="flex flex-col space-y-2">
+                                    {q.options.map((option, oIndex) => (
+                                        <FormField
+                                            key={oIndex}
+                                            control={form.control}
+                                            name={`answers.${qIndex}.${oIndex}`}
+                                            render={({ field: checkField }) => (
+                                                <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                                                    <FormControl>
+                                                        <Checkbox
+                                                            checked={checkField.value}
+                                                            onCheckedChange={checkField.onChange}
+                                                        />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
+                                                </FormItem>
+                                            )}
+                                        />
+                                    ))}
+                                </div>
+                            ) : q.type === 'text' ? (
+                                <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                            ) : q.type === 'textarea' ? (
+                                <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                            ) : q.type === 'video' ? (
+                                <div className="space-y-2">
+                                    <Input 
+                                        type="file" 
+                                        accept="video/*"
+                                        className="hidden"
+                                        ref={el => fileInputRefs.current[qIndex] = el}
+                                        onChange={(e) => handleVideoFileChange(qIndex, e)}
                                     />
-                                ))}
-                            </div>
-                        ) : q.type === 'text' ? (
-                            <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                        ) : q.type === 'textarea' ? (
-                            <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                        ) : q.type === 'video' ? (
-                            <div className="space-y-2">
-                                <Input 
-                                    type="file" 
-                                    accept="video/*"
-                                    className="hidden"
-                                    ref={el => fileInputRefs.current[qIndex] = el}
-                                    onChange={(e) => handleVideoFileChange(qIndex, e)}
-                                />
-                                <Button type="button" variant="outline" onClick={() => fileInputRefs.current[qIndex]?.click()}>
-                                    <Upload className="mr-2 h-4 w-4" />
-                                    {videoFiles[qIndex] ? t('change_video') : t('upload_video')}
-                                </Button>
-                                {videoFiles[qIndex] && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: videoFiles[qIndex]?.name })}</p>}
-                                {uploadProgress[qIndex] > 0 && <Progress value={uploadProgress[qIndex]} className="w-full" />}
-                            </div>
-                        ) : null}
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            ))}
-             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t('submit_quiz')}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+                                    <Button type="button" variant="outline" onClick={() => fileInputRefs.current[qIndex]?.click()}>
+                                        <Upload className="mr-2 h-4 w-4" />
+                                        {videoFiles[qIndex] ? t('change_video') : t('upload_video')}
+                                    </Button>
+                                    {videoFiles[qIndex] && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: videoFiles[qIndex]?.name })}</p>}
+                                    {uploadProgress[qIndex] > 0 && <Progress value={uploadProgress[qIndex]} className="w-full" />}
+                                </div>
+                            ) : null}
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                ))}
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t('submit_quiz')}
+                </Button>
+            </form>
+            </Form>
+        </CardContent>
+        </Card>
+    </div>
   );
 }
+
