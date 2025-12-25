@@ -83,6 +83,7 @@ type ActionWithStatus = {
     config?: any;
     status: 'pending' | 'approved' | 'rejected' | 'pending-approval' | 'auto-passed' | 'not-started' | 'passed' | 'failed' | null;
     link: string;
+    triggerType: string;
 };
 
 function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOpenChange: (open: boolean) => void, course: CourseWithRequirements }) {
@@ -128,11 +129,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
             case 'quiz':
-                return "Hoàn thành bài kiểm tra";
+                return t('req_dialog_complete_quiz');
             case 'book-appointment':
-                return action.config?.appointmentTitle || "Hoàn thành buổi tư vấn";
+                return action.config?.appointmentTitle || t('req_dialog_complete_consultation');
             default:
-                return "Hoàn thành yêu cầu";
+                return t('req_dialog_complete_requirement');
         }
     };
     
@@ -149,21 +150,21 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     
     const getStatusBadge = (status: ActionWithStatus['status']) => {
         if (!status || status === 'not-started') {
-            return <Badge variant="outline">Chưa bắt đầu</Badge>;
+            return <Badge variant="outline">{t('req_dialog_status_not_started')}</Badge>;
         }
         switch(status) {
             case 'pending-approval':
-                 return <Badge variant="secondary">Chờ xác nhận</Badge>;
+                 return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
             case 'pending':
-                 return <Badge variant="secondary">Chờ xác nhận</Badge>;
+                 return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
             case 'approved':
-                 return <Badge className="bg-blue-500 hover:bg-blue-600">Đã xác nhận</Badge>;
+                 return <Badge className="bg-blue-500 hover:bg-blue-600">{t('req_dialog_status_confirmed')}</Badge>;
             case 'auto-passed':
             case 'passed':
-                return <Badge>Đã qua</Badge>;
+                return <Badge>{t('req_dialog_status_passed')}</Badge>;
             case 'rejected':
             case 'failed':
-                return <Badge variant="destructive">Thất bại</Badge>;
+                return <Badge variant="destructive">{t('req_dialog_status_failed')}</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
         }
@@ -176,8 +177,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Lộ trình khóa học</DialogTitle>
-                    <DialogDescription>Các bước cần thiết để hoàn thành khóa học và nhận chứng chỉ.</DialogDescription>
+                    <DialogTitle>{t('req_dialog_title')}</DialogTitle>
+                    <DialogDescription>{t('req_dialog_description')}</DialogDescription>
                 </DialogHeader>
                 <div className="py-4">
                     {isLoading ? (
@@ -191,7 +192,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
                                     <span className="font-bold text-sm">1</span>
                                 </span>
-                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Yêu cầu đăng ký</h3>
+                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_enroll')}</h3>
                                 <div className="space-y-2 mt-2">
                                 {beforeEnrollActions.map((req, index) => (
                                     <div key={`before-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
@@ -204,7 +205,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                             {req.status !== 'not-started' && (
                                                 <Button asChild size="sm" variant="ghost">
                                                     <Link href={req.link}>
-                                                        Xem chi tiết <ExternalLink className="ml-1 h-3 w-3" />
+                                                        {t('req_dialog_view_details')} <ExternalLink className="ml-1 h-3 w-3" />
                                                     </Link>
                                                 </Button>
                                             )}
@@ -218,15 +219,15 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 ring-4 ring-white dark:bg-blue-900 dark:ring-gray-900">
                                 <BookOpen className="h-5 w-5 text-blue-600" />
                             </span>
-                            <h3 className="font-semibold text-gray-900 dark:text-white">Bắt đầu học</h3>
-                            <p className="text-sm text-muted-foreground">Hoàn thành tất cả các bài học trong khóa.</p>
+                            <h3 className="font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_start_learning')}</h3>
+                            <p className="text-sm text-muted-foreground">{t('req_dialog_step_start_learning_desc')}</p>
                         </li>
                         {afterLearningActions.length > 0 && (
                             <li className="mb-6 ms-8">
                                 <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
                                     <span className="font-bold text-sm">{beforeEnrollActions.length > 0 ? 3 : 2}</span>
                                 </span>
-                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Yêu cầu để hoàn thành</h3>
+                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_complete')}</h3>
                                 <div className="space-y-2 mt-2">
                                 {afterLearningActions.map((req, index) => (
                                      <div key={`after-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
@@ -239,7 +240,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                             {req.status !== 'not-started' && (
                                                 <Button asChild size="sm" variant="ghost">
                                                     <Link href={req.link}>
-                                                        Xem chi tiết <ExternalLink className="ml-1 h-3 w-3" />
+                                                        {t('req_dialog_view_details')} <ExternalLink className="ml-1 h-3 w-3" />
                                                     </Link>
                                                 </Button>
                                             )}
@@ -253,7 +254,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             <span className="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -start-4 ring-4 ring-white dark:ring-gray-900 dark:bg-green-900">
                                 <Award className="w-5 h-5 text-green-500" />
                             </span>
-                            <h3 className="font-semibold text-gray-900 dark:text-white">Nhận chứng chỉ</h3>
+                            <h3 className="font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_get_cert')}</h3>
                         </li>
                     </ol>
                     )}

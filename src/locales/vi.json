@@ -475,5 +475,21 @@
     "submit_quiz": "Nộp bài",
     "final_quiz_page_desc": "Hoàn thành bài kiểm tra này để hoàn tất khóa học của bạn.",
     "view_requirements": "Xem các yêu cầu",
-    "complete_requirements": "Hoàn thành yêu cầu"
+    "complete_requirements": "Hoàn thành yêu cầu để đăng ký",
+    "req_dialog_title": "Lộ trình khóa học",
+    "req_dialog_description": "Các bước cần thiết để hoàn thành khóa học và nhận chứng chỉ.",
+    "req_dialog_step_enroll": "Yêu cầu đăng ký",
+    "req_dialog_complete_quiz": "Hoàn thành bài kiểm tra",
+    "req_dialog_complete_consultation": "Hoàn thành buổi tư vấn",
+    "req_dialog_complete_requirement": "Hoàn thành yêu cầu",
+    "req_dialog_status_not_started": "Chưa bắt đầu",
+    "req_dialog_view_details": "Xem chi tiết",
+    "req_dialog_step_start_learning": "Bắt đầu học",
+    "req_dialog_step_start_learning_desc": "Hoàn thành tất cả các bài học trong khóa.",
+    "req_dialog_step_complete": "Yêu cầu để hoàn thành",
+    "req_dialog_step_get_cert": "Nhận chứng chỉ",
+    "req_dialog_status_pending": "Chờ xác nhận",
+    "req_dialog_status_confirmed": "Đã xác nhận",
+    "req_dialog_status_passed": "Đã qua",
+    "req_dialog_status_failed": "Thất bại"
 }
