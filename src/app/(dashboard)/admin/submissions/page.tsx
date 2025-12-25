@@ -48,7 +48,7 @@ export default function SubmissionsPage() {
       toast({
         variant: 'destructive',
         title: t('error'),
-        description: "Không thể tải danh sách bài nộp."
+        description: t('submissions_load_error'),
       });
     } finally {
       setLoading(false);
@@ -64,8 +64,8 @@ export default function SubmissionsPage() {
     try {
       await updateSubmissionStatus(submissionId, status, user!.uid);
       toast({
-        title: "Thành công!",
-        description: `Bài nộp đã được ${status === 'approved' ? 'phê duyệt' : 'từ chối'}.`,
+        title: t('success'),
+        description: t('submission_status_updated', { status: t(status) }),
       });
       fetchData(); // Refresh the list
       if (status === 'approved') {
@@ -75,8 +75,8 @@ export default function SubmissionsPage() {
       console.error(`Failed to ${status} submission:`, error);
       toast({
         variant: 'destructive',
-        title: "Lỗi",
-        description: "Không thể cập nhật trạng thái bài nộp."
+        title: t('error'),
+        description: t('submission_status_update_error'),
       });
     } finally {
         setIsUpdating(null);
@@ -95,11 +95,11 @@ export default function SubmissionsPage() {
   
   const getStatusText = (status: QuizSubmission['status']) => {
       switch (status) {
-        case 'approved': return 'Đã duyệt';
-        case 'rejected': return 'Bị từ chối';
-        case 'pending-approval': return 'Chờ duyệt';
-        case 'auto-passed': return 'Tự động qua';
-        default: return 'Đã nộp';
+        case 'approved': return t('status_approved');
+        case 'rejected': return t('status_rejected');
+        case 'pending-approval': return t('status_pending_approval');
+        case 'auto-passed': return t('status_auto_passed');
+        default: return t('status_submitted');
       }
   }
 
@@ -111,19 +111,19 @@ export default function SubmissionsPage() {
     <>
     <Card>
       <CardHeader>
-        <CardTitle>Xem bài nộp</CardTitle>
-        <CardDescription>Xem và duyệt các bài kiểm tra được nộp bởi học viên.</CardDescription>
+        <CardTitle>{t('submissions_title')}</CardTitle>
+        <CardDescription>{t('submissions_description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Học viên</TableHead>
-                <TableHead>Bài kiểm tra</TableHead>
-                <TableHead>Ngày nộp</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead className="text-right">Hành động</TableHead>
+                <TableHead>{t('student')}</TableHead>
+                <TableHead>{t('quiz_table_header_quiz')}</TableHead>
+                <TableHead>{t('date_submitted_header')}</TableHead>
+                <TableHead>{t('status_header')}</TableHead>
+                <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -157,14 +157,14 @@ export default function SubmissionsPage() {
                     <TableCell className="text-right">
                       {submission.status === 'pending-approval' ? (
                         <div className="flex gap-2 justify-end">
-                            <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)} disabled={!!isUpdating}><Eye className="mr-2 h-4 w-4" /> Xem</Button>
+                            <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)} disabled={!!isUpdating}><Eye className="mr-2 h-4 w-4" /> {t('view')}</Button>
                             <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(submission.id, 'approved')} disabled={!!isUpdating}>
-                                {isUpdating === submission.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} Duyệt
+                                {isUpdating === submission.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} {t('approve')}
                             </Button>
-                            <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(submission.id, 'rejected')} disabled={!!isUpdating}><X className="mr-2 h-4 w-4" /> Từ chối</Button>
+                            <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(submission.id, 'rejected')} disabled={!!isUpdating}><X className="mr-2 h-4 w-4" /> {t('reject')}</Button>
                         </div>
                       ) : (
-                        <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> Xem</Button>
+                        <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> {t('view')}</Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -172,7 +172,7 @@ export default function SubmissionsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center">
-                    Chưa có bài nộp nào.
+                    {t('no_submissions_yet')}
                   </TableCell>
                 </TableRow>
               )}
@@ -185,9 +185,9 @@ export default function SubmissionsPage() {
     <Dialog open={!!viewingSubmission} onOpenChange={(isOpen) => !isOpen && setViewingSubmission(null)}>
         <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-                <DialogTitle>Chi tiết bài nộp</DialogTitle>
+                <DialogTitle>{t('submission_details_title')}</DialogTitle>
                 <DialogDescription>
-                    Xem lại câu trả lời của {viewingSubmission?.userName} cho bài kiểm tra "{viewingSubmission?.quizTitle}".
+                    {t('submission_details_description', { userName: viewingSubmission?.userName || '', quizTitle: viewingSubmission?.quizTitle || '' })}
                 </DialogDescription>
             </DialogHeader>
             {viewingSubmission && (
@@ -206,7 +206,7 @@ export default function SubmissionsPage() {
                                     ) : typeof ans.answer === 'object' && ans.answer !== null ? (
                                         Object.entries(ans.answer)
                                             .filter(([, value]) => value === true)
-                                            .map(([key]) => <div key={key}>- Lựa chọn {parseInt(key) + 1}</div>)
+                                            .map(([key]) => <div key={key}>- {t('option_selected', {index: parseInt(key) + 1})}</div>)
                                     ) : (
                                         <p className="whitespace-pre-wrap">{ans.answer}</p>
                                     )}
@@ -217,10 +217,12 @@ export default function SubmissionsPage() {
                 </ScrollArea>
             )}
              <DialogFooter>
-                <Button onClick={() => setViewingSubmission(null)}>Đóng</Button>
+                <Button onClick={() => setViewingSubmission(null)}>{t('close')}</Button>
              </DialogFooter>
         </DialogContent>
     </Dialog>
     </>
   );
 }
+
+    
