@@ -1,11 +1,9 @@
-
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Camera, Loader2, User } from 'lucide-react';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
@@ -43,12 +41,10 @@ export default function CallPage() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
-  // Initialize Peer Connection
   useEffect(() => {
     pc.current = new RTCPeerConnection(servers);
     setIsConnecting(false);
 
-    // Cleanup on unmount
     return () => {
       if (pc.current) {
         pc.current.close();
@@ -62,7 +58,6 @@ export default function CallPage() {
   const setupStreamsAndListeners = useCallback(async () => {
     if (!pc.current) return;
     
-    // Get local media stream
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       localStreamRef.current = stream;
@@ -73,7 +68,6 @@ export default function CallPage() {
       setIsMicOn(true);
       setHasCameraPermission(true);
 
-      // Add tracks to peer connection
       stream.getTracks().forEach(track => {
         pc.current!.addTrack(track, stream);
       });
@@ -88,7 +82,6 @@ export default function CallPage() {
       return;
     }
 
-    // Handle remote tracks
     pc.current.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         remoteStreamRef.current = event.streams[0];
@@ -107,7 +100,6 @@ export default function CallPage() {
 
     await setupStreamsAndListeners();
     if (!localStreamRef.current) {
-      // setupStreamsAndListeners would have shown a toast
       return;
     }
     
@@ -116,15 +108,9 @@ export default function CallPage() {
     const offerCandidates = collection(callDoc, 'offerCandidates');
     const answerCandidates = collection(callDoc, 'answerCandidates');
 
-    pc.current.onicecandidate = event => {
-        event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
-    };
-    
-    // Check if an offer already exists
     const callSnapshot = await getDoc(callDoc);
     
     if (callSnapshot.exists() && callSnapshot.data().offer) {
-        // --- This user is the CALLEE ---
         console.log("Found offer, acting as callee.");
 
         pc.current.onicecandidate = event => {
@@ -154,7 +140,6 @@ export default function CallPage() {
         });
 
     } else {
-        // --- This user is the CALLER ---
         console.log("No offer found, acting as caller.");
         
         pc.current.onicecandidate = event => {
@@ -219,16 +204,12 @@ export default function CallPage() {
     try {
         const { firestore } = initializeFirebase();
         const callDoc = doc(firestore, 'calls', callId);
-
-        // Delete ICE candidates in subcollections
         const offerCandidates = await getDocs(collection(callDoc, 'offerCandidates'));
         const answerCandidates = await getDocs(collection(callDoc, 'answerCandidates'));
         
         const batch = writeBatch(firestore);
         offerCandidates.forEach(doc => batch.delete(doc.ref));
         answerCandidates.forEach(doc => batch.delete(doc.ref));
-        
-        // Finally, delete the main call document
         batch.delete(callDoc);
 
         await batch.commit();
@@ -237,71 +218,82 @@ export default function CallPage() {
         console.error("Error cleaning up call documents:", error);
     }
     
-    router.push('/dashboard');
+    router.back();
   };
   
   if (isConnecting) {
       return (
-          <Card className="w-full max-w-4xl">
-              <CardContent className="h-96 flex flex-col items-center justify-center">
-                  <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                  <p className="mt-4 text-muted-foreground">Initializing call...</p>
-              </CardContent>
-          </Card>
+          <div className="h-screen w-screen flex flex-col items-center justify-center bg-background">
+              <Loader2 className="h-12 w-12 animate-spin text-primary" />
+              <p className="mt-4 text-muted-foreground">Initializing call...</p>
+          </div>
       )
   }
 
-  return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle>Cuộc gọi Video</CardTitle>
-        <CardDescription>Cuộc gọi cho lịch hẹn: {params.id}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="relative aspect-video w-full bg-muted rounded-lg overflow-hidden flex items-center justify-center">
-          <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
-          {!remoteUserJoined && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white z-10">
-              <User className="h-16 w-16 mb-4" />
-              <p>Đang chờ người kia tham gia...</p>
+  if (!isJoined) {
+    return (
+        <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
+            <h1 className="text-3xl font-bold">Cuộc gọi Video</h1>
+            <p className="text-muted-foreground mt-2">Cuộc gọi cho lịch hẹn: {params.id}</p>
+            <div className="relative aspect-video w-full max-w-xl bg-black/50 rounded-lg overflow-hidden flex items-center justify-center my-8">
+                 <User className="h-24 w-24 text-gray-400" />
             </div>
-          )}
+            <Button onClick={handleJoinCall} size="lg" className="rounded-full h-16 w-48 text-lg">Tham gia cuộc gọi</Button>
+             <Button onClick={() => router.back()} variant="ghost" className="absolute top-4 left-4 text-white">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Quay lại
+            </Button>
+        </div>
+    )
+  }
 
-          <video ref={localVideoRef} className={cn(
-                "absolute bottom-4 right-4 w-1/4 max-w-[200px] aspect-video bg-black rounded-md overflow-hidden border-2 border-white/50 z-20 object-cover",
-                !isCameraOn && "hidden"
-              )} autoPlay muted playsInline />
+  return (
+    <div className="h-screen w-screen bg-black text-white flex flex-col relative">
+        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
+        {!remoteUserJoined && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
+              <div className="flex flex-col items-center gap-4">
+                <Loader2 className="h-12 w-12 animate-spin" />
+                <p className="text-xl">Đang chờ người kia tham gia...</p>
+              </div>
+            </div>
+        )}
+
+        <video ref={localVideoRef} className={cn(
+            "absolute top-4 right-4 w-1/5 max-w-[250px] aspect-video bg-gray-900 rounded-lg overflow-hidden border-2 border-white/30 z-20 object-cover",
+            !isCameraOn && "hidden"
+        )} autoPlay muted playsInline />
+        
+        {!isCameraOn && (
+            <div className="absolute top-4 right-4 w-1/5 max-w-[250px] aspect-video bg-gray-900 rounded-lg border-2 border-white/30 z-20 flex items-center justify-center">
+                <User className="h-1/3 w-1/3 text-gray-500" />
+            </div>
+        )}
             
-          {!localStreamRef.current && hasCameraPermission === false && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 text-white z-30">
+        {!hasCameraPermission && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-30 p-4">
               <Alert variant="destructive" className="max-w-sm">
                 <AlertTitle>Yêu cầu truy cập</AlertTitle>
                 <AlertDescription>
-                  Bạn đã từ chối quyền truy cập camera và micrô. Vui lòng bật lại trong cài đặt trình duyệt.
+                  Bạn đã từ chối quyền truy cập camera và micrô. Vui lòng bật lại trong cài đặt trình duyệt để tiếp tục.
                 </AlertDescription>
               </Alert>
             </div>
-          )}
-        </div>
-      </CardContent>
-      <CardFooter className="flex justify-center gap-4">
-        {!isJoined ? (
-            <Button onClick={handleJoinCall}>Tham gia cuộc gọi</Button>
-        ) : (
-            <>
-            <Button onClick={toggleMicrophone} variant="outline" size="icon" className={cn("h-12 w-12 rounded-full", !isMicOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
-                {isMicOn ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
-            </Button>
-            <Button onClick={toggleCamera} variant="outline" size="icon" className={cn("h-12 w-12 rounded-full", !isCameraOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
-                {isCameraOn ? <Video className="h-6 w-6" /> : <VideoOff className="h-6 w-6" />}
-            </Button>
-            <Button onClick={handleEndCall} variant="destructive" size="icon" className="h-12 w-12 rounded-full">
-                <PhoneOff className="h-6 w-6" />
-            </Button>
-            </>
         )}
-      </CardFooter>
-    </Card>
+        
+        <div className="absolute bottom-0 left-0 right-0 z-30 p-4 bg-gradient-to-t from-black/70 to-transparent">
+            <div className="flex justify-center gap-4">
+                <Button onClick={toggleMicrophone} variant="outline" size="icon" className={cn("bg-white/10 border-white/20 hover:bg-white/20 h-16 w-16 rounded-full text-white", !isMicOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
+                    {isMicOn ? <Mic className="h-7 w-7" /> : <MicOff className="h-7 w-7" />}
+                </Button>
+                <Button onClick={toggleCamera} variant="outline" size="icon" className={cn("bg-white/10 border-white/20 hover:bg-white/20 h-16 w-16 rounded-full text-white", !isCameraOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
+                    {isCameraOn ? <Video className="h-7 w-7" /> : <VideoOff className="h-7 w-7" />}
+                </Button>
+                <Button onClick={handleEndCall} variant="destructive" size="icon" className="h-16 w-16 rounded-full">
+                    <PhoneOff className="h-7 w-7" />
+                </Button>
+            </div>
+        </div>
+    </div>
   );
 }
-
