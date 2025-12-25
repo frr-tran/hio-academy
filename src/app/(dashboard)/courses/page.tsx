@@ -166,13 +166,15 @@ export default function CoursesPage() {
         console.error("Đăng ký không thành công:", error);
         toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
     } finally {
-        if (router.pathname === '/courses') { // only stop loading if not navigating away
+        // Only stop loading if we haven't navigated away
+        const currentPath = window.location.pathname;
+        if (currentPath === '/courses') {
             setEnrolling(null);
         }
     }
   }
 
-   const handlePopupClose = async () => {
+   const handleConfirmPopup = async () => {
     if (!user || !popupContext) {
         setActivePopup(null);
         return;
@@ -181,7 +183,7 @@ export default function CoursesPage() {
     const { courseId } = popupContext;
     setActivePopup(null);
     setPopupContext(null);
-    setIsLoading(true);
+    setEnrolling(courseId); // Show loading on the correct button
 
     try {
         const { firestore, functions } = initializeFirebase();
@@ -198,6 +200,8 @@ export default function CoursesPage() {
             title: "Đã xác nhận",
             description: "Hệ thống đang kiểm tra yêu cầu và sẽ tự động ghi danh bạn nếu đủ điều kiện.",
         });
+        // Optionally refresh enrolled courses to reflect new enrollments
+        await fetchEnrolledCourses();
 
     } catch (error) {
         console.error("Lỗi khi xử lý đóng popup:", error);
@@ -207,7 +211,7 @@ export default function CoursesPage() {
             description: "Đã xảy ra lỗi khi ghi nhận hành động của bạn. Vui lòng thử lại.",
         });
     } finally {
-        setIsLoading(false);
+        setEnrolling(null);
     }
 };
   
@@ -301,14 +305,14 @@ export default function CoursesPage() {
         </Tabs>
     </div>
     
-    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && handlePopupClose()}>
+    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && handleConfirmPopup()}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>{activePopup?.title}</DialogTitle>
             </DialogHeader>
             <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
             <DialogFooter>
-                <Button onClick={handlePopupClose}>{t('close')}</Button>
+                <Button onClick={handleConfirmPopup}>{t('close')}</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
