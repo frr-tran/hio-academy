@@ -305,7 +305,7 @@ export default function CoursesPage() {
         </Tabs>
     </div>
     
-    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && handleConfirmPopup()}>
+    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>{activePopup?.title}</DialogTitle>

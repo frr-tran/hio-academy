@@ -36,6 +36,14 @@ const translations: Record<string, Record<string, string>> = {
     notif_test_title: "Thông báo thử nghiệm",
     notif_test_message:
       "Chào {userName}, đây là một thông báo thử nghiệm từ HioAcademy!",
+    notif_quiz_approved_title: "Bài kiểm tra của bạn đã được duyệt",
+    notif_quiz_approved_message: "Bài nộp của bạn cho quiz '{quizTitle}' đã được phê duyệt.",
+    notif_quiz_rejected_title: "Bài kiểm tra của bạn đã bị từ chối",
+    notif_quiz_rejected_message: "Bài nộp của bạn cho quiz '{quizTitle}' đã bị từ chối. Vui lòng xem lại và thử lại.",
+    notif_appointment_approved_title: "Lịch hẹn của bạn đã được xác nhận",
+    notif_appointment_approved_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
+    notif_appointment_rejected_title: "Lịch hẹn của bạn đã bị từ chối",
+    notif_appointment_rejected_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
   },
   en: {
     notif_new_comment_title: "New Comment on Your Course",
@@ -46,6 +54,14 @@ const translations: Record<string, Record<string, string>> = {
     notif_test_title: "Test Notification",
     notif_test_message:
       "Hello {userName}, this is a test notification from HioAcademy!",
+    notif_quiz_approved_title: "Your Quiz Submission was Approved",
+    notif_quiz_approved_message: "Your submission for the quiz '{quizTitle}' has been approved.",
+    notif_quiz_rejected_title: "Your Quiz Submission was Rejected",
+    notif_quiz_rejected_message: "Your submission for the quiz '{quizTitle}' has been rejected. Please review and try again.",
+    notif_appointment_approved_title: "Your Appointment was Confirmed",
+    notif_appointment_approved_message: "Your appointment for the course '{courseTitle}' has been confirmed.",
+    notif_appointment_rejected_title: "Your Appointment was Rejected",
+    notif_appointment_rejected_message: "Your appointment for the course '{courseTitle}' has been rejected.",
   },
 };
 
@@ -80,6 +96,29 @@ function localize(
     message = message.replace(`{${paramKey}}`, paramValue);
   }
   return message;
+}
+
+// Helper function to send notifications to students
+async function sendStudentNotification(
+    userId: string, 
+    titleKey: string, 
+    messageKey: string, 
+    messageParams: Record<string, string>, 
+    link: string
+) {
+    try {
+        await db.collection('notifications').add({
+            userId,
+            titleKey,
+            messageKey,
+            messageParams,
+            link,
+            isRead: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+    } catch (error) {
+        logger.error(`Failed to create notification for user ${userId}:`, error);
+    }
 }
 
 export const sendNotificationOnCreate = onDocumentCreated(
@@ -561,7 +600,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
+                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
                 }
                 // Add a document to trigger Slack notification
                 if (requiresApproval) {
@@ -609,6 +648,15 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.update(flowSubmissionRef, { status: 'approved' });
                 }
                 await batch.commit();
+                
+                await sendStudentNotification(
+                    submissionData.userId,
+                    'notif_quiz_approved_title',
+                    'notif_quiz_approved_message',
+                    { quizTitle: submissionData.quizTitle },
+                    `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
+                );
+
                 if (submissionData.courseId) {
                     await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
                 }
@@ -782,6 +830,15 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             }
             await batch.commit();
 
+            // Send notification to student
+             await sendStudentNotification(
+                userId,
+                newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title',
+                newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message',
+                { quizTitle: data.quizTitle },
+                `/quiz/${data.quizId}?courseId=${courseId}`
+            );
+
         } else if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
             const appointmentId = action.value;
             ref = db.collection("appointments").doc(appointmentId);
@@ -801,6 +858,15 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 updateData.callLink = `/call/${appointmentId}`;
             }
             await ref.update(updateData);
+            
+            // Send notification to student
+            await sendStudentNotification(
+                userId,
+                newStatus === 'approved' ? 'notif_appointment_approved_title' : 'notif_appointment_rejected_title',
+                newStatus === 'approved' ? 'notif_appointment_approved_message' : 'notif_appointment_rejected_message',
+                { courseTitle: data.courseTitle },
+                `/appointment/book?courseId=${courseId}`
+            );
         }
 
         if (newStatus && courseId && userId && newStatus === 'approved') {
