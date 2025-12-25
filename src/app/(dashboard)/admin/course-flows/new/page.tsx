@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,9 +11,9 @@ export default function NewCourseFlowPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tạo Course Flow mới</CardTitle>
+        <CardTitle>{t('cf_form_create_title')}</CardTitle>
         <CardDescription>
-          Thiết kế một quy trình học tập và đánh giá tùy chỉnh cho các khóa học của bạn.
+          {t('cf_form_create_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>

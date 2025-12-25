@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -55,11 +56,11 @@ export default function CourseFlowsPage() {
       setFlows(fetchedFlows);
     } catch(error) {
       console.error("Failed to fetch course flows:", error);
-      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể tải danh sách course flow.'});
+      toast({ variant: 'destructive', title: t('error'), description: t('cf_load_error_desc')});
     } finally {
       setLoading(false);
     }
-  }, [user, role, toast]);
+  }, [user, role, toast, t]);
 
   useEffect(() => {
     fetchData();
@@ -68,11 +69,11 @@ export default function CourseFlowsPage() {
   const handleDelete = async (flowId: string) => {
     try {
       await deleteCourseFlow(flowId);
-      toast({ title: 'Đã xóa', description: 'Course flow đã được xóa thành công.' });
+      toast({ title: t('cf_delete_success_title'), description: t('cf_delete_success_desc') });
       fetchData();
     } catch(error) {
       console.error("Failed to delete course flow:", error);
-      toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể xóa course flow.' });
+      toast({ variant: 'destructive', title: t('error'), description: t('cf_delete_error_desc') });
     }
   };
 
@@ -81,13 +82,13 @@ export default function CourseFlowsPage() {
       <CardHeader>
         <div className="flex justify-between items-center">
             <div>
-                <CardTitle>Course Flows</CardTitle>
-                <CardDescription>Quản lý và tạo các luồng khóa học tùy chỉnh.</CardDescription>
+                <CardTitle>{t('cf_manage_title')}</CardTitle>
+                <CardDescription>{t('cf_manage_desc')}</CardDescription>
             </div>
             <Button asChild>
                 <Link href="/admin/course-flows/new">
                     <PlusCircle className="mr-2 h-4 w-4" />
-                    Thêm mới Course Flow
+                    {t('cf_create_new')}
                 </Link>
             </Button>
         </div>
@@ -97,11 +98,11 @@ export default function CourseFlowsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Tên Flow</TableHead>
-                <TableHead>Số Trigger</TableHead>
-                <TableHead>Tạo bởi</TableHead>
-                <TableHead>Cập nhật lần cuối</TableHead>
-                <TableHead className="text-right">Hành động</TableHead>
+                <TableHead>{t('cf_table_header_name')}</TableHead>
+                <TableHead>{t('cf_table_header_triggers')}</TableHead>
+                <TableHead>{t('cf_table_header_created_by')}</TableHead>
+                <TableHead>{t('last_updated_header')}</TableHead>
+                <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -128,7 +129,7 @@ export default function CourseFlowsPage() {
                           <DropdownMenuTrigger asChild>
                             <Button aria-haspopup="true" size="icon" variant="ghost">
                               <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Mở menu</span>
+                              <span className="sr-only">{t('open_menu')}</span>
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -148,7 +149,7 @@ export default function CourseFlowsPage() {
                           <AlertDialogHeader>
                             <AlertDialogTitle>{t('are_you_sure')}</AlertDialogTitle>
                             <AlertDialogDescription>
-                              Hành động này không thể hoàn tác. Flow sẽ bị xóa vĩnh viễn.
+                              {t('cf_delete_confirm_desc')}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -168,8 +169,8 @@ export default function CourseFlowsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center">
-                    <p className="text-muted-foreground">Chưa có Course Flow nào.</p>
-                    <p className="text-muted-foreground">Bắt đầu bằng cách tạo mộtอันใหม่</p>
+                    <p className="text-muted-foreground">{t('cf_not_found')}</p>
+                    <p className="text-muted-foreground">{t('cf_get_started')}</p>
                   </TableCell>
                 </TableRow>
               )}

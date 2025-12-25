@@ -16,9 +16,10 @@ import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, Calendar } fro
 import { Separator } from '../ui/separator';
 import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
 import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
+import { useTranslation } from '@/hooks/use-translation';
 
 const actionSchema = z.object({
-  type: z.enum(['quiz', 'book-appointment'], { required_error: 'Vui lòng chọn một loại hành động.' }),
+  type: z.enum(['quiz', 'book-appointment'], { required_error: 'cf_form_error_action_type' }),
   config: z.object({
     quizId: z.string().optional(),
     appointmentTitle: z.string().optional(),
@@ -26,13 +27,13 @@ const actionSchema = z.object({
 });
 
 const triggerGroupSchema = z.object({
-    triggerType: z.enum(['before-enroll', 'after-learning'], { required_error: 'Vui lòng chọn một trigger.' }),
-    actions: z.array(actionSchema).min(1, 'Phải có ít nhất một hành động trong mỗi trigger.'),
+    triggerType: z.enum(['before-enroll', 'after-learning'], { required_error: 'cf_form_error_trigger_type' }),
+    actions: z.array(actionSchema).min(1, 'cf_form_error_action_min'),
 });
 
 const courseFlowFormSchema = z.object({
-  name: z.string().min(3, 'Tên flow phải có ít nhất 3 ký tự.'),
-  triggerGroups: z.array(triggerGroupSchema).min(1, 'Phải có ít nhất một nhóm trigger.'),
+  name: z.string().min(3, 'cf_form_error_name_min'),
+  triggerGroups: z.array(triggerGroupSchema).min(1, 'cf_form_error_trigger_min'),
 });
 
 type CourseFlowFormValues = z.infer<typeof courseFlowFormSchema>;
@@ -48,6 +49,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
 
@@ -60,13 +62,13 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
             console.error("Failed to fetch quizzes for form:", error);
             toast({
                 variant: 'destructive',
-                title: 'Lỗi tải Quiz',
-                description: 'Không thể tải danh sách các bài kiểm tra có sẵn.'
+                title: t('error'),
+                description: t('cf_form_load_quiz_error')
             });
         }
     }
     fetchQuizzes();
-  }, [toast]);
+  }, [toast, t]);
 
   const form = useForm<CourseFlowFormValues>({
     resolver: zodResolver(courseFlowFormSchema),
@@ -86,7 +88,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
   async function onSubmit(values: CourseFlowFormValues) {
     if (!user) {
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Bạn cần đăng nhập để thực hiện.'});
+        toast({ variant: 'destructive', title: t('error'), description: t('must_login')});
         return;
     }
     setIsLoading(true);
@@ -94,14 +96,14 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
         if (flow) {
             await updateCourseFlow(flow.id, values);
             toast({
-                title: "Đã cập nhật Course Flow!",
-                description: `Flow "${values.name}" đã được cập nhật thành công.`,
+                title: t('cf_update_success_title'),
+                description: t('cf_update_success_desc', { name: values.name }),
             });
         } else {
             await createCourseFlow({ ...values, createdBy: user.uid });
             toast({
-              title: "Đã tạo Course Flow!",
-              description: `Flow "${values.name}" đã được lưu thành công.`,
+              title: t('cf_create_success_title'),
+              description: t('cf_create_success_desc', { name: values.name }),
             });
         }
         router.push('/admin/course-flows');
@@ -110,8 +112,8 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
         console.error("Lỗi lưu Course Flow:", error);
         toast({
             variant: "destructive",
-            title: "Lưu thất bại",
-            description: "Đã xảy ra lỗi khi lưu. Vui lòng thử lại."
+            title: t('cf_form_submit_error_title'),
+            description: t('cf_form_submit_error_desc')
         })
     } finally {
         setIsLoading(false);
@@ -126,11 +128,11 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
             name="name"
             render={({ field }) => (
                 <FormItem>
-                <FormLabel>Tên Flow</FormLabel>
+                <FormLabel>{t('cf_form_name_label')}</FormLabel>
                 <FormControl>
-                    <Input placeholder="Ví dụ: Flow kiểm tra đầu vào cho người mới" {...field} />
+                    <Input placeholder={t('cf_form_name_placeholder')} {...field} />
                 </FormControl>
-                <FormMessage />
+                <FormMessage>{form.formState.errors.name?.message && t(form.formState.errors.name.message)}</FormMessage>
                 </FormItem>
             )}
         />
@@ -138,8 +140,8 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
         <Separator />
         
         <div>
-          <h3 className="text-lg font-medium">Các nhóm Trigger</h3>
-          <p className="text-sm text-muted-foreground">Một flow có thể có nhiều nhóm trigger. Mỗi nhóm sẽ kích hoạt một chuỗi hành động riêng.</p>
+          <h3 className="text-lg font-medium">{t('cf_form_trigger_groups_title')}</h3>
+          <p className="text-sm text-muted-foreground">{t('cf_form_trigger_groups_desc')}</p>
         </div>
 
         <div className="space-y-6">
@@ -151,19 +153,19 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
                             name={`triggerGroups.${tgIndex}.triggerType`}
                             render={({ field }) => (
                             <FormItem className="flex-1">
-                                <FormLabel>Trigger (Kích hoạt)</FormLabel>
+                                <FormLabel>{t('cf_form_trigger_label')}</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                 <FormControl>
                                     <SelectTrigger>
-                                    <SelectValue placeholder="Chọn thời điểm kích hoạt..." />
+                                    <SelectValue placeholder={t('cf_form_trigger_placeholder')} />
                                     </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                    <SelectItem value="before-enroll">Trước khi đăng ký khóa học</SelectItem>
-                                    <SelectItem value="after-learning">Sau khi học xong tất cả bài học</SelectItem>
+                                    <SelectItem value="before-enroll">{t('cf_form_trigger_before_enroll')}</SelectItem>
+                                    <SelectItem value="after-learning">{t('cf_form_trigger_after_learning')}</SelectItem>
                                 </SelectContent>
                                 </Select>
-                                <FormMessage />
+                                <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.triggerType?.message && t((form.formState.errors.triggerGroups as any)?.[tgIndex]?.triggerType?.message)}</FormMessage>
                             </FormItem>
                             )}
                         />
@@ -173,17 +175,17 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
                     </div>
 
                     <div className="pl-4 border-l-2 space-y-4">
-                        <h4 className="font-semibold text-sm">Hành động cho trigger này:</h4>
+                        <h4 className="font-semibold text-sm">{t('cf_form_actions_title')}</h4>
                         <ActionsArray form={form} tgIndex={tgIndex} availableQuizzes={availableQuizzes} />
                     </div>
                 </div>
             ))}
-             <FormMessage>{(form.formState.errors.triggerGroups as any)?.root?.message || (form.formState.errors.triggerGroups as any)?.message}</FormMessage>
+             <FormMessage>{(form.formState.errors.triggerGroups as any)?.root?.message || (form.formState.errors.triggerGroups as any)?.message && t((form.formState.errors.triggerGroups as any)?.root?.message || (form.formState.errors.triggerGroups as any)?.message)}</FormMessage>
         </div>
 
         <Button type="button" variant="outline" size="sm" onClick={() => appendTriggerGroup(defaultTriggerGroup)}>
             <PlusCircle className="mr-2 h-4 w-4" />
-            Thêm nhóm Trigger
+            {t('cf_form_add_trigger_group')}
         </Button>
 
         <Separator />
@@ -191,10 +193,10 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={isLoading}>
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {flow ? 'Cập nhật Flow' : 'Lưu Course Flow'}
+            {flow ? t('cf_form_update_button') : t('cf_form_save_button')}
           </Button>
           <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isLoading}>
-            Hủy
+            {t('cancel')}
           </Button>
         </div>
       </form>
@@ -204,6 +206,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
 
 function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex: number, availableQuizzes: Quiz[] }) {
+    const { t } = useTranslation();
     const { fields, append, remove } = useFieldArray({
         control: form.control,
         name: `triggerGroups.${tgIndex}.actions`,
@@ -218,11 +221,11 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
             name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.quizId`}
             render={({ field }) => (
                 <FormItem>
-                <FormLabel>Chọn Quiz</FormLabel>
+                <FormLabel>{t('cf_form_action_select_quiz')}</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
                     <SelectTrigger>
-                        <SelectValue placeholder="Chọn một bài quiz có sẵn..." />
+                        <SelectValue placeholder={t('cf_form_action_select_quiz_placeholder')} />
                     </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -244,9 +247,9 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
               name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.appointmentTitle`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Tiêu đề cuộc hẹn</FormLabel>
+                  <FormLabel>{t('cf_form_action_appointment_title')}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ví dụ: Tư vấn lộ trình học" {...field} />
+                    <Input placeholder={t('cf_form_action_appointment_placeholder')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -265,7 +268,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                     <div className="flex items-center justify-between">
                          <div className="flex items-center gap-2 text-sm font-medium">
                             <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab" />
-                            <span>Bước {actionIndex + 1}</span>
+                            <span>{t('cf_form_action_step', { index: actionIndex + 1 })}</span>
                          </div>
                         <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => fields.length > 1 && remove(actionIndex)}>
                            <Trash2 className="h-4 w-4 text-destructive" />
@@ -278,19 +281,19 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                             name={`triggerGroups.${tgIndex}.actions.${actionIndex}.type`}
                             render={({ field }) => (
                                 <FormItem>
-                                <FormLabel>Loại hành động</FormLabel>
+                                <FormLabel>{t('cf_form_action_type_label')}</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                     <FormControl>
                                     <SelectTrigger>
-                                        <SelectValue placeholder="Chọn loại hành động..." />
+                                        <SelectValue placeholder={t('cf_form_action_type_placeholder')} />
                                     </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                        <SelectItem value="quiz"><FileQuestion className="inline-block mr-2 h-4 w-4" />Làm bài kiểm tra</SelectItem>
-                                        <SelectItem value="book-appointment"><Calendar className="inline-block mr-2 h-4 w-4" />Đặt lịch hẹn</SelectItem>
+                                        <SelectItem value="quiz"><FileQuestion className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_quiz')}</SelectItem>
+                                        <SelectItem value="book-appointment"><Calendar className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_appointment')}</SelectItem>
                                     </SelectContent>
                                 </Select>
-                                <FormMessage />
+                                <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.[actionIndex]?.type?.message && t((form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.[actionIndex]?.type?.message)}</FormMessage>
                                 </FormItem>
                             )}
                         />
@@ -298,13 +301,11 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                     </div>
                 </div>
             ))}
-             <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.message}</FormMessage>
+             <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.message && t((form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.message)}</FormMessage>
             <Button type="button" variant="outline" size="sm" onClick={() => append({ type: 'quiz', config: { quizId: '' } })}>
                 <PlusCircle className="mr-2 h-4 w-4" />
-                Thêm hành động
+                {t('cf_form_add_action')}
             </Button>
         </div>
     )
 }
-
-    

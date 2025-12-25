@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -39,9 +40,9 @@ export default function EditCourseFlowPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Chỉnh sửa Course Flow</CardTitle>
+        <CardTitle>{t('cf_form_edit_title')}</CardTitle>
         <CardDescription>
-          Cập nhật chi tiết cho flow của bạn.
+          {t('cf_form_edit_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>
