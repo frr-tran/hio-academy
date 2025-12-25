@@ -786,4 +786,3 @@ export const updateAppointmentCallStatus = onCall(
         }
     }
 );
-    

@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus } from '@/firebase/submissions';
+import { checkAppointmentStatus } from '@/firebase/appointments';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -177,39 +178,51 @@ export default function CertificatePage() {
           const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
           const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
           
-          let hasPassedAllQuizzes = false;
+          let hasPassedAllRequirements = false;
 
-          // Check for course flow quiz
           if (fetchedCourse.courseFlowId) {
             const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
-            const quizAction = afterLearningTrigger?.actions.find(a => a.type === 'quiz');
-
-            if (quizAction && quizAction.config?.quizId) {
-                const submissionStatus = await getSubmissionStatus(targetUserId, quizAction.config.quizId);
-                hasPassedAllQuizzes = submissionStatus === 'approved' || submissionStatus === 'auto-passed';
-            } else {
-                // If no after-learning quiz, we check the legacy quiz
-                const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
-                if (hasLegacyQuiz) {
-                    const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-                    hasPassedAllQuizzes = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
-                } else {
-                    hasPassedAllQuizzes = true; // No quiz means passed
+            
+            if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
+                let allActionsPassed = true;
+                for (const action of afterLearningTrigger.actions) {
+                    if (action.type === 'quiz' && action.config?.quizId) {
+                        const submissionStatus = await getSubmissionStatus(targetUserId, action.config.quizId);
+                        if (submissionStatus !== 'approved' && submissionStatus !== 'auto-passed') {
+                            allActionsPassed = false;
+                            break;
+                        }
+                    } else if (action.type === 'book-appointment') {
+                        const appointmentStatus = await checkAppointmentStatus(targetUserId, courseId);
+                        if (appointmentStatus !== 'passed') {
+                            allActionsPassed = false;
+                            break;
+                        }
+                    }
                 }
+                hasPassedAllRequirements = allActionsPassed;
+            } else {
+                 const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
+                 if (hasLegacyQuiz) {
+                     const quizProgress = progressMap.get(`${courseId}_final_quiz`);
+                     hasPassedAllRequirements = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
+                 } else {
+                     hasPassedAllRequirements = true;
+                 }
             }
           } else {
             // Legacy check if no flow is attached
             const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
             if (hasLegacyQuiz) {
                 const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-                hasPassedAllQuizzes = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
+                hasPassedAllRequirements = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
             } else {
-                hasPassedAllQuizzes = true; // No quiz means passed
+                hasPassedAllRequirements = true; // No quiz means passed
             }
           }
 
-          setIsEligible(isCourseCompleted && hasPassedAllQuizzes);
+          setIsEligible(isCourseCompleted && hasPassedAllRequirements);
   
       } catch (error: any) {
           console.error('Lỗi trong quá trình xử lý chứng chỉ:', error);

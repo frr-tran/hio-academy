@@ -513,16 +513,16 @@ async function checkAndEnrollUserAfterSubmission(userId, courseId) {
                 break;
             }
         }
-        else if (action.type === 'approval') {
-            // This logic assumes a manual approval step is represented by a submission
-            // with a status of 'approved'. A more robust implementation might use a dedicated
-            // document or field to track manual approval status.
-            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-            // Check if there is ANY submission marked as 'approved' by an admin/teacher.
-            // This is a simplification; a real app might need to distinguish approvals for different steps.
-            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.status !== 'approved') {
+        else if (action.type === 'book-appointment') {
+            const appointmentSnapshot = await db.collection('appointments')
+                .where('studentId', '==', userId)
+                .where('courseId', '==', courseId)
+                .where('callStatus', '==', 'passed')
+                .limit(1)
+                .get();
+            if (appointmentSnapshot.empty) {
                 allRequirementsMet = false;
-                logger.log(`Requirement not met: Manual approval is pending or not granted for user ${userId} in course ${courseId}.`);
+                logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
                 break;
             }
         }
@@ -630,6 +630,30 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
     catch (error) {
         logger.error("Error handling Slack interaction:", error);
         res.status(500).send("Internal Server Error");
+    }
+});
+export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECRET] }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in.");
+    }
+    const { appointmentId, callStatus, courseId, studentId } = request.data;
+    if (!appointmentId || !callStatus || !courseId || !studentId) {
+        throw new HttpsError("invalid-argument", "Missing required parameters.");
+    }
+    const appointmentRef = db.collection('appointments').doc(appointmentId);
+    try {
+        await appointmentRef.update({
+            callStatus: callStatus,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        if (callStatus === 'passed') {
+            await checkAndEnrollUserAfterSubmission(studentId, courseId);
+        }
+        return { success: true };
+    }
+    catch (error) {
+        logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
+        throw new HttpsError("internal", "Failed to update call status.");
     }
 });
 //# sourceMappingURL=index.js.map

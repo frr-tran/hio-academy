@@ -13,6 +13,7 @@ import {
     Timestamp,
     where,
     limit,
+    getDoc,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -170,4 +171,25 @@ export async function getAppointmentForCourse(userId: string, courseId: string):
     }
 }
 
-    
+export async function checkAppointmentStatus(userId: string, courseId: string): Promise<'passed' | null> {
+    ensureFirebaseInitialized();
+    const appointmentsCol = collection(db, 'appointments');
+    const q = query(
+        appointmentsCol,
+        where('studentId', '==', userId),
+        where('courseId', '==', courseId),
+        where('callStatus', '==', 'passed'),
+        limit(1)
+    );
+
+    try {
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+            return null;
+        }
+        return 'passed';
+    } catch (error) {
+        console.error("Error checking appointment status:", error);
+        return null;
+    }
+}
