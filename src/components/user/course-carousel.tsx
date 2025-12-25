@@ -81,7 +81,7 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
 type ActionWithStatus = {
     type: string;
     config?: any;
-    status: 'pending-approval' | 'approved' | 'auto-passed' | 'rejected' | 'not-started' | 'passed' | null;
+    status: 'pending' | 'approved' | 'rejected' | 'pending-approval' | 'auto-passed' | 'not-started' | 'passed' | 'failed' | null;
     link: string;
 };
 
@@ -109,7 +109,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 } else if (action.type === 'book-appointment') {
                     const appointment = await getAppointmentForCourse(user.uid, course.id);
                     if (appointment) {
-                        status = appointment.callStatus || appointment.status; // callStatus takes precedence
+                        // callStatus is the definitive final state (passed/failed).
+                        // If it doesn't exist, fall back to the appointment's booking status (pending/approved/rejected).
+                        status = appointment.callStatus || appointment.status; 
                     }
                     link = `/appointment/book?courseId=${course.id}`;
                 }
@@ -153,12 +155,15 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         }
         switch(status) {
             case 'pending-approval':
+            case 'pending':
                 return <Badge variant="secondary">Chờ duyệt</Badge>;
             case 'approved':
+                 return <Badge className="bg-blue-500 hover:bg-blue-600">Đã duyệt</Badge>;
             case 'auto-passed':
             case 'passed':
                 return <Badge>Đã qua</Badge>;
             case 'rejected':
+            case 'failed':
                 return <Badge variant="destructive">Thất bại</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
