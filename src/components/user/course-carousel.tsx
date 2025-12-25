@@ -16,7 +16,7 @@ import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
 import { Button } from "../ui/button";
-import { ArrowRight, FileQuestion, Calendar, Check } from "lucide-react";
+import { ArrowRight, FileQuestion, Calendar, Check, BookOpen, Award } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
@@ -78,17 +78,17 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
 
 function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOpenChange: (open: boolean) => void, course: CourseWithRequirements }) {
     const { t } = useTranslation();
-    
+
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
             case 'quiz':
-                return "Hoàn thành bài kiểm tra đầu vào";
+                return "Hoàn thành bài kiểm tra";
             case 'book-appointment':
                 return action.config?.appointmentTitle || "Hoàn thành buổi tư vấn";
             default:
                 return "Hoàn thành yêu cầu";
         }
-    }
+    };
     
     const getRequirementIcon = (actionType: string) => {
         switch (actionType) {
@@ -99,32 +99,64 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             default:
                 return <Check className="h-5 w-5 text-primary" />;
         }
-    }
+    };
+    
+    const beforeEnrollActions = course.enrollmentRequirements?.filter(req => req.triggerType === 'before-enroll').flatMap(req => req.actions) || [];
+    const afterLearningActions = course.enrollmentRequirements?.filter(req => req.triggerType === 'after-learning').flatMap(req => req.actions) || [];
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Yêu cầu để đăng ký</DialogTitle>
-                    <DialogDescription>Bạn cần hoàn thành các bước sau để đăng ký khóa học này.</DialogDescription>
+                    <DialogTitle>Lộ trình khóa học</DialogTitle>
+                    <DialogDescription>Các bước cần thiết để hoàn thành khóa học và nhận chứng chỉ.</DialogDescription>
                 </DialogHeader>
                 <div className="py-4">
                     <ol className="relative border-s border-gray-200 dark:border-gray-700">
-                        {course.enrollmentRequirements?.map((req, index) => (
-                             <li key={index} className="mb-6 ms-8">
-                                <span className="absolute flex items-center justify-center w-8 h-8 bg-blue-100 rounded-full -start-4 ring-4 ring-white dark:ring-gray-900 dark:bg-blue-900">
-                                    {getRequirementIcon(req.type)}
+                        {beforeEnrollActions.length > 0 && (
+                            <li className="mb-6 ms-8">
+                                <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
+                                    <span className="font-bold text-sm">1</span>
                                 </span>
-                                <h3 className="flex items-center mb-1 text-lg font-semibold text-gray-900 dark:text-white">
-                                    Bước {index + 1}: {getRequirementText(req)}
-                                </h3>
+                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Yêu cầu đăng ký</h3>
+                                <div className="space-y-2 mt-2">
+                                {beforeEnrollActions.map((req, index) => (
+                                    <div key={`before-${index}`} className="flex items-center gap-2 text-sm p-2 rounded-md border bg-muted/50">
+                                         {getRequirementIcon(req.type)}
+                                        <span>{getRequirementText(req)}</span>
+                                    </div>
+                                ))}
+                                </div>
                             </li>
-                        ))}
+                        )}
+                        <li className="mb-6 ms-8">
+                            <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 ring-4 ring-white dark:bg-blue-900 dark:ring-gray-900">
+                                <BookOpen className="h-5 w-5 text-blue-600" />
+                            </span>
+                            <h3 className="font-semibold text-gray-900 dark:text-white">Bắt đầu học</h3>
+                            <p className="text-sm text-muted-foreground">Hoàn thành tất cả các bài học trong khóa.</p>
+                        </li>
+                        {afterLearningActions.length > 0 && (
+                            <li className="mb-6 ms-8">
+                                <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
+                                    <span className="font-bold text-sm">{beforeEnrollActions.length > 0 ? 3 : 2}</span>
+                                </span>
+                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Yêu cầu để hoàn thành</h3>
+                                <div className="space-y-2 mt-2">
+                                {afterLearningActions.map((req, index) => (
+                                     <div key={`after-${index}`} className="flex items-center gap-2 text-sm p-2 rounded-md border bg-muted/50">
+                                         {getRequirementIcon(req.type)}
+                                        <span>{getRequirementText(req)}</span>
+                                    </div>
+                                ))}
+                                </div>
+                            </li>
+                        )}
                          <li className="ms-8">
                             <span className="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -start-4 ring-4 ring-white dark:ring-gray-900 dark:bg-green-900">
-                                <Check className="w-5 h-5 text-green-500" />
+                                <Award className="w-5 h-5 text-green-500" />
                             </span>
-                            <h3 className="font-semibold text-gray-900 dark:text-white">Bắt đầu khóa học</h3>
+                            <h3 className="font-semibold text-gray-900 dark:text-white">Nhận chứng chỉ</h3>
                         </li>
                     </ol>
                 </div>
@@ -174,7 +206,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                 </Button>
                 {course.hasEnrollmentRequirements && (
                     <Button variant="link" className="w-full mt-1 text-xs" onClick={() => setRequirementDialogOpen(true)}>
-                        Xem yêu cầu
+                        Xem lộ trình
                     </Button>
                 )}
             </div>

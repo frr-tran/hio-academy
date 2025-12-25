@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -23,7 +24,7 @@ import { DiscoveryCourseCard } from '@/components/user/course-carousel';
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 export type CourseWithRequirements = CourseWithRating & {
     hasEnrollmentRequirements: boolean;
-    enrollmentRequirements?: { type: string; config?: any }[];
+    enrollmentRequirements?: { triggerType: string, actions: { type: string; config?: any }[] }[];
 };
 
 
@@ -52,14 +53,13 @@ export default function CoursesPage() {
         fetchedCourses.map(async (course) => {
             const ratingDetails = await getCourseRatingDetails(course.id);
             let hasRequirements = false;
-            let requirements: { type: string; config?: any }[] = [];
+            let requirements: { triggerType: string; actions: { type: string; config?: any }[] }[] = [];
 
             if (course.courseFlowId) {
                 const flow = flowsById.get(course.courseFlowId);
-                const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
-                if (beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
+                if (flow && flow.triggerGroups.length > 0) {
                     hasRequirements = true;
-                    requirements = beforeEnrollTrigger.actions;
+                    requirements = flow.triggerGroups; // Pass all trigger groups
                 }
             }
             
