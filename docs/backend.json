@@ -405,6 +405,39 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["studentId", "courseId", "requestedSlot", "status"]
+    },
+    "Call": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Call",
+        "type": "object",
+        "description": "Represents a WebRTC call signaling document.",
+        "properties": {
+            "offer": {
+                "type": "object",
+                "properties": {
+                    "type": { "type": "string", "enum": ["offer"] },
+                    "sdp": { "type": "string" }
+                }
+            },
+            "answer": {
+                 "type": "object",
+                "properties": {
+                    "type": { "type": "string", "enum": ["answer"] },
+                    "sdp": { "type": "string" }
+                }
+            }
+        }
+    },
+    "ICECandidate": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ICE Candidate",
+        "type": "object",
+        "description": "Represents a WebRTC ICE candidate.",
+        "properties": {
+            "candidate": { "type": "string" },
+            "sdpMid": { "type": "string" },
+            "sdpMLineIndex": { "type": "number" }
+        }
     }
   },
   "auth": {
@@ -560,6 +593,30 @@
             "entityName": "Appointment",
             "schema": { "$ref": "#/backend/entities/Appointment" },
             "description": "Stores appointment booking requests from students."
+        }
+      },
+      {
+        "path": "/calls/{callId}",
+        "definition": {
+            "entityName": "Call",
+            "schema": { "$ref": "#/backend/entities/Call" },
+            "description": "Stores WebRTC signaling data for a video call."
+        }
+      },
+      {
+        "path": "/calls/{callId}/offerCandidates/{candidateId}",
+        "definition": {
+            "entityName": "ICECandidate",
+            "schema": { "$ref": "#/backend/entities/ICECandidate" },
+            "description": "Stores ICE candidates for the caller."
+        }
+      },
+      {
+        "path": "/calls/{callId}/answerCandidates/{candidateId}",
+        "definition": {
+            "entityName": "ICECandidate",
+            "schema": { "$ref": "#/backend/entities/ICECandidate" },
+            "description": "Stores ICE candidates for the callee."
         }
       }
     ],

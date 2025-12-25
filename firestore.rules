@@ -399,6 +399,18 @@ service cloud.firestore {
         allow update: if isTeacherOrAdmin();
         allow delete: if isTeacherOrAdmin();
     }
+    
+    /* ---------- CALLS (WebRTC Signaling) ---------- */
+    match /calls/{callId} {
+      allow read, write: if isSignedIn();
+      
+      match /offerCandidates/{candidateId} {
+         allow read, write: if isSignedIn();
+      }
+       match /answerCandidates/{candidateId} {
+         allow read, write: if isSignedIn();
+      }
+    }
 
     /* ---------- FCM TOKENS ---------- */
     match /fcmTokens/{token} {
