@@ -17,6 +17,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff } from 'lucide-react';
 import Link from 'next/link';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 export default function AppointmentsPage() {
   const { t, language } = useTranslation();
@@ -179,16 +181,20 @@ export default function AppointmentsPage() {
                                     <Video className="mr-2 h-4 w-4" /> {t('start_call')}
                                 </Link>
                             </Button>
-                            {appointment.callStatus !== 'passed' && (
-                                <Button size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
-                                    <Phone className="mr-2 h-4 w-4"/> {t('mark_as_passed')}
-                                </Button>
-                            )}
-                            {appointment.callStatus !== 'failed' && (
-                                <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'failed')} disabled={isUpdating === appointment.id}>
-                                    <PhoneOff className="mr-2 h-4 w-4"/> {t('mark_as_failed')}
-                                </Button>
-                            )}
+                            <Select
+                                value={appointment.callStatus || 'not-called'}
+                                onValueChange={(value) => handleCallStatusUpdate(appointment, value as 'passed' | 'failed')}
+                                disabled={isUpdating === appointment.id}
+                            >
+                                <SelectTrigger className="w-[180px]">
+                                    <SelectValue placeholder={t('update_call_status')} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="not-called">{t('call_status_not_called')}</SelectItem>
+                                    <SelectItem value="passed">{t('call_status_passed')}</SelectItem>
+                                    <SelectItem value="failed">{t('call_status_failed')}</SelectItem>
+                                </SelectContent>
+                            </Select>
                          </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">{t('processed')}</span>

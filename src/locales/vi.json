@@ -682,5 +682,7 @@
     "mark_as_passed": "Đánh dấu thành công",
     "mark_as_failed": "Đánh dấu thất bại",
     "processed": "Đã xử lý",
-    "no_appointments_yet": "Chưa có lịch hẹn nào."
+    "no_appointments_yet": "Chưa có lịch hẹn nào.",
+    "update_call_status": "Cập nhật trạng thái cuộc gọi",
+    "option_selected": "Lựa chọn {index}"
 }

@@ -682,5 +682,7 @@
     "mark_as_passed": "Mark as Passed",
     "mark_as_failed": "Mark as Failed",
     "processed": "Processed",
-    "no_appointments_yet": "No appointments yet."
+    "no_appointments_yet": "No appointments yet.",
+    "update_call_status": "Update Call Status",
+    "option_selected": "Option {index}"
 }
