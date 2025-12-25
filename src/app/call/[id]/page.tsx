@@ -1,119 +1,136 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { PhoneOff, Video, VideoOff, Camera } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useEffect, useRef, useState }from 'react';
+import { useParams, useRouter }from 'next/navigation';
+import { Button }from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }from '@/components/ui/card';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, User }from 'lucide-react';
+import { useToast }from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle }from '@/components/ui/alert';
+import { cn }from '@/lib/utils';
 
 export default function CallPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [isCameraOn, setIsCameraOn] = useState(false);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null); // Ref for remote video
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [isCameraOn, setIsCameraOn] = useState(false);
+  const [isMicOn, setIsMicOn] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+
 
   const getCameraPermission = async () => {
     if (stream) {
-        // If stream already exists, just toggle it
-        const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack) {
-            videoTrack.enabled = !videoTrack.enabled;
-            setIsCameraOn(videoTrack.enabled);
-        }
-        return;
+      toggleCamera();
+      return;
     }
 
     try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       setStream(mediaStream);
       setHasCameraPermission(true);
       setIsCameraOn(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
+      setIsMicOn(true); // Mic is on by default when stream is acquired
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = mediaStream;
       }
     } catch (error) {
-      console.error('Lỗi truy cập camera:', error);
+      console.error('Error accessing media devices:', error);
       setHasCameraPermission(false);
       toast({
         variant: 'destructive',
-        title: 'Từ chối truy cập camera',
-        description: 'Vui lòng cho phép truy cập camera trong cài đặt trình duyệt để sử dụng tính năng này.',
+        title: 'Media Access Denied',
+        description: 'Please enable camera and microphone permissions in your browser settings.',
       });
     }
   };
-  
+
   const toggleCamera = () => {
-    if (stream) {
-        const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack) {
-            videoTrack.enabled = !videoTrack.enabled;
-            setIsCameraOn(videoTrack.enabled);
-        }
+    if (!stream) {
+      getCameraPermission();
+      return;
+    }
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.enabled = !videoTrack.enabled;
+      setIsCameraOn(videoTrack.enabled);
     }
   };
 
+  const toggleMicrophone = () => {
+    if (!stream) return;
+    const audioTrack = stream.getAudioTracks()[0];
+    if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsMicOn(audioTrack.enabled);
+    }
+  }
 
   const handleEndCall = () => {
-    // Stop camera stream
     if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+      stream.getTracks().forEach(track => track.stop());
     }
-    // Navigate back to the appointments page or dashboard
     router.push('/admin/appointments');
   };
 
   useEffect(() => {
+    // Automatically try to get permissions when component mounts
+    getCameraPermission();
+
     // Cleanup stream on component unmount
     return () => {
       if (stream) {
         stream.getTracks().forEach(track => track.stop());
       }
     };
-  }, [stream]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <Card>
+    <Card className="w-full">
       <CardHeader>
         <CardTitle>Cuộc gọi Video</CardTitle>
         <CardDescription>Cuộc gọi cho lịch hẹn: {params.id}</CardDescription>
       </CardHeader>
       <CardContent>
+        {/* Remote Video - Main View */}
         <div className="relative aspect-video w-full bg-muted rounded-lg overflow-hidden flex items-center justify-center">
-            <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-            {!isCameraOn && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white">
-                    {hasCameraPermission === false ? (
-                        <Alert variant="destructive" className="max-w-sm">
-                          <AlertTitle>Yêu cầu truy cập Camera</AlertTitle>
-                          <AlertDescription>
-                            Bạn đã từ chối quyền truy cập camera. Vui lòng bật lại trong cài đặt trình duyệt.
-                          </AlertDescription>
-                        </Alert>
-                    ) : (
-                         <div className="text-center">
-                            <Camera className="h-16 w-16 mb-4" />
-                            <p>Camera của bạn đang tắt.</p>
-                         </div>
-                    )}
-                </div>
+            {/* This is where the remote user's video would go. For now, it's a placeholder. */}
+            <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white z-10">
+                <User className="h-16 w-16 mb-4" />
+                <p>Đang chờ người kia tham gia...</p>
+            </div>
+
+            {/* Local Video - Picture-in-Picture View */}
+            <div className={cn(
+                "absolute bottom-4 right-4 w-1/4 max-w-[200px] aspect-video bg-black rounded-md overflow-hidden border-2 border-white/50 z-20",
+                !isCameraOn && "hidden"
+            )}>
+                <video ref={localVideoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+            </div>
+
+            {!isCameraOn && hasCameraPermission === false && (
+                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 text-white z-30">
+                    <Alert variant="destructive" className="max-w-sm">
+                        <AlertTitle>Yêu cầu truy cập Camera</AlertTitle>
+                        <AlertDescription>
+                        Bạn đã từ chối quyền truy cập camera. Vui lòng bật lại trong cài đặt trình duyệt.
+                        </AlertDescription>
+                    </Alert>
+                 </div>
             )}
         </div>
       </CardContent>
       <CardFooter className="flex justify-center gap-4">
-        {stream ? (
-            <Button onClick={toggleCamera} variant="outline" size="icon" className="h-12 w-12 rounded-full">
-                {isCameraOn ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
-            </Button>
-        ) : (
-            <Button onClick={getCameraPermission} variant="outline" size="icon" className="h-12 w-12 rounded-full">
-                <Camera className="h-6 w-6" />
-            </Button>
-        )}
+        <Button onClick={toggleMicrophone} variant="outline" size="icon" className={cn("h-12 w-12 rounded-full", !isMicOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
+            {isMicOn ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
+        </Button>
+        <Button onClick={toggleCamera} variant="outline" size="icon" className={cn("h-12 w-12 rounded-full", !isCameraOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
+            {isCameraOn ? <Video className="h-6 w-6" /> : <VideoOff className="h-6 w-6" />}
+        </Button>
         <Button onClick={handleEndCall} variant="destructive" size="icon" className="h-12 w-12 rounded-full">
             <PhoneOff className="h-6 w-6" />
         </Button>
