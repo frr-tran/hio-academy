@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -18,6 +19,15 @@ import Image from 'next/image';
 import { StarIcon } from '@/components/icons/star-icon';
 import { useTranslation } from '@/hooks/use-translation';
 import { DiscoveryCourseCard } from '@/components/user/course-carousel';
+import { Popup, getPopupById } from '@/firebase/popups';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter
+} from "@/components/ui/dialog";
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 export type CourseWithRequirements = CourseWithRating & {
@@ -32,6 +42,7 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [enrolling, setEnrolling] = useState<string | null>(null);
+  const [activePopup, setActivePopup] = useState<Popup | null>(null);
   
   const { t, language } = useTranslation();
   const { toast } = useToast();
@@ -122,16 +133,26 @@ export default function CoursesPage() {
                 const firstAction = beforeEnrollTrigger.actions[0];
                 if (firstAction.type === 'quiz' && firstAction.config?.quizId) {
                     router.push(`/quiz/${firstAction.config.quizId}?courseId=${courseId}`);
+                    setEnrolling(null);
                     return;
                 }
                 if (firstAction.type === 'book-appointment') {
                     router.push(`/appointment/book?courseId=${courseId}&flowId=${course.courseFlowId}`);
+                    setEnrolling(null);
+                    return;
+                }
+                if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
+                    const popupData = await getPopupById(firstAction.config.popupId);
+                    if (popupData) {
+                        setActivePopup(popupData);
+                    }
+                    setEnrolling(null);
                     return;
                 }
             }
         }
 
-        // If no flow or no pre-enroll quiz/appointment, enroll directly
+        // If no flow or no pre-enroll action, enroll directly
         await enrollInCourse(user.uid, courseId);
         await fetchEnrolledCourses(); // Refresh enrolled courses in context
         toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
@@ -140,7 +161,9 @@ export default function CoursesPage() {
         console.error("Đăng ký không thành công:", error);
         toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
     } finally {
-        setEnrolling(null);
+        if (router.pathname === '/courses') { // only stop loading if not navigating away
+            setEnrolling(null);
+        }
     }
   }
   
@@ -200,6 +223,7 @@ export default function CoursesPage() {
   }
 
   return (
+    <>
     <div className="space-y-6">
       <Card>
         <CardHeader>
@@ -232,5 +256,18 @@ export default function CoursesPage() {
             </TabsContent>
         </Tabs>
     </div>
+    
+    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{activePopup?.title}</DialogTitle>
+            </DialogHeader>
+            <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
+            <DialogFooter>
+                <Button onClick={() => setActivePopup(null)}>{t('close')}</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
