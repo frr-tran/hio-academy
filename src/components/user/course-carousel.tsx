@@ -1,8 +1,6 @@
-
-
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Carousel,
   CarouselContent,
@@ -16,7 +14,7 @@ import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
 import { Button } from "../ui/button";
-import { ArrowRight, FileQuestion, Calendar, Check, BookOpen, Award } from "lucide-react";
+import { ArrowRight, FileQuestion, Calendar, Check, BookOpen, Award, ExternalLink } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
@@ -30,7 +28,11 @@ import {
     DialogHeader,
     DialogTitle,
     DialogDescription,
-  } from "@/components/ui/dialog";
+} from "@/components/ui/dialog";
+import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
+import { getAppointmentForCourse, Appointment } from "@/firebase/appointments";
+import { Badge } from "../ui/badge";
+import { Loader2 } from "lucide-react";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -76,8 +78,52 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     );
 }
 
+type ActionWithStatus = {
+    type: string;
+    config?: any;
+    status: 'pending-approval' | 'approved' | 'auto-passed' | 'rejected' | 'not-started' | 'passed' | null;
+    link: string;
+};
+
 function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOpenChange: (open: boolean) => void, course: CourseWithRequirements }) {
     const { t } = useTranslation();
+    const { user } = useAuth();
+    const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        if (!open || !user) return;
+        
+        const fetchStatuses = async () => {
+            setIsLoading(true);
+            const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
+            
+            const statuses = await Promise.all(allActions.map(async (action): Promise<ActionWithStatus> => {
+                let status: ActionWithStatus['status'] = 'not-started';
+                let link = '#';
+
+                if (action.type === 'quiz' && action.config?.quizId) {
+                    const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
+                    status = submissionStatus;
+                    link = `/quiz/${action.config.quizId}?courseId=${course.id}`;
+                } else if (action.type === 'book-appointment') {
+                    const appointment = await getAppointmentForCourse(user.uid, course.id);
+                    if (appointment) {
+                        status = appointment.callStatus || appointment.status; // callStatus takes precedence
+                    }
+                    link = `/appointment/book?courseId=${course.id}`;
+                }
+                
+                return { ...action, status, link };
+            }));
+
+            setActionStatuses(statuses);
+            setIsLoading(false);
+        };
+
+        fetchStatuses();
+
+    }, [open, user, course]);
 
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
@@ -101,8 +147,26 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         }
     };
     
-    const beforeEnrollActions = course.enrollmentRequirements?.filter(req => req.triggerType === 'before-enroll').flatMap(req => req.actions) || [];
-    const afterLearningActions = course.enrollmentRequirements?.filter(req => req.triggerType === 'after-learning').flatMap(req => req.actions) || [];
+    const getStatusBadge = (status: ActionWithStatus['status']) => {
+        if (!status || status === 'not-started') {
+            return <Badge variant="outline">Chưa bắt đầu</Badge>;
+        }
+        switch(status) {
+            case 'pending-approval':
+                return <Badge variant="secondary">Chờ duyệt</Badge>;
+            case 'approved':
+            case 'auto-passed':
+            case 'passed':
+                return <Badge>Đã qua</Badge>;
+            case 'rejected':
+                return <Badge variant="destructive">Thất bại</Badge>;
+            default:
+                return <Badge variant="outline">{status}</Badge>;
+        }
+    };
+
+    const beforeEnrollActions = actionStatuses.filter(req => req.triggerType === 'before-enroll');
+    const afterLearningActions = actionStatuses.filter(req => req.triggerType === 'after-learning');
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -112,6 +176,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                     <DialogDescription>Các bước cần thiết để hoàn thành khóa học và nhận chứng chỉ.</DialogDescription>
                 </DialogHeader>
                 <div className="py-4">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-48">
+                            <Loader2 className="h-8 w-8 animate-spin" />
+                        </div>
+                    ) : (
                     <ol className="relative border-s border-gray-200 dark:border-gray-700">
                         {beforeEnrollActions.length > 0 && (
                             <li className="mb-6 ms-8">
@@ -121,9 +190,21 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Yêu cầu đăng ký</h3>
                                 <div className="space-y-2 mt-2">
                                 {beforeEnrollActions.map((req, index) => (
-                                    <div key={`before-${index}`} className="flex items-center gap-2 text-sm p-2 rounded-md border bg-muted/50">
-                                         {getRequirementIcon(req.type)}
-                                        <span>{getRequirementText(req)}</span>
+                                    <div key={`before-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
+                                         <div className="flex items-center gap-2">
+                                            {getRequirementIcon(req.type)}
+                                            <span>{getRequirementText(req)}</span>
+                                         </div>
+                                         <div className="flex items-center gap-2">
+                                            {getStatusBadge(req.status)}
+                                            {req.status !== 'not-started' && (
+                                                <Button asChild size="sm" variant="ghost">
+                                                    <Link href={req.link}>
+                                                        Xem chi tiết <ExternalLink className="ml-1 h-3 w-3" />
+                                                    </Link>
+                                                </Button>
+                                            )}
+                                         </div>
                                     </div>
                                 ))}
                                 </div>
@@ -144,9 +225,21 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Yêu cầu để hoàn thành</h3>
                                 <div className="space-y-2 mt-2">
                                 {afterLearningActions.map((req, index) => (
-                                     <div key={`after-${index}`} className="flex items-center gap-2 text-sm p-2 rounded-md border bg-muted/50">
-                                         {getRequirementIcon(req.type)}
-                                        <span>{getRequirementText(req)}</span>
+                                     <div key={`after-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
+                                        <div className="flex items-center gap-2">
+                                            {getRequirementIcon(req.type)}
+                                            <span>{getRequirementText(req)}</span>
+                                        </div>
+                                         <div className="flex items-center gap-2">
+                                            {getStatusBadge(req.status)}
+                                            {req.status !== 'not-started' && (
+                                                <Button asChild size="sm" variant="ghost">
+                                                    <Link href={req.link}>
+                                                        Xem chi tiết <ExternalLink className="ml-1 h-3 w-3" />
+                                                    </Link>
+                                                </Button>
+                                            )}
+                                         </div>
                                     </div>
                                 ))}
                                 </div>
@@ -159,6 +252,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             <h3 className="font-semibold text-gray-900 dark:text-white">Nhận chứng chỉ</h3>
                         </li>
                     </ol>
+                    )}
                 </div>
             </DialogContent>
         </Dialog>
