@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -28,9 +29,11 @@ import {
     DialogDescription,
     DialogFooter
 } from "@/components/ui/dialog";
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { initializeFirebase } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
 
-type CourseWithRating = Course & { averageRating: number; ratingCount: number };
-export type CourseWithRequirements = CourseWithRating & {
+export type CourseWithRequirements = Course & {
     hasEnrollmentRequirements: boolean;
     enrollmentRequirements?: { triggerType: string, actions: { type: string; config?: any }[] }[];
 };
@@ -43,6 +46,7 @@ export default function CoursesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [activePopup, setActivePopup] = useState<Popup | null>(null);
+  const [popupContext, setPopupContext] = useState<{ courseId: string; flowId: string } | null>(null);
   
   const { t, language } = useTranslation();
   const { toast } = useToast();
@@ -144,6 +148,7 @@ export default function CoursesPage() {
                 if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
                     const popupData = await getPopupById(firstAction.config.popupId);
                     if (popupData) {
+                        setPopupContext({ courseId, flowId: course.courseFlowId });
                         setActivePopup(popupData);
                     }
                     setEnrolling(null);
@@ -166,6 +171,45 @@ export default function CoursesPage() {
         }
     }
   }
+
+   const handlePopupClose = async () => {
+    if (!user || !popupContext) {
+        setActivePopup(null);
+        return;
+    }
+
+    const { courseId } = popupContext;
+    setActivePopup(null);
+    setPopupContext(null);
+    setIsLoading(true);
+
+    try {
+        const { firestore, functions } = initializeFirebase();
+        
+        // 1. Record that the user has completed this popup step
+        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
+        await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
+
+        // 2. Trigger the cloud function to check if all requirements are met
+        const checkEnrollmentFunction = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
+        await checkEnrollmentFunction({ userId: user.uid, courseId: courseId });
+
+        toast({
+            title: "Đã xác nhận",
+            description: "Hệ thống đang kiểm tra yêu cầu và sẽ tự động ghi danh bạn nếu đủ điều kiện.",
+        });
+
+    } catch (error) {
+        console.error("Lỗi khi xử lý đóng popup:", error);
+        toast({
+            variant: "destructive",
+            title: "Lỗi",
+            description: "Đã xảy ra lỗi khi ghi nhận hành động của bạn. Vui lòng thử lại.",
+        });
+    } finally {
+        setIsLoading(false);
+    }
+};
   
   const CourseGrid = ({ courses }: { courses: CourseWithRequirements[] }) => {
     if (loading || authLoading) {
@@ -257,14 +301,14 @@ export default function CoursesPage() {
         </Tabs>
     </div>
     
-    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
+    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && handlePopupClose()}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>{activePopup?.title}</DialogTitle>
             </DialogHeader>
             <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
             <DialogFooter>
-                <Button onClick={() => setActivePopup(null)}>{t('close')}</Button>
+                <Button onClick={handlePopupClose}>{t('close')}</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>

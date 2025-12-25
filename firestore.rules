@@ -112,7 +112,7 @@ service cloud.firestore {
       }
       
       match /flowSubmissions/{courseId} {
-      	allow get: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
+      	allow get, create, update: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
       }
 
       match /progress/{lessonId} {
@@ -269,7 +269,7 @@ service cloud.firestore {
       allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
       
       match /flowSubmissions/{userId} {
-      	allow get: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
+      	allow get, create, update: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
       }
 
       match /lessons/{lessonId} {

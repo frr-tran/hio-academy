@@ -622,39 +622,44 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
-async function checkAndEnrollUserAfterSubmission(userId: string, courseId: string) {
+
+export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
+    const { userId, courseId } = request.data;
+    if (!userId || !courseId) {
+        throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
+    }
+
     logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
     const courseDoc = await db.collection('courses').doc(courseId).get();
     if (!courseDoc.exists) {
         logger.warn(`Course ${courseId} not found for auto-enrollment check.`);
-        return;
+        return { status: 'error', message: 'Course not found.' };
     }
     const courseData = courseDoc.data()!;
     const flowId = courseData.courseFlowId;
     if (!flowId) {
         logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
-        return;
+        return { status: 'enrolled', message: 'No flow, enrolled directly.' };
     }
     const flowDoc = await db.collection('courseFlows').doc(flowId).get();
     if (!flowDoc.exists) {
         logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
         await enrollUserInCourse(userId, courseId);
-        return;
+        return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
     }
     const flowData = flowDoc.data()!;
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
         logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
-        return;
+        return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
     let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
         if (action.type === 'quiz') {
             const requiredQuizId = action.config?.quizId;
-            if (!requiredQuizId)
-                continue;
+            if (!requiredQuizId) continue;
             const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
             if (!submissionDoc.exists) {
                 allRequirementsMet = false;
@@ -680,16 +685,25 @@ async function checkAndEnrollUserAfterSubmission(userId: string, courseId: strin
                 logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
                 break;
             }
+        } else if (action.type === 'popup-display') {
+            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.popupAction !== 'passed') {
+                allRequirementsMet = false;
+                logger.log(`Requirement not met: Popup action not marked as passed for user ${userId} in course ${courseId}.`);
+                break;
+            }
         }
     }
     if (allRequirementsMet) {
         logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
         await enrollUserInCourse(userId, courseId);
+        return { status: 'enrolled', message: 'All requirements met, user enrolled.' };
     }
     else {
         logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
+        return { status: 'pending', message: 'Not all requirements met.' };
     }
-}
+});
 async function enrollUserInCourse(userId: string, courseId: string) {
     const batch = db.batch();
     const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
@@ -749,7 +763,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             const submissionId = action.value;
             ref = db.collection("quizSubmissions").doc(submissionId);
             const doc = await ref.get();
-            if (!doc.exists) throw new Error(`Submission ${submissionId} not found.`);
+            if (!doc.exists)
+                throw new Error(`Submission ${submissionId} not found.`);
             data = doc.data()!;
             courseId = data.courseId;
             userId = data.userId;
@@ -771,7 +786,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             const appointmentId = action.value;
             ref = db.collection("appointments").doc(appointmentId);
             const doc = await ref.get();
-            if (!doc.exists) throw new Error(`Appointment ${appointmentId} not found.`);
+            if (!doc.exists)
+                throw new Error(`Appointment ${appointmentId} not found.`);
             data = doc.data()!;
             courseId = data.courseId;
             userId = data.studentId;
