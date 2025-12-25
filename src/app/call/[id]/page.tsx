@@ -1,17 +1,17 @@
 
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Camera, Loader2 } from 'lucide-react';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Camera, Loader2, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, writeBatch } from 'firebase/firestore';
 
 const servers = {
   iceServers: [
@@ -27,77 +27,143 @@ export default function CallPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();
-  const [pc, setPc] = useState<RTCPeerConnection | null>(null);
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  
+  const pc = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const callId = params.id as string;
+
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [isMicOn, setIsMicOn] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isConnecting, setIsConnecting] = useState(true);
+  const [isJoined, setIsJoined] = useState(false);
+  const [remoteUserJoined, setRemoteUserJoined] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const callId = params.id as string;
 
+  // Initialize Peer Connection
   useEffect(() => {
-    const { firestore } = initializeFirebase();
-    const peerConnection = new RTCPeerConnection(servers);
-    setPc(peerConnection);
-
-    const callDoc = doc(firestore, 'calls', callId);
-
-    peerConnection.onicecandidate = event => {
-        if (event.candidate) {
-            const offerCandidates = collection(callDoc, 'offerCandidates');
-            addDoc(offerCandidates, event.candidate.toJSON());
-        }
-    };
-
-    peerConnection.ontrack = event => {
-        setRemoteStream(event.streams[0]);
-    };
-    
+    pc.current = new RTCPeerConnection(servers);
     setIsConnecting(false);
 
+    // Cleanup on unmount
     return () => {
-        peerConnection.close();
-        if(localStream) {
-            localStream.getTracks().forEach(track => track.stop());
-        }
+      if (pc.current) {
+        pc.current.close();
+      }
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(track => track.stop());
+      }
     };
-  }, [callId, localStream]);
+  }, []);
 
+  const setupStreamsAndListeners = useCallback(async () => {
+    if (!pc.current) return;
+    
+    // Get local media stream
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      localStreamRef.current = stream;
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
+      setIsCameraOn(true);
+      setIsMicOn(true);
+      setHasCameraPermission(true);
 
-  const startWebcam = async () => {
-    const { firestore } = initializeFirebase();
-    const callDoc = doc(firestore, 'calls', callId);
-
-    if (!pc) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Peer connection not initialized.' });
+      // Add tracks to peer connection
+      stream.getTracks().forEach(track => {
+        pc.current!.addTrack(track, stream);
+      });
+    } catch (error) {
+      console.error('Error getting media devices.', error);
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Lỗi truy cập thiết bị',
+        description: 'Vui lòng cấp quyền truy cập camera và microphone.',
+      });
       return;
     }
 
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        setLocalStream(stream);
-        setIsCameraOn(true);
-        setIsMicOn(true);
-        setHasCameraPermission(true);
+    // Handle remote tracks
+    pc.current.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        remoteStreamRef.current = event.streams[0];
+        if (remoteVideoRef.current) {
+            remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        }
+        setRemoteUserJoined(true);
+      }
+    };
+    setIsJoined(true);
+  }, [toast]);
+  
 
-        stream.getTracks().forEach(track => {
-            pc.addTrack(track, stream);
+  const handleJoinCall = useCallback(async () => {
+    if (!user || !pc.current) return;
+
+    await setupStreamsAndListeners();
+    if (!localStreamRef.current) {
+      // setupStreamsAndListeners would have shown a toast
+      return;
+    }
+    
+    const { firestore } = initializeFirebase();
+    const callDoc = doc(firestore, 'calls', callId);
+    const offerCandidates = collection(callDoc, 'offerCandidates');
+    const answerCandidates = collection(callDoc, 'answerCandidates');
+
+    pc.current.onicecandidate = event => {
+        event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
+    };
+    
+    // Check if an offer already exists
+    const callSnapshot = await getDoc(callDoc);
+    
+    if (callSnapshot.exists() && callSnapshot.data().offer) {
+        // --- This user is the CALLEE ---
+        console.log("Found offer, acting as callee.");
+
+        pc.current.onicecandidate = event => {
+          event.candidate && addDoc(answerCandidates, event.candidate.toJSON());
+        };
+
+        const offerDescription = new RTCSessionDescription(callSnapshot.data().offer);
+        await pc.current.setRemoteDescription(offerDescription);
+
+        const answerDescription = await pc.current.createAnswer();
+        await pc.current.setLocalDescription(answerDescription);
+        
+        const answer = {
+            type: answerDescription.type,
+            sdp: answerDescription.sdp,
+        };
+
+        await updateDoc(callDoc, { answer });
+
+        onSnapshot(offerCandidates, snapshot => {
+            snapshot.docChanges().forEach(change => {
+                if (change.type === 'added') {
+                    const data = change.doc.data();
+                    pc.current!.addIceCandidate(new RTCIceCandidate(data));
+                }
+            });
         });
 
-        if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream;
-        }
+    } else {
+        // --- This user is the CALLER ---
+        console.log("No offer found, acting as caller.");
         
-        const offerCandidates = collection(callDoc, 'offerCandidates');
-        const answerCandidates = collection(callDoc, 'answerCandidates');
-        
-        const offerDescription = await pc.createOffer();
-        await pc.setLocalDescription(offerDescription);
+        pc.current.onicecandidate = event => {
+            event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
+        };
 
+        const offerDescription = await pc.current.createOffer();
+        await pc.current.setLocalDescription(offerDescription);
+        
         const offer = {
             sdp: offerDescription.sdp,
             type: offerDescription.type,
@@ -107,9 +173,9 @@ export default function CallPage() {
 
         onSnapshot(callDoc, (snapshot) => {
             const data = snapshot.data();
-            if (!pc.currentRemoteDescription && data?.answer) {
+            if (!pc.current!.currentRemoteDescription && data?.answer) {
                 const answerDescription = new RTCSessionDescription(data.answer);
-                pc.setRemoteDescription(answerDescription);
+                pc.current!.setRemoteDescription(answerDescription);
             }
         });
 
@@ -117,85 +183,16 @@ export default function CallPage() {
             snapshot.docChanges().forEach((change) => {
                 if (change.type === 'added') {
                     const candidate = new RTCIceCandidate(change.doc.data());
-                    pc.addIceCandidate(candidate);
+                    pc.current!.addIceCandidate(candidate);
                 }
             });
         });
-
-    } catch (error) {
-        console.error('Error starting webcam:', error);
-        setHasCameraPermission(false);
-        toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description: 'Please enable camera and microphone permissions.',
-        });
     }
-  };
-  
-  const answerCall = async () => {
-    const { firestore } = initializeFirebase();
-    const callDoc = doc(firestore, 'calls', callId);
-
-    if (!pc) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Peer connection not initialized.' });
-      return;
-    }
-
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        setLocalStream(stream);
-        setIsCameraOn(true);
-        setIsMicOn(true);
-        setHasCameraPermission(true);
-
-        stream.getTracks().forEach(track => {
-            pc.addTrack(track, stream);
-        });
-
-        if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream;
-        }
-
-        const callData = (await getDoc(callDoc)).data();
-
-        if (callData?.offer) {
-            const offerDescription = new RTCSessionDescription(callData.offer);
-            await pc.setRemoteDescription(offerDescription);
-
-            const answerDescription = await pc.createAnswer();
-            await pc.setLocalDescription(answerDescription);
-
-            const answer = {
-                type: answerDescription.type,
-                sdp: answerDescription.sdp,
-            };
-            
-            await updateDoc(callDoc, { answer });
-            
-             onSnapshot(collection(callDoc, 'offerCandidates'), (snapshot) => {
-                snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        let data = change.doc.data();
-                        pc.addIceCandidate(new RTCIceCandidate(data));
-                    }
-                });
-            });
-        }
-    } catch (error) {
-        console.error('Error answering call:', error);
-        setHasCameraPermission(false);
-         toast({
-            variant: 'destructive',
-            title: 'Media Access Denied',
-            description: 'Please enable camera and microphone permissions.',
-        });
-    }
-  };
+  }, [user, callId, setupStreamsAndListeners]);
 
   const toggleCamera = () => {
-    if (!localStream) return;
-    const videoTrack = localStream.getVideoTracks()[0];
+    if (!localStreamRef.current) return;
+    const videoTrack = localStreamRef.current.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
       setIsCameraOn(videoTrack.enabled);
@@ -203,8 +200,8 @@ export default function CallPage() {
   };
 
   const toggleMicrophone = () => {
-    if (!localStream) return;
-    const audioTrack = localStream.getAudioTracks()[0];
+    if (!localStreamRef.current) return;
+    const audioTrack = localStreamRef.current.getAudioTracks()[0];
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
       setIsMicOn(audioTrack.enabled);
@@ -212,37 +209,37 @@ export default function CallPage() {
   };
 
   const handleEndCall = async () => {
-    const { firestore } = initializeFirebase();
-    const callDoc = doc(firestore, 'calls', callId);
-
-    if (pc) {
-      pc.close();
+    if (pc.current) {
+        pc.current.close();
     }
-    if (localStream) {
-      localStream.getTracks().forEach(track => track.stop());
+    if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(track => track.stop());
     }
 
-    const offerCandidates = await getDocs(collection(callDoc, 'offerCandidates'));
-    offerCandidates.forEach(async (candidate) => {
-      await deleteDoc(candidate.ref);
-    });
+    try {
+        const { firestore } = initializeFirebase();
+        const callDoc = doc(firestore, 'calls', callId);
 
-    const answerCandidates = await getDocs(collection(callDoc, 'answerCandidates'));
-    answerCandidates.forEach(async (candidate) => {
-      await deleteDoc(candidate.ref);
-    });
+        // Delete ICE candidates in subcollections
+        const offerCandidates = await getDocs(collection(callDoc, 'offerCandidates'));
+        const answerCandidates = await getDocs(collection(callDoc, 'answerCandidates'));
+        
+        const batch = writeBatch(firestore);
+        offerCandidates.forEach(doc => batch.delete(doc.ref));
+        answerCandidates.forEach(doc => batch.delete(doc.ref));
+        
+        // Finally, delete the main call document
+        batch.delete(callDoc);
 
-    await deleteDoc(callDoc);
+        await batch.commit();
+
+    } catch (error) {
+        console.error("Error cleaning up call documents:", error);
+    }
     
     router.push('/dashboard');
   };
   
-  useEffect(() => {
-    if (remoteStream && remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [remoteStream]);
-
   if (isConnecting) {
       return (
           <Card className="w-full max-w-4xl">
@@ -263,23 +260,19 @@ export default function CallPage() {
       <CardContent>
         <div className="relative aspect-video w-full bg-muted rounded-lg overflow-hidden flex items-center justify-center">
           <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
-          {!remoteStream && (
+          {!remoteUserJoined && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white z-10">
+              <User className="h-16 w-16 mb-4" />
               <p>Đang chờ người kia tham gia...</p>
             </div>
           )}
 
-          <div
-            className={cn(
-              "absolute bottom-4 right-4 w-1/4 max-w-[200px] aspect-video bg-black rounded-md overflow-hidden border-2 border-white/50 z-20",
-              !isCameraOn && "flex items-center justify-center bg-gray-900"
-            )}
-          >
-            <video ref={localVideoRef} className={cn("w-full h-full object-cover", !isCameraOn && "hidden")} autoPlay muted playsInline />
-            {!isCameraOn && <MicOff className="h-8 w-8 text-white" />}
-          </div>
-
-          {!localStream && hasCameraPermission === false && (
+          <video ref={localVideoRef} className={cn(
+                "absolute bottom-4 right-4 w-1/4 max-w-[200px] aspect-video bg-black rounded-md overflow-hidden border-2 border-white/50 z-20 object-cover",
+                !isCameraOn && "hidden"
+              )} autoPlay muted playsInline />
+            
+          {!localStreamRef.current && hasCameraPermission === false && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 text-white z-30">
               <Alert variant="destructive" className="max-w-sm">
                 <AlertTitle>Yêu cầu truy cập</AlertTitle>
@@ -292,11 +285,8 @@ export default function CallPage() {
         </div>
       </CardContent>
       <CardFooter className="flex justify-center gap-4">
-        {!localStream ? (
-            <>
-                <Button onClick={startWebcam}>Bắt đầu cuộc gọi</Button>
-                <Button onClick={answerCall}>Trả lời cuộc gọi</Button>
-            </>
+        {!isJoined ? (
+            <Button onClick={handleJoinCall}>Tham gia cuộc gọi</Button>
         ) : (
             <>
             <Button onClick={toggleMicrophone} variant="outline" size="icon" className={cn("h-12 w-12 rounded-full", !isMicOn && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
@@ -314,3 +304,4 @@ export default function CallPage() {
     </Card>
   );
 }
+
