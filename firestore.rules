@@ -224,6 +224,12 @@ service cloud.firestore {
 
     }
     
+    /* ---------- POPUPS ---------- */
+    match /popups/{popupId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isTeacherOrAdmin();
+    }
+    
     /* ---------- COURSE FLOWS ---------- */
     match /courseFlows/{flowId} {
       allow read: if isSignedIn();

@@ -66,12 +66,13 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "enum": ["quiz", "book-appointment"] },
+                    "type": { "type": "string", "enum": ["quiz", "book-appointment", "popup-display"] },
                     "config": {
                       "type": "object",
                       "properties": { 
                         "quizId": { "type": "string" },
-                        "appointmentTitle": { "type": "string" }
+                        "appointmentTitle": { "type": "string" },
+                        "popupId": { "type": "string" }
                       }
                     }
                   }
@@ -85,6 +86,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "triggerGroups", "createdBy"]
+    },
+    "Popup": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Popup",
+        "type": "object",
+        "description": "Represents a reusable popup modal.",
+        "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "content": { "type": "string", "description": "HTML content for the popup body." },
+            "createdBy": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["title", "content", "createdBy", "createdAt", "updatedAt"]
     },
     "Product": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -471,6 +487,14 @@
             "entityName": "CourseFlow",
             "schema": { "$ref": "#/backend/entities/CourseFlow" },
             "description": "Stores custom course workflows."
+        }
+      },
+      {
+        "path": "/popups/{popupId}",
+        "definition": {
+            "entityName": "Popup",
+            "schema": { "$ref": "#/backend/entities/Popup" },
+            "description": "Stores reusable popup modals."
         }
       },
       {
