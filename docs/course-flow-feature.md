@@ -77,3 +77,39 @@ Một Course Flow được cấu thành từ các "Nhóm Kích hoạt" (Trigger 
     -   `src/components/user/course-carousel.tsx`: Hiển thị nút "Yêu cầu để đăng ký" thay vì "Đăng ký" nếu khóa học có yêu cầu đầu vào.
     -   `src/app/(dashboard)/courses/[id]/page.tsx`: Hiển thị các yêu cầu sau khi hoàn thành bài học.
     -   `src/app/quiz/[quizId]/page.tsx` & `src/app/appointment/book/page.tsx`: Các trang để học viên thực hiện hành động. Sau khi hoàn thành, hệ thống sẽ tự động kiểm tra điều kiện và chuyển hướng nếu cần.
+
+## 5. Cấu trúc Firestore & Security Rules
+
+Tính năng Course Flow sử dụng nhiều collection trong Firestore để lưu trữ dữ liệu và quản lý trạng thái.
+
+### `courseFlows/{flowId}`
+-   **Mục đích:** Lưu trữ định nghĩa của các luồng khóa học.
+-   **Security Rules:**
+    -   `read`: Bất kỳ người dùng nào đã đăng nhập đều có thể đọc.
+    -   `create`: Chỉ `admin` và `teacher` mới có thể tạo, và `createdBy` phải là UID của chính họ.
+    -   `update`, `delete`: Chỉ `admin` hoặc `teacher` (là người tạo ra flow đó) mới có quyền.
+
+### `quizzes/{quizId}`
+-   **Mục đích:** Lưu các bài kiểm tra (quiz) độc lập, có thể tái sử dụng trong nhiều Course Flow.
+-   **Security Rules:**
+    -   `read`, `write` (create, update, delete): Chỉ `admin` và `teacher` mới có quyền truy cập đầy đủ. Học viên không truy cập trực tiếp collection này mà thông qua Cloud Function `handleQuizFlow`.
+
+### `quizSubmissions/{submissionId}`
+-   **Mục đích:** Lưu lại tất cả các lần nộp bài quiz của học viên. Document ID thường có dạng `{userId}_{quizId}`.
+-   **Security Rules:**
+    -   `list`: Chỉ `admin` và `teacher` mới có thể xem danh sách tất cả bài nộp.
+    -   `get`: Học viên có thể xem bài nộp của chính mình. Admin và teacher có thể xem bất kỳ bài nộp nào.
+    -   `create`: Chỉ học viên mới có thể tạo bài nộp cho chính mình.
+    -   `update`: Chỉ `admin` và `teacher` mới có quyền cập nhật (để duyệt hoặc từ chối).
+
+### `appointments/{appointmentId}`
+-   **Mục đích:** Lưu trữ các yêu cầu đặt lịch hẹn tư vấn.
+-   **Security Rules:**
+    -   `read`: Học viên có thể xem lịch hẹn của mình. Admin và teacher có thể xem tất cả.
+    -   `create`: Chỉ học viên mới có thể tạo yêu cầu đặt lịch.
+    -   `update`, `delete`: Chỉ `admin` và `teacher` mới có quyền.
+
+### `courses/{courseId}/flowSubmissions/{userId}`
+-   **Mục đích:** Một sub-collection bên trong mỗi khóa học, dùng để lưu trạng thái hoàn thành các yêu cầu trong flow của một học viên cụ thể cho khóa học đó. Ví dụ: lưu lại `quizId` đã nộp và trạng thái `approved`.
+-   **Security Rules:**
+    -   `get`, `create`, `update`: Chỉ học viên (chủ sở hữu) hoặc admin/teacher mới có quyền truy cập.
