@@ -762,4 +762,3 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
     }
 });
 //# sourceMappingURL=index.js.map
-    
