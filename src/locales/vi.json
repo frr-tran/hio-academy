@@ -1,3 +1,4 @@
+
 {
     "welcome_back": "Chào mừng trở lại!",
     "login_to_your_account": "Đăng nhập vào tài khoản HioAcademy của bạn.",
@@ -694,7 +695,36 @@
     "join_call_button": "Tham gia cuộc gọi",
     "waiting_for_other_user": "Đang chờ người kia tham gia...",
     "access_required": "Yêu cầu truy cập",
-    "permission_denied_instructions": "Bạn đã từ chối quyền truy cập camera và micrô. Vui lòng bật lại trong cài đặt trình duyệt để tiếp tục."
+    "permission_denied_instructions": "Bạn đã từ chối quyền truy cập camera và micrô. Vui lòng bật lại trong cài đặt trình duyệt để tiếp tục.",
+    "popups": "Popups",
+    "popup_manage_title": "Quản lý Popup",
+    "popup_manage_desc": "Tạo và quản lý các popup có thể tái sử dụng.",
+    "popup_create_new": "Tạo Popup mới",
+    "popup_delete_confirm_desc": "Hành động này sẽ xóa vĩnh viễn popup.",
+    "popup_load_error_desc": "Không thể tải danh sách popup.",
+    "popup_delete_success_title": "Đã xóa!",
+    "popup_delete_success_desc": "Popup đã được xóa thành công.",
+    "popup_delete_error_desc": "Không thể xóa popup.",
+    "popup_form_create_title": "Tạo Popup mới",
+    "popup_form_create_desc": "Thiết kế một modal popup có thể được sử dụng trong các luồng học tập.",
+    "popup_form_edit_title": "Chỉnh sửa Popup",
+    "popup_form_edit_desc": "Cập nhật chi tiết cho popup của bạn.",
+    "popup_form_title_label": "Tiêu đề Popup",
+    "popup_form_title_placeholder": "Ví dụ: Thông báo quan trọng",
+    "popup_form_content_label": "Nội dung Popup",
+    "popup_form_content_placeholder": "Nhập nội dung HTML cho popup...",
+    "popup_form_update_button": "Cập nhật Popup",
+    "popup_form_save_button": "Lưu Popup",
+    "popup_form_error_title_min": "Tiêu đề phải có ít nhất 3 ký tự.",
+    "popup_form_error_content_min": "Nội dung phải có ít nhất 10 ký tự.",
+    "popup_update_success_title": "Đã cập nhật Popup!",
+    "popup_update_success_desc": "Popup \"{name}\" đã được cập nhật thành công.",
+    "popup_create_success_title": "Đã tạo Popup!",
+    "popup_create_success_desc": "Popup \"{name}\" đã được lưu thành công.",
+    "popup_form_submit_error_title": "Lưu thất bại",
+    "popup_form_submit_error_desc": "Đã xảy ra lỗi khi lưu. Vui lòng thử lại.",
+    "popup_not_found": "Không tìm thấy popup nào.",
+    "cf_form_action_type_popup": "Hiển thị Popup",
+    "cf_form_action_select_popup": "Chọn Popup",
+    "cf_form_action_select_popup_placeholder": "Chọn một popup có sẵn..."
 }
-
-    

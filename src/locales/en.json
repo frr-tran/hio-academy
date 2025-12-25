@@ -1,3 +1,4 @@
+
 {
     "welcome_back": "Welcome Back!",
     "login_to_your_account": "Login to your HioAcademy account.",
@@ -694,7 +695,36 @@
     "join_call_button": "Join Call",
     "waiting_for_other_user": "Waiting for the other person to join...",
     "access_required": "Access Required",
-    "permission_denied_instructions": "You have denied camera and microphone access. Please re-enable it in your browser settings to continue."
+    "permission_denied_instructions": "You have denied camera and microphone access. Please re-enable it in your browser settings to continue.",
+    "popups": "Popups",
+    "popup_manage_title": "Popup Management",
+    "popup_manage_desc": "Create and manage reusable popups.",
+    "popup_create_new": "New Popup",
+    "popup_delete_confirm_desc": "This action will permanently delete the popup.",
+    "popup_load_error_desc": "Could not load the list of popups.",
+    "popup_delete_success_title": "Deleted!",
+    "popup_delete_success_desc": "The popup has been successfully deleted.",
+    "popup_delete_error_desc": "Could not delete the popup.",
+    "popup_form_create_title": "Create a New Popup",
+    "popup_form_create_desc": "Design a reusable popup modal for your learning flows.",
+    "popup_form_edit_title": "Edit Popup",
+    "popup_form_edit_desc": "Update the details for your popup.",
+    "popup_form_title_label": "Popup Title",
+    "popup_form_title_placeholder": "e.g., Important Notice",
+    "popup_form_content_label": "Popup Content",
+    "popup_form_content_placeholder": "Enter HTML content for the popup body...",
+    "popup_form_update_button": "Update Popup",
+    "popup_form_save_button": "Save Popup",
+    "popup_form_error_title_min": "Title must be at least 3 characters.",
+    "popup_form_error_content_min": "Content must be at least 10 characters.",
+    "popup_update_success_title": "Popup Updated!",
+    "popup_update_success_desc": "The popup \"{name}\" has been updated successfully.",
+    "popup_create_success_title": "Popup Created!",
+    "popup_create_success_desc": "The popup \"{name}\" has been saved successfully.",
+    "popup_form_submit_error_title": "Save Failed",
+    "popup_form_submit_error_desc": "An error occurred while saving. Please try again.",
+    "popup_not_found": "No popups found.",
+    "cf_form_action_type_popup": "Display Popup",
+    "cf_form_action_select_popup": "Select Popup",
+    "cf_form_action_select_popup_placeholder": "Choose an existing popup..."
 }
-
-    

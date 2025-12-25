@@ -79,7 +79,7 @@ service cloud.firestore {
     
     // quizSubmissions (collection-group)
     match /{path=**}/quizSubmissions/{submissionId} {
-        allow read: if isTeacherOrAdmin();
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
     }
 
 
@@ -89,6 +89,16 @@ service cloud.firestore {
       // The Cloud Function will process and deliver it to the correct user.
       allow create: if isSignedIn();
       allow read, write, delete: if false; // Only allow creation
+    }
+    
+    match /submissionNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false;
+    }
+
+    match /appointmentNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false;
     }
     
     /* ---------- USERS ---------- */
@@ -102,7 +112,7 @@ service cloud.firestore {
       }
       
       match /flowSubmissions/{courseId} {
-      	allow get, create, update: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
+      	allow get: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
       }
 
       match /progress/{lessonId} {
@@ -212,6 +222,12 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+    }
+    
+    /* ---------- POPUPS ---------- */
+    match /popups/{popupId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isTeacherOrAdmin();
     }
     
     /* ---------- COURSE FLOWS ---------- */
@@ -382,6 +398,26 @@ service cloud.firestore {
         && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
     }
 
+    /* ---------- APPOINTMENTS (Top-level) ---------- */
+    match /appointments/{appointmentId} {
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.studentId == uid());
+        allow create: if isSignedIn() && request.resource.data.studentId == uid();
+        allow update: if isTeacherOrAdmin();
+        allow delete: if isTeacherOrAdmin();
+    }
+    
+    /* ---------- CALLS (WebRTC Signaling) ---------- */
+    match /calls/{callId} {
+      allow read, write: if isSignedIn();
+      
+      match /offerCandidates/{candidateId} {
+         allow read, write: if isSignedIn();
+      }
+       match /answerCandidates/{candidateId} {
+         allow read, write: if isSignedIn();
+      }
+    }
+
     /* ---------- FCM TOKENS ---------- */
     match /fcmTokens/{token} {
       allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
@@ -389,5 +425,3 @@ service cloud.firestore {
     }
   }
 }
-
-    

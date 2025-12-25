@@ -66,12 +66,13 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "enum": ["quiz", "book-appointment"] },
+                    "type": { "type": "string", "enum": ["quiz", "book-appointment", "popup-display"] },
                     "config": {
                       "type": "object",
                       "properties": { 
                         "quizId": { "type": "string" },
-                        "appointmentTitle": { "type": "string" }
+                        "appointmentTitle": { "type": "string" },
+                        "popupId": { "type": "string" }
                       }
                     }
                   }
@@ -85,6 +86,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "triggerGroups", "createdBy"]
+    },
+    "Popup": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Popup",
+        "type": "object",
+        "description": "Represents a reusable popup modal.",
+        "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "content": { "type": "string", "description": "HTML content for the popup body." },
+            "createdBy": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["title", "content", "createdBy", "createdAt", "updatedAt"]
     },
     "Product": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -405,6 +421,39 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["studentId", "courseId", "requestedSlot", "status"]
+    },
+    "Call": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Call",
+        "type": "object",
+        "description": "Represents a WebRTC call signaling document.",
+        "properties": {
+            "offer": {
+                "type": "object",
+                "properties": {
+                    "type": { "type": "string", "enum": ["offer"] },
+                    "sdp": { "type": "string" }
+                }
+            },
+            "answer": {
+                 "type": "object",
+                "properties": {
+                    "type": { "type": "string", "enum": ["answer"] },
+                    "sdp": { "type": "string" }
+                }
+            }
+        }
+    },
+    "ICECandidate": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ICE Candidate",
+        "type": "object",
+        "description": "Represents a WebRTC ICE candidate.",
+        "properties": {
+            "candidate": { "type": "string" },
+            "sdpMid": { "type": "string" },
+            "sdpMLineIndex": { "type": "number" }
+        }
     }
   },
   "auth": {
@@ -441,6 +490,14 @@
         }
       },
       {
+        "path": "/popups/{popupId}",
+        "definition": {
+            "entityName": "Popup",
+            "schema": { "$ref": "#/backend/entities/Popup" },
+            "description": "Stores reusable popup modals."
+        }
+      },
+      {
         "path": "/quizzes/{quizId}",
         "definition": {
             "entityName": "Quiz",
@@ -454,6 +511,14 @@
             "entityName": "QuizSubmission",
             "schema": { "$ref": "#/backend/entities/QuizSubmission" },
             "description": "Stores individual quiz submissions from students."
+        }
+      },
+      {
+        "path": "/appointmentNotifications/{notificationId}",
+        "definition": {
+            "entityName": "AppointmentNotification",
+            "schema": { "$ref": "#/backend/entities/AppointmentNotification" },
+            "description": "Triggers a Slack notification for a new appointment."
         }
       },
       {
@@ -553,10 +618,32 @@
             "schema": { "$ref": "#/backend/entities/Appointment" },
             "description": "Stores appointment booking requests from students."
         }
+      },
+      {
+        "path": "/calls/{callId}",
+        "definition": {
+            "entityName": "Call",
+            "schema": { "$ref": "#/backend/entities/Call" },
+            "description": "Stores WebRTC signaling data for a video call."
+        }
+      },
+      {
+        "path": "/calls/{callId}/offerCandidates/{candidateId}",
+        "definition": {
+            "entityName": "ICECandidate",
+            "schema": { "$ref": "#/backend/entities/ICECandidate" },
+            "description": "Stores ICE candidates for the caller."
+        }
+      },
+      {
+        "path": "/calls/{callId}/answerCandidates/{candidateId}",
+        "definition": {
+            "entityName": "ICECandidate",
+            "schema": { "$ref": "#/backend/entities/ICECandidate" },
+            "description": "Stores ICE candidates for the callee."
+        }
       }
     ],
     "reasoning": "Given the requirements for user authentication, role-based access control, and admin user search, the following structure is recommended. We will leverage path-based ownership for user profiles and a dedicated collection for admin roles, emphasizing authorization independence. The user collection stores user profile information. The admin roles collection facilitates quick role checks without needing to read user documents.  This design avoids hierarchical authorization dependencies, allowing atomic operations and easier debugging. To resolve the initial Firestore connection error, this design does not impact the network connectivity problems, which are related to the NextJS configuration and not the data model. QAPs are supported via structural segregation, as user documents are stored in a dedicated collection with uniform security requirements.  Role based filtering for admin user search is supported as the admin role is independent of the users document."
   }
 }
-
-    
