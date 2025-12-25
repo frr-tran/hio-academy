@@ -1,10 +1,9 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails, getCourseById } from '@/firebase/courses';
-import { getCourseFlowById, getAllCourseFlows } from '@/firebase/course-flows';
+import { getCourseFlowById, getAllCourseFlows, CourseFlow } from '@/firebase/course-flows';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
@@ -19,9 +18,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
 import { StarIcon } from '@/components/icons/star-icon';
 import { useTranslation } from '@/hooks/use-translation';
+import { DiscoveryCourseCard } from '@/components/user/course-carousel';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
-type CourseWithRequirements = CourseWithRating & { hasEnrollmentRequirements: boolean };
+export type CourseWithRequirements = CourseWithRating & {
+    hasEnrollmentRequirements: boolean;
+    enrollmentRequirements?: { type: string; config?: any }[];
+};
 
 
 export default function CoursesPage() {
@@ -43,21 +46,29 @@ export default function CoursesPage() {
         getAllCourseFlows()
       ]);
 
-      const flowsWithBeforeEnroll = new Set(
-          fetchedFlows
-              .filter(flow => flow.triggerGroups.some(tg => tg.triggerType === 'before-enroll' && tg.actions.length > 0))
-              .map(flow => flow.id)
-      );
+      const flowsById = new Map<string, CourseFlow>(fetchedFlows.map(f => [f.id, f]));
 
       const coursesWithRatings = await Promise.all(
         fetchedCourses.map(async (course) => {
             const ratingDetails = await getCourseRatingDetails(course.id);
-            const hasRequirements = course.courseFlowId ? flowsWithBeforeEnroll.has(course.courseFlowId) : false;
+            let hasRequirements = false;
+            let requirements: { type: string; config?: any }[] = [];
+
+            if (course.courseFlowId) {
+                const flow = flowsById.get(course.courseFlowId);
+                const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
+                if (beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
+                    hasRequirements = true;
+                    requirements = beforeEnrollTrigger.actions;
+                }
+            }
+            
             return {
                 ...course,
                 averageRating: ratingDetails.averageRating,
                 ratingCount: ratingDetails.ratingCount,
-                hasEnrollmentRequirements: hasRequirements
+                hasEnrollmentRequirements: hasRequirements,
+                enrollmentRequirements: requirements,
             };
         })
       );
@@ -134,31 +145,22 @@ export default function CoursesPage() {
         setEnrolling(null);
     }
   }
-
-  const getLevelVariant = (level: Course['level']) => {
-    switch (level) {
-      case 'beginner': return 'secondary';
-      case 'intermediate': return 'default';
-      case 'advanced': return 'destructive';
-      default: return 'outline';
-    }
-  };
   
   const CourseGrid = ({ courses }: { courses: CourseWithRequirements[] }) => {
     if (loading || authLoading) {
        return (
-            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
                 <Card key={i}>
-                <CardHeader>
-                    <Skeleton className="h-40 w-full rounded-lg" />
+                <CardHeader className="p-0">
+                    <Skeleton className="h-40 w-full rounded-t-lg" />
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 p-4">
                     <Skeleton className="h-5 w-3/4" />
                     <Skeleton className="h-4 w-full" />
                     <Skeleton className="h-4 w-5/6" />
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="p-4">
                     <Skeleton className="h-10 w-full" />
                 </CardFooter>
                 </Card>
@@ -178,53 +180,21 @@ export default function CoursesPage() {
     }
 
     return (
-        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses.map((course) => {
-            const title = getTranslation(course.title, language);
-            const description = getTranslation(course.description, language);
+            const isEnrolled = enrolledCourseIds.has(course.id);
+            if (isEnrolled) {
+                // In a real app, you might want a different card for enrolled courses.
+                // For now, we are filtering them out from this grid, as they are in "My Courses"
+                return null;
+            }
             return (
-              <Card key={course.id} className="h-full flex flex-col transition-all duration-200 hover:shadow-lg hover:border-primary bg-white/50">
-                  <CardHeader className="p-0">
-                    <div className="aspect-video w-full rounded-t-lg overflow-hidden bg-muted flex items-center justify-center relative">
-                      <Image
-                          src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
-                          alt={title}
-                          fill
-                          className="object-cover"
-                          data-ai-hint="online course"
-                      />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex flex-col flex-1 p-4">
-                      <div className="flex items-center justify-between mb-2">
-                          <Badge variant={getLevelVariant(course.level)} className="capitalize">{t(`${course.level}_level`)}</Badge>
-                          <div className="flex items-center gap-1">
-                              <StarIcon />
-                              <span className="font-bold text-[10px] leading-[170%] text-foreground">{course.averageRating?.toFixed(1) ?? t('new_rating')}</span>
-                              <span className="text-xs text-muted-foreground">({course.ratingCount ?? 0})</span>
-                          </div>
-                      </div>
-                    <h3 className="font-normal text-sm leading-snug transition-colors line-clamp-2 mb-2">{title}</h3>
-                    <div
-                      className="mt-1 overflow-hidden line-clamp-3 text-sm flex-grow prose dark:prose-invert max-w-none text-muted-foreground max-h-[60px]"
-                      dangerouslySetInnerHTML={{ __html: description }}
-                    />
-                  </CardContent>
-                  <CardFooter>
-                      {enrolledCourseIds.has(course.id) ? (
-                          <Button asChild className="w-full" variant="outline">
-                              <Link href={`/courses/${course.id}`}>
-                                  <CheckCircle className="mr-2 h-4 w-4" /> {t('view_course')}
-                              </Link>
-                          </Button>
-                      ) : (
-                          <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
-                              {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
-                              {course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll')}
-                          </Button>
-                      )}
-                  </CardFooter>
-              </Card>
+              <DiscoveryCourseCard 
+                key={course.id} 
+                course={course} 
+                onEnroll={handleEnroll}
+                isEnrolling={enrolling === course.id}
+              />
             )
         })}
         </div>
@@ -257,7 +227,7 @@ export default function CoursesPage() {
                 <TabsTrigger value="my-courses" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('my_courses')}</TabsTrigger>
             </TabsList>
             <TabsContent value="all" className="mt-6">
-                <CourseGrid courses={filteredCourses} />
+                <CourseGrid courses={filteredCourses.filter(c => !enrolledCourseIds.has(c.id))} />
             </TabsContent>
             <TabsContent value="my-courses" className="mt-6">
                  <CourseGrid courses={myCourses} />
@@ -266,5 +236,3 @@ export default function CoursesPage() {
     </div>
   );
 }
-
-

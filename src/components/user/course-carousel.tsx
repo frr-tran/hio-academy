@@ -10,33 +10,32 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel"
-import { Card, CardContent } from "@/components/ui/card"
-import { CourseWithProgress, Course } from "@/firebase/courses"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { CourseWithProgress } from "@/firebase/courses"
 import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
 import { Button } from "../ui/button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FileQuestion, Calendar, Check } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { enrollInCourse } from "@/firebase/courses";
 import Image from 'next/image';
 import { StarIcon } from "../icons/star-icon";
 import { useTranslation } from "@/hooks/use-translation";
-
-type CourseWithRating = Course & { averageRating: number; ratingCount: number, hasEnrollmentRequirements: boolean };
-
-interface CourseCarouselProps {
-    title: string;
-    courses: (CourseWithProgress | CourseWithRating)[];
-    type: 'enrolled' | 'discovery';
-}
+import { CourseWithRequirements } from "@/app/(dashboard)/courses/page";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+  } from "@/components/ui/dialog";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
     return field[language] || field.vi;
-  };
+};
 
 export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     const { language } = useTranslation();
@@ -77,12 +76,72 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
     );
 }
 
-export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRating, onEnroll: (id: string) => void, isEnrolling: boolean }) {
+function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOpenChange: (open: boolean) => void, course: CourseWithRequirements }) {
+    const { t } = useTranslation();
+    
+    const getRequirementText = (action: { type: string, config?: any }) => {
+        switch (action.type) {
+            case 'quiz':
+                return "Hoàn thành bài kiểm tra đầu vào";
+            case 'book-appointment':
+                return action.config?.appointmentTitle || "Hoàn thành buổi tư vấn";
+            default:
+                return "Hoàn thành yêu cầu";
+        }
+    }
+    
+    const getRequirementIcon = (actionType: string) => {
+        switch (actionType) {
+            case 'quiz':
+                return <FileQuestion className="h-5 w-5 text-primary" />;
+            case 'book-appointment':
+                return <Calendar className="h-5 w-5 text-primary" />;
+            default:
+                return <Check className="h-5 w-5 text-primary" />;
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Yêu cầu để đăng ký</DialogTitle>
+                    <DialogDescription>Bạn cần hoàn thành các bước sau để đăng ký khóa học này.</DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    <ol className="relative border-s border-gray-200 dark:border-gray-700">
+                        {course.enrollmentRequirements?.map((req, index) => (
+                             <li key={index} className="mb-6 ms-8">
+                                <span className="absolute flex items-center justify-center w-8 h-8 bg-blue-100 rounded-full -start-4 ring-4 ring-white dark:ring-gray-900 dark:bg-blue-900">
+                                    {getRequirementIcon(req.type)}
+                                </span>
+                                <h3 className="flex items-center mb-1 text-lg font-semibold text-gray-900 dark:text-white">
+                                    Bước {index + 1}: {getRequirementText(req)}
+                                </h3>
+                            </li>
+                        ))}
+                         <li className="ms-8">
+                            <span className="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -start-4 ring-4 ring-white dark:ring-gray-900 dark:bg-green-900">
+                                <Check className="w-5 h-5 text-green-500" />
+                            </span>
+                            <h3 className="font-semibold text-gray-900 dark:text-white">Bắt đầu khóa học</h3>
+                        </li>
+                    </ol>
+                </div>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
+    const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
+
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
 
     return (
+        <>
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-white/50">
             <CardContent className="p-0 flex flex-col flex-grow">
                  <Link href={`/courses/${course.id}`} className="block group flex flex-col flex-grow">
@@ -113,7 +172,20 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                  <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
                     {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll'))}
                 </Button>
+                {course.hasEnrollmentRequirements && (
+                    <Button variant="link" className="w-full mt-1 text-xs" onClick={() => setRequirementDialogOpen(true)}>
+                        Xem yêu cầu
+                    </Button>
+                )}
             </div>
         </Card>
+        {course.hasEnrollmentRequirements && (
+            <RequirementDialog 
+                open={isRequirementDialogOpen} 
+                onOpenChange={setRequirementDialogOpen} 
+                course={course}
+            />
+        )}
+        </>
     )
 }
