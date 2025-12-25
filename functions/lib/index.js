@@ -7,6 +7,7 @@ import { defineSecret } from "firebase-functions/params";
 import * as crypto from "crypto";
 import axios from 'axios';
 const SLACK_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
+const APPOINTMENT_SLACK_WEBHOOK_URL = defineSecret("APPOINTMENT_SLACK_WEBHOOK_URL");
 const SLACK_SIGNING_SECRET = defineSecret("SLACK_SIGNING_SECRET");
 // This file might be initialized multiple times if imported in different places,
 // which is fine as long as we guard against re-initialization.
@@ -304,6 +305,90 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         logger.error("Exception when sending quiz submission to Slack:", error);
     }
 });
+export const sendAppointmentNotificationToSlack = onDocumentCreated({
+    document: "appointmentNotifications/{notificationId}",
+    secrets: [APPOINTMENT_SLACK_WEBHOOK_URL],
+}, async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) {
+        logger.log("No data associated with the event for appointment Slack notification.");
+        return;
+    }
+    const notificationData = snapshot.data();
+    const { appointmentId } = notificationData;
+    const appointmentSnapshot = await db.collection('appointments').doc(appointmentId).get();
+    if (!appointmentSnapshot.exists) {
+        logger.error(`Appointment document ${appointmentId} not found.`);
+        return;
+    }
+    const appointment = appointmentSnapshot.data();
+    const slackWebhookUrl = APPOINTMENT_SLACK_WEBHOOK_URL.value();
+    if (!slackWebhookUrl) {
+        logger.error("APPOINTMENT_SLACK_WEBHOOK_URL is not configured for appointments.");
+        return;
+    }
+    const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+    const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+    const slackMessage = {
+        blocks: [
+            {
+                type: "header",
+                text: {
+                    type: "plain_text",
+                    text: ":calendar: New Appointment Request",
+                    emoji: true,
+                },
+            },
+            {
+                type: "section",
+                fields: [
+                    { type: "mrkdwn", text: `*Student:*\n${appointment.studentName}` },
+                    { type: "mrkdwn", text: `*Course:*\n${appointment.courseTitle}` },
+                    { type: "mrkdwn", text: `*Requested Time:*\n${requestedDate}` },
+                ],
+            },
+            { type: "divider" },
+            {
+                type: "actions",
+                elements: [
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "Approve", emoji: true },
+                        style: "primary",
+                        value: appointmentId,
+                        action_id: "approve_appointment_action",
+                    },
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "Reject", emoji: true },
+                        style: "danger",
+                        value: appointmentId,
+                        action_id: "reject_appointment_action",
+                    },
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "View in App", emoji: true },
+                        url: `${appUrl}/admin/appointments`,
+                    },
+                ],
+            },
+        ],
+    };
+    try {
+        const response = await fetch(slackWebhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(slackMessage),
+        });
+        if (!response.ok) {
+            const responseText = await response.text();
+            logger.error("Error sending Slack notification for appointment:", response.status, responseText);
+        }
+    }
+    catch (error) {
+        logger.error("Exception when sending appointment to Slack:", error);
+    }
+});
 export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
     const snapshot = event.data;
     if (!snapshot) {
@@ -579,40 +664,60 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         const responseUrl = payload.response_url;
         const originalMessage = payload.message;
         const userWhoClicked = payload.user;
-        const submissionId = action.value;
         // Get user info to display in the updated message
         const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
         const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
-        const submissionRef = db.collection("quizSubmissions").doc(submissionId);
-        const submissionDoc = await submissionRef.get();
-        if (!submissionDoc.exists) {
-            await axios.post(responseUrl, {
-                replace_original: "true",
-                text: `Error: Submission with ID ${submissionId} not found.`,
-            });
-            res.status(200).send();
-            return;
-        }
-        const submissionData = submissionDoc.data();
+        let newStatus = '';
+        let ref;
+        let data;
+        let courseId;
+        let userId;
         if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
-            const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            const submissionId = action.value;
+            ref = db.collection("quizSubmissions").doc(submissionId);
+            const doc = await ref.get();
+            if (!doc.exists)
+                throw new Error(`Submission ${submissionId} not found.`);
+            data = doc.data();
+            courseId = data.courseId;
+            userId = data.userId;
+            newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
             const batch = db.batch();
-            // Update main submission status
-            batch.update(submissionRef, {
+            batch.update(ref, {
                 status: newStatus,
-                reviewedBy: userWhoClicked.id, // Use Slack user ID
+                reviewedBy: userWhoClicked.id,
                 reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
             });
-            // Update sub-collection status if courseId exists
-            if (submissionData.courseId) {
-                const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+            if (courseId) {
+                const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
                 batch.update(flowSubmissionRef, { status: newStatus });
             }
             await batch.commit();
-            if (submissionData.courseId && newStatus === 'approved') {
-                await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
+        }
+        else if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
+            const appointmentId = action.value;
+            ref = db.collection("appointments").doc(appointmentId);
+            const doc = await ref.get();
+            if (!doc.exists)
+                throw new Error(`Appointment ${appointmentId} not found.`);
+            data = doc.data();
+            courseId = data.courseId;
+            userId = data.studentId;
+            newStatus = actionId === "approve_appointment_action" ? 'approved' : 'rejected';
+            const updateData = {
+                status: newStatus,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            };
+            if (newStatus === 'approved') {
+                updateData.callLink = `/call/${appointmentId}`;
             }
-            // Find the actions block and replace it with a context block
+            await ref.update(updateData);
+        }
+        if (newStatus && courseId && userId && newStatus === 'approved') {
+            await checkAndEnrollUserAfterSubmission(userId, courseId);
+        }
+        // Common logic to update Slack message
+        if (newStatus) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block) => block.type === 'actions');
             if (actionsBlockIndex !== -1) {
                 originalMessage.blocks[actionsBlockIndex] = {
@@ -657,3 +762,4 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
     }
 });
 //# sourceMappingURL=index.js.map
+    

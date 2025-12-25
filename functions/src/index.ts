@@ -9,6 +9,7 @@ import axios from 'axios';
 
 
 const SLACK_WEBHOOK_URL = defineSecret("SLACK_WEBHOOK_URL");
+const APPOINTMENT_SLACK_WEBHOOK_URL = defineSecret("APPOINTMENT_SLACK_WEBHOOK_URL");
 const SLACK_SIGNING_SECRET = defineSecret("SLACK_SIGNING_SECRET");
 
 
@@ -363,7 +364,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
 export const sendAppointmentNotificationToSlack = onDocumentCreated(
     {
       document: "appointmentNotifications/{notificationId}",
-      secrets: [SLACK_WEBHOOK_URL],
+      secrets: [APPOINTMENT_SLACK_WEBHOOK_URL],
     },
     async (event) => {
       const snapshot = event.data;
@@ -382,9 +383,9 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
       }
       const appointment = appointmentSnapshot.data()!;
   
-      const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
+      const slackWebhookUrl = APPOINTMENT_SLACK_WEBHOOK_URL.value();
       if (!slackWebhookUrl) {
-        logger.error("SLACK_WEBHOOK_URL is not configured for appointments.");
+        logger.error("APPOINTMENT_SLACK_WEBHOOK_URL is not configured for appointments.");
         return;
       }
   
@@ -836,3 +837,5 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+
+    
