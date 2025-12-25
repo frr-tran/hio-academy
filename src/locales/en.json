@@ -726,5 +726,6 @@
     "popup_not_found": "No popups found.",
     "cf_form_action_type_popup": "Display Popup",
     "cf_form_action_select_popup": "Select Popup",
-    "cf_form_action_select_popup_placeholder": "Choose an existing popup..."
+    "cf_form_action_select_popup_placeholder": "Choose an existing popup...",
+    "req_dialog_view_popup": "View Popup"
 }

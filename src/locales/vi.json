@@ -726,5 +726,6 @@
     "popup_not_found": "Không tìm thấy popup nào.",
     "cf_form_action_type_popup": "Hiển thị Popup",
     "cf_form_action_select_popup": "Chọn Popup",
-    "cf_form_action_select_popup_placeholder": "Chọn một popup có sẵn..."
+    "cf_form_action_select_popup_placeholder": "Chọn một popup có sẵn...",
+    "req_dialog_view_popup": "Xem popup"
 }

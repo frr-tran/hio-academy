@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -14,7 +15,7 @@ import { Progress } from "../ui/progress";
 import Link from "next/link";
 import { slugify } from "@/lib/utils";
 import { Button } from "../ui/button";
-import { ArrowRight, FileQuestion, Calendar, Check, BookOpen, Award, ExternalLink } from "lucide-react";
+import { ArrowRight, FileQuestion, Calendar, Check, BookOpen, Award, ExternalLink, PanelTopOpen } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
@@ -132,6 +133,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 return t('req_dialog_complete_quiz');
             case 'book-appointment':
                 return action.config?.appointmentTitle || t('req_dialog_complete_consultation');
+            case 'popup-display':
+                return t('req_dialog_view_popup');
             default:
                 return t('req_dialog_complete_requirement');
         }
@@ -143,6 +146,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 return <FileQuestion className="h-5 w-5 text-primary" />;
             case 'book-appointment':
                 return <Calendar className="h-5 w-5 text-primary" />;
+            case 'popup-display':
+                return <PanelTopOpen className="h-5 w-5 text-primary" />;
             default:
                 return <Check className="h-5 w-5 text-primary" />;
         }
