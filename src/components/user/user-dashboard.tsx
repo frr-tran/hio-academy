@@ -297,7 +297,10 @@ export function UserDashboard() {
                         <Sparkles className="text-accent" />
                         <CardTitle className="text-accent">{suggestedLearningPath.title}</CardTitle>
                     </div>
-                    <CardDescription>{suggestedLearningPath.description}</CardDescription>
+                    <CardDescription
+                        className="prose prose-sm dark:prose-invert max-w-none"
+                        dangerouslySetInnerHTML={{ __html: suggestedLearningPath.description }}
+                    />
                 </CardHeader>
                 <CardContent className="space-y-2">
                     {learningPathCourses.map(course => (
