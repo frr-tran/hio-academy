@@ -459,8 +459,6 @@
     "quiz_ai_no_content_desc": "Vui lòng thêm nội dung hoặc bản ghi cho các bài học trước khi tạo quiz bằng AI.",
     "quiz_ai_generate_success_title": "Thành công!",
     "quiz_ai_generate_success_desc": "Đã tạo {count} câu hỏi bằng AI. Bây giờ bạn có thể xem lại và chỉnh sửa chúng.",
-    "quiz_ai_generate_fail_title": "Tạo thất bại",
-    "quiz_ai_generate_fail_desc": "AI không thể tạo câu hỏi. Vui lòng thử lại hoặc tạo thủ công.",
     "quiz_header": "Kiểm tra",
     "quiz_next_step": "Bạn đã hoàn thành các bài học. Hãy làm bài kiểm tra cuối khóa để hoàn tất!",
     "start_final_quiz": "Bắt đầu bài kiểm tra",
@@ -515,7 +513,26 @@
     "appointment_request_sent_title": "Đã gửi yêu cầu!",
     "appointment_request_sent_desc": "Yêu cầu đặt lịch của bạn đã được gửi. Vui lòng chờ giáo viên xác nhận.",
     "appointment_booking_error_log": "Lỗi đặt lịch hẹn:",
-    "appointment_booking_error_toast": "Không thể đặt lịch hẹn. Vui lòng thử lại."
+    "appointment_booking_error_toast": "Không thể đặt lịch hẹn. Vui lòng thử lại.",
+    "submission_approved": "Bài làm đã được duyệt",
+    "submission_approved_desc": "Bài làm của bạn đã được giáo viên phê duyệt.",
+    "submission_failed": "Bài làm chưa đạt",
+    "submission_failed_desc": "Bài làm của bạn đã bị từ chối. Vui lòng thử lại.",
+    "submission_pending": "Đang chờ duyệt",
+    "submission_pending_desc": "Bài làm của bạn đã được gửi và đang chờ phê duyệt.",
+    "your_answers": "Câu trả lời của bạn:",
+    "option_selected": "Lựa chọn {index}",
+    "go_to_course": "Đi tới khóa học",
+    "retry": "Thử lại",
+    "quiz_not_found_or_no_access": "Không tìm thấy bài kiểm tra này hoặc bạn không có quyền truy cập.",
+    "quiz_load_error_log": "Lỗi tải quiz:",
+    "quiz_load_error_toast": "Không thể tải bài kiểm tra.",
+    "submission_submitted_title": "Đã nộp bài!",
+    "submission_submitted_desc": "Bài làm của bạn đã được gửi và đang chờ phê duyệt.",
+    "submission_passed_enrolled_title": "Đã qua & Đã đăng ký!",
+    "submission_passed_enrolled_desc": "Bạn đã được đăng ký vào khóa học.",
+    "submission_error_log": "Lỗi nộp bài:",
+    "submission_failed_title": "Nộp bài thất bại",
+    "submission_error_generic": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "quiz_default_desc": "Hoàn thành bài kiểm tra này để tiếp tục."
 }
-
-    

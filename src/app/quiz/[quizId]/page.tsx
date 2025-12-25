@@ -55,23 +55,23 @@ const SubmissionResult = ({
             case 'auto-passed':
                 return { 
                     icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
-                    title: submission.score !== null ? t('quiz_passed_title') : 'Bài làm đã được duyệt',
-                    desc: submission.score !== null ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length }) : "Bài làm của bạn đã được giáo viên phê duyệt.",
+                    title: submission.score !== null ? t('quiz_passed_title') : t('submission_approved'),
+                    desc: submission.score !== null ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length }) : t('submission_approved_desc'),
                     variant: 'default'
                 };
             case 'rejected':
                 return { 
                     icon: <XCircle className="h-12 w-12 text-destructive"/>, 
-                    title: "Bài làm chưa đạt",
-                    desc: "Bài làm của bạn đã bị từ chối. Vui lòng thử lại.",
+                    title: t('submission_failed'),
+                    desc: t('submission_failed_desc'),
                     variant: 'destructive'
                 };
             case 'pending-approval':
             default:
                 return { 
                     icon: <Clock className="h-12 w-12 text-yellow-500"/>, 
-                    title: "Đang chờ duyệt",
-                    desc: "Bài làm của bạn đã được gửi và đang chờ phê duyệt.",
+                    title: t('submission_pending'),
+                    desc: t('submission_pending_desc'),
                     variant: 'secondary'
                 };
         }
@@ -104,7 +104,7 @@ const SubmissionResult = ({
                  <Button asChild className="w-full">
                     <Link href={`/courses/${courseId}`}>
                        <BookOpen className="mr-2 h-4 w-4" />
-                       Đi tới khóa học
+                       {t('go_to_course')}
                     </Link>
                 </Button>
             )
@@ -125,7 +125,7 @@ const SubmissionResult = ({
             </CardHeader>
             <CardContent>
                 <div className="space-y-4">
-                    <h4 className="font-semibold">Câu trả lời của bạn:</h4>
+                    <h4 className="font-semibold">{t('your_answers')}:</h4>
                     {submission.answers.map((ans, index) => (
                         <div key={index} className="p-3 border rounded-md bg-muted/50">
                             <p className="font-medium text-sm">{ans.questionText}</p>
@@ -137,7 +137,7 @@ const SubmissionResult = ({
                                         </video>
                                     </div>
                                 ) : typeof ans.answer === 'object' && ans.answer !== null ? (
-                                    <p>{Object.keys(ans.answer).filter(k => ans.answer[k] === true).map(k => `Lựa chọn ${parseInt(k) + 1}`).join(', ')}</p>
+                                    <p>{Object.keys(ans.answer).filter(k => ans.answer[k] === true).map(k => t('option_selected', {index: parseInt(k) + 1})).join(', ')}</p>
                                 ) : (
                                     <p className="whitespace-pre-wrap">{ans.answer}</p>
                                 )}
@@ -152,12 +152,12 @@ const SubmissionResult = ({
                 {isRejected && (
                     <Button onClick={onRetry} className="w-full">
                          <RefreshCw className="mr-2 h-4 w-4" />
-                         Thử lại
+                         {t('retry')}
                     </Button>
                 )}
 
                  <Button asChild variant="outline" className="w-full">
-                    <Link href="/courses">Trở lại trang khóa học</Link>
+                    <Link href="/courses">{t('back_to_courses')}</Link>
                 </Button>
             </CardFooter>
       </Card>
@@ -200,7 +200,7 @@ export default function StandaloneQuizPage() {
         const result = await getQuizByIdViaFunction(quizId);
         
         if (!result || !result.quiz) {
-          throw new Error('Không tìm thấy bài kiểm tra này hoặc bạn không có quyền truy cập.');
+          throw new Error(t('quiz_not_found_or_no_access'));
         }
         setQuiz(result.quiz);
 
@@ -221,8 +221,8 @@ export default function StandaloneQuizPage() {
         }
 
       } catch (error: any) {
-        console.error('Lỗi tải quiz:', error);
-        const errorMessage = error.message || 'Không thể tải bài kiểm tra.';
+        console.error(t('quiz_load_error_log'), error);
+        const errorMessage = error.message || t('quiz_load_error_toast');
         setLoadError(errorMessage);
         toast({ variant: 'destructive', title: t('error'), description: errorMessage });
       } finally {
@@ -281,15 +281,15 @@ export default function StandaloneQuizPage() {
         });
 
         if(result.status === 'pending-approval') {
-            toast({ title: "Đã nộp bài!", description: "Bài làm của bạn đã được gửi và đang chờ phê duyệt." });
+            toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         }
 
         if (result.passed && courseId) {
-            toast({ title: "Đã qua & Đã đăng ký!", description: `Bạn đã được đăng ký vào khóa học.` });
+            toast({ title: t('submission_passed_enrolled_title'), description: t('submission_passed_enrolled_desc') });
         }
     } catch(error: any) {
-        console.error("Lỗi nộp bài:", error);
-        toast({ variant: 'destructive', title: 'Nộp bài thất bại', description: error.message || 'Đã có lỗi xảy ra.' });
+        console.error(t('submission_error_log'), error);
+        toast({ variant: 'destructive', title: t('submission_failed_title'), description: error.message || t('submission_error_generic') });
     }
     
     setIsSubmitting(false);
@@ -317,7 +317,7 @@ export default function StandaloneQuizPage() {
             </CardHeader>
              <CardFooter>
                  <Button asChild variant="outline" className="w-full">
-                    <Link href="/courses">Trở lại trang khóa học</Link>
+                    <Link href="/courses">{t('back_to_courses')}</Link>
                 </Button>
             </CardFooter>
         </Card>
@@ -344,7 +344,7 @@ export default function StandaloneQuizPage() {
     <Card className="max-w-2xl mx-auto">
       <CardHeader>
         <CardTitle>{quiz.title}</CardTitle>
-        <CardDescription>{quiz.description || "Hoàn thành bài kiểm tra này để tiếp tục."}</CardDescription>
+        <CardDescription>{quiz.description || t('quiz_default_desc')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -403,9 +403,9 @@ export default function StandaloneQuizPage() {
                                 />
                                 <Button type="button" variant="outline" onClick={() => fileInputRefs.current[qIndex]?.click()}>
                                     <Upload className="mr-2 h-4 w-4" />
-                                    {videoFiles[qIndex] ? "Thay đổi video" : "Tải lên video"}
+                                    {videoFiles[qIndex] ? t('change_video') : t('upload_video')}
                                 </Button>
-                                {videoFiles[qIndex] && <p className="text-sm text-muted-foreground">Đã chọn: {videoFiles[qIndex]?.name}</p>}
+                                {videoFiles[qIndex] && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: videoFiles[qIndex]?.name })}</p>}
                                 {uploadProgress[qIndex] > 0 && <Progress value={uploadProgress[qIndex]} className="w-full" />}
                             </div>
                         ) : null}
@@ -417,7 +417,7 @@ export default function StandaloneQuizPage() {
             ))}
              <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Nộp bài
+              {t('submit_quiz')}
             </Button>
           </form>
         </Form>
