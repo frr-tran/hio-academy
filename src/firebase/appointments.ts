@@ -14,6 +14,7 @@ import {
     where,
     limit,
     getDoc,
+    writeBatch,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -48,18 +49,30 @@ export interface Appointment {
 
 export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
     ensureFirebaseInitialized();
-    const appointmentsCol = collection(db, 'appointments');
+    const batch = writeBatch(db);
+
+    const newAppointmentRef = doc(collection(db, 'appointments'));
     const newAppointmentData = {
         ...data,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+        status: 'pending',
     };
+    batch.set(newAppointmentRef, newAppointmentData);
+    
+    // Create a trigger document for the Slack notification
+    const notificationTriggerRef = doc(collection(db, 'appointmentNotifications'));
+    batch.set(notificationTriggerRef, {
+        appointmentId: newAppointmentRef.id,
+        createdAt: serverTimestamp(),
+    });
+
     try {
-        const docRef = await addDoc(appointmentsCol, newAppointmentData);
-        return docRef.id;
+        await batch.commit();
+        return newAppointmentRef.id;
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
-            path: appointmentsCol.path,
+            path: 'appointments or appointmentNotifications',
             operation: 'create',
             requestResourceData: newAppointmentData,
         });

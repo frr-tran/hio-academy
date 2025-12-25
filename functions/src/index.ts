@@ -360,6 +360,100 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
     }
 );
 
+export const sendAppointmentNotificationToSlack = onDocumentCreated(
+    {
+      document: "appointmentNotifications/{notificationId}",
+      secrets: [SLACK_WEBHOOK_URL],
+    },
+    async (event) => {
+      const snapshot = event.data;
+      if (!snapshot) {
+        logger.log("No data associated with the event for appointment Slack notification.");
+        return;
+      }
+  
+      const notificationData = snapshot.data();
+      const { appointmentId } = notificationData;
+  
+      const appointmentSnapshot = await db.collection('appointments').doc(appointmentId).get();
+      if (!appointmentSnapshot.exists) {
+        logger.error(`Appointment document ${appointmentId} not found.`);
+        return;
+      }
+      const appointment = appointmentSnapshot.data()!;
+  
+      const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
+      if (!slackWebhookUrl) {
+        logger.error("SLACK_WEBHOOK_URL is not configured for appointments.");
+        return;
+      }
+  
+      const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+      const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+  
+      const slackMessage = {
+        blocks: [
+          {
+            type: "header",
+            text: {
+              type: "plain_text",
+              text: ":calendar: New Appointment Request",
+              emoji: true,
+            },
+          },
+          {
+            type: "section",
+            fields: [
+              { type: "mrkdwn", text: `*Student:*\n${appointment.studentName}` },
+              { type: "mrkdwn", text: `*Course:*\n${appointment.courseTitle}` },
+              { type: "mrkdwn", text: `*Requested Time:*\n${requestedDate}` },
+            ],
+          },
+          { type: "divider" },
+          {
+            type: "actions",
+            elements: [
+              {
+                type: "button",
+                text: { type: "plain_text", text: "Approve", emoji: true },
+                style: "primary",
+                value: appointmentId,
+                action_id: "approve_appointment_action",
+              },
+              {
+                type: "button",
+                text: { type: "plain_text", text: "Reject", emoji: true },
+                style: "danger",
+                value: appointmentId,
+                action_id: "reject_appointment_action",
+              },
+              {
+                type: "button",
+                text: { type: "plain_text", text: "View in App", emoji: true },
+                url: `${appUrl}/admin/appointments`,
+              },
+            ],
+          },
+        ],
+      };
+  
+      try {
+        const response = await fetch(slackWebhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(slackMessage),
+        });
+  
+        if (!response.ok) {
+          const responseText = await response.text();
+          logger.error("Error sending Slack notification for appointment:", response.status, responseText);
+        }
+      } catch (error) {
+        logger.error("Exception when sending appointment to Slack:", error);
+      }
+    }
+  );
+
 
 export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
   const snapshot = event.data;
@@ -375,190 +469,160 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
   // TODO: Add more logic here, e.g., send a notification to admins
 });
 
-export const getMyCertificatesV2 = onCall(
-    { region: "us-central1" },
-    async (request) => {
-      if (!request.auth) {
+export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
-      }
-  
-      const userId = request.auth.uid;
-  
-      try {
+    }
+    const userId = request.auth.uid;
+    try {
         const snapshot = await db
-          .collection("certificates")
-          .where("userId", "==", userId)
-          .orderBy("completionDate", "desc")
-          .get();
-  
+            .collection("certificates")
+            .where("userId", "==", userId)
+            .orderBy("completionDate", "desc")
+            .get();
         const certificates = snapshot.docs.map((doc) => {
-          const docData = doc.data() as any;
-          return {
-            id: doc.id,
-            ...docData,
-            completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
-            createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
-          };
+            const docData = doc.data();
+            return {
+                id: doc.id,
+                ...docData,
+                completionDate: docData.completionDate?.toDate?.().toISOString?.() ?? null,
+                createdAt: docData.createdAt?.toDate?.().toISOString?.() ?? null,
+            };
         });
-  
         return { certificates };
-      } catch (error) {
+    }
+    catch (error) {
         console.error("Error fetching certificates for user:", userId, error);
         throw new HttpsError("internal", "An error occurred while fetching certificates.");
-      }
     }
-  );
-
-export const handleQuizFlow = onCall(
-    { region: "us-central1" },
-    async (request) => {
-        if (!request.auth) {
-            throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
-        }
-        
-        const { uid, token } = request.auth;
-        const { action, quizId, submissionId, answers, courseId } = request.data;
-        
-        switch (action) {
-            case 'getQuiz':
-                if (!quizId) throw new HttpsError('invalid-argument', 'Quiz ID is required.');
-                try {
-                    const quizDoc = await db.collection('quizzes').doc(quizId).get();
-                    if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
-
-                    const submissionDoc = await db.collection('quizSubmissions').doc(`${uid}_${quizId}`).get();
-                    
-                    return {
-                        quiz: { id: quizDoc.id, ...quizDoc.data() },
-                        submission: submissionDoc.exists ? submissionDoc.data() : null,
-                    };
-                } catch (error: any) {
-                    logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);
-                    throw new HttpsError('internal', error.message);
-                }
-
-            case 'submitQuiz':
-                if (!quizId || !answers) throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
-                
-                try {
-                    const quizDoc = await db.collection('quizzes').doc(quizId).get();
-                    if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
-                    
-                    const quizData = quizDoc.data()!;
-                    let correctAnswers = 0;
-                    const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
-                    
-                    questionsWithAnswers.forEach((question: any, index: number) => {
-                        const userAnswerIndex = parseInt(answers[String(index)], 10);
-                        if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
-                            correctAnswers++;
-                        }
-                    });
-
-                    const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
-                    const passed = score >= 80;
-                    const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
-                    const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
-                    
-                    const batch = db.batch();
-
-                    const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
-                    const submissionData = {
-                        quizId: quizId,
-                        quizTitle: quizData.title,
-                        userId: uid,
-                        userName: token.name || 'Anonymous',
-                        submittedAt: admin.firestore.FieldValue.serverTimestamp(),
-                        status: status,
-                        score: requiresApproval ? null : score,
-                        requiresApproval: requiresApproval,
-                        courseId: courseId, // Save courseId with submission
-                        answers: Object.entries(answers).map(([qIndex, answer]) => ({
-                            questionText: quizData.questions[parseInt(qIndex)].text,
-                            answer: answer,
-                        })),
-                    };
-
-                    batch.set(submissionRef, submissionData);
-
-                    if (courseId) {
-                        const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                        batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
-                    }
-                    
-                    // Add a document to trigger Slack notification
-                    if (requiresApproval) {
-                        const notificationTriggerRef = db.collection('submissionNotifications').doc();
-                        batch.set(notificationTriggerRef, {
-                            submissionId: submissionRef.id,
-                            requiresApproval: true,
-                            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                        });
-                    }
-
-                    await batch.commit();
-
-                    if (status === 'auto-passed' && courseId) {
-                        await checkAndEnrollUserAfterSubmission(uid, courseId);
-                    }
-
-                    return { passed, score, status };
-                } catch (error: any) {
-                    logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
-                    throw new HttpsError('internal', error.message);
-                }
-            
-            case 'approveSubmission':
-                 if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
-                const userDoc = await db.collection('users').doc(uid).get();
-                const userRole = userDoc.exists ? userDoc.data()?.role : null;
-                
-                if (userRole !== 'admin' && userRole !== 'teacher') {
-                    throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
-                }
-                 try {
-                    const submissionRef = db.collection('quizSubmissions').doc(submissionId);
-                    const submissionDoc = await submissionRef.get();
-                    if (!submissionDoc.exists) throw new HttpsError('not-found', 'Submission not found.');
-                    
-                    const submissionData = submissionDoc.data()!;
-                    const batch = db.batch();
-
-                    // Update main submission
-                    batch.update(submissionRef, {
-                        status: 'approved',
-                        reviewedBy: uid,
-                        reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
-                    });
-
-                    // Also update the subcollection status if it exists
-                    if (submissionData.courseId) {
-                         const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                         batch.update(flowSubmissionRef, { status: 'approved' });
-                    }
-
-                    await batch.commit();
-                    
-                    if (submissionData.courseId) {
-                         await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
-                    }
-                    return { success: true, message: "Submission approved." };
-                 } catch (error: any) {
-                    logger.error(`Error approving submission ${submissionId}:`, error);
-                    throw new HttpsError('internal', error.message);
-                 }
-
-
-            default:
-                throw new HttpsError('invalid-argument', 'Invalid action specified.');
-        }
+});
+export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
     }
-);
-
-
+    const { uid, token } = request.auth;
+    const { action, quizId, submissionId, answers, courseId } = request.data;
+    switch (action) {
+        case 'getQuiz':
+            if (!quizId)
+                throw new HttpsError('invalid-argument', 'Quiz ID is required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists)
+                    throw new HttpsError('not-found', 'Quiz not found.');
+                const submissionDoc = await db.collection('quizSubmissions').doc(`${uid}_${quizId}`).get();
+                return {
+                    quiz: { id: quizDoc.id, ...quizDoc.data() },
+                    submission: submissionDoc.exists ? submissionDoc.data() : null,
+                };
+            }
+            catch (error: any) {
+                logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+        case 'submitQuiz':
+            if (!quizId || !answers)
+                throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists)
+                    throw new HttpsError('not-found', 'Quiz not found.');
+                const quizData = quizDoc.data()!;
+                let correctAnswers = 0;
+                const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
+                questionsWithAnswers.forEach((question: any, index: number) => {
+                    const userAnswerIndex = parseInt(answers[String(index)], 10);
+                    if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
+                        correctAnswers++;
+                    }
+                });
+                const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+                const passed = score >= 80;
+                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
+                const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const batch = db.batch();
+                const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
+                const submissionData = {
+                    quizId: quizId,
+                    quizTitle: quizData.title,
+                    userId: uid,
+                    userName: token.name || 'Anonymous',
+                    submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    status: status,
+                    score: requiresApproval ? null : score,
+                    requiresApproval: requiresApproval,
+                    courseId: courseId, // Save courseId with submission
+                    answers: Object.entries(answers).map(([qIndex, answer]) => ({
+                        questionText: quizData.questions[parseInt(qIndex)].text,
+                        answer: answer,
+                    })),
+                };
+                batch.set(submissionRef, submissionData);
+                if (courseId) {
+                    const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
+                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
+                }
+                // Add a document to trigger Slack notification
+                if (requiresApproval) {
+                    const notificationTriggerRef = db.collection('submissionNotifications').doc();
+                    batch.set(notificationTriggerRef, {
+                        submissionId: submissionRef.id,
+                        requiresApproval: true,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                }
+                await batch.commit();
+                if (status === 'auto-passed' && courseId) {
+                    await checkAndEnrollUserAfterSubmission(uid, courseId);
+                }
+                return { passed, score, status };
+            }
+            catch (error: any) {
+                logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+        case 'approveSubmission':
+            if (!submissionId)
+                throw new HttpsError('invalid-argument', 'Submission ID is required.');
+            const userDoc = await db.collection('users').doc(uid).get();
+            const userRole = userDoc.exists ? userDoc.data()?.role : null;
+            if (userRole !== 'admin' && userRole !== 'teacher') {
+                throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
+            }
+            try {
+                const submissionRef = db.collection('quizSubmissions').doc(submissionId);
+                const submissionDoc = await submissionRef.get();
+                if (!submissionDoc.exists)
+                    throw new HttpsError('not-found', 'Submission not found.');
+                const submissionData = submissionDoc.data()!;
+                const batch = db.batch();
+                // Update main submission
+                batch.update(submissionRef, {
+                    status: 'approved',
+                    reviewedBy: uid,
+                    reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+                // Also update the subcollection status if it exists
+                if (submissionData.courseId) {
+                    const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+                    batch.update(flowSubmissionRef, { status: 'approved' });
+                }
+                await batch.commit();
+                if (submissionData.courseId) {
+                    await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
+                }
+                return { success: true, message: "Submission approved." };
+            }
+            catch (error: any) {
+                logger.error(`Error approving submission ${submissionId}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+        default:
+            throw new HttpsError('invalid-argument', 'Invalid action specified.');
+    }
+});
 async function checkAndEnrollUserAfterSubmission(userId: string, courseId: string) {
     logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
-
     const courseDoc = await db.collection('courses').doc(courseId).get();
     if (!courseDoc.exists) {
         logger.warn(`Course ${courseId} not found for auto-enrollment check.`);
@@ -566,13 +630,11 @@ async function checkAndEnrollUserAfterSubmission(userId: string, courseId: strin
     }
     const courseData = courseDoc.data()!;
     const flowId = courseData.courseFlowId;
-
     if (!flowId) {
         logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
         return;
     }
-
     const flowDoc = await db.collection('courseFlows').doc(flowId).get();
     if (!flowDoc.exists) {
         logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
@@ -581,41 +643,37 @@ async function checkAndEnrollUserAfterSubmission(userId: string, courseId: strin
     }
     const flowData = flowDoc.data()!;
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
-
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
         logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
-        return; 
+        return;
     }
-
     let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
         if (action.type === 'quiz') {
             const requiredQuizId = action.config?.quizId;
-            if (!requiredQuizId) continue;
-
+            if (!requiredQuizId)
+                continue;
             const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
-
             if (!submissionDoc.exists) {
                 allRequirementsMet = false;
                 logger.log(`Requirement not met: Quiz ${requiredQuizId} not submitted by user ${userId}.`);
                 break;
             }
-            
             const submission = submissionDoc.data()!;
             if (submission.status !== 'auto-passed' && submission.status !== 'approved') {
                 allRequirementsMet = false;
                 logger.log(`Requirement not met: Quiz ${requiredQuizId} submission status is '${submission.status}'.`);
                 break;
             }
-        } else if (action.type === 'book-appointment') {
+        }
+        else if (action.type === 'book-appointment') {
             const appointmentSnapshot = await db.collection('appointments')
                 .where('studentId', '==', userId)
                 .where('courseId', '==', courseId)
                 .where('callStatus', '==', 'passed')
                 .limit(1)
                 .get();
-            
             if (appointmentSnapshot.empty) {
                 allRequirementsMet = false;
                 logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
@@ -623,29 +681,23 @@ async function checkAndEnrollUserAfterSubmission(userId: string, courseId: strin
             }
         }
     }
-
     if (allRequirementsMet) {
         logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
         await enrollUserInCourse(userId, courseId);
-    } else {
+    }
+    else {
         logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
     }
 }
-
-
 async function enrollUserInCourse(userId: string, courseId: string) {
     const batch = db.batch();
     const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
     batch.set(userEnrollmentRef, { courseId: courseId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
-
     const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${userId}`);
     batch.set(courseEnrollmentRef, { userId: userId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() });
-    
     await batch.commit();
     logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
 }
-
-
 export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET] }, async (req, res) => {
     const signingSecret = SLACK_SIGNING_SECRET.value();
     if (!signingSecret) {
@@ -653,86 +705,93 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         res.status(500).send("Internal Server Error: Missing secret");
         return;
     }
-
     const slackSignature = req.headers["x-slack-signature"] as string;
     const requestTimestamp = Number(req.headers["x-slack-request-timestamp"]);
     const body = req.rawBody.toString();
-
     // Verify request signature
     const hmac = crypto.createHmac("sha256", signingSecret);
     const sigBasestring = `v0:${requestTimestamp}:${body}`;
     hmac.update(sigBasestring);
     const mySignature = `v0=${hmac.digest("hex")}`;
-
     if (!crypto.timingSafeEqual(Buffer.from(mySignature, "utf8"), Buffer.from(slackSignature, "utf8"))) {
         logger.warn("Slack signature verification failed.");
         res.status(403).send("Forbidden");
         return;
     }
-
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
     }
-
     try {
         const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
-
         if (payload.type !== "block_actions") {
             res.status(200).send();
             return;
         }
-
         const action = payload.actions[0];
         const actionId = action.action_id;
         const responseUrl = payload.response_url;
         const originalMessage = payload.message;
         const userWhoClicked = payload.user;
 
-        const submissionId = action.value;
-
         // Get user info to display in the updated message
         const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
         const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
-
-        const submissionRef = db.collection("quizSubmissions").doc(submissionId);
-        const submissionDoc = await submissionRef.get();
-
-        if (!submissionDoc.exists) {
-            await axios.post(responseUrl, {
-                replace_original: "true",
-                text: `Error: Submission with ID ${submissionId} not found.`,
-            });
-            res.status(200).send();
-            return;
-        }
         
-        const submissionData = submissionDoc.data()!;
+        let newStatus: 'approved' | 'rejected' | '' = '';
+        let ref;
+        let data;
+        let courseId;
+        let userId;
 
         if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
-            const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
-            
+            const submissionId = action.value;
+            ref = db.collection("quizSubmissions").doc(submissionId);
+            const doc = await ref.get();
+            if (!doc.exists) throw new Error(`Submission ${submissionId} not found.`);
+            data = doc.data()!;
+            courseId = data.courseId;
+            userId = data.userId;
+            newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+
             const batch = db.batch();
-            // Update main submission status
-            batch.update(submissionRef, {
+            batch.update(ref, {
                 status: newStatus,
-                reviewedBy: userWhoClicked.id, // Use Slack user ID
+                reviewedBy: userWhoClicked.id,
                 reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
             });
-
-            // Update sub-collection status if courseId exists
-            if (submissionData.courseId) {
-                const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
+            if (courseId) {
+                const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
                 batch.update(flowSubmissionRef, { status: newStatus });
             }
-
             await batch.commit();
 
-            if (submissionData.courseId && newStatus === 'approved') {
-                await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
+        } else if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
+            const appointmentId = action.value;
+            ref = db.collection("appointments").doc(appointmentId);
+            const doc = await ref.get();
+            if (!doc.exists) throw new Error(`Appointment ${appointmentId} not found.`);
+            data = doc.data()!;
+            courseId = data.courseId;
+            userId = data.studentId;
+            newStatus = actionId === "approve_appointment_action" ? 'approved' : 'rejected';
+            
+            const updateData: any = {
+                status: newStatus,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            };
+            if (newStatus === 'approved') {
+                updateData.callLink = `/call/${appointmentId}`;
             }
+            await ref.update(updateData);
+        }
 
-            // Find the actions block and replace it with a context block
+        if (newStatus && courseId && userId && newStatus === 'approved') {
+            await checkAndEnrollUserAfterSubmission(userId, courseId);
+        }
+
+        // Common logic to update Slack message
+        if (newStatus) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
             if (actionsBlockIndex !== -1) {
                 originalMessage.blocks[actionsBlockIndex] = {
@@ -740,49 +799,40 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                     elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
                 };
             }
-
-
             await axios.post(responseUrl, {
                 replace_original: "true",
                 blocks: originalMessage.blocks
             });
         }
-
+        
         res.status(200).send();
-    } catch (error) {
+    }
+    catch (error) {
         logger.error("Error handling Slack interaction:", error);
         res.status(500).send("Internal Server Error");
     }
 });
-
-export const updateAppointmentCallStatus = onCall(
-    { secrets: [SLACK_SIGNING_SECRET] },
-    async (request) => {
-        if (!request.auth) {
-            throw new HttpsError("unauthenticated", "You must be logged in.");
-        }
-        const { appointmentId, callStatus, courseId, studentId } = request.data;
-        if (!appointmentId || !callStatus || !courseId || !studentId) {
-            throw new HttpsError("invalid-argument", "Missing required parameters.");
-        }
-        
-        const appointmentRef = db.collection('appointments').doc(appointmentId);
-        
-        try {
-            await appointmentRef.update({
-                callStatus: callStatus,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            });
-
-            if (callStatus === 'passed') {
-                await checkAndEnrollUserAfterSubmission(studentId, courseId);
-            }
-
-            return { success: true };
-
-        } catch (error: any) {
-            logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
-            throw new HttpsError("internal", "Failed to update call status.");
-        }
+export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECRET] }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in.");
     }
-);
+    const { appointmentId, callStatus, courseId, studentId } = request.data;
+    if (!appointmentId || !callStatus || !courseId || !studentId) {
+        throw new HttpsError("invalid-argument", "Missing required parameters.");
+    }
+    const appointmentRef = db.collection('appointments').doc(appointmentId);
+    try {
+        await appointmentRef.update({
+            callStatus: callStatus,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        if (callStatus === 'passed') {
+            await checkAndEnrollUserAfterSubmission(studentId, courseId);
+        }
+        return { success: true };
+    }
+    catch (error: any) {
+        logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
+        throw new HttpsError("internal", "Failed to update call status.");
+    }
+});

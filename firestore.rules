@@ -79,7 +79,7 @@ service cloud.firestore {
     
     // quizSubmissions (collection-group)
     match /{path=**}/quizSubmissions/{submissionId} {
-        allow read: if isTeacherOrAdmin();
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
     }
 
 
@@ -89,6 +89,16 @@ service cloud.firestore {
       // The Cloud Function will process and deliver it to the correct user.
       allow create: if isSignedIn();
       allow read, write, delete: if false; // Only allow creation
+    }
+    
+    match /submissionNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false;
+    }
+
+    match /appointmentNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false;
     }
     
     /* ---------- USERS ---------- */

@@ -399,6 +399,8 @@
         "teacherId": { "type": "string" },
         "requestedSlot": { "type": "string", "format": "date-time" },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "callLink": { "type": "string", "format": "uri-reference" },
+        "callStatus": { "type": "string", "enum": ["passed", "failed"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -452,6 +454,14 @@
             "entityName": "QuizSubmission",
             "schema": { "$ref": "#/backend/entities/QuizSubmission" },
             "description": "Stores individual quiz submissions from students."
+        }
+      },
+      {
+        "path": "/appointmentNotifications/{notificationId}",
+        "definition": {
+            "entityName": "AppointmentNotification",
+            "schema": { "$ref": "#/backend/entities/AppointmentNotification" },
+            "description": "Triggers a Slack notification for a new appointment."
         }
       },
       {
