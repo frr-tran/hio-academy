@@ -109,8 +109,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 } else if (action.type === 'book-appointment') {
                     const appointment = await getAppointmentForCourse(user.uid, course.id);
                     if (appointment) {
-                        // callStatus is the definitive final state (passed/failed).
-                        // If it doesn't exist, fall back to the appointment's booking status (pending/approved/rejected).
                         status = appointment.callStatus || appointment.status; 
                     }
                     link = `/appointment/book?courseId=${course.id}`;
@@ -155,10 +153,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         }
         switch(status) {
             case 'pending-approval':
-            case 'pending':
                 return <Badge variant="secondary">Chờ xác nhận</Badge>;
             case 'approved':
                  return <Badge className="bg-blue-500 hover:bg-blue-600">Đã xác nhận</Badge>;
+            case 'pending':
+                 return <Badge variant="secondary">Chờ xác nhận</Badge>;
             case 'auto-passed':
             case 'passed':
                 return <Badge>Đã qua</Badge>;
@@ -300,14 +299,14 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                  </Link>
             </CardContent>
              <div className="p-4 pt-0">
-                 <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
-                    {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll'))}
-                </Button>
                 {course.hasEnrollmentRequirements && (
-                    <Button variant="link" className="w-full mt-1 text-xs" onClick={() => setRequirementDialogOpen(true)}>
+                    <Button variant="link" className="w-full mb-1 text-xs" onClick={() => setRequirementDialogOpen(true)}>
                         Xem lộ trình
                     </Button>
                 )}
+                 <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
+                    {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll'))}
+                </Button>
             </div>
         </Card>
         {course.hasEnrollmentRequirements && (
