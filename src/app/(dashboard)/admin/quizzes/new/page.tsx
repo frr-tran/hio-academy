@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,9 +11,9 @@ export default function NewQuizPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tạo bài kiểm tra mới</CardTitle>
+        <CardTitle>{t('quiz_form_create_title')}</CardTitle>
         <CardDescription>
-            Xây dựng một bài kiểm tra độc lập có thể được tái sử dụng trong nhiều khóa học hoặc luồng học tập.
+            {t('quiz_form_create_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>

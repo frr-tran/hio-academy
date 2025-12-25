@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -18,14 +19,15 @@ import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Checkbox } from '../ui/checkbox';
+import { useTranslation } from '@/hooks/use-translation';
 
 const optionSchema = z.object({
-  text: z.string().min(1, "Nội dung lựa chọn không được để trống."),
+  text: z.string().min(1, "option_content_required"),
   isCorrect: z.boolean().default(false),
 });
 
 const questionSchema = z.object({
-  text: z.string().min(1, "Nội dung câu hỏi không được để trống."),
+  text: z.string().min(1, "question_content_required"),
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video']),
   options: z.array(optionSchema).optional(),
   explanation: z.string().optional(),
@@ -33,11 +35,11 @@ const questionSchema = z.object({
 });
 
 const quizFormSchema = z.object({
-  title: z.string().min(3, "Tiêu đề phải có ít nhất 3 ký tự."),
+  title: z.string().min(3, "quiz_title_min_chars"),
   description: z.string().optional(),
   isPublic: z.boolean().default(false),
   requiresApproval: z.boolean().default(false),
-  questions: z.array(questionSchema).min(1, "Bài kiểm tra phải có ít nhất một câu hỏi."),
+  questions: z.array(questionSchema).min(1, "quiz_min_one_question"),
 });
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
@@ -58,6 +60,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const { toast } = useToast();
   const router = useRouter();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<QuizFormValues>({
@@ -100,8 +103,8 @@ export function QuizForm({ quiz }: QuizFormProps) {
     if (!user) {
         toast({
             variant: "destructive",
-            title: "Lỗi",
-            description: "Bạn cần đăng nhập để quản lý bài kiểm tra."
+            title: t('error'),
+            description: t('must_login_to_manage_quiz')
         });
         return;
     };
@@ -109,13 +112,13 @@ export function QuizForm({ quiz }: QuizFormProps) {
     try {
         if (quiz) {
             await updateQuiz(quiz.id, values);
-            toast({ title: "Thành công", description: "Bài kiểm tra đã được cập nhật." });
+            toast({ title: t('success'), description: t('quiz_update_success_desc') });
         } else {
             await createQuiz({
                 ...values,
                 createdBy: user.uid,
             });
-            toast({ title: "Thành công", description: "Bài kiểm tra đã được tạo thành công." });
+            toast({ title: t('success'), description: t('quiz_create_success_desc') });
         }
         router.push('/admin/quizzes');
         router.refresh();
@@ -123,8 +126,8 @@ export function QuizForm({ quiz }: QuizFormProps) {
         console.error("Failed to save quiz:", error);
         toast({
             variant: "destructive",
-            title: "Lưu thất bại",
-            description: "Đã xảy ra lỗi khi lưu bài kiểm tra. Vui lòng thử lại."
+            title: t('quiz_save_fail_title'),
+            description: t('quiz_save_fail_desc')
         });
     } finally {
         setIsLoading(false);
@@ -151,9 +154,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
             name="title"
             render={({ field }) => (
                 <FormItem>
-                <FormLabel>Tiêu đề bài kiểm tra</FormLabel>
-                <FormControl><Input placeholder="Ví dụ: Bài kiểm tra kiến thức cơ bản" {...field} /></FormControl>
-                <FormMessage />
+                <FormLabel>{t('quiz_title_label')}</FormLabel>
+                <FormControl><Input placeholder={t('quiz_title_placeholder')} {...field} /></FormControl>
+                <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message)}</FormMessage>
                 </FormItem>
             )}
             />
@@ -162,8 +165,8 @@ export function QuizForm({ quiz }: QuizFormProps) {
             name="description"
             render={({ field }) => (
                 <FormItem>
-                <FormLabel>Mô tả (Tùy chọn)</FormLabel>
-                <FormControl><Textarea placeholder="Mô tả ngắn gọn về mục đích của bài kiểm tra này..." {...field} /></FormControl>
+                <FormLabel>{t('quiz_description_label')}</FormLabel>
+                <FormControl><Textarea placeholder={t('quiz_description_placeholder')} {...field} /></FormControl>
                 <FormMessage />
                 </FormItem>
             )}
@@ -174,9 +177,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 render={({ field }) => (
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                     <div className="space-y-0.5">
-                    <FormLabel>Yêu cầu phê duyệt thủ công</FormLabel>
+                    <FormLabel>{t('quiz_approval_label')}</FormLabel>
                     <FormDescription>
-                        Nếu bật, kết quả sẽ ở trạng thái chờ cho đến khi được admin/giáo viên duyệt.
+                        {t('quiz_approval_desc')}
                     </FormDescription>
                     </div>
                     <FormControl>
@@ -194,9 +197,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 render={({ field }) => (
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                     <div className="space-y-0.5">
-                    <FormLabel>Công khai</FormLabel>
+                    <FormLabel>{t('public_toggle')}</FormLabel>
                     <FormDescription>
-                        Cho phép giáo viên khác sử dụng bài kiểm tra này.
+                        {t('quiz_public_desc')}
                     </FormDescription>
                     </div>
                     <FormControl>
@@ -212,15 +215,15 @@ export function QuizForm({ quiz }: QuizFormProps) {
 
         <div className="space-y-6">
             <div>
-                <h3 className="text-lg font-medium">Câu hỏi</h3>
-                <p className="text-sm text-muted-foreground">Xây dựng các câu hỏi cho bài kiểm tra của bạn.</p>
+                <h3 className="text-lg font-medium">{t('quiz_questions_title')}</h3>
+                <p className="text-sm text-muted-foreground">{t('quiz_questions_desc')}</p>
             </div>
           {fields.map((field, index) => (
             <div key={field.id} className="rounded-lg border p-4 space-y-4 relative bg-muted/20">
                 <div className="flex items-center justify-between">
                      <div className="flex items-center gap-2">
                         <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
-                        <span className="font-semibold">Câu {index + 1}</span>
+                        <span className="font-semibold">{t('quiz_question_label', { index: index + 1 })}</span>
                     </div>
                     <div className="flex items-center gap-2">
                         <FormField
@@ -235,15 +238,15 @@ export function QuizForm({ quiz }: QuizFormProps) {
                                 }} defaultValue={field.value}>
                                     <FormControl>
                                         <SelectTrigger className="w-[180px]">
-                                            <SelectValue placeholder="Chọn loại câu hỏi" />
+                                            <SelectValue placeholder={t('quiz_question_type_placeholder')} />
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                        <SelectItem value="single-choice"><Baseline className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
-                                        <SelectItem value="multiple-choice"><CheckSquare className="inline-block mr-2 h-4 w-4" />Nhiều lựa chọn</SelectItem>
-                                        <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
-                                        <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
-                                        <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
+                                        <SelectItem value="single-choice"><Baseline className="inline-block mr-2 h-4 w-4" />{t('quiz_type_single_choice')}</SelectItem>
+                                        <SelectItem value="multiple-choice"><CheckSquare className="inline-block mr-2 h-4 w-4" />{t('quiz_type_multiple_choice')}</SelectItem>
+                                        <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />{t('quiz_type_text')}</SelectItem>
+                                        <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />{t('quiz_type_textarea')}</SelectItem>
+                                        <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />{t('quiz_type_video')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                             )}
@@ -257,9 +260,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
                     name={`questions.${index}.text`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel className="sr-only">Nội dung câu hỏi</FormLabel>
-                            <FormControl><Textarea placeholder="Nhập nội dung câu hỏi ở đây..." {...field} /></FormControl>
-                            <FormMessage />
+                            <FormLabel className="sr-only">{t('quiz_question_content_label')}</FormLabel>
+                            <FormControl><Textarea placeholder={t('quiz_question_content_placeholder')} {...field} /></FormControl>
+                            <FormMessage>{form.formState.errors.questions?.[index]?.text?.message && t(form.formState.errors.questions?.[index]?.text?.message as string)}</FormMessage>
                         </FormItem>
                     )}
                 />
@@ -267,12 +270,12 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 <QuestionOptionsBuilder form={form} questionIndex={index} />
             </div>
           ))}
-          <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}><PlusCircle className="mr-2 h-4 w-4" />Thêm câu hỏi</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}><PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_question')}</Button>
         </div>
 
         <Button type="submit" disabled={isLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {quiz ? 'Cập nhật bài kiểm tra' : 'Lưu bài kiểm tra'}
+          {quiz ? t('quiz_update_button') : t('quiz_save_button')}
         </Button>
       </form>
     </Form>
@@ -281,6 +284,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
 
 
 function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIndex: number }) {
+    const { t } = useTranslation();
     const questionType = useWatch({ control: form.control, name: `questions.${questionIndex}.type` });
     const hasCorrectAnswer = useWatch({ control: form.control, name: `questions.${questionIndex}.hasCorrectAnswer` });
     const { fields, append, remove } = useFieldArray({ control: form.control, name: `questions.${questionIndex}.options` });
@@ -296,7 +300,7 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
     if (questionType === 'video') {
         return (
             <FormItem className="flex flex-row items-center justify-between rounded-lg border bg-background p-3 shadow-sm text-muted-foreground">
-                <p className="text-sm">Người dùng sẽ thấy một nút tải lên video để trả lời câu hỏi này.</p>
+                <p className="text-sm">{t('quiz_video_upload_desc')}</p>
             </FormItem>
         )
     }
@@ -309,8 +313,8 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
                 render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border bg-background p-3 shadow-sm">
                         <div className="space-y-0.5">
-                            <FormLabel>Cung cấp đáp án đúng</FormLabel>
-                            <FormDescription>Bật nếu bạn muốn hệ thống chấm điểm câu hỏi này.</FormDescription>
+                            <FormLabel>{t('quiz_provide_correct_answer_label')}</FormLabel>
+                            <FormDescription>{t('quiz_provide_correct_answer_desc')}</FormDescription>
                         </div>
                         <FormControl>
                             <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -320,7 +324,7 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
             />
             {showOptions && (
                  <div className="space-y-2 pl-4 border-l-2">
-                    <FormLabel>Các lựa chọn</FormLabel>
+                    <FormLabel>{t('quiz_options_label')}</FormLabel>
                     {fields.map((item, optionIndex) => (
                         <div key={item.id} className="flex items-center gap-2">
                             {hasCorrectAnswer && (
@@ -343,14 +347,14 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
                                 control={form.control}
                                 name={`questions.${questionIndex}.options.${optionIndex}.text`}
                                 render={({ field }) => (
-                                   <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}`} /></FormControl>
+                                   <FormControl><Input {...field} placeholder={t('quiz_option_placeholder', { index: optionIndex + 1 })} /></FormControl>
                                 )}
                             />
                             {fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
                         </div>
                     ))}
                     <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
-                        <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
+                        <PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_option')}
                     </Button>
                 </div>
             )}
@@ -361,8 +365,8 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
                     name={`questions.${questionIndex}.explanation`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Lời giải thích (Tùy chọn)</FormLabel>
-                            <FormControl><Textarea {...field} placeholder="Giải thích tại sao đáp án này đúng..." /></FormControl>
+                            <FormLabel>{t('quiz_explanation_label')}</FormLabel>
+                            <FormControl><Textarea {...field} placeholder={t('quiz_explanation_placeholder')} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )}

@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,7 +52,7 @@ export default function AdminQuizzesPage() {
             toast({
                 variant: 'destructive',
                 title: t('error'),
-                description: "Không thể tải danh sách bài kiểm tra."
+                description: t('quiz_load_list_error')
             });
         } finally {
             setLoading(false);
@@ -66,16 +67,16 @@ export default function AdminQuizzesPage() {
         try {
             await deleteQuiz(quizId);
             toast({
-                title: 'Đã xóa!',
-                description: 'Bài kiểm tra đã được xóa thành công.',
+                title: t('quiz_delete_success_title'),
+                description: t('quiz_delete_success_desc'),
             });
             fetchData(); // Refresh the list
         } catch(error) {
             console.error('Failed to delete quiz:', error);
             toast({
                 variant: 'destructive',
-                title: 'Xóa thất bại',
-                description: 'Không thể xóa bài kiểm tra. Vui lòng thử lại.'
+                title: t('quiz_delete_fail_title'),
+                description: t('quiz_delete_fail_desc')
             });
         }
     };
@@ -85,13 +86,13 @@ export default function AdminQuizzesPage() {
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>Quản lý Quiz</CardTitle>
-                        <CardDescription>Tạo, chỉnh sửa và quản lý các bài kiểm tra có thể tái sử dụng.</CardDescription>
+                        <CardTitle>{t('quiz_manage_title')}</CardTitle>
+                        <CardDescription>{t('quiz_manage_desc')}</CardDescription>
                     </div>
                     <Button asChild>
                         <Link href="/admin/quizzes/new">
                             <PlusCircle className="mr-2 h-4 w-4" />
-                            Tạo Quiz
+                            {t('quiz_create_new')}
                         </Link>
                     </Button>
                 </div>
@@ -101,11 +102,11 @@ export default function AdminQuizzesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Tiêu đề</TableHead>
-                                <TableHead>Số câu hỏi</TableHead>
-                                <TableHead>Trạng thái</TableHead>
-                                <TableHead>Cập nhật lần cuối</TableHead>
-                                <TableHead><span className="sr-only">Hành động</span></TableHead>
+                                <TableHead>{t('title_header')}</TableHead>
+                                <TableHead>{t('quiz_questions_count_header')}</TableHead>
+                                <TableHead>{t('status_header')}</TableHead>
+                                <TableHead>{t('last_updated_header')}</TableHead>
+                                <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -127,7 +128,7 @@ export default function AdminQuizzesPage() {
                                         <TableCell>
                                             <Badge variant={quiz.isPublic ? 'default' : 'secondary'} className="capitalize flex items-center gap-1">
                                                 {quiz.isPublic ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                                                {quiz.isPublic ? "Công khai" : "Riêng tư"}
+                                                {quiz.isPublic ? t('public_status') : t('private_status')}
                                             </Badge>
                                         </TableCell>
                                         <TableCell>
@@ -139,7 +140,7 @@ export default function AdminQuizzesPage() {
                                                     <DropdownMenuTrigger asChild>
                                                         <Button aria-haspopup="true" size="icon" variant="ghost">
                                                             <MoreHorizontal className="h-4 w-4" />
-                                                            <span className="sr-only">Mở menu</span>
+                                                            <span className="sr-only">{t('open_menu')}</span>
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
@@ -157,18 +158,18 @@ export default function AdminQuizzesPage() {
                                                 </DropdownMenu>
                                                 <AlertDialogContent>
                                                     <AlertDialogHeader>
-                                                        <AlertDialogTitle>Bạn có chắc chắn không?</AlertDialogTitle>
+                                                        <AlertDialogTitle>{t('are_you_sure')}</AlertDialogTitle>
                                                         <AlertDialogDescription>
-                                                            Hành động này không thể hoàn tác. Bài quiz sẽ bị xóa vĩnh viễn.
+                                                            {t('quiz_delete_confirm')}
                                                         </AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
-                                                        <AlertDialogCancel>Hủy</AlertDialogCancel>
+                                                        <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                                                         <AlertDialogAction
                                                             onClick={() => handleDelete(quiz.id)}
                                                             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                                                         >
-                                                            Xóa
+                                                            {t('delete')}
                                                         </AlertDialogAction>
                                                     </AlertDialogFooter>
                                                 </AlertDialogContent>
@@ -179,7 +180,7 @@ export default function AdminQuizzesPage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
-                                        Chưa có bài kiểm tra nào. Bắt đầu tạo một bài mới!
+                                        {t('quiz_not_found')}
                                     </TableCell>
                                 </TableRow>
                             )}

@@ -46,9 +46,9 @@ export default function EditQuizPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Chỉnh sửa bài kiểm tra</CardTitle>
+        <CardTitle>{t('quiz_form_edit_title')}</CardTitle>
         <CardDescription>
-            Cập nhật chi tiết cho bài kiểm tra của bạn.
+            {t('quiz_form_edit_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>
