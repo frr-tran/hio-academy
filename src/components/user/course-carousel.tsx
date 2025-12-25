@@ -153,11 +153,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         }
         switch(status) {
             case 'pending-approval':
-                return <Badge variant="secondary">Chờ xác nhận</Badge>;
-            case 'approved':
-                 return <Badge className="bg-blue-500 hover:bg-blue-600">Đã xác nhận</Badge>;
+                 return <Badge variant="secondary">Chờ xác nhận</Badge>;
             case 'pending':
                  return <Badge variant="secondary">Chờ xác nhận</Badge>;
+            case 'approved':
+                 return <Badge className="bg-blue-500 hover:bg-blue-600">Đã xác nhận</Badge>;
             case 'auto-passed':
             case 'passed':
                 return <Badge>Đã qua</Badge>;
@@ -298,9 +298,9 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                     </div>
                  </Link>
             </CardContent>
-             <div className="p-4 pt-0">
+             <div className="p-4 pt-0 flex flex-col gap-1">
                 {course.hasEnrollmentRequirements && (
-                    <Button variant="link" className="w-full mb-1 text-xs" onClick={() => setRequirementDialogOpen(true)}>
+                    <Button variant="link" className="w-full text-xs" onClick={() => setRequirementDialogOpen(true)}>
                         Xem lộ trình
                     </Button>
                 )}

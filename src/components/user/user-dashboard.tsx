@@ -1,11 +1,10 @@
-
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getEnrolledCoursesWithProgress, CourseWithProgress, getAllCourses, getCourseRatingDetails, enrollInCourse } from '@/firebase/courses';
-import { getPublicLearningPaths, LearningPath } from '@/firebase/learning-paths';
+import { getPublicLearningPaths, LearningPath, getAllLearningPathsForStaff } from '@/firebase/learning-paths';
 import { Skeleton } from '../ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
@@ -20,6 +19,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import type { UserProfile } from '@/firebase/auth';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
+import { CourseFlow, getAllCourseFlows } from '@/firebase/course-flows';
+import { CourseWithRequirements } from '@/app/(dashboard)/courses/page';
+
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
 
@@ -32,8 +34,8 @@ export function UserDashboard() {
   const { toast } = useToast();
   const { t, language } = useTranslation();
   const [allLearningPaths, setAllLearningPaths] = useState<LearningPath[]>([]);
-  const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRating[]>([]);
-  const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRating[]>([]);
+  const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRequirements[]>([]);
+  const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRequirements[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAiLoading, setIsAiLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
@@ -95,29 +97,48 @@ export function UserDashboard() {
         setLoading(true);
         setIsAiLoading(true);
         try {
-            const [allCoursesData, allPaths] = await Promise.all([
+            const [allCoursesData, allPaths, allFlows] = await Promise.all([
                 getAllCourses(),
                 getPublicLearningPaths(),
+                getAllCourseFlows(),
             ]);
+
+            const flowsById = new Map<string, CourseFlow>(allFlows.map(f => [f.id, f]));
             
-            const coursesWithRatings = await Promise.all(
+            const coursesWithRequirements = await Promise.all(
               allCoursesData.map(async (course) => {
                   const ratingDetails = await getCourseRatingDetails(course.id);
-                  return { ...course, ...ratingDetails };
+                  let hasRequirements = false;
+                  let requirements: { triggerType: string; actions: { type: string; config?: any }[] }[] = [];
+
+                  if (course.courseFlowId) {
+                      const flow = flowsById.get(course.courseFlowId);
+                      if (flow && flow.triggerGroups.length > 0) {
+                          hasRequirements = true;
+                          requirements = flow.triggerGroups;
+                      }
+                  }
+                  
+                  return {
+                      ...course,
+                      ...ratingDetails,
+                      hasEnrollmentRequirements: hasRequirements,
+                      enrollmentRequirements: requirements,
+                  };
               })
             );
     
             setAllLearningPaths(allPaths);
     
             const enrolledIds = new Set(enrolledCourses.map(c => c.id));
-            const availableForRecommendation = coursesWithRatings.filter(c => !enrolledIds.has(c.id));
+            const availableForRecommendation = coursesWithRequirements.filter(c => !enrolledIds.has(c.id));
             setRecommendedCourses(availableForRecommendation);
             
             // --- Learning Path Logic ---
             if (!learningPathDeclined && enrolledCourses.length === 0 && profile.onboardingCompleted) {
                 const matchedPath = findMatchingPath(allPaths, profile);
                 if (matchedPath) {
-                    const pathCourses = coursesWithRatings.filter(c => matchedPath.courseIds.includes(c.id));
+                    const pathCourses = coursesWithRequirements.filter(c => matchedPath.courseIds.includes(c.id));
                     if (pathCourses.length > 0) {
                         setSuggestedLearningPath(matchedPath);
                         setLearningPathCourses(pathCourses);
