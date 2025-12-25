@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -38,7 +39,7 @@ export default function AppointmentsPage() {
       toast({
         variant: 'destructive',
         title: t('error'),
-        description: "Không thể tải danh sách lịch hẹn."
+        description: t('appointment_load_list_error')
       });
     } finally {
       setLoading(false);
@@ -54,16 +55,16 @@ export default function AppointmentsPage() {
     try {
       await updateAppointmentStatus(appointmentId, status);
       toast({
-        title: "Thành công!",
-        description: `Lịch hẹn đã được ${status === 'approved' ? 'phê duyệt' : 'từ chối'}.`,
+        title: t('success'),
+        description: t('appointment_status_update_success', { status: t(status) }),
       });
       fetchData(); // Refresh the list
     } catch (error) {
       console.error(`Failed to ${status} appointment:`, error);
       toast({
         variant: 'destructive',
-        title: "Lỗi",
-        description: "Không thể cập nhật trạng thái lịch hẹn."
+        title: t('error'),
+        description: t('appointment_status_update_error')
       });
     } finally {
       setIsUpdating(null);
@@ -76,16 +77,16 @@ export default function AppointmentsPage() {
     try {
       await updateCallStatus(appointment.id, callStatus, appointment.courseId, appointment.studentId);
       toast({
-        title: "Thành công!",
-        description: `Trạng thái cuộc gọi đã được cập nhật.`,
+        title: t('success'),
+        description: t('call_status_update_success'),
       });
       fetchData();
     } catch (error) {
        console.error(`Failed to update call status:`, error);
        toast({
         variant: 'destructive',
-        title: "Lỗi",
-        description: "Không thể cập nhật trạng thái cuộc gọi."
+        title: t('error'),
+        description: t('call_status_update_error')
       });
     } finally {
         setIsUpdating(null);
@@ -95,42 +96,42 @@ export default function AppointmentsPage() {
   const getStatusBadge = (status: Appointment['status']) => {
     switch (status) {
       case 'pending':
-        return <Badge variant="secondary"><Clock className="mr-1 h-3 w-3" />Đang chờ duyệt</Badge>;
+        return <Badge variant="secondary"><Clock className="mr-1 h-3 w-3" />{t('status_pending')}</Badge>;
       case 'approved':
-        return <Badge><CheckCircle className="mr-1 h-3 w-3" />Đã được duyệt</Badge>;
+        return <Badge><CheckCircle className="mr-1 h-3 w-3" />{t('status_approved')}</Badge>;
       case 'rejected':
-        return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Đã bị từ chối</Badge>;
+        return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />{t('status_rejected')}</Badge>;
     }
   };
 
   const getCallStatusBadge = (status: Appointment['callStatus']) => {
     switch(status) {
         case 'passed':
-            return <Badge><CheckCircle className="mr-1 h-3 w-3" />Hoàn thành</Badge>;
+            return <Badge><CheckCircle className="mr-1 h-3 w-3" />{t('call_status_passed')}</Badge>;
         case 'failed':
-            return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Thất bại</Badge>;
+            return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />{t('call_status_failed')}</Badge>;
         default:
-            return <Badge variant="outline">Chưa gọi</Badge>
+            return <Badge variant="outline">{t('call_status_not_called')}</Badge>
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Quản lý Lịch hẹn</CardTitle>
-        <CardDescription>Xem và duyệt các yêu cầu đặt lịch tư vấn từ học viên.</CardDescription>
+        <CardTitle>{t('appointment_manage_title')}</CardTitle>
+        <CardDescription>{t('appointment_manage_desc')}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Học viên</TableHead>
-                <TableHead>Khóa học</TableHead>
-                <TableHead>Thời gian yêu cầu</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Cuộc gọi</TableHead>
-                <TableHead className="text-right">Hành động</TableHead>
+                <TableHead>{t('student_header')}</TableHead>
+                <TableHead>{t('course_header')}</TableHead>
+                <TableHead>{t('requested_time_header')}</TableHead>
+                <TableHead>{t('status_header')}</TableHead>
+                <TableHead>{t('call_status_header')}</TableHead>
+                <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -165,32 +166,32 @@ export default function AppointmentsPage() {
                       {appointment.status === 'pending' ? (
                         <div className="flex gap-2 justify-end">
                           <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(appointment.id!, 'approved')} disabled={!!isUpdating}>
-                            {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} Duyệt
+                            {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} {t('approve')}
                           </Button>
                           <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(appointment.id!, 'rejected')} disabled={!!isUpdating}>
-                            <X className="mr-2 h-4 w-4" /> Từ chối
+                            <X className="mr-2 h-4 w-4" /> {t('reject')}
                           </Button>
                         </div>
                       ) : appointment.status === 'approved' ? (
                          <div className="flex gap-2 justify-end">
                             <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
                                 <Link href={appointment.callLink || '#'}>
-                                    <Video className="mr-2 h-4 w-4" /> Bắt đầu gọi
+                                    <Video className="mr-2 h-4 w-4" /> {t('start_call')}
                                 </Link>
                             </Button>
                             {appointment.callStatus !== 'passed' && (
                                 <Button size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
-                                    <Phone className="mr-2 h-4 w-4"/> Đánh dấu thành công
+                                    <Phone className="mr-2 h-4 w-4"/> {t('mark_as_passed')}
                                 </Button>
                             )}
                             {appointment.callStatus !== 'failed' && (
                                 <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'failed')} disabled={isUpdating === appointment.id}>
-                                    <PhoneOff className="mr-2 h-4 w-4"/> Đánh dấu thất bại
+                                    <PhoneOff className="mr-2 h-4 w-4"/> {t('mark_as_failed')}
                                 </Button>
                             )}
                          </div>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Đã xử lý</span>
+                        <span className="text-xs text-muted-foreground">{t('processed')}</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -198,7 +199,7 @@ export default function AppointmentsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
-                    Chưa có lịch hẹn nào.
+                    {t('no_appointments_yet')}
                   </TableCell>
                 </TableRow>
               )}

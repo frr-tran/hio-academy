@@ -556,7 +556,7 @@
     "cf_form_name_placeholder": "e.g., Onboarding Quiz Flow for Beginners",
     "cf_form_trigger_groups_title": "Trigger Groups",
     "cf_form_trigger_groups_desc": "A flow can have multiple trigger groups. Each group will activate a separate sequence of actions.",
-    "cf_form_trigger_label": "Trigger",
+    "cf_form_trigger_label": "Trigger (Kích hoạt)",
     "cf_form_trigger_placeholder": "Select a trigger point...",
     "cf_form_trigger_before_enroll": "Before course enrollment",
     "cf_form_trigger_after_learning": "After completing all lessons",
@@ -662,7 +662,25 @@
     "notif_appointment_approved_title": "Your Appointment was Confirmed",
     "notif_appointment_approved_message": "Your appointment for the course '{courseTitle}' has been confirmed.",
     "notif_appointment_rejected_title": "Your Appointment was Rejected",
-    "notif_appointment_rejected_message": "Your appointment for the course '{courseTitle}' has been rejected."
+    "notif_appointment_rejected_message": "Your appointment for the course '{courseTitle}' has been rejected.",
+    "appointment_manage_title": "Appointment Management",
+    "appointment_manage_desc": "View and approve consultation booking requests from students.",
+    "appointment_load_list_error": "Could not load the list of appointments.",
+    "appointment_status_update_success": "The appointment has been {status}.",
+    "appointment_status_update_error": "Could not update the appointment status.",
+    "call_status_update_success": "The call status has been updated.",
+    "call_status_update_error": "Could not update the call status.",
+    "status_pending": "Pending Approval",
+    "call_status_passed": "Passed",
+    "call_status_failed": "Failed",
+    "call_status_not_called": "Not Called",
+    "student_header": "Student",
+    "course_header": "Course",
+    "requested_time_header": "Requested Time",
+    "call_status_header": "Call",
+    "start_call": "Start Call",
+    "mark_as_passed": "Mark as Passed",
+    "mark_as_failed": "Mark as Failed",
+    "processed": "Processed",
+    "no_appointments_yet": "No appointments yet."
 }
-
-    

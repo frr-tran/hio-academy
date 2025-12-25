@@ -662,7 +662,25 @@
     "notif_appointment_approved_title": "Lịch hẹn của bạn đã được xác nhận",
     "notif_appointment_approved_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
     "notif_appointment_rejected_title": "Lịch hẹn của bạn đã bị từ chối",
-    "notif_appointment_rejected_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối."
+    "notif_appointment_rejected_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
+    "appointment_manage_title": "Quản lý Lịch hẹn",
+    "appointment_manage_desc": "Xem và duyệt các yêu cầu đặt lịch tư vấn từ học viên.",
+    "appointment_load_list_error": "Không thể tải danh sách lịch hẹn.",
+    "appointment_status_update_success": "Lịch hẹn đã được {status}.",
+    "appointment_status_update_error": "Không thể cập nhật trạng thái lịch hẹn.",
+    "call_status_update_success": "Trạng thái cuộc gọi đã được cập nhật.",
+    "call_status_update_error": "Không thể cập nhật trạng thái cuộc gọi.",
+    "status_pending": "Đang chờ duyệt",
+    "call_status_passed": "Hoàn thành",
+    "call_status_failed": "Thất bại",
+    "call_status_not_called": "Chưa gọi",
+    "student_header": "Học viên",
+    "course_header": "Khóa học",
+    "requested_time_header": "Thời gian yêu cầu",
+    "call_status_header": "Cuộc gọi",
+    "start_call": "Bắt đầu gọi",
+    "mark_as_passed": "Đánh dấu thành công",
+    "mark_as_failed": "Đánh dấu thất bại",
+    "processed": "Đã xử lý",
+    "no_appointments_yet": "Chưa có lịch hẹn nào."
 }
-
-    
