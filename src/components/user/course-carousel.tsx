@@ -301,11 +301,11 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
              <div className="p-4 pt-0 flex flex-col gap-1">
                 {course.hasEnrollmentRequirements && (
                     <Button variant="link" className="w-full text-xs" onClick={() => setRequirementDialogOpen(true)}>
-                        Xem lộ trình
+                        {t('view_requirements')}
                     </Button>
                 )}
                  <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
-                    {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll'))}
+                    {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll'))}
                 </Button>
             </div>
         </Card>

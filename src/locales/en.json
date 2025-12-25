@@ -431,14 +431,6 @@
     "notif_reply_comment_message": "{userName} replied to your comment in \"{courseTitle}\".",
     "notif_test_title": "Test Notification",
     "notif_test_message": "Hello {userName}, this is a test notification from HioAcademy!",
-    "notif_quiz_approved_title": "Your Quiz Submission was Approved",
-    "notif_quiz_approved_message": "Your submission for the quiz '{quizTitle}' has been approved.",
-    "notif_quiz_rejected_title": "Your Quiz Submission was Rejected",
-    "notif_quiz_rejected_message": "Your submission for the quiz '{quizTitle}' has been rejected. Please review and try again.",
-    "notif_appointment_approved_title": "Your Appointment was Confirmed",
-    "notif_appointment_approved_message": "Your appointment for the course '{courseTitle}' has been confirmed.",
-    "notif_appointment_rejected_title": "Your Appointment was Rejected",
-    "notif_appointment_rejected_message": "Your appointment for the course '{courseTitle}' has been rejected.",
     "home": "Home",
     "all_courses": "All Courses",
     "error_loading_course_data_desc": "There was a problem fetching the course catalog.",
@@ -481,5 +473,7 @@
     "quiz_failed_desc": "You did not meet the required score (80%). Please review the material and try again.",
     "quiz_retry": "Retry Quiz",
     "submit_quiz": "Submit Quiz",
-    "final_quiz_page_desc": "Complete this quiz to finalize your course."
+    "final_quiz_page_desc": "Complete this quiz to finalize your course.",
+    "view_requirements": "View Requirements",
+    "complete_requirements": "Complete Requirements"
 }

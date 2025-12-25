@@ -431,14 +431,6 @@
     "notif_reply_comment_message": "{userName} đã trả lời bình luận của bạn trong khóa học \"{courseTitle}\".",
     "notif_test_title": "Thông báo thử nghiệm",
     "notif_test_message": "Chào {userName}, đây là một thông báo thử nghiệm từ HioAcademy!",
-    "notif_quiz_approved_title": "Bài kiểm tra của bạn đã được duyệt",
-    "notif_quiz_approved_message": "Bài nộp của bạn cho quiz '{quizTitle}' đã được phê duyệt.",
-    "notif_quiz_rejected_title": "Bài kiểm tra của bạn đã bị từ chối",
-    "notif_quiz_rejected_message": "Bài nộp của bạn cho quiz '{quizTitle}' đã bị từ chối. Vui lòng xem lại và thử lại.",
-    "notif_appointment_approved_title": "Lịch hẹn của bạn đã được xác nhận",
-    "notif_appointment_approved_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
-    "notif_appointment_rejected_title": "Lịch hẹn của bạn đã bị từ chối",
-    "notif_appointment_rejected_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
     "home": "Trang chủ",
     "all_courses": "Tất cả khóa học",
     "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học.",
@@ -481,5 +473,7 @@
     "quiz_failed_desc": "Bạn chưa đạt điểm yêu cầu (80%). Hãy xem lại bài học và thử lại nhé.",
     "quiz_retry": "Làm lại bài kiểm tra",
     "submit_quiz": "Nộp bài",
-    "final_quiz_page_desc": "Hoàn thành bài kiểm tra này để hoàn tất khóa học của bạn."
+    "final_quiz_page_desc": "Hoàn thành bài kiểm tra này để hoàn tất khóa học của bạn.",
+    "view_requirements": "Xem các yêu cầu",
+    "complete_requirements": "Hoàn thành yêu cầu"
 }
