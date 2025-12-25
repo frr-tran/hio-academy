@@ -4,7 +4,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails, getCourseById } from '@/firebase/courses';
-import { getCourseFlowById } from '@/firebase/course-flows';
+import { getCourseFlowById, getAllCourseFlows } from '@/firebase/course-flows';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
@@ -21,9 +21,11 @@ import { StarIcon } from '@/components/icons/star-icon';
 import { useTranslation } from '@/hooks/use-translation';
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
+type CourseWithRequirements = CourseWithRating & { hasEnrollmentRequirements: boolean };
+
 
 export default function CoursesPage() {
-  const [allCourses, setAllCourses] = useState<CourseWithRating[]>([]);
+  const [allCourses, setAllCourses] = useState<CourseWithRequirements[]>([]);
   const { user, loading: authLoading, enrolledCourseIds, fetchEnrolledCourses } = useAuth();
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,14 +38,26 @@ export default function CoursesPage() {
   const fetchCourses = useCallback(async () => {
     setLoading(true);
     try {
-      const fetchedCourses = await getAllCourses();
+      const [fetchedCourses, fetchedFlows] = await Promise.all([
+        getAllCourses(),
+        getAllCourseFlows()
+      ]);
+
+      const flowsWithBeforeEnroll = new Set(
+          fetchedFlows
+              .filter(flow => flow.triggerGroups.some(tg => tg.triggerType === 'before-enroll' && tg.actions.length > 0))
+              .map(flow => flow.id)
+      );
+
       const coursesWithRatings = await Promise.all(
         fetchedCourses.map(async (course) => {
             const ratingDetails = await getCourseRatingDetails(course.id);
+            const hasRequirements = course.courseFlowId ? flowsWithBeforeEnroll.has(course.courseFlowId) : false;
             return {
                 ...course,
                 averageRating: ratingDetails.averageRating,
-                ratingCount: ratingDetails.ratingCount
+                ratingCount: ratingDetails.ratingCount,
+                hasEnrollmentRequirements: hasRequirements
             };
         })
       );
@@ -130,7 +144,7 @@ export default function CoursesPage() {
     }
   };
   
-  const CourseGrid = ({ courses }: { courses: CourseWithRating[] }) => {
+  const CourseGrid = ({ courses }: { courses: CourseWithRequirements[] }) => {
     if (loading || authLoading) {
        return (
             <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -206,7 +220,7 @@ export default function CoursesPage() {
                       ) : (
                           <Button className="w-full" onClick={() => handleEnroll(course.id)} disabled={enrolling === course.id}>
                               {enrolling === course.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
-                              {t('enroll')}
+                              {course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll')}
                           </Button>
                       )}
                   </CardFooter>
@@ -252,4 +266,5 @@ export default function CoursesPage() {
     </div>
   );
 }
+
 

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from "react";
@@ -24,7 +25,7 @@ import Image from 'next/image';
 import { StarIcon } from "../icons/star-icon";
 import { useTranslation } from "@/hooks/use-translation";
 
-type CourseWithRating = Course & { averageRating: number; ratingCount: number };
+type CourseWithRating = Course & { averageRating: number; ratingCount: number, hasEnrollmentRequirements: boolean };
 
 interface CourseCarouselProps {
     title: string;
@@ -109,8 +110,8 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                  </Link>
             </CardContent>
              <div className="p-4 pt-0">
-                <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
-                    {isEnrolling ? t('enrolling') : t('enroll_in_course')}
+                 <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
+                    {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? 'Yêu cầu để đăng ký' : t('enroll'))}
                 </Button>
             </div>
         </Card>
