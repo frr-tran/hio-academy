@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -17,7 +16,7 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award, ClipboardPen, FileCheck, Workflow, CalendarDays } from 'lucide-react';
+import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award, ClipboardPen, FileCheck, Workflow, CalendarDays, PanelTopOpen } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
@@ -80,7 +79,8 @@ export default function DashboardLayout({
     { href: '/certificates', labelKey: 'certificates', icon: Award, roles: ['user'] },
     { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
-    { href: '/admin/course-flows', labelKey: 'Course Flow', icon: Workflow, roles: ['teacher', 'admin'] },
+    { href: '/admin/course-flows', labelKey: 'course_flows', icon: Workflow, roles: ['teacher', 'admin'] },
+    { href: '/admin/popups', labelKey: 'popups', icon: PanelTopOpen, roles: ['admin', 'teacher'] },
     { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['admin', 'teacher'] },
     { href: '/admin/quizzes', labelKey: 'quiz_list', icon: ClipboardPen, roles: ['admin', 'teacher'] },
     { href: '/admin/submissions', labelKey: 'submissions', icon: FileCheck, roles: ['admin', 'teacher'] },
@@ -147,5 +147,3 @@ export default function DashboardLayout({
     </SidebarProvider>
   );
 }
-
-    

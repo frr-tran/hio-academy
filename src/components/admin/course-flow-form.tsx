@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -12,17 +11,19 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, Calendar } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileQuestion, Calendar, PanelTopOpen } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
+import { Popup, getAllPopups } from '@/firebase/popups';
 import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
 
 const actionSchema = z.object({
-  type: z.enum(['quiz', 'book-appointment'], { required_error: 'cf_form_error_action_type' }),
+  type: z.enum(['quiz', 'book-appointment', 'popup-display'], { required_error: 'cf_form_error_action_type' }),
   config: z.object({
     quizId: z.string().optional(),
     appointmentTitle: z.string().optional(),
+    popupId: z.string().optional(),
   }).default({}),
 });
 
@@ -52,14 +53,19 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
+  const [availablePopups, setAvailablePopups] = useState<Popup[]>([]);
 
   useEffect(() => {
-    async function fetchQuizzes() {
+    async function fetchData() {
         try {
-            const quizzes = await getAllQuizzesForStaff();
+            const [quizzes, popups] = await Promise.all([
+              getAllQuizzesForStaff(),
+              getAllPopups()
+            ]);
             setAvailableQuizzes(quizzes);
+            setAvailablePopups(popups);
         } catch (error) {
-            console.error("Failed to fetch quizzes for form:", error);
+            console.error("Failed to fetch quizzes or popups for form:", error);
             toast({
                 variant: 'destructive',
                 title: t('error'),
@@ -67,7 +73,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
             });
         }
     }
-    fetchQuizzes();
+    fetchData();
   }, [toast, t]);
 
   const form = useForm<CourseFlowFormValues>({
@@ -176,7 +182,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
                     <div className="pl-4 border-l-2 space-y-4">
                         <h4 className="font-semibold text-sm">{t('cf_form_actions_title')}</h4>
-                        <ActionsArray form={form} tgIndex={tgIndex} availableQuizzes={availableQuizzes} />
+                        <ActionsArray form={form} tgIndex={tgIndex} availableQuizzes={availableQuizzes} availablePopups={availablePopups} />
                     </div>
                 </div>
             ))}
@@ -205,7 +211,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 }
 
 
-function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex: number, availableQuizzes: Quiz[] }) {
+function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups }: { form: any, tgIndex: number, availableQuizzes: Quiz[], availablePopups: Popup[] }) {
     const { t } = useTranslation();
     const { fields, append, remove } = useFieldArray({
         control: form.control,
@@ -257,6 +263,32 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
             />
           );
         }
+        if (actionType === 'popup-display') {
+          return (
+            <FormField
+              control={form.control}
+              name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.popupId`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('cf_form_action_select_popup')}</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('cf_form_action_select_popup_placeholder')} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {availablePopups.map(popup => (
+                        <SelectItem key={popup.id} value={popup.id}>{popup.title}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          );
+        }
         return null;
     };
 
@@ -291,6 +323,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes }: { form: any, tgIndex:
                                     <SelectContent>
                                         <SelectItem value="quiz"><FileQuestion className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_quiz')}</SelectItem>
                                         <SelectItem value="book-appointment"><Calendar className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_appointment')}</SelectItem>
+                                        <SelectItem value="popup-display"><PanelTopOpen className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_popup')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.[actionIndex]?.type?.message && t((form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.[actionIndex]?.type?.message)}</FormMessage>
