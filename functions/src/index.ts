@@ -613,7 +613,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 }
                 await batch.commit();
                 if (status === 'auto-passed' && courseId) {
-                    await checkAndEnrollUserAfterSubmission(uid, courseId);
+                    await _checkAndEnrollUser(uid, courseId);
                 }
                 return { passed, score, status };
             }
@@ -658,7 +658,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 );
 
                 if (submissionData.courseId) {
-                    await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
+                    await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
             }
@@ -671,10 +671,10 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
     }
 });
 
-export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
-    const { userId, courseId } = request.data;
+async function _checkAndEnrollUser(userId: string, courseId: string) {
     if (!userId || !courseId) {
-        throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
+        logger.warn('Skipping enrollment check due to missing userId or courseId.');
+        return { status: 'error', message: 'User ID and Course ID are required.' };
     }
 
     logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
@@ -751,7 +751,16 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
         logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
         return { status: 'pending', message: 'Not all requirements met.' };
     }
+}
+
+export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
+    const { userId, courseId } = request.data;
+    if (!userId || !courseId) {
+        throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
+    }
+    return _checkAndEnrollUser(userId, courseId);
 });
+
 async function enrollUserInCourse(userId: string, courseId: string) {
     const batch = db.batch();
     const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
@@ -870,7 +879,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         }
 
         if (newStatus && courseId && userId && newStatus === 'approved') {
-            await checkAndEnrollUserAfterSubmission(userId, courseId);
+            await _checkAndEnrollUser(userId, courseId);
         }
 
         // Common logic to update Slack message
@@ -911,7 +920,7 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         });
         if (callStatus === 'passed') {
             // Trigger the check to see if the user can now be enrolled
-            await checkAndEnrollUserAfterSubmission(studentId, courseId);
+            await _checkAndEnrollUser(studentId, courseId);
         }
         return { success: true };
     }
