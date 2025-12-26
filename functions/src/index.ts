@@ -132,6 +132,12 @@ export const sendNotificationOnCreate = onDocumentCreated(
     }
     const notification = snap.data();
 
+    // Check if the notification has already been processed to avoid re-sending.
+    if (notification.status === 'sent' || notification.status === 'error' || notification.status === 'processed_no_token') {
+        console.log(`Notification ${snap.id} already processed with status: ${notification.status}. Skipping.`);
+        return;
+    }
+
     const userId = notification.userId;
     if (!userId) {
       console.log("No userId found in the notification document");
@@ -908,7 +914,3 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
-    
-
-    

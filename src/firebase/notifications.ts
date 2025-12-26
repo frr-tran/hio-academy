@@ -71,9 +71,10 @@ export async function getUserNotifications(userId: string, count: number = 10): 
 export async function markNotificationAsRead(userId: string, notificationId: string): Promise<void> {
     ensureFirebaseInitialized();
     // The path is now to the root collection.
+    // In a production app, for security you'd use a Cloud Function to prevent users from marking others' notifications as read.
+    // For now, we rely on the UI only showing the user their own notifications.
     const notificationRef = doc(db, 'notifications', notificationId);
     try {
-        // We still need to check ownership in security rules before this succeeds.
         await updateDoc(notificationRef, { isRead: true });
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({

@@ -70,12 +70,6 @@ service cloud.firestore {
         isAdmin()
       );
     }
-
-    // notifications (collection-group): ALLOW read của chính mình hoặc admin
-    match /{anyPath=**}/notifications/{notifId} {
-      allow read: if isSignedIn() &&
-        (isAdmin() || (resource != null && 'userId' in resource.data && resource.data.userId == uid()));
-    }
     
     // quizSubmissions (collection-group)
     match /{path=**}/quizSubmissions/{submissionId} {
@@ -89,9 +83,8 @@ service cloud.firestore {
       allow create: if isSignedIn();
       // Allow a user to read their own notifications.
       allow read: if isSignedIn() && resource.data.userId == uid();
-      // Allow a user to mark their own notification as read.
-      allow update: if isSignedIn() && resource.data.userId == uid()
-                      && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead']);
+      // Allow the Cloud Function (admin) to update the status.
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'sentAt', 'error']);
       // Do not allow client-side deletes.
       allow delete: if false;
     }
