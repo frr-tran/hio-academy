@@ -50,8 +50,6 @@ export function PopupForm({ popup }: PopupFormProps) {
     },
   });
 
-  const contentType = form.watch('contentType');
-
   async function onSubmit(values: PopupFormValues) {
     if (!user) {
         toast({ variant: 'destructive', title: t('error'), description: t('must_login')});
@@ -141,11 +139,8 @@ export function PopupForm({ popup }: PopupFormProps) {
                 <FormItem>
                 <FormLabel>{t('popup_form_content_label')}</FormLabel>
                 <FormControl>
-                    {contentType === 'html' ? (
-                        <RichTextEditor {...field} placeholder={t('popup_form_content_placeholder')} />
-                    ) : (
-                        <Textarea {...field} placeholder={t('popup_form_content_placeholder_text')} rows={10} />
-                    )}
+                    {/* Always use RichTextEditor for a consistent editing experience */}
+                    <RichTextEditor {...field} placeholder={t('popup_form_content_placeholder')} />
                 </FormControl>
                 <FormMessage>{form.formState.errors.content?.message && t(form.formState.errors.content.message)}</FormMessage>
                 </FormItem>
@@ -165,3 +160,4 @@ export function PopupForm({ popup }: PopupFormProps) {
     </Form>
   );
 }
+
