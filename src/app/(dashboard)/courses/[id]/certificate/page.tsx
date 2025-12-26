@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, doc, getDoc, setDoc } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { HiocareApplicationModal } from '@/components/course/hiocare-application-modal';
@@ -28,6 +28,7 @@ import {
     DialogTitle,
     DialogFooter
 } from "@/components/ui/dialog";
+import { initializeFirebase } from '@/firebase';
 
 
 export default function CertificatePage() {
@@ -54,6 +55,7 @@ export default function CertificatePage() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activePopup, setActivePopup] = useState<Popup | null>(null);
+  const [popupContext, setPopupContext] = useState<{ popupId: string; flowId: string } | null>(null);
 
 
   const handleDownload = async () => {
@@ -152,7 +154,18 @@ export default function CertificatePage() {
   }, [targetUserId, course, toast, language, certificateData, user]);
 
   const triggerAfterCertificationActions = useCallback(async (currentCourse: Course) => {
-    if (!currentCourse.courseFlowId) return;
+    if (!currentCourse.courseFlowId || !user) return;
+
+    const { firestore } = initializeFirebase();
+    const flowSubmissionRef = doc(firestore, `courses/${currentCourse.id}/flowSubmissions/${user.uid}`);
+    const flowSubmissionSnap = await getDoc(flowSubmissionRef);
+    const flowSubmissionData = flowSubmissionSnap.data();
+
+    // Check if the popup action has already been marked as passed
+    if (flowSubmissionData?.popupAction === 'passed') {
+        return;
+    }
+
     const flow = await getCourseFlowById(currentCourse.courseFlowId);
     const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
     
@@ -161,15 +174,37 @@ export default function CertificatePage() {
         if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
             const popupData = await getPopupById(firstAction.config.popupId);
             if (popupData) {
-                // Use a short timeout to ensure the certificate page renders first
+                setPopupContext({ popupId: firstAction.config.popupId, flowId: currentCourse.courseFlowId });
                 setTimeout(() => {
                     setActivePopup(popupData);
                 }, 500);
             }
         }
-        // ... can add logic for other action types like 'quiz' here
     }
-}, []);
+}, [user]);
+
+ const handleConfirmPopup = useCallback(async () => {
+    if (!user || !courseId || !popupContext) {
+        setActivePopup(null);
+        return;
+    }
+
+    const { firestore } = initializeFirebase();
+    const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
+    
+    try {
+        await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
+        setActivePopup(null);
+        setPopupContext(null);
+    } catch (error) {
+        console.error("Error marking popup as passed:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not save your action. Please try again.",
+        });
+    }
+}, [user, courseId, popupContext, toast]);
 
 
   useEffect(() => {
@@ -341,7 +376,7 @@ export default function CertificatePage() {
       <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
       
       {/* Dialog for After-Certification Popups */}
-      <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
+      <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && handleConfirmPopup()}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>{activePopup?.title}</DialogTitle>
@@ -352,7 +387,7 @@ export default function CertificatePage() {
                 <p className="whitespace-pre-wrap">{activePopup?.content}</p>
             )}
             <DialogFooter>
-                <Button onClick={() => setActivePopup(null)}>{t('close')}</Button>
+                <Button onClick={handleConfirmPopup}>{t('close')}</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
