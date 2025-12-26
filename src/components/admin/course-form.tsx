@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -37,11 +38,16 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { useTranslation } from '@/hooks/use-translation';
 import { Textarea } from '../ui/textarea';
 import { CourseFlow, getAllCourseFlows } from '@/firebase/course-flows';
+import { translateText } from '@/ai/flows/translate-text-flow';
+
 
 const bilingualSchema = z.object({
-    vi: z.string().min(1, { message: 'Nội dung tiếng Việt không được để trống.' }),
-    en: z.string().min(1, { message: 'Nội dung tiếng Anh không được để trống.' }),
-});
+    vi: z.string().optional(),
+    en: z.string().optional(),
+  }).refine(data => data.vi || data.en, {
+    message: "Phải có ít nhất một ngôn ngữ được điền.",
+    path: ["vi"], // Or some other path if you prefer
+  });
 
 const quizQuestionSchema = z.object({
   question: bilingualSchema,
@@ -112,8 +118,8 @@ export function CourseForm({ course }: CourseFormProps) {
   }, [role]);
 
   const getBilingualDefault = (field: any) => {
-    if (typeof field === 'object' && field !== null && 'vi' in field && 'en' in field) {
-        return field;
+    if (typeof field === 'object' && field !== null) {
+        return { vi: field.vi || '', en: field.en || '' };
     }
     if (typeof field === 'string') {
         return { vi: field, en: field };
@@ -227,7 +233,23 @@ export function CourseForm({ course }: CourseFormProps) {
   };
 
 
-  async function onSubmit(values: CourseFormValues) {
+  const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
+    const viText = field.vi || '';
+    const enText = field.en || '';
+
+    if (viText && !enText) {
+        const { translatedText } = await translateText({ textToTranslate: viText, targetLanguage: 'English' });
+        return { vi: viText, en: translatedText };
+    }
+    if (enText && !viText) {
+        const { translatedText } = await translateText({ textToTranslate: enText, targetLanguage: 'Vietnamese' });
+        return { vi: translatedText, en: enText };
+    }
+    return { vi: viText, en: enText };
+};
+
+
+async function onSubmit(values: CourseFormValues) {
     if (!user) {
         toast({ variant: 'destructive', title: t('error'), description: t('must_login_to_manage_course') });
         return;
@@ -235,22 +257,58 @@ export function CourseForm({ course }: CourseFormProps) {
     setIsLoading(true);
     setUploadProgress(0);
 
-    const uploadStates: { [key: string]: number } = {};
-    let totalUploadTasks = 0;
-
-    const createProgressTracker = (key: string) => {
-        if (uploadStates[key] === undefined) {
-            totalUploadTasks++;
-            uploadStates[key] = 0;
-        }
-        return (progress: number) => {
-            uploadStates[key] = progress;
-            const totalProgress = Object.values(uploadStates).reduce((sum, p) => sum + p, 0);
-            setUploadProgress(totalUploadTasks > 0 ? totalProgress / totalUploadTasks : 0);
-        };
-    };
-
     try {
+        // Auto-translation logic
+        const translatedTitle = await autoTranslateBilingualField(values.title);
+        const translatedDescription = await autoTranslateBilingualField(values.description);
+
+        const translatedModules = await Promise.all(
+            values.modules.map(async (module) => {
+                const translatedModuleTitle = await autoTranslateBilingualField(module.title);
+                let translatedTranscript: { vi: string, en: string } | string | null = null;
+                if (module.transcript) {
+                    if (typeof module.transcript === 'string') {
+                        translatedTranscript = module.transcript;
+                    } else {
+                        translatedTranscript = await autoTranslateBilingualField(module.transcript);
+                    }
+                }
+                return { ...module, title: translatedModuleTitle, transcript: translatedTranscript };
+            })
+        );
+        
+        const translatedQuiz = values.quiz ? await Promise.all(
+            values.quiz.map(async (q) => {
+                const translatedQuestion = await autoTranslateBilingualField(q.question);
+                const translatedExplanation = await autoTranslateBilingualField(q.explanation);
+                const translatedOptions = await Promise.all(q.options.map(opt => autoTranslateBilingualField(opt)));
+                return { ...q, question: translatedQuestion, explanation: translatedExplanation, options: translatedOptions };
+            })
+        ) : [];
+
+        const finalValues = {
+            ...values,
+            title: translatedTitle,
+            description: translatedDescription,
+            modules: translatedModules,
+            quiz: translatedQuiz,
+        };
+
+        const uploadStates: { [key: string]: number } = {};
+        let totalUploadTasks = 0;
+
+        const createProgressTracker = (key: string) => {
+            if (uploadStates[key] === undefined) {
+                totalUploadTasks++;
+                uploadStates[key] = 0;
+            }
+            return (progress: number) => {
+                uploadStates[key] = progress;
+                const totalProgress = Object.values(uploadStates).reduce((sum, p) => sum + p, 0);
+                setUploadProgress(totalUploadTasks > 0 ? totalProgress / totalUploadTasks : 0);
+            };
+        };
+
         let newVideoUrl = course?.videoUrl;
         let newThumbnailUrl = course?.thumbnailUrl;
 
@@ -265,10 +323,10 @@ export function CourseForm({ course }: CourseFormProps) {
             await Promise.all(mainUploads);
         }
 
-        const modulesToUpload = values.modules.map((module, index) => ({ module, index }))
+        const modulesToUpload = finalValues.modules.map((module, index) => ({ module, index }))
             .filter(({ module }) => (module.type === 'videoUpload' || module.type === 'file') && module.file instanceof File);
 
-        let moduleUrls: (string | null)[] = values.modules.map(m => m.fileUrl || null);
+        let moduleUrls: (string | null)[] = finalValues.modules.map(m => m.fileUrl || null);
 
         if (modulesToUpload.length > 0) {
             const moduleUploadPromises = modulesToUpload.map(({ module, index }) => 
@@ -281,7 +339,7 @@ export function CourseForm({ course }: CourseFormProps) {
             });
         }
         
-        const processedModules: Module[] = values.modules.map((module, index) => {
+        const processedModules: Module[] = finalValues.modules.map((module, index) => {
             let finalFileUrl = moduleUrls[index];
             if (module.type === 'videoUrl') {
                 finalFileUrl = module.content || null;
@@ -297,13 +355,13 @@ export function CourseForm({ course }: CourseFormProps) {
             };
         });
 
-      const status = values.isPublic ? 'published' : 'draft';
+      const status = finalValues.isPublic ? 'published' : 'draft';
       
-      const finalCourseFlowId = values.courseFlowId === 'none' ? '' : values.courseFlowId;
+      const finalCourseFlowId = finalValues.courseFlowId === 'none' ? '' : finalValues.courseFlowId;
 
       if (course) {
         const courseData: Partial<Omit<Course, 'id' | 'createdAt' | 'updatedAt'>> = {
-            ...values,
+            ...finalValues,
             courseFlowId: finalCourseFlowId,
             status,
             videoUrl: newVideoUrl,
@@ -318,7 +376,7 @@ export function CourseForm({ course }: CourseFormProps) {
         });
       } else {
         const courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'> = {
-            ...values,
+            ...finalValues,
             courseFlowId: finalCourseFlowId,
             status,
             videoUrl: newVideoUrl,

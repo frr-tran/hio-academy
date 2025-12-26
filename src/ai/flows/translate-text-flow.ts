@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow for translating text from one language to another.
@@ -10,6 +11,9 @@ import { TranslateTextInput, TranslateTextInputSchema, TranslateTextOutput, Tran
 
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
+  if (!input.textToTranslate.trim()) {
+    return { translatedText: '' };
+  }
   return translateTextFlow(input);
 }
 
@@ -20,7 +24,7 @@ const prompt = ai.definePrompt({
   input: { schema: TranslateTextInputSchema },
   output: { schema: TranslateTextOutputSchema },
   prompt: `Translate the following text into {{targetLanguage}}.
-Only return the translated text, with no additional commentary or explanations.
+Only return the translated text, with no additional commentary or explanations. If the input is just HTML markup with no translatable text (e.g., '<p><br></p>'), return the input markup as is.
 
 Text to translate:
 ---
