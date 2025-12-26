@@ -29,7 +29,7 @@ const actionSchema = z.object({
 });
 
 const triggerGroupSchema = z.object({
-    triggerType: z.enum(['before-enroll', 'after-learning'], { required_error: 'cf_form_error_trigger_type' }),
+    triggerType: z.enum(['before-enroll', 'after-learning', 'after-certification'], { required_error: 'cf_form_error_trigger_type' }),
     actions: z.array(actionSchema).min(1, 'cf_form_error_action_min'),
 });
 
@@ -170,6 +170,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
                                 <SelectContent>
                                     <SelectItem value="before-enroll">{t('cf_form_trigger_before_enroll')}</SelectItem>
                                     <SelectItem value="after-learning">{t('cf_form_trigger_after_learning')}</SelectItem>
+                                    <SelectItem value="after-certification">{t('cf_form_trigger_after_certification')}</SelectItem>
                                 </SelectContent>
                                 </Select>
                                 <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.triggerType?.message && t((form.formState.errors.triggerGroups as any)?.[tgIndex]?.triggerType?.message)}</FormMessage>

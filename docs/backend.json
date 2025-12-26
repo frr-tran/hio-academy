@@ -60,7 +60,7 @@
           "items": {
             "type": "object",
             "properties": {
-              "triggerType": { "type": "string", "enum": ["before-enroll", "after-learning"] },
+              "triggerType": { "type": "string", "enum": ["before-enroll", "after-learning", "after-certification"] },
               "actions": {
                 "type": "array",
                 "items": {
@@ -96,11 +96,12 @@
             "id": { "type": "string" },
             "title": { "type": "string" },
             "content": { "type": "string", "description": "HTML content for the popup body." },
+            "contentType": { "type": "string", "enum": ["html", "text"], "description": "The type of content in the 'content' field." },
             "createdBy": { "type": "string" },
             "createdAt": { "type": "string", "format": "date-time" },
             "updatedAt": { "type": "string", "format": "date-time" }
         },
-        "required": ["title", "content", "createdBy", "createdAt", "updatedAt"]
+        "required": ["title", "content", "contentType", "createdBy", "createdAt", "updatedAt"]
     },
     "Product": {
       "$schema": "http://json-schema.org/draft-07/schema#",

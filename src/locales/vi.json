@@ -560,6 +560,7 @@
     "cf_form_trigger_placeholder": "Chọn thời điểm kích hoạt...",
     "cf_form_trigger_before_enroll": "Trước khi đăng ký khóa học",
     "cf_form_trigger_after_learning": "Sau khi học xong tất cả bài học",
+    "cf_form_trigger_after_certification": "Sau khi nhận chứng chỉ",
     "cf_form_actions_title": "Hành động cho trigger này:",
     "cf_form_action_step": "Bước {index}",
     "cf_form_action_type_label": "Loại hành động",
