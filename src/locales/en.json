@@ -732,5 +732,6 @@
     "popup_content_type_label": "Content Type",
     "popup_content_type_html": "HTML",
     "popup_content_type_text": "Normal Text",
-    "popup_form_content_placeholder_text": "Enter the text content for the popup..."
+    "popup_form_content_placeholder_text": "Enter the text content for the popup...",
+    "req_dialog_step_after_cert": "Post-Certification Steps"
 }

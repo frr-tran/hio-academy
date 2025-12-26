@@ -177,6 +177,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
 
     const beforeEnrollActions = actionStatuses.filter(req => req.triggerType === 'before-enroll');
     const afterLearningActions = actionStatuses.filter(req => req.triggerType === 'after-learning');
+    const afterCertificationActions = actionStatuses.filter(req => req.triggerType === 'after-certification');
+
+    let stepCounter = 1;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -195,7 +198,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         {beforeEnrollActions.length > 0 && (
                             <li className="mb-6 ms-8">
                                 <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
-                                    <span className="font-bold text-sm">1</span>
+                                    <span className="font-bold text-sm">{stepCounter++}</span>
                                 </span>
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_enroll')}</h3>
                                 <div className="space-y-2 mt-2">
@@ -230,7 +233,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         {afterLearningActions.length > 0 && (
                             <li className="mb-6 ms-8">
                                 <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
-                                    <span className="font-bold text-sm">{beforeEnrollActions.length > 0 ? 3 : 2}</span>
+                                     <span className="font-bold text-sm">{stepCounter++}</span>
                                 </span>
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_complete')}</h3>
                                 <div className="space-y-2 mt-2">
@@ -255,12 +258,40 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 </div>
                             </li>
                         )}
-                         <li className="ms-8">
+                         <li className="mb-6 ms-8">
                             <span className="absolute flex items-center justify-center w-8 h-8 bg-green-100 rounded-full -start-4 ring-4 ring-white dark:ring-gray-900 dark:bg-green-900">
                                 <Award className="w-5 h-5 text-green-500" />
                             </span>
                             <h3 className="font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_get_cert')}</h3>
                         </li>
+                        {afterCertificationActions.length > 0 && (
+                             <li className="ms-8">
+                                <span className="absolute -start-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 ring-4 ring-white dark:bg-gray-700 dark:ring-gray-900">
+                                    <span className="font-bold text-sm">{stepCounter++}</span>
+                                </span>
+                                <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_after_cert')}</h3>
+                                <div className="space-y-2 mt-2">
+                                {afterCertificationActions.map((req, index) => (
+                                     <div key={`after-cert-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
+                                        <div className="flex items-center gap-2">
+                                            {getRequirementIcon(req.type)}
+                                            <span>{getRequirementText(req)}</span>
+                                        </div>
+                                         <div className="flex items-center gap-2">
+                                            {getStatusBadge(req.status)}
+                                             {req.status !== 'not-started' && (
+                                                <Button asChild size="sm" variant="ghost">
+                                                    <Link href={req.link}>
+                                                        {t('req_dialog_view_details')} <ExternalLink className="ml-1 h-3 w-3" />
+                                                    </Link>
+                                                </Button>
+                                            )}
+                                         </div>
+                                    </div>
+                                ))}
+                                </div>
+                            </li>
+                        )}
                     </ol>
                     )}
                 </div>
