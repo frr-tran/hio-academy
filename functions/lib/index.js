@@ -29,6 +29,14 @@ const translations = {
         notif_reply_comment_message: '{userName} đã trả lời bình luận của bạn trong khóa học "{courseTitle}".',
         notif_test_title: "Thông báo thử nghiệm",
         notif_test_message: "Chào {userName}, đây là một thông báo thử nghiệm từ HioAcademy!",
+        notif_quiz_approved_title: "Bài kiểm tra của bạn đã được duyệt",
+        notif_quiz_approved_message: "Bài nộp của bạn cho quiz '{quizTitle}' đã được phê duyệt.",
+        notif_quiz_rejected_title: "Bài kiểm tra của bạn đã bị từ chối",
+        notif_quiz_rejected_message: "Bài nộp của bạn cho quiz '{quizTitle}' đã bị từ chối. Vui lòng xem lại và thử lại.",
+        notif_appointment_approved_title: "Lịch hẹn của bạn đã được xác nhận",
+        notif_appointment_approved_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
+        notif_appointment_rejected_title: "Lịch hẹn của bạn đã bị từ chối",
+        notif_appointment_rejected_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
     },
     en: {
         notif_new_comment_title: "New Comment on Your Course",
@@ -37,6 +45,14 @@ const translations = {
         notif_reply_comment_message: '{userName} replied to your comment in "{courseTitle}".',
         notif_test_title: "Test Notification",
         notif_test_message: "Hello {userName}, this is a test notification from HioAcademy!",
+        notif_quiz_approved_title: "Your Quiz Submission was Approved",
+        notif_quiz_approved_message: "Your submission for the quiz '{quizTitle}' has been approved.",
+        notif_quiz_rejected_title: "Your Quiz Submission was Rejected",
+        notif_quiz_rejected_message: "Your submission for the quiz '{quizTitle}' has been rejected. Please review and try again.",
+        notif_appointment_approved_title: "Your Appointment was Confirmed",
+        notif_appointment_approved_message: "Your appointment for the course '{courseTitle}' has been confirmed.",
+        notif_appointment_rejected_title: "Your Appointment was Rejected",
+        notif_appointment_rejected_message: "Your appointment for the course '{courseTitle}' has been rejected.",
     },
 };
 /**
@@ -66,6 +82,23 @@ function localize(key, params, lang) {
         message = message.replace(`{${paramKey}}`, paramValue);
     }
     return message;
+}
+// Helper function to send notifications to students
+async function sendStudentNotification(userId, titleKey, messageKey, messageParams, link) {
+    try {
+        await db.collection('notifications').add({
+            userId,
+            titleKey,
+            messageKey,
+            messageParams,
+            link,
+            isRead: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+    }
+    catch (error) {
+        logger.error(`Failed to create notification for user ${userId}:`, error);
+    }
 }
 export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
     const snap = event.data;
@@ -491,7 +524,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() });
+                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
                 }
                 // Add a document to trigger Slack notification
                 if (requiresApproval) {
@@ -539,6 +572,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.update(flowSubmissionRef, { status: 'approved' });
                 }
                 await batch.commit();
+                await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: submissionData.quizTitle }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
                 if (submissionData.courseId) {
                     await checkAndEnrollUserAfterSubmission(submissionData.userId, submissionData.courseId);
                 }
@@ -552,32 +586,36 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
-async function checkAndEnrollUserAfterSubmission(userId, courseId) {
+export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
+    const { userId, courseId } = request.data;
+    if (!userId || !courseId) {
+        throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
+    }
     logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
     const courseDoc = await db.collection('courses').doc(courseId).get();
     if (!courseDoc.exists) {
         logger.warn(`Course ${courseId} not found for auto-enrollment check.`);
-        return;
+        return { status: 'error', message: 'Course not found.' };
     }
     const courseData = courseDoc.data();
     const flowId = courseData.courseFlowId;
     if (!flowId) {
         logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
-        return;
+        return { status: 'enrolled', message: 'No flow, enrolled directly.' };
     }
     const flowDoc = await db.collection('courseFlows').doc(flowId).get();
     if (!flowDoc.exists) {
         logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
         await enrollUserInCourse(userId, courseId);
-        return;
+        return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
     }
     const flowData = flowDoc.data();
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg) => tg.triggerType === 'before-enroll');
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
         logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
         await enrollUserInCourse(userId, courseId);
-        return;
+        return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
     let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
@@ -611,15 +649,25 @@ async function checkAndEnrollUserAfterSubmission(userId, courseId) {
                 break;
             }
         }
+        else if (action.type === 'popup-display') {
+            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.popupAction !== 'passed') {
+                allRequirementsMet = false;
+                logger.log(`Requirement not met: Popup action not marked as passed for user ${userId} in course ${courseId}.`);
+                break;
+            }
+        }
     }
     if (allRequirementsMet) {
         logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
         await enrollUserInCourse(userId, courseId);
+        return { status: 'enrolled', message: 'All requirements met, user enrolled.' };
     }
     else {
         logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
+        return { status: 'pending', message: 'Not all requirements met.' };
     }
-}
+});
 async function enrollUserInCourse(userId, courseId) {
     const batch = db.batch();
     const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
@@ -693,6 +741,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 batch.update(flowSubmissionRef, { status: newStatus });
             }
             await batch.commit();
+            // Send notification to student
+            await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title', newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message', { quizTitle: data.quizTitle }, `/quiz/${data.quizId}?courseId=${courseId}`);
         }
         else if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
             const appointmentId = action.value;
@@ -712,6 +762,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 updateData.callLink = `/call/${appointmentId}`;
             }
             await ref.update(updateData);
+            // Send notification to student
+            await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_appointment_approved_title' : 'notif_appointment_rejected_title', newStatus === 'approved' ? 'notif_appointment_approved_message' : 'notif_appointment_rejected_message', { courseTitle: data.courseTitle }, `/appointment/book?courseId=${courseId}`);
         }
         if (newStatus && courseId && userId && newStatus === 'approved') {
             await checkAndEnrollUserAfterSubmission(userId, courseId);
@@ -752,6 +804,7 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         if (callStatus === 'passed') {
+            // Trigger the check to see if the user can now be enrolled
             await checkAndEnrollUserAfterSubmission(studentId, courseId);
         }
         return { success: true };
