@@ -20,6 +20,14 @@ import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { HiocareApplicationModal } from '@/components/course/hiocare-application-modal';
+import { Popup, getPopupById } from '@/firebase/popups';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter
+} from "@/components/ui/dialog";
 
 
 export default function CertificatePage() {
@@ -45,6 +53,7 @@ export default function CertificatePage() {
   const [generating, setGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [activePopup, setActivePopup] = useState<Popup | null>(null);
 
 
   const handleDownload = async () => {
@@ -142,6 +151,27 @@ export default function CertificatePage() {
     }
   }, [targetUserId, course, toast, language, certificateData, user]);
 
+  const triggerAfterCertificationActions = useCallback(async (currentCourse: Course) => {
+    if (!currentCourse.courseFlowId) return;
+    const flow = await getCourseFlowById(currentCourse.courseFlowId);
+    const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
+    
+    if (afterCertTrigger && afterCertTrigger.actions.length > 0) {
+        const firstAction = afterCertTrigger.actions[0];
+        if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
+            const popupData = await getPopupById(firstAction.config.popupId);
+            if (popupData) {
+                // Use a short timeout to ensure the certificate page renders first
+                setTimeout(() => {
+                    setActivePopup(popupData);
+                }, 500);
+            }
+        }
+        // ... can add logic for other action types like 'quiz' here
+    }
+}, []);
+
+
   useEffect(() => {
     const checkEligibilityAndFetchCertificate = async () => {
       if (!targetUserId || !courseId || !role) return;
@@ -160,6 +190,7 @@ export default function CertificatePage() {
           if (existingCert) {
               setCertificateData(existingCert);
               setIsEligible(true);
+              triggerAfterCertificationActions(fetchedCourse); // Trigger actions if cert exists
               if (targetUserId === user?.uid) {
                 setIsModalOpen(true);
               }
@@ -237,7 +268,7 @@ export default function CertificatePage() {
     } else if (!authLoading && !user) {
         router.replace('/login');
     }
-  }, [authLoading, user, targetUserId, courseId, role, toast, router]);
+  }, [authLoading, user, targetUserId, courseId, role, toast, router, triggerAfterCertificationActions]);
 
 
   const backLink = fromPage === 'certificates' && role === 'user' ? '/certificates' : (role === 'admin' || role === 'teacher' ? '/admin/certificates' : `/courses/${courseId}`);
@@ -308,6 +339,23 @@ export default function CertificatePage() {
            )}
       </div>
       <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
+      
+      {/* Dialog for After-Certification Popups */}
+      <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{activePopup?.title}</DialogTitle>
+            </DialogHeader>
+            {activePopup?.contentType === 'html' ? (
+                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
+            ) : (
+                <p className="whitespace-pre-wrap">{activePopup?.content}</p>
+            )}
+            <DialogFooter>
+                <Button onClick={() => setActivePopup(null)}>{t('close')}</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
       </>
     );
   }
