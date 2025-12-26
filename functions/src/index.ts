@@ -651,6 +651,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 }
                 await batch.commit();
                 
+                // CORRECTED: Send notification on approval
                 await sendStudentNotification(
                     submissionData.userId,
                     'notif_quiz_approved_title',
@@ -931,5 +932,7 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+
+    
 
     
