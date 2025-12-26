@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -30,16 +29,17 @@ import {
   import { errorEmitter } from './error-emitter';
   import { FirestorePermissionError } from './errors';
 import { UserProfile } from './auth';
-import { createNotification } from './notifications';
 
 let db: Firestore;
 let storage: FirebaseStorage;
+let functions: Functions;
 
 function ensureFirebaseInitialized() {
   if (!db || !storage) {
     const services = initializeFirebase();
     db = services.firestore;
     storage = services.storage;
+    functions = getFunctions(services.firebaseApp, 'us-central1');
   }
 }
   export interface QuizQuestion {
@@ -601,15 +601,7 @@ export async function getCertificate(userId: string, courseId: string): Promise<
 }
   
 export async function getUserCertificates(): Promise<CertificateData[]> {
-    const { auth, functions } = initializeFirebase();
-    const user = auth.currentUser;
-  
-    if (!user) {
-      throw new Error("User must be authenticated to fetch certificates.");
-    }
-  
-    await user.getIdToken(true);
-  
+    ensureFirebaseInitialized();
     const callable = httpsCallable(functions, "getMyCertificatesV2");
   
     try {
@@ -1068,25 +1060,29 @@ export async function addCourseComment({
         
         // Notify course owner if they aren't the one commenting
         if (course.createdBy !== userId) {
-            await createNotification({
+            await addDoc(collection(db, 'notifications'), {
                 userId: course.createdBy,
                 senderId: userId,
                 titleKey: "notif_new_comment_title",
                 messageKey: "notif_new_comment_message",
                 messageParams: { userName, courseTitle },
                 link,
+                isRead: false,
+                createdAt: serverTimestamp(),
             });
         }
       
         // Notify the person being replied to
         if (parentComment && parentComment.userId !== userId) {
-            await createNotification({
+            await addDoc(collection(db, 'notifications'), {
                 userId: parentComment.userId,
                 senderId: userId,
                 titleKey: "notif_reply_comment_title",
                 messageKey: "notif_reply_comment_message",
                 messageParams: { userName, courseTitle },
                 link,
+                isRead: false,
+                createdAt: serverTimestamp(),
             });
         }
     } catch (notifError) {

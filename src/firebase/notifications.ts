@@ -39,25 +39,22 @@ export interface Notification {
     link: string;
     isRead: boolean;
     createdAt: Timestamp;
-    senderId: string;
+    senderId?: string;
 }
 
 export interface CreateNotificationData {
     userId: string; // The recipient's UID
-    senderId: string; // The sender's UID
+    senderId?: string; // The sender's UID
     titleKey: string;
     messageKey: string;
     messageParams: Record<string, string>;
     link: string;
 }
 
-/**
- * Creates a notification document in the root /notifications collection.
- * This acts as a trigger for the `sendNotificationOnCreate` Cloud Function,
- * which will then process, send, and move the notification to the user's
- * specific subcollection (`/users/{userId}/notifications`).
- * DO NOT write directly to the user's subcollection from the client.
-*/
+// NOTE: This function is intended to be used by server-side logic (Cloud Functions)
+// to create notifications in the root /notifications collection, which then triggers
+// the sendNotificationOnCreate function. Client-side code should not call this directly
+// if it's meant to trigger a push notification.
 export async function createNotification(data: CreateNotificationData): Promise<void> {
     ensureFirebaseInitialized();
     const notificationsCol = collection(db, 'notifications');

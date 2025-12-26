@@ -17,7 +17,8 @@ import {
   } from "@/components/ui/select"
 import { useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
-import { createNotification } from '@/firebase/notifications';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
 
 
 export default function ProfilePage() {
@@ -86,13 +87,15 @@ export default function ProfilePage() {
         if (!user) return;
         console.log(`[ProfilePage] Attempting to send test notification for user ${user.uid}...`);
         try {
-            await createNotification({
+            const { firestore } = initializeFirebase();
+            await addDoc(collection(firestore, 'notifications'), {
                 userId: user.uid,
-                senderId: user.uid, // Self-notification
                 titleKey: 'notif_test_title',
                 messageKey: 'notif_test_message',
                 messageParams: { userName: user.displayName || 'User' },
                 link: '/profile',
+                isRead: false,
+                createdAt: serverTimestamp(),
             });
             console.log(`[ProfilePage] Test notification created for user ${user.uid}.`);
             toast({

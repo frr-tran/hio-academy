@@ -83,9 +83,10 @@ function localize(key, params, lang) {
     }
     return message;
 }
-// Helper function to send notifications to students
+// Helper function to send notifications to students by creating a document in the root `notifications` collection.
 async function sendStudentNotification(userId, titleKey, messageKey, messageParams, link) {
     try {
+        // This now correctly writes to the root collection to trigger the `sendNotificationOnCreate` function.
         await db.collection('notifications').add({
             userId,
             titleKey,
@@ -97,7 +98,7 @@ async function sendStudentNotification(userId, titleKey, messageKey, messagePara
         });
     }
     catch (error) {
-        logger.error(`Failed to create notification for user ${userId}:`, error);
+        logger.error(`Failed to create notification document for user ${userId}:`, error);
     }
 }
 export const sendNotificationOnCreate = onDocumentCreated("notifications/{notificationId}", async (event) => {
