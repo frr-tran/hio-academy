@@ -32,6 +32,7 @@ export interface Popup {
     id: string;
     title: string;
     content: string;
+    contentType: 'html' | 'text';
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;

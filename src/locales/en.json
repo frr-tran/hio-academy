@@ -727,5 +727,9 @@
     "cf_form_action_type_popup": "Display Popup",
     "cf_form_action_select_popup": "Select Popup",
     "cf_form_action_select_popup_placeholder": "Choose an existing popup...",
-    "req_dialog_view_popup": "View Popup"
+    "req_dialog_view_popup": "View Popup",
+    "popup_content_type_label": "Content Type",
+    "popup_content_type_html": "HTML",
+    "popup_content_type_text": "Normal Text",
+    "popup_form_content_placeholder_text": "Enter the text content for the popup..."
 }

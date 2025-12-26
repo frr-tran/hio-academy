@@ -727,5 +727,9 @@
     "cf_form_action_type_popup": "Hiển thị Popup",
     "cf_form_action_select_popup": "Chọn Popup",
     "cf_form_action_select_popup_placeholder": "Chọn một popup có sẵn...",
-    "req_dialog_view_popup": "Xem popup"
+    "req_dialog_view_popup": "Xem popup",
+    "popup_content_type_label": "Loại nội dung",
+    "popup_content_type_html": "HTML",
+    "popup_content_type_text": "Văn bản thường",
+    "popup_form_content_placeholder_text": "Nhập nội dung văn bản cho popup..."
 }

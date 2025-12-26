@@ -310,7 +310,11 @@ export default function CoursesPage() {
             <DialogHeader>
                 <DialogTitle>{activePopup?.title}</DialogTitle>
             </DialogHeader>
-            <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
+            {activePopup?.contentType === 'html' ? (
+                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
+            ) : (
+                <p className="whitespace-pre-wrap">{activePopup?.content}</p>
+            )}
             <DialogFooter>
                 <Button onClick={handleConfirmPopup}>{t('close')}</Button>
             </DialogFooter>

@@ -15,9 +15,12 @@ import { Loader2 } from 'lucide-react';
 import { createPopup, updatePopup, Popup } from '@/firebase/popups';
 import { RichTextEditor } from '../ui/rich-text-editor';
 import { useTranslation } from '@/hooks/use-translation';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Textarea } from '../ui/textarea';
 
 const popupFormSchema = z.object({
   title: z.string().min(3, 'popup_form_error_title_min'),
+  contentType: z.enum(['html', 'text']).default('html'),
   content: z.string().min(10, 'popup_form_error_content_min'),
 });
 
@@ -39,11 +42,15 @@ export function PopupForm({ popup }: PopupFormProps) {
     defaultValues: popup ? {
         title: popup.title,
         content: popup.content,
+        contentType: popup.contentType || 'html',
     } : {
       title: '',
       content: '',
+      contentType: 'html',
     },
   });
+
+  const contentType = form.watch('contentType');
 
   async function onSubmit(values: PopupFormValues) {
     if (!user) {
@@ -98,12 +105,47 @@ export function PopupForm({ popup }: PopupFormProps) {
         
         <FormField
             control={form.control}
+            name="contentType"
+            render={({ field }) => (
+                <FormItem className="space-y-3">
+                    <FormLabel>{t('popup_content_type_label')}</FormLabel>
+                    <FormControl>
+                        <RadioGroup
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        className="flex items-center space-x-4"
+                        >
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl>
+                            <RadioGroupItem value="html" />
+                            </FormControl>
+                            <FormLabel className="font-normal">{t('popup_content_type_html')}</FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl>
+                            <RadioGroupItem value="text" />
+                            </FormControl>
+                            <FormLabel className="font-normal">{t('popup_content_type_text')}</FormLabel>
+                        </FormItem>
+                        </RadioGroup>
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+
+        <FormField
+            control={form.control}
             name="content"
             render={({ field }) => (
                 <FormItem>
                 <FormLabel>{t('popup_form_content_label')}</FormLabel>
                 <FormControl>
-                    <RichTextEditor {...field} placeholder={t('popup_form_content_placeholder')} />
+                    {contentType === 'html' ? (
+                        <RichTextEditor {...field} placeholder={t('popup_form_content_placeholder')} />
+                    ) : (
+                        <Textarea {...field} placeholder={t('popup_form_content_placeholder_text')} rows={10} />
+                    )}
                 </FormControl>
                 <FormMessage>{form.formState.errors.content?.message && t(form.formState.errors.content.message)}</FormMessage>
                 </FormItem>
