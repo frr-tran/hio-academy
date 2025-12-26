@@ -99,7 +99,7 @@ function localize(
   return message;
 }
 
-// Helper function to send notifications to students
+// Helper function to send notifications to students by creating a document in the root `notifications` collection.
 async function sendStudentNotification(
     userId: string, 
     titleKey: string, 
@@ -108,6 +108,7 @@ async function sendStudentNotification(
     link: string
 ) {
     try {
+        // This now correctly writes to the root collection to trigger the `sendNotificationOnCreate` function.
         await db.collection('notifications').add({
             userId,
             titleKey,
@@ -118,7 +119,7 @@ async function sendStudentNotification(
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
     } catch (error) {
-        logger.error(`Failed to create notification for user ${userId}:`, error);
+        logger.error(`Failed to create notification document for user ${userId}:`, error);
     }
 }
 
