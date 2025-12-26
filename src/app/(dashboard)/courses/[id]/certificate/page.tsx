@@ -376,7 +376,7 @@ export default function CertificatePage() {
       <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
       
       {/* Dialog for After-Certification Popups */}
-      <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && handleConfirmPopup()}>
+      <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>{activePopup?.title}</DialogTitle>
