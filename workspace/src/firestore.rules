@@ -41,7 +41,7 @@ service cloud.firestore {
       return c != null && (c.isPublic == true) && (c.status == 'published');
     }
     function isEnrolledIn(courseId) {
-      return exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
+      return isAdmin() || isTeacher() || exists(/databases/$(database)/documents/users/$(uid())/enrollments/$(courseId));
     }
     function isAuthor() {
       return (resource != null) && ('userId' in resource.data) && resource.data.userId == uid();
@@ -69,21 +69,36 @@ service cloud.firestore {
         isAdmin()
       );
     }
-
-    // notifications (collection-group): ALLOW read của chính mình hoặc admin
-    match /{anyPath=**}/notifications/{notifId} {
-      allow read: if isSignedIn() &&
-        (isAdmin() || (resource != null && 'userId' in resource.data && resource.data.userId == uid()));
+    
+    // quizSubmissions (collection-group)
+    match /{path=**}/quizSubmissions/{submissionId} {
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
     }
 
-    /* ---------- Root-level NOTIFICATIONS for Functions ---------- */
+
+    /* ---------- Root-level NOTIFICATIONS for Functions and Client ---------- */
     match /notifications/{notificationId} {
       // Allow any authenticated user to create a notification document.
-      // The Cloud Function will process and deliver it to the correct user.
       allow create: if isSignedIn();
-      allow read, write, delete: if false; // Only allow creation
+      // Allow a user to read their own notifications.
+      allow read: if isSignedIn() && resource.data.userId == uid();
+      // Allow a user to mark their own notification as read.
+      allow update: if isSignedIn() && resource.data.userId == uid()
+                      && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead']);
+      // Do not allow client-side deletes.
+      allow delete: if false;
+    }
+    
+    match /submissionNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false;
     }
 
+    match /appointmentNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false;
+    }
+    
     /* ---------- USERS ---------- */
     match /users/{userId} {
       allow read:  if isSignedIn();
@@ -92,6 +107,10 @@ service cloud.firestore {
       match /enrollments/{courseId} {
         allow read:  if isSignedIn() && (uid() == userId || isAdmin() || isTeacherOf(courseId));
         allow write: if isSignedIn() && (uid() == userId || isAdmin());
+      }
+      
+      match /flowSubmissions/{courseId} {
+      	allow get, create, update: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
       }
 
       match /progress/{lessonId} {
@@ -103,43 +122,7 @@ service cloud.firestore {
         allow update: if isSignedIn() && resource.data.userId == uid();
       }
 
-      /* ===== Notifications (per-user subcollection) ===== */
-      function notifAllowedKeys() {
-        return [
-          'title', 'message', 'link', 'isRead', 'createdAt',
-          'senderId', 'userId', 'type', 'courseId',
-          // các key dùng cho i18n / template:
-          'titleKey', 'messageKey', 'messageParams'
-        ];
-      }
-
-      match /notifications/{notifId} {
-        // Read (get/list): owner hoặc admin
-        allow read: if isSignedIn() && (uid() == userId || isAdmin());
-
-        // Create: admin || owner || người khác có senderId == uid()
-        allow create: if isSignedIn() && (
-              isAdmin() ||
-              uid() == userId ||
-              (('senderId' in request.resource.data) &&
-                request.resource.data.senderId == uid())
-            )
-            && request.resource.data.keys().hasOnly(notifAllowedKeys())
-            && (request.resource.data.title is string)
-            && (request.resource.data.message is string)
-            && (request.resource.data.isRead is bool)
-            && request.resource.data.createdAt == request.time
-            && (!('userId' in request.resource.data) || request.resource.data.userId == userId)
-            && (!('type' in request.resource.data) || request.resource.data.type is string);
-
-        // Update: chỉ cho đổi isRead
-        allow update: if isSignedIn() && (uid() == userId || isAdmin())
-          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead'])
-          && (request.resource.data.isRead is bool);
-
-        // Delete: owner hoặc admin
-        allow delete: if isSignedIn() && (uid() == userId || isAdmin());
-      }
+      // REMOVED - The /users/{userId}/notifications subcollection is no longer used for storage.
 
       /* ===== HioTutor (per-user) ===== */
       match /assistantThreads/{threadId} {
@@ -195,33 +178,61 @@ service cloud.firestore {
         }
       }
       
-      /* ===== Certificates per-user ===== */
+      // DEPRECATED - This subcollection is no longer used for client access.
+      // All certificate access is now handled by a callable Cloud Function.
       match /certificates/{certId} {
-        // Read (get/list): owner hoặc admin
-        allow read: if isSignedIn() && (uid() == userId || isAdmin());
-
-        // Create: admin || teacher || owner (để lưu certificate tự tạo)
-        allow create: if isSignedIn() && (
-            isAdmin() ||
-            isTeacher() || // Teacher có thể tạo cho học viên
-            request.resource.data.userId == uid() // Chính user tự lưu
-        );
-
-        // Update/Delete: admin || teacher || owner
-        allow update, delete: if isSignedIn() && (
-            isAdmin() || 
-            isTeacher() || 
-            resource.data.userId == uid()
-        );
+        allow read, write: if false;
       }
 
     }
+    
+    /* ---------- POPUPS ---------- */
+    match /popups/{popupId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isTeacherOrAdmin();
+    }
+    
+    /* ---------- COURSE FLOWS ---------- */
+    match /courseFlows/{flowId} {
+      allow read: if isSignedIn();
+      allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
+      allow update, delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.createdBy == uid());
+    }
+    
+    /* ---------- QUIZZES (standalone) ---------- */
+    match /quizzes/{quizId} {
+      // Allow teachers and admins to manage quizzes.
+      allow read, write: if isTeacherOrAdmin();
+    }
+
+    /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
+    match /quizSubmissions/{submissionId} {
+      // Only teachers/admins can list all submissions.
+      allow list: if isTeacherOrAdmin();
+      
+      // Users can get their own submissions, teachers/admins can get any.
+      allow get: if isTeacherOrAdmin() || (isSignedIn() && resource.data.userId == uid());
+      
+      // Only users can create their own submissions.
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      
+      // Only teachers/admins can update (e.g., to approve/reject).
+      allow update: if isTeacherOrAdmin();
+      
+      // Only teachers/admins can delete.
+      allow delete: if isTeacherOrAdmin();
+    }
+
 
     /* ---------- COURSES + subcollections ---------- */
     match /courses/{courseId} {
       allow read: if true;
       allow create: if isSignedIn() && (isAdmin() || isTeacher());
       allow update, delete: if isSignedIn() && (isAdmin() || isTeacherOf(courseId));
+      
+      match /flowSubmissions/{userId} {
+      	allow get, create, update: if isSignedIn() && (request.auth.uid == userId || isTeacherOrAdmin());
+      }
 
       match /lessons/{lessonId} {
         allow read: if true;
@@ -278,10 +289,14 @@ service cloud.firestore {
     
     /* ---------- CERTIFICATES (Top-level) ---------- */
     match /certificates/{certId} {
-        // This collection is locked down from client access.
-        // All reads must go through the `getMyCertificates` callable cloud function.
-        // All writes are handled by the server (e.g. generateCertificate flow).
-        allow read, write: if false;
+      // Allow reads if the user is the owner or an admin.
+      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+      
+      // Allow creation if the user is creating a certificate for themselves.
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      
+      // Allow update/delete for owners or admins.
+      allow update, delete: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
     }
 
 
@@ -345,15 +360,30 @@ service cloud.firestore {
         && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
     }
 
+    /* ---------- APPOINTMENTS (Top-level) ---------- */
+    match /appointments/{appointmentId} {
+        allow read: if isTeacherOrAdmin() || (isSignedIn() && resource.data.studentId == uid());
+        allow create: if isSignedIn() && request.resource.data.studentId == uid();
+        allow update: if isTeacherOrAdmin();
+        allow delete: if isTeacherOrAdmin();
+    }
+    
+    /* ---------- CALLS (WebRTC Signaling) ---------- */
+    match /calls/{callId} {
+      allow read, write: if isSignedIn();
+      
+      match /offerCandidates/{candidateId} {
+         allow read, write: if isSignedIn();
+      }
+       match /answerCandidates/{candidateId} {
+         allow read, write: if isSignedIn();
+      }
+    }
+
     /* ---------- FCM TOKENS ---------- */
     match /fcmTokens/{token} {
       allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
       allow create: if isSignedIn() && request.resource.data.userId == uid();
-    }
-
-    /* ---------- ADMIN ---------- */
-    match /admin/{anyPath=**} {
-      allow read, write: if isSignedIn() && isAdmin();
     }
   }
 }

@@ -44,8 +44,14 @@ export interface Notification {
 
 export async function getUserNotifications(userId: string, count: number = 10): Promise<Notification[]> {
     ensureFirebaseInitialized();
-    const notificationsCol = collection(db, 'users', userId, 'notifications');
-    const q = query(notificationsCol, orderBy('createdAt', 'desc'), limit(count));
+    // Reads from the root /notifications collection, filtered by userId.
+    const notificationsCol = collection(db, 'notifications');
+    const q = query(
+        notificationsCol, 
+        where('userId', '==', userId), 
+        orderBy('createdAt', 'desc'), 
+        limit(count)
+    );
     
     try {
         const snapshot = await getDocs(q);
@@ -64,8 +70,10 @@ export async function getUserNotifications(userId: string, count: number = 10): 
 
 export async function markNotificationAsRead(userId: string, notificationId: string): Promise<void> {
     ensureFirebaseInitialized();
-    const notificationRef = doc(db, 'users', userId, 'notifications', notificationId);
+    // The path is now to the root collection.
+    const notificationRef = doc(db, 'notifications', notificationId);
     try {
+        // We still need to check ownership in security rules before this succeeds.
         await updateDoc(notificationRef, { isRead: true });
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
@@ -80,8 +88,8 @@ export async function markNotificationAsRead(userId: string, notificationId: str
 
 export async function markAllNotificationsAsRead(userId: string): Promise<void> {
     ensureFirebaseInitialized();
-    const notificationsCol = collection(db, 'users', userId, 'notifications');
-    const q = query(notificationsCol, where('isRead', '==', false));
+    const notificationsCol = collection(db, 'notifications');
+    const q = query(notificationsCol, where('userId', '==', userId), where('isRead', '==', false));
 
     try {
         const snapshot = await getDocs(q);
