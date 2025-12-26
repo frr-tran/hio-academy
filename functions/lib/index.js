@@ -573,6 +573,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.update(flowSubmissionRef, { status: 'approved' });
                 }
                 await batch.commit();
+                // CORRECTED: Send notification on approval
                 await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: submissionData.quizTitle }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
                 if (submissionData.courseId) {
                     await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);

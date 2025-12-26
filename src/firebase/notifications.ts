@@ -42,51 +42,16 @@ export interface Notification {
     senderId?: string;
 }
 
-export interface CreateNotificationData {
-    userId: string; // The recipient's UID
-    senderId?: string; // The sender's UID
-    titleKey: string;
-    messageKey: string;
-    messageParams: Record<string, string>;
-    link: string;
-}
-
-// NOTE: This function is intended to be used by server-side logic (Cloud Functions)
-// to create notifications in the root /notifications collection, which then triggers
-// the sendNotificationOnCreate function. Client-side code should not call this directly
-// if it's meant to trigger a push notification.
-export async function createNotification(data: CreateNotificationData): Promise<void> {
-    ensureFirebaseInitialized();
-    const notificationsCol = collection(db, 'notifications');
-    const notificationData = {
-        userId: data.userId,
-        senderId: data.senderId,
-        titleKey: data.titleKey,
-        messageKey: data.messageKey,
-        messageParams: data.messageParams,
-        title: 'Notification', // Fallback for localization issues
-        message: 'You have a new notification.', // Fallback
-        link: data.link,
-        isRead: false,
-        createdAt: serverTimestamp(),
-    };
-
-    return addDoc(notificationsCol, notificationData).then(() => {}).catch(async (serverError) => {
-        const permissionError = new FirestorePermissionError({
-            path: notificationsCol.path,
-            operation: 'create',
-            requestResourceData: notificationData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        // Re-throw the error so the calling function knows the notification failed.
-        throw serverError || new Error('Failed to create notification.');
-    });
-}
-
 export async function getUserNotifications(userId: string, count: number = 10): Promise<Notification[]> {
     ensureFirebaseInitialized();
-    const notificationsCol = collection(db, 'users', userId, 'notifications');
-    const q = query(notificationsCol, orderBy('createdAt', 'desc'), limit(count));
+    // Reads from the root /notifications collection, filtered by userId.
+    const notificationsCol = collection(db, 'notifications');
+    const q = query(
+        notificationsCol, 
+        where('userId', '==', userId), 
+        orderBy('createdAt', 'desc'), 
+        limit(count)
+    );
     
     try {
         const snapshot = await getDocs(q);
@@ -105,8 +70,10 @@ export async function getUserNotifications(userId: string, count: number = 10): 
 
 export async function markNotificationAsRead(userId: string, notificationId: string): Promise<void> {
     ensureFirebaseInitialized();
-    const notificationRef = doc(db, 'users', userId, 'notifications', notificationId);
+    // The path is now to the root collection.
+    const notificationRef = doc(db, 'notifications', notificationId);
     try {
+        // We still need to check ownership in security rules before this succeeds.
         await updateDoc(notificationRef, { isRead: true });
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
@@ -121,8 +88,8 @@ export async function markNotificationAsRead(userId: string, notificationId: str
 
 export async function markAllNotificationsAsRead(userId: string): Promise<void> {
     ensureFirebaseInitialized();
-    const notificationsCol = collection(db, 'users', userId, 'notifications');
-    const q = query(notificationsCol, where('isRead', '==', false));
+    const notificationsCol = collection(db, 'notifications');
+    const q = query(notificationsCol, where('userId', '==', userId), where('isRead', '==', false));
 
     try {
         const snapshot = await getDocs(q);
