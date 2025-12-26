@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -24,26 +23,31 @@ import {
     collectionGroup,
   } from 'firebase/firestore';
   import { getStorage, ref, uploadBytesResumable, getDownloadURL, FirebaseStorage } from "firebase/storage";
-  import { getFunctions, httpsCallable, Functions } from 'firebase/functions'; // Import functions for calling the callable
+  import { getFunctions, httpsCallable, Functions } from 'firebase/functions';
   import { initializeFirebase } from '@/firebase';
   import { slugify } from '@/lib/utils';
   import { errorEmitter } from './error-emitter';
   import { FirestorePermissionError } from './errors';
 import { UserProfile } from './auth';
-import { createNotification } from './notifications';
 
 let db: Firestore;
 let storage: FirebaseStorage;
-let functionsInstance: Functions;
+let functions: Functions;
 
 function ensureFirebaseInitialized() {
-  if (!db || !storage || !functionsInstance) {
+  if (!db || !storage || !functions) {
     const services = initializeFirebase();
     db = services.firestore;
     storage = services.storage;
-    functionsInstance = getFunctions(services.firebaseApp);
+    functions = getFunctions(services.firebaseApp, 'us-central1');
   }
 }
+  export interface QuizQuestion {
+    question: string | { vi: string, en: string };
+    options: (string | { vi: string, en: string })[];
+    correctAnswer: number;
+    explanation?: string | { vi: string, en: string };
+  }
 
   export interface Module {
     title: string | { vi: string, en: string };
@@ -70,6 +74,8 @@ function ensureFirebaseInitialized() {
     averageRating?: number;
     ratingCount?: number;
     enrollmentCount?: number;
+    quiz?: QuizQuestion[];
+    courseFlowId?: string;
   }
   
   export interface Rating {
@@ -168,14 +174,8 @@ function ensureFirebaseInitialized() {
     try {
         const r = (role ?? '').toLowerCase();
         
-        if (r === 'admin') {
+        if (r === 'admin' || r === 'teacher') {
             q = query(coursesCol, orderBy('updatedAt', 'desc'));
-        } else if (r === 'teacher' && userId) {
-            // This now correctly fetches ALL courses for a teacher, including drafts.
-            // And also public/published courses from others. This logic is used in course management list.
-            const allCourses = await getDocs(query(coursesCol, orderBy('updatedAt', 'desc')));
-            const courseList = allCourses.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course));
-            return courseList.filter(c => c.createdBy === userId || (c.isPublic && c.status === 'published'));
         }
         else {
             // Regular users only see published and public courses
@@ -200,6 +200,11 @@ function ensureFirebaseInitialized() {
                 isPublic: data.isPublic === undefined ? true : data.isPublic,
             } as Course;
         });
+
+        // For teachers, filter to only show their courses if they aren't an admin
+        if (r === 'teacher') {
+            return courseList.filter(c => c.createdBy === userId);
+        }
         
         return courseList;
     } catch (err: any) {
@@ -287,6 +292,11 @@ function ensureFirebaseInitialized() {
     if ('createdBy' in updateData) {
       delete updateData.createdBy;
     }
+  
+    // Prevent overwriting quiz field with an empty array if it exists and there's no new quiz data
+    if (updateData.quiz && Array.isArray(updateData.quiz) && updateData.quiz.length === 0) {
+        delete updateData.quiz; // Don't send empty array to update, which would delete it
+    }
 
 
     try {
@@ -303,6 +313,10 @@ function ensureFirebaseInitialized() {
   }
 
   export function deleteCourse(id: string) {
+    if (!id) {
+        console.error("deleteCourse called with invalid id:", id);
+        return;
+    }
     ensureFirebaseInitialized();
     const courseDoc = doc(db, 'courses', id);
     deleteDoc(courseDoc)
@@ -502,18 +516,21 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         const querySnapshot = await getDocs(q);
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-            // The key for the map on the client side should be just `${courseId}_${lessonId}` for simplicity.
-            const clientKey = `${courseId}_${data.lessonId}`;
+            
+            // Handle both 'final-quiz' and 'final_quiz' for backward compatibility
+            const lessonId = data.lessonId === 'final-quiz' ? 'final_quiz' : data.lessonId;
+            const clientKey = `${courseId}_${lessonId}`;
 
             progressMap.set(clientKey, {
                 userId: data.userId,
                 courseId: data.courseId,
-                lessonId: data.lessonId,
+                lessonId: lessonId,
                 completed: !!data.completed,
                 updatedAt: data.updatedAt.toDate(),
                 progress: data.progress,
                 videoTimestamp: data.videoTimestamp,
                 summary: data.summary,
+                quizScore: data.quizScore,
             });
         });
     } catch (err: any) {
@@ -535,7 +552,7 @@ export async function markLessonProgress(
     courseId: string,
     lessonSlug: string,
     status: ProgressStatus,
-    payload: { videoTimestamp?: number; summary?: { [key: string]: string } } = {}
+    payload: { videoTimestamp?: number; summary?: { [key: string]: string }, quizScore?: number } = {}
 ) {
     ensureFirebaseInitialized();
     // Use a composite key for the document ID for efficient lookups.
@@ -551,6 +568,7 @@ export async function markLessonProgress(
 
     if (payload.videoTimestamp) data.videoTimestamp = payload.videoTimestamp;
     if (payload.summary) data.summary = payload.summary;
+    if (payload.quizScore !== undefined) data.quizScore = payload.quizScore;
 
     if (status === 'complete') {
         data.completed = true;
@@ -577,92 +595,86 @@ export async function markLessonProgress(
 
 
 export async function getCertificate(userId: string, courseId: string): Promise<CertificateData | null> {
+    const allCertificates = await getUserCertificates();
+    const specificCertificate = allCertificates.find(cert => cert.userId === userId && cert.courseId === courseId);
+    return specificCertificate || null;
+}
+  
+export async function getUserCertificates(): Promise<CertificateData[]> {
     ensureFirebaseInitialized();
-    const callable = httpsCallable(functionsInstance, "getMyCertificates");
+    const callable = httpsCallable(functions, "getMyCertificatesV2");
   
     try {
       const res = await callable({});
       const data = res.data as { certificates?: any[] };
   
-      if (!data.certificates || data.certificates.length === 0) {
-          return null;
+      if (!data.certificates) {
+        return [];
       }
-      
-      const certData = data.certificates.find(c => c.courseId === courseId);
-      if (!certData) return null;
   
-      return {
-        ...certData,
-        // Convert ISO strings from callable function back to Timestamps
-        completionDate: certData.completionDate ? Timestamp.fromDate(new Date(certData.completionDate)) : Timestamp.now(),
-        createdAt: certData.createdAt ? Timestamp.fromDate(new Date(certData.createdAt)) : Timestamp.now(),
-      };
+      return data.certificates.map((c: any) => ({
+        ...c,
+        completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
+        createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
+      }));
     } catch (err) {
-      console.error(`[getCertificate callable error for course ${courseId}]`, err);
-      return null;
+      console.error("[getUserCertificates callable error]", err);
+      throw err;
     }
-}
-  
-export async function getUserCertificates(userId: string): Promise<CertificateData[]> {
+  }
+
+export async function getAllCertificates(): Promise<CertificateData[]> {
   ensureFirebaseInitialized();
-  const callable = httpsCallable(functionsInstance, "getMyCertificates");
+  const certsCol = collection(db, 'certificates');
+  const q = query(certsCol, orderBy('completionDate', 'desc'));
 
   try {
-    const res = await callable({});
-    const data = res.data as { certificates?: any[] };
-
-    const list = data.certificates || [];
-    return list.map((c: any) => ({
-      id: c.id,
-      userId: c.userId,
-      courseId: c.courseId,
-      courseTitle: c.courseTitle,
-      userName: c.userName,
-      // Convert ISO strings from callable function back to Timestamps
-      completionDate: c.completionDate ? Timestamp.fromDate(new Date(c.completionDate)) : Timestamp.now(),
-      congratulatoryMessage: c.congratulatoryMessage,
-      createdAt: c.createdAt ? Timestamp.fromDate(new Date(c.createdAt)) : Timestamp.now(),
-      certificateImageUrl: c.certificateImageUrl ?? null,
-      storagePath: c.storagePath,
-    }));
-  } catch (err) {
-    console.error("[getUserCertificates callable error]", err);
-    throw err;
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            id: doc.id,
+            ...data,
+            completionDate: (data.completionDate as Timestamp) ?? Timestamp.now(),
+            createdAt: (data.createdAt as Timestamp) ?? Timestamp.now(),
+        } as CertificateData;
+    });
+  } catch (serverError: any) {
+    if (serverError.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+            path: certsCol.path,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    }
+    throw serverError;
   }
 }
 
 
 
-export async function saveCertificate(userId: string, courseId: string, certificateData: Partial<Omit<CertificateData, 'id' | 'createdAt'>>): Promise<string> {
+export async function saveCertificate(certificateData: Omit<CertificateData, 'id' | 'createdAt'>): Promise<string> {
   ensureFirebaseInitialized();
-  const certRef = doc(db, 'users', userId, 'certificates', courseId);
+  const certsCol = collection(db, 'certificates');
   
   const dataToSave: any = {
     ...certificateData,
-    userId: userId,
-    courseId: courseId,
+    createdAt: serverTimestamp(),
   };
 
-  const docSnap = await getDoc(certRef).catch(() => null);
-  if (!docSnap || !docSnap.exists()) {
-    dataToSave.createdAt = serverTimestamp();
-    // Ensure completionDate is set on creation if not provided
-    if (!dataToSave.completionDate) {
-        dataToSave.completionDate = serverTimestamp();
-    }
-  }
-
-  return setDoc(certRef, dataToSave, { merge: true })
-    .then(() => courseId)
-    .catch(async (serverError) => {
-      const permissionError = new FirestorePermissionError({
-        path: certRef.path,
-        operation: 'create', // or 'update'
-        requestResourceData: dataToSave,
-      });
-      errorEmitter.emit('permission-error', permissionError);
-      throw serverError || new Error('Failed to save certificate.');
+  try {
+    const docRef = await addDoc(certsCol, dataToSave);
+    await updateDoc(docRef, { id: docRef.id });
+    return docRef.id;
+  } catch (serverError: any) {
+    const permissionError = new FirestorePermissionError({
+      path: certsCol.path,
+      operation: 'create',
+      requestResourceData: dataToSave,
     });
+    errorEmitter.emit('permission-error', permissionError);
+    throw serverError || new Error('Failed to save certificate.');
+  }
 }
 
 export interface CourseWithProgress extends Course {
@@ -721,7 +733,7 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             });
             lastViewedLessonSlug = mostRecentProgress.lessonId;
             lastViewedAt = mostRecentProgress.updatedAt;
-        } else if (course.modules.length > 0) {
+        } else if (course.modules && course.modules.length > 0) {
             const firstModuleTitleVi = typeof course.modules[0].title === 'object' ? (course.modules[0].title as any).vi : (course.modules[0].title || '');
             lastViewedLessonSlug = slugify(firstModuleTitleVi);
         }
@@ -991,6 +1003,7 @@ export async function addCourseComment({
     lessonSlug,
   }: AddCommentParams) {
     ensureFirebaseInitialized();
+    const notificationsCol = collection(db, 'notifications');
     const commentsCol = collection(db, 'courses', courseId, 'comments');
   
     const newCommentData = {
@@ -1007,14 +1020,11 @@ export async function addCourseComment({
       replyToUserName: null,
     };
     
-    // Step 1: Create the comment
     let commentRef;
     try {
         commentRef = await addDoc(commentsCol, newCommentData);
-        await updateDoc(commentRef, { id: commentRef.id }); // Add the ID to the document
+        await updateDoc(commentRef, { id: commentRef.id });
     } catch (err: any) {
-        // If creating the comment itself fails, this is a critical error.
-        // We can throw the original error or a permission error if applicable.
         console.error("addDoc(comments) failed:", err);
         if (err?.code === "permission-denied") {
             const permissionError = new FirestorePermissionError({
@@ -1024,13 +1034,12 @@ export async function addCourseComment({
             });
             errorEmitter.emit('permission-error', permissionError);
         }
-        throw err; // Re-throw the original error to notify the caller
+        throw err;
     }
 
-    // Step 2: Handle notifications (non-blocking)
     try {
         const course = await getCourseById(courseId);
-        if (!course) return; // Can't send notifications without course context
+        if (!course) return;
 
         const courseTitle = typeof course.title === 'object' ? (course.title as any).vi : course.title;
         const link = lessonSlug
@@ -1046,32 +1055,32 @@ export async function addCourseComment({
             }
         }
         
-        // Notify course owner if they aren't the one commenting
         if (course.createdBy !== userId) {
-            await createNotification({
+            await addDoc(notificationsCol, {
                 userId: course.createdBy,
                 senderId: userId,
                 titleKey: "notif_new_comment_title",
                 messageKey: "notif_new_comment_message",
                 messageParams: { userName, courseTitle },
                 link,
+                isRead: false,
+                createdAt: serverTimestamp(),
             });
         }
       
-        // Notify the person being replied to
         if (parentComment && parentComment.userId !== userId) {
-            await createNotification({
+            await addDoc(notificationsCol, {
                 userId: parentComment.userId,
                 senderId: userId,
                 titleKey: "notif_reply_comment_title",
                 messageKey: "notif_reply_comment_message",
                 messageParams: { userName, courseTitle },
                 link,
+                isRead: false,
+                createdAt: serverTimestamp(),
             });
         }
     } catch (notifError) {
-        // IMPORTANT: If notification fails, just log it. The comment was successful.
-        // Don't throw an error here as it would wrongly indicate the whole operation failed.
         console.warn("createNotification() failed but comment was created:", notifError);
     }
 }
@@ -1087,9 +1096,7 @@ function matchLesson(comment: Comment, targetSlug?: string | null) {
     ? ((comment.lessonId as any).vi || '')
     : (comment.lessonId || '');
 
-  // ưu tiên lessonSlug mới
   if (lessonTitle) return slugify(lessonTitle) === targetSlug;
-  // fallback legacy: lessonId có thể là slug cũ → so sánh trực tiếp hoặc slugify
   if (legacyLessonTitle) {
     return legacyLessonTitle === targetSlug || slugify(legacyLessonTitle) === targetSlug;
   }
@@ -1125,7 +1132,6 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
         }
     }
     
-    // Helper to find the ultimate ancestor of a comment
     function findRootParentId(parentId: string, allCommentsMap: Map<string, Comment>): string {
         let current = allCommentsMap.get(parentId);
         while (current && current.parentId) {
@@ -1143,12 +1149,10 @@ export async function getCourseComments(courseId: string, lessonSlug?: string): 
         }
     });
 
-    // Sort replies within each thread chronologically
     filteredThreads.forEach(thread => {
         thread.replies.sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
     });
 
-    // Sort threads by most recent activity (either parent or last reply)
     filteredThreads.sort((a, b) => {
         const lastActivityA = a.replies.length > 0 ? a.replies[a.replies.length - 1].createdAt : a.createdAt;
         const lastActivityB = b.replies.length > 0 ? b.replies[b.replies.length - 1].createdAt : b.createdAt;
