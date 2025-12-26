@@ -34,7 +34,7 @@ export const useCourseLessonContext = () => {
 export default function CourseLayout({ children }: { children: ReactNode }) {
   const params = useParams();
   const router = useRouter();
-  const { user, role, loading: authLoading } = useAuth();
+  const { user, role, loading: authLoading, enrolledCourseIds } = useAuth();
   const { toast } = useToast();
   const courseId = params.id as string;
 
@@ -54,9 +54,10 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
         return;
       }
       setCourse(fetchedCourse);
-
-      // Updated access logic: Admins and Teachers can access any course.
-      const canAccess = fetchedCourse.isPublic || role === 'admin' || role === 'teacher';
+      
+      const isEnrolled = enrolledCourseIds.has(courseId);
+      const canAccess = fetchedCourse.isPublic || role === 'admin' || role === 'teacher' || isEnrolled;
+      
       setHasAccess(canAccess);
       
       if(canAccess){
@@ -70,7 +71,7 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [courseId, user, role, router, toast]);
+  }, [courseId, user, role, router, toast, enrolledCourseIds]);
 
   useEffect(() => {
     if (!authLoading && user) {
