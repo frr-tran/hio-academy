@@ -9,7 +9,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles, Lightbulb, MessageSquare, Loader2, FileQuestion, Lock } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { ArrowLeft, ArrowRight, CheckCircle, Circle, File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, Sparkles, Lightbulb, MessageSquare, Loader2, FileQuestion, Lock, Award } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn, slugify } from '@/lib/utils';
 import Link from 'next/link';
@@ -44,6 +45,7 @@ export default function LessonDetailPage() {
   const [summaryContent, setSummaryContent] = useState<string | null>(null);
   const [isSummaryPermanent, setIsSummaryPermanent] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
+  const [showCompletionDialog, setShowCompletionDialog] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
@@ -188,18 +190,7 @@ export default function LessonDetailPage() {
                 duration: 8000,
             });
         } else {
-            toast({
-                title: t('congrats_course_complete'),
-                description: t('you_are_eligible_for_certificate'),
-                action: (
-                <Button asChild size="sm">
-                    <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
-                    {t('get_your_certificate')}
-                    </Link>
-                </Button>
-                ),
-                duration: 8000,
-            });
+            setShowCompletionDialog(true);
         }
     } else {
       toast({
@@ -456,6 +447,28 @@ export default function LessonDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
+        <AlertDialog open={showCompletionDialog} onOpenChange={setShowCompletionDialog}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+                        <Award className="h-6 w-6 text-green-600" />
+                    </div>
+                    <AlertDialogTitle className="text-center">{t('congrats_course_complete')}</AlertDialogTitle>
+                    <AlertDialogDescription className="text-center">
+                        {t('you_are_eligible_for_certificate')}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="sm:justify-center">
+                    <AlertDialogCancel>{t('close')}</AlertDialogCancel>
+                    <AlertDialogAction asChild>
+                        <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
+                            {t('get_your_certificate')}
+                        </Link>
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
         <Button variant="ghost" onClick={() => router.push(`/courses/${courseId}`)} className="mb-2">
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t('go_back_to_course_overview')}
