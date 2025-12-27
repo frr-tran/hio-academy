@@ -77,16 +77,12 @@ service cloud.firestore {
     }
 
 
-    /* ---------- Root-level NOTIFICATIONS for Functions ---------- */
+    /* ---------- Root-level NOTIFICATIONS for Functions and Client ---------- */
     match /notifications/{notificationId} {
       // Allow any authenticated user to create a notification document.
       allow create: if isSignedIn();
-      // Allow a user to read their own notifications.
-      allow read: if isSignedIn() && resource.data.userId == uid();
-      // Allow the Cloud Function (admin) to update the status.
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'sentAt', 'error']);
-      // Do not allow client-side deletes.
-      allow delete: if false;
+      // Allow a user to read, update or delete their own notifications.
+      allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
     }
     
     match /submissionNotifications/{notificationId} {
