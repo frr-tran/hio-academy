@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Suspense } from 'react';
@@ -16,6 +17,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
 
 function AppointmentBooking() {
   const router = useRouter();
@@ -38,10 +41,29 @@ function AppointmentBooking() {
 
   const checkExistingAppointment = useCallback(async () => {
     if (!user || !courseId) return;
+
+    let unsubscribe = () => {};
     setIsLoading(true);
     try {
         const appointment = await getAppointmentForCourse(user.uid, courseId);
-        setExistingAppointment(appointment);
+        if (appointment) {
+            setExistingAppointment(appointment);
+            
+            // Set up real-time listener
+            const { firestore } = initializeFirebase();
+            const appointmentRef = doc(firestore, 'appointments', appointment.id!);
+            unsubscribe = onSnapshot(appointmentRef, (doc) => {
+                if (doc.exists()) {
+                     const data = doc.data();
+                     setExistingAppointment({
+                        id: doc.id,
+                        ...data,
+                        requestedSlot: (data.requestedSlot as any).toDate(),
+                     } as Appointment);
+                }
+            });
+        }
+        
         const courseData = await getCourseById(courseId);
         if (!courseData) {
             toast({ variant: 'destructive', title: t('error'), description: t('appointment_course_not_found') });
@@ -55,14 +77,19 @@ function AppointmentBooking() {
     } finally {
         setIsLoading(false);
     }
+    return unsubscribe;
   }, [user, courseId, router, toast, t]);
 
   useEffect(() => {
+    let unsubscribe = () => {};
     if (user && courseId) {
-        checkExistingAppointment();
+        checkExistingAppointment().then(unsub => {
+            if (unsub) unsubscribe = unsub;
+        });
     } else if(!user) {
         setIsLoading(false);
     }
+    return () => unsubscribe();
   }, [user, courseId, checkExistingAppointment]);
   
   const today = new Date();
@@ -96,8 +123,7 @@ function AppointmentBooking() {
         title: t('appointment_request_sent_title'),
         description: t('appointment_request_sent_desc'),
       });
-      // Re-fetch the appointment status
-      checkExistingAppointment();
+      // No need to manually refetch, onSnapshot will handle it.
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });
@@ -255,5 +281,3 @@ export default function BookAppointmentPage() {
         </Suspense>
     )
 }
-
-    

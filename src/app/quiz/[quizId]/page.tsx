@@ -20,12 +20,13 @@ import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizze
 import type { Quiz, QuizSubmission } from '@/models/quiz';
 import { getCourseById } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, doc, onSnapshot } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { uploadFile } from '@/firebase/storage';
 import { Progress } from '@/components/ui/progress';
+import { initializeFirebase } from '@/firebase';
 
 
 const quizFormSchema = z.object({
@@ -192,49 +193,60 @@ export default function StandaloneQuizPage() {
   });
 
   useEffect(() => {
-    async function fetchQuizAndContext() {
-      if (!quizId || !user) return;
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const result = await getQuizByIdViaFunction(quizId);
-        
-        if (!result || !result.quiz) {
-          throw new Error(t('quiz_not_found_or_no_access'));
-        }
-        setQuiz(result.quiz);
+    if (!quizId || !user) {
+        if (!authLoading) router.push('/login');
+        return;
+    }
 
-        if (result.submission) {
-            setExistingSubmission(result.submission);
-        }
-        
-        // Fetch course and flow context to determine button action
-        if (courseId) {
-            const courseData = await getCourseById(courseId);
-            if (courseData?.courseFlowId) {
-                const flowData = await getCourseFlowById(courseData.courseFlowId);
-                const relevantTrigger = flowData?.triggerGroups.find(tg => tg.actions.some(a => a.type === 'quiz' && a.config?.quizId === quizId));
-                if (relevantTrigger) {
-                    setTriggerType(relevantTrigger.triggerType as 'before-enroll' | 'after-learning');
+    let unsubscribe: () => void = () => {};
+
+    async function fetchAndListen() {
+        setLoading(true);
+        setLoadError(null);
+        try {
+            const result = await getQuizByIdViaFunction(quizId);
+            if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
+            
+            setQuiz(result.quiz);
+
+            if (result.submission) {
+                setExistingSubmission(result.submission);
+
+                // Set up real-time listener for the submission document
+                const { firestore } = initializeFirebase();
+                const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
+                unsubscribe = onSnapshot(submissionRef, (doc) => {
+                    if (doc.exists()) {
+                        setExistingSubmission({ id: doc.id, ...doc.data() } as QuizSubmission);
+                    }
+                });
+            }
+
+            if (courseId) {
+                const courseData = await getCourseById(courseId);
+                if (courseData?.courseFlowId) {
+                    const flowData = await getCourseFlowById(courseData.courseFlowId);
+                    const relevantTrigger = flowData?.triggerGroups.find(tg => tg.actions.some(a => a.type === 'quiz' && a.config?.quizId === quizId));
+                    if (relevantTrigger) {
+                        setTriggerType(relevantTrigger.triggerType as 'before-enroll' | 'after-learning');
+                    }
                 }
             }
+        } catch (error: any) {
+            console.error(t('quiz_load_error_log'), error);
+            const errorMessage = error.message || t('quiz_load_error_toast');
+            setLoadError(errorMessage);
+            toast({ variant: 'destructive', title: t('error'), description: errorMessage });
+        } finally {
+            setLoading(false);
         }
+    }
 
-      } catch (error: any) {
-        console.error(t('quiz_load_error_log'), error);
-        const errorMessage = error.message || t('quiz_load_error_toast');
-        setLoadError(errorMessage);
-        toast({ variant: 'destructive', title: t('error'), description: errorMessage });
-      } finally {
-        setLoading(false);
-      }
-    }
-    if (!authLoading && user) {
-      fetchQuizAndContext();
-    } else if (!authLoading) {
-      router.push('/login');
-    }
-  }, [quizId, user, authLoading, router, t, toast, courseId]);
+    fetchAndListen();
+
+    return () => unsubscribe(); // Cleanup listener on unmount
+}, [quizId, user, authLoading, router, t, toast, courseId]);
+
 
   const handleVideoFileChange = (qIndex: number, event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -439,4 +451,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-
