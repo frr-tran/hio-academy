@@ -331,7 +331,7 @@ export default function StandaloneQuizPage() {
         setLoadError(null);
         try {
             const { firestore } = initializeFirebase();
-            const submissionRef = doc(firestore, 'quizSubmissions', `${user.uid}_${quizId}`);
+            const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
             
             // Set up the real-time listener first
             unsubscribe = onSnapshot(submissionRef, (docSnap) => {
@@ -407,13 +407,12 @@ export default function StandaloneQuizPage() {
             }
         }
 
-        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
+        await submitQuizViaFunction(quizId, finalAnswers, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
 
-        if (result.submission) {
-            setExistingSubmission(result.submission);
-        }
+        // Force a page reload to show the result
+        router.refresh();
         
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
@@ -567,4 +566,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-
