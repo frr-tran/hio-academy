@@ -52,6 +52,13 @@ export default function PopupsPage() {
     }
   };
 
+  const getDisplayTitle = (title: string | { vi?: string, en?: string }) => {
+    if (typeof title === 'object' && title !== null) {
+      return title[language] || title.vi || title.en || '';
+    }
+    return title || '';
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -90,7 +97,7 @@ export default function PopupsPage() {
               ) : popups.length > 0 ? (
                 popups.map(popup => (
                   <TableRow key={popup.id}>
-                    <TableCell className="font-medium">{popup.title}</TableCell>
+                    <TableCell className="font-medium">{getDisplayTitle(popup.title)}</TableCell>
                     <TableCell>{popup.updatedAt ? formatDistanceToNow(popup.updatedAt.toDate(), { addSuffix: true, locale }) : 'N/A'}</TableCell>
                     <TableCell className="text-right">
                        <AlertDialog>
