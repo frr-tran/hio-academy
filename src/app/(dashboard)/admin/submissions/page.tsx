@@ -197,9 +197,10 @@ export default function SubmissionsPage() {
                       <Badge variant={getStatusVariant(submission.status)}>{getStatusText(submission.status)}</Badge>
                     </TableCell>
                     <TableCell>
-                        {submission.status === 'auto-passed' || submission.status === 'rejected' || submission.status === 'approved' ? (
+                        {(submission.status === 'auto-passed' || submission.status === 'rejected' || submission.status === 'approved') &&
+                         typeof submission.correctCount === 'number' && typeof submission.totalQuestions === 'number' ? (
                             <span className="font-medium text-sm">
-                                {submission.correctCount ?? 'N/A'} / {submission.totalQuestions ?? 'N/A'}
+                                {submission.correctCount} / {submission.totalQuestions}
                             </span>
                         ) : (
                             <span className="text-sm text-muted-foreground">-</span>
@@ -283,4 +284,3 @@ export default function SubmissionsPage() {
     </>
   );
 }
-
