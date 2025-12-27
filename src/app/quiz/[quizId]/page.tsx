@@ -48,7 +48,16 @@ const SubmissionResult = ({
     onRetry: () => void,
     triggerType: 'before-enroll' | 'after-learning' | null 
 }) => {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+
+    const getBilingualValue = (field: any) => {
+        if (!field) return '';
+        if (typeof field === 'string') return field;
+        if (typeof field === 'object' && field !== null) {
+          return field[language] || field.vi;
+        }
+        return '';
+    };
 
     const getStatusInfo = (status: QuizSubmission['status']) => {
         switch (status) {
@@ -129,7 +138,7 @@ const SubmissionResult = ({
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
                     {submission.answers.map((ans, index) => (
                         <div key={index} className="p-3 border rounded-md bg-muted/50">
-                            <p className="font-medium text-sm">{ans.questionText}</p>
+                            <p className="font-medium text-sm">{getBilingualValue(ans.questionText)}</p>
                              <div className="mt-2 text-sm text-foreground">
                                 {isVideoUrl(ans.answer) ? (
                                     <div className="aspect-video w-full rounded-md overflow-hidden bg-black">
@@ -191,6 +200,15 @@ export default function StandaloneQuizPage() {
     resolver: zodResolver(quizFormSchema),
     defaultValues: { answers: {} },
   });
+
+  const getBilingualValue = (field: any) => {
+    if (!field) return '';
+    if (typeof field === 'string') return field;
+    if (typeof field === 'object' && field !== null) {
+      return field[language] || field.vi;
+    }
+    return '';
+  };
 
   useEffect(() => {
     if (!quizId || !user) {
@@ -287,7 +305,7 @@ export default function StandaloneQuizPage() {
             score: result.score,
             requiresApproval: quiz.requiresApproval || quiz.questions.some(q => !q.hasCorrectAnswer),
             answers: Object.entries(finalAnswers).map(([qIndex, answer]) => ({
-                questionText: quiz.questions[parseInt(qIndex)].text,
+                questionText: getBilingualValue(quiz.questions[parseInt(qIndex)].text),
                 answer: answer,
             })),
         });
@@ -368,8 +386,8 @@ export default function StandaloneQuizPage() {
         </Button>
         <Card className="max-w-2xl mx-auto">
         <CardHeader>
-            <CardTitle>{quiz.title}</CardTitle>
-            <CardDescription>{quiz.description || t('quiz_default_desc')}</CardDescription>
+            <CardTitle>{getBilingualValue(quiz.title)}</CardTitle>
+            <CardDescription>{getBilingualValue(quiz.description) || t('quiz_default_desc')}</CardDescription>
         </CardHeader>
         <CardContent>
             <Form {...form}>
@@ -381,14 +399,14 @@ export default function StandaloneQuizPage() {
                     name={`answers.${qIndex}`}
                     render={({ field }) => (
                     <FormItem className="space-y-3 border p-4 rounded-lg">
-                        <FormLabel className="font-semibold text-base">{qIndex + 1}. {q.text}</FormLabel>
+                        <FormLabel className="font-semibold text-base">{qIndex + 1}. {getBilingualValue(q.text)}</FormLabel>
                         <FormControl>
                             {q.type === 'single-choice' && q.options ? (
                                 <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
                                     {q.options.map((option, oIndex) => (
                                     <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                         <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
-                                        <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
+                                        <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
                                     </FormItem>
                                     ))}
                                 </RadioGroup>
@@ -407,7 +425,7 @@ export default function StandaloneQuizPage() {
                                                             onCheckedChange={checkField.onChange}
                                                         />
                                                     </FormControl>
-                                                    <FormLabel className="font-normal cursor-pointer w-full">{option.text}</FormLabel>
+                                                    <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
                                                 </FormItem>
                                             )}
                                         />

@@ -44,6 +44,14 @@ export default function CourseQuizPage() {
     },
   });
 
+  const getBilingualValue = (field: any) => {
+    if (typeof field === 'string') return field;
+    if (typeof field === 'object' && field !== null) {
+      return field[language] || field.vi;
+    }
+    return '';
+  };
+
   useEffect(() => {
     async function fetchCourseAndProgress() {
       if (!courseId || !user) return;
@@ -108,14 +116,6 @@ export default function CourseQuizPage() {
     }
     
     setIsSubmitting(false);
-  };
-
-  const getBilingualValue = (field: any) => {
-    if (typeof field === 'string') return field;
-    if (typeof field === 'object' && field !== null) {
-      return field[language] || field.vi;
-    }
-    return '';
   };
 
   if (loading || authLoading) {
