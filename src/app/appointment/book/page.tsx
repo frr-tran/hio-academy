@@ -39,58 +39,59 @@ function AppointmentBooking() {
     setCourseId(searchParams.get('courseId'));
   }, [searchParams]);
 
-  const checkExistingAppointment = useCallback(async () => {
-    if (!user || !courseId) return;
-
-    let unsubscribe = () => {};
-    setIsLoading(true);
-    try {
-        const appointment = await getAppointmentForCourse(user.uid, courseId);
-        if (appointment) {
-            setExistingAppointment(appointment);
-            
-            // Set up real-time listener
-            const { firestore } = initializeFirebase();
-            const appointmentRef = doc(firestore, 'appointments', appointment.id!);
-            unsubscribe = onSnapshot(appointmentRef, (doc) => {
-                if (doc.exists()) {
-                     const data = doc.data();
-                     setExistingAppointment({
-                        id: doc.id,
-                        ...data,
-                        requestedSlot: (data.requestedSlot as any).toDate(),
-                     } as Appointment);
-                }
-            });
-        }
-        
-        const courseData = await getCourseById(courseId);
-        if (!courseData) {
-            toast({ variant: 'destructive', title: t('error'), description: t('appointment_course_not_found') });
-            router.push('/courses');
-            return;
-        }
-        setCourse(courseData);
-    } catch (error) {
-        console.error(t('appointment_check_error'), error);
-        toast({ variant: 'destructive', title: t('error'), description: t('appointment_load_error') });
-    } finally {
-        setIsLoading(false);
-    }
-    return unsubscribe;
-  }, [user, courseId, router, toast, t]);
-
   useEffect(() => {
-    let unsubscribe = () => {};
-    if (user && courseId) {
-        checkExistingAppointment().then(unsub => {
-            if (unsub) unsubscribe = unsub;
-        });
-    } else if(!user) {
+    if (!user || !courseId) {
         setIsLoading(false);
-    }
+        return;
+    };
+
+    let unsubscribe = () => {};
+    
+    const setupListener = async () => {
+        setIsLoading(true);
+        try {
+            const appointment = await getAppointmentForCourse(user.uid, courseId);
+            const courseData = await getCourseById(courseId);
+            
+            if (!courseData) {
+                toast({ variant: 'destructive', title: t('error'), description: t('appointment_course_not_found') });
+                router.push('/courses');
+                return;
+            }
+            setCourse(courseData);
+
+            if (appointment && appointment.id) {
+                const { firestore } = initializeFirebase();
+                const appointmentRef = doc(firestore, 'appointments', appointment.id);
+                
+                unsubscribe = onSnapshot(appointmentRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                         const data = docSnap.data();
+                         setExistingAppointment({
+                            id: docSnap.id,
+                            ...data,
+                            requestedSlot: (data.requestedSlot as any).toDate(),
+                         } as Appointment);
+                    } else {
+                        setExistingAppointment(null);
+                    }
+                });
+            } else {
+                setExistingAppointment(null);
+            }
+        } catch (error) {
+            console.error(t('appointment_check_error'), error);
+            toast({ variant: 'destructive', title: t('error'), description: t('appointment_load_error') });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    setupListener();
+
+    // Cleanup the listener on component unmount
     return () => unsubscribe();
-  }, [user, courseId, checkExistingAppointment]);
+  }, [user, courseId, router, toast, t]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -123,7 +124,7 @@ function AppointmentBooking() {
         title: t('appointment_request_sent_title'),
         description: t('appointment_request_sent_desc'),
       });
-      // No need to manually refetch, onSnapshot will handle it.
+      // The onSnapshot listener will automatically update the UI. No manual refetch needed.
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });
