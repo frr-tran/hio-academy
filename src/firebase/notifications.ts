@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -68,13 +69,37 @@ export async function getUserNotifications(userId: string, count: number = 10): 
     }
 }
 
+export async function getAllUserNotifications(userId: string): Promise<Notification[]> {
+    ensureFirebaseInitialized();
+    const notificationsCol = collection(db, 'notifications');
+    const q = query(
+        notificationsCol, 
+        where('userId', '==', userId), 
+        orderBy('createdAt', 'desc')
+    );
+    
+    try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+    } catch (serverError: any) {
+        if (serverError.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: notificationsCol.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        throw serverError;
+    }
+}
+
+
 export async function markNotificationAsRead(userId: string, notificationId: string): Promise<void> {
     ensureFirebaseInitialized();
     // The path is now to the root collection.
-    // In a production app, for security you'd use a Cloud Function to prevent users from marking others' notifications as read.
-    // For now, we rely on the UI only showing the user their own notifications.
     const notificationRef = doc(db, 'notifications', notificationId);
     try {
+        // We still need to check ownership in security rules before this succeeds.
         await updateDoc(notificationRef, { isRead: true });
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({

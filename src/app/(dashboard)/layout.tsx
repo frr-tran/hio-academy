@@ -17,7 +17,7 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award, ClipboardPen, FileCheck, Workflow, CalendarDays, PanelTopOpen } from 'lucide-react';
+import { Loader2, LayoutDashboard, Users, BookCopy, BookOpen, Route, Award, ClipboardPen, FileCheck, Workflow, CalendarDays, PanelTopOpen, Bell } from 'lucide-react';
 import { UserButton } from '@/components/dashboard/user-button';
 import { Logo } from '@/components/logo';
 import { useTranslation } from '@/hooks/use-translation';
@@ -78,6 +78,7 @@ export default function DashboardLayout({
     { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ['user', 'teacher', 'admin'] },
     { href: '/courses', labelKey: 'courses', icon: BookOpen, roles: ['user'] },
     { href: '/certificates', labelKey: 'certificates', icon: Award, roles: ['user'] },
+    { href: '/notifications', labelKey: 'notifications', icon: Bell, roles: ['user'] },
     { href: '/admin/users', labelKey: 'users', icon: Users, roles: ['admin'] },
     { href: '/admin/courses', labelKey: 'course_management', icon: BookCopy, roles: ['teacher', 'admin'] },
     { href: '/admin/course-flows', labelKey: 'course_flows', icon: Workflow, roles: ['teacher', 'admin'] },
@@ -89,7 +90,7 @@ export default function DashboardLayout({
     { href: '/admin/certificates', labelKey: 'certificates', icon: Award, roles: ['admin'] },
   ];
 
-  const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile'];
+  const mainNavPaths = ['/dashboard', '/courses', '/certificates', '/profile', '/notifications'];
   const showMobileNav = role === 'user' && isMobile && mainNavPaths.some(p => pathname.startsWith(p) || p === pathname);
   
   const showSidebar = !isMobile || (role !== 'user');

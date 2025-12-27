@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, Award, User } from "lucide-react";
+import { Home, BookOpen, Award, User, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/use-translation";
 
@@ -14,7 +14,7 @@ export function MobileBottomNav() {
     const navItems = [
         { href: '/dashboard', labelKey: 'home', icon: Home },
         { href: '/courses', labelKey: 'courses', icon: BookOpen },
-        { href: '/certificates', labelKey: 'certificates', icon: Award },
+        { href: '/notifications', labelKey: 'notifications', icon: Bell },
         { href: '/profile', labelKey: 'profile', icon: User }
     ];
 
