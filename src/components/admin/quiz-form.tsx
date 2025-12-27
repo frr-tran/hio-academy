@@ -473,10 +473,13 @@ function QuestionContentEditor({ form, questionIndex, lang }: { form: any, quest
     const { fields, append, remove } = useFieldArray({ control: form.control, name: `questions.${questionIndex}.options` });
 
     const handleRadioChange = (optionIndex: number) => {
-        fields.forEach((_, index) => {
-            form.setValue(`questions.${questionIndex}.options.${index}.isCorrect`, index === optionIndex, { shouldValidate: true });
-        });
-    }
+        const currentOptions = form.getValues(`questions.${questionIndex}.options`);
+        const newOptions = currentOptions.map((opt: any, idx: number) => ({
+            ...opt,
+            isCorrect: idx === optionIndex
+        }));
+        form.setValue(`questions.${questionIndex}.options`, newOptions, { shouldValidate: true });
+    };
     
     return (
         <>
@@ -513,7 +516,7 @@ function QuestionContentEditor({ form, questionIndex, lang }: { form: any, quest
                                     )}
                                 </FormControl>
                             )}
-                             {!hasCorrectAnswer && lang === 'vi' && <div className="w-4 h-4 mr-2 flex-shrink-0" />}
+                             {(!hasCorrectAnswer || lang === 'en') && <div className="w-4 h-4 mr-2 flex-shrink-0" />}
                             <FormField
                                 control={form.control}
                                 name={`questions.${questionIndex}.options.${optionIndex}.text.${lang}`}
