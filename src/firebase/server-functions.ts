@@ -10,33 +10,33 @@ import { Role } from './auth';
 
 // Helper function to initialize Firebase Admin SDK if not already done
 function initializeAdminApp() {
-    if (!admin.apps.length) {
-        const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-        if (serviceAccountKey) {
-            try {
-                const serviceAccount = JSON.parse(serviceAccountKey);
-                admin.initializeApp({
-                    credential: admin.credential.cert(serviceAccount),
-                });
-            } catch (e) {
-                console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
-                // Return a dummy object to avoid breaking db initialization
-                return { firestore: () => null };
-            }
-        } else {
-            console.warn("Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
-             // Return a dummy object to avoid breaking db initialization
-            return { firestore: () => null };
-        }
+    if (admin.apps.length > 0) {
+        return admin.app();
     }
-    return admin;
+
+    const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    if (serviceAccountKey) {
+        try {
+            const serviceAccount = JSON.parse(serviceAccountKey);
+            return admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount),
+            });
+        } catch (e) {
+            console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
+            throw new Error("Could not initialize Firebase Admin SDK. Service account key is invalid.");
+        }
+    } else {
+        console.warn("Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
+        throw new Error("Could not initialize Firebase Admin SDK. Service account key is not set.");
+    }
 }
 
+// Initialize Admin App once per server instance
+const adminApp = initializeAdminApp();
+const db = adminApp.firestore();
 
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch courses.");
         return [];
@@ -57,8 +57,6 @@ export async function getAllCourses(): Promise<Course[]> {
 
 // Corrected server-side version of getCourseById
 export async function getCourseById(id: string): Promise<Course | null> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch course.");
         return null;
@@ -87,8 +85,6 @@ export async function getCourseById(id: string): Promise<Course | null> {
 
 // Server-side version of getUserEnrolledCourses
 export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch user enrollments.");
         return [];
@@ -100,8 +96,6 @@ export async function getUserEnrolledCourses(userId: string): Promise<string[]> 
 
 // Server-side version of getLessonProgressForCourse
 export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch lesson progress.");
         return new Map();
@@ -126,8 +120,6 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 
 // Server-side version of getEnrolledCoursesWithProgress
 export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch enrolled courses with progress.");
         return [];
@@ -198,8 +190,6 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
 
 // Server-side version of getAllLearningPaths
 export async function getAllLearningPaths(): Promise<LearningPath[]> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch learning paths.");
         return [];
