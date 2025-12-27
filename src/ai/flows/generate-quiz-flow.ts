@@ -8,7 +8,7 @@ import 'server-only';
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { translateText } from './translate-text-flow';
-import { getCourseById } from '@/firebase/courses';
+import { getCourseById } from '@/firebase/server-functions'; // Use the server-side function
 import type { Module } from '@/firebase/courses';
 
 const bilingualSchema = z.object({
@@ -126,7 +126,7 @@ const generateQuizFlow = ai.defineFlow(
 
 
 const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, en: string }> => {
-    const course = await getCourseById(courseId);
+    const course = await getCourseById(courseId); // Using the server-side function
     if (!course) {
         throw new Error(`Course with ID ${courseId} not found.`);
     }

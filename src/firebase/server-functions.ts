@@ -49,6 +49,33 @@ export async function getAllCourses(): Promise<Course[]> {
     });
 }
 
+// NEW: Server-side version of getCourseById
+export async function getCourseById(id: string): Promise<Course | null> {
+    if (!db) {
+        console.error("Firestore Admin is not initialized. Cannot fetch course.");
+        return null;
+    }
+    try {
+        const courseDocRef = db.collection('courses').doc(id);
+        const docSnap = await courseDocRef.get();
+
+        if (docSnap.exists) {
+            const data = docSnap.data() as DocumentData;
+            return {
+                id: docSnap.id,
+                ...data,
+                createdAt: data.createdAt as Timestamp,
+                updatedAt: data.updatedAt as Timestamp,
+            } as Course;
+        } else {
+            return null;
+        }
+    } catch (error) {
+        console.error(`Error fetching course with ID ${id} from server:`, error);
+        return null;
+    }
+}
+
 // Server-side version of getUserEnrolledCourses
 export async function getUserEnrolledCourses(userId: string): Promise<string[]> {
     if (!db) {
