@@ -124,7 +124,7 @@ function AppointmentBooking() {
         title: t('appointment_request_sent_title'),
         description: t('appointment_request_sent_desc'),
       });
-      // The onSnapshot listener will automatically update the UI. No manual refetch needed.
+      router.refresh();
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });
