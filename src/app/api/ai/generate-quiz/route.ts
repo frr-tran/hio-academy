@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result, { status: 200 });
   } catch (err: any) {
-    console.error("[API QUIZ] ERROR in route:", err);
+    console.error("[API QUIZ] CRITICAL ERROR IN ROUTE:", err);
+    console.error("[API QUIZ] Error stack:", err.stack);
     return NextResponse.json(
       {
         error: "Internal error while generating quiz",

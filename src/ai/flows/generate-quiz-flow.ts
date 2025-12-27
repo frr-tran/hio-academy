@@ -172,8 +172,9 @@ export async function generateQuizForCourse(input: GenerateQuizInput): Promise<G
   let finalInput = { ...input };
 
   if (input.courseId && !input.courseContent) {
-      console.log('[AI FLOW] courseId provided, fetching course content...');
+      console.log('[AI FLOW] courseId provided, attempting to fetch course content...');
       const courseContent = await getCourseContentFromId(input.courseId);
+      console.log('[AI FLOW] Finished fetching course content.');
       finalInput.courseContent = courseContent;
   }
   

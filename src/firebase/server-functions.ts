@@ -35,8 +35,14 @@ function initializeAdminApp() {
 }
 
 // Initialize Admin App once per server instance
-const adminApp = initializeAdminApp();
-const db = adminApp.firestore();
+let adminApp: admin.app.App | undefined;
+try {
+    adminApp = initializeAdminApp();
+} catch (e) {
+    console.error("[SERVER FUNCTIONS] Critical initialization failure:", e);
+}
+
+const db = adminApp ? adminApp.firestore() : null;
 
 // Server-side version of getAllCourses
 export async function getAllCourses(): Promise<Course[]> {
@@ -66,6 +72,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
         return null;
     }
     try {
+        console.log(`[SERVER FUNCTIONS] Attempting to fetch doc from 'courses/${id}'`);
         const docRef = db.collection('courses').doc(id);
         const docSnap = await docRef.get();
 
