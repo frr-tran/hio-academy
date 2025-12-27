@@ -143,7 +143,21 @@ export async function submitQuizViaFunction(
 
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
-        const result = await submitQuiz({ action: 'submitQuiz', quizId, answers, courseId });
+        // IMPORTANT FIX: The data sent to the Cloud Function must be serializable.
+        // We convert the bilingual text object of the question into a simple string before sending.
+        const { quiz } = await getQuizByIdViaFunction(quizId);
+        if (!quiz) throw new Error("Quiz not found during submission process.");
+        
+        const serializableAnswers = Object.entries(answers).map(([qIndex, answer]) => {
+            const question = quiz.questions[parseInt(qIndex)];
+            const questionText = (typeof question.text === 'string') ? question.text : (question.text.vi || question.text.en || '');
+            return {
+                questionText: questionText,
+                answer: answer,
+            };
+        });
+
+        const result = await submitQuiz({ action: 'submitQuiz', quizId, answers: serializableAnswers, courseId });
         const data = result.data as { passed: boolean; score: number; status: string; };
 
         // If the submission was successful and related to a course,

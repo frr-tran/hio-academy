@@ -228,6 +228,16 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     }
     const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+    const getBilingualValue = (field) => {
+        if (!field)
+            return '';
+        if (typeof field === 'string')
+            return field;
+        if (typeof field === 'object' && field !== null) {
+            return field.vi || field.en || '';
+        }
+        return '';
+    };
     const answerBlocks = [];
     if (Array.isArray(submission.answers)) {
         submission.answers.forEach((ans, index) => {
@@ -241,7 +251,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                     .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
                     .join("\\n");
             }
-            const questionText = ans.questionText && typeof ans.questionText === 'object' ? ans.questionText.vi || ans.questionText.en || '' : ans.questionText || '';
+            const questionText = getBilingualValue(ans.questionText);
             answerBlocks.push({
                 type: "divider"
             });
@@ -277,7 +287,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                 type: "section",
                 fields: [
                     { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
-                    { type: "mrkdwn", text: `*Quiz:*\n${submission.quizTitle}` },
+                    { type: "mrkdwn", text: `*Quiz:*\n${getBilingualValue(submission.quizTitle)}` },
                     { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
                 ],
             },
@@ -490,7 +500,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
                 questionsWithAnswers.forEach((question) => {
-                    const questionIndex = quizData.questions.findIndex((q) => q.text.vi === question.text.vi);
+                    const questionIndex = quizData.questions.findIndex((q) => (q.text.vi || q.text.en) === (question.text.vi || question.text.en));
                     const userAnswer = answers[String(questionIndex)];
                     if (question.type === 'single-choice') {
                         const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect);
@@ -570,7 +580,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.update(flowSubmissionRef, { status: 'approved' });
                 }
                 await batch.commit();
-                await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: submissionData.quizTitle }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
+                await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
                 if (submissionData.courseId) {
                     await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
                 }
@@ -744,7 +754,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 batch.update(flowSubmissionRef, { status: newStatus });
             }
             await batch.commit();
-            await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title', newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message', { quizTitle: data.quizTitle }, `/quiz/${data.quizId}?courseId=${courseId}`);
+            await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title', newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message', { quizTitle: typeof data.quizTitle === 'string' ? data.quizTitle : (data.quizTitle.vi || data.quizTitle.en || '') }, `/quiz/${data.quizId}?courseId=${courseId}`);
         }
         else if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
             const appointmentId = action.value;

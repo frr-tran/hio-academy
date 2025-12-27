@@ -576,13 +576,16 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const totalQuestions = questionsWithAnswers.length;
 
                 let correctAnswers = 0;
+                // The `answers` from client is now an array of { questionText: string, answer: any }
                 questionsWithAnswers.forEach((question: any) => {
-                    const questionIndex = quizData.questions.findIndex((q: any) => (q.text.vi || q.text.en) === (question.text.vi || question.text.en));
-                    const userAnswer = answers[String(questionIndex)];
+                    const questionTextVi = question.text?.vi || '';
+                    const questionTextEn = question.text?.en || '';
                     
-                    if (question.type === 'single-choice') {
-                        const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
-                        if (parseInt(userAnswer, 10) === correctOptionIndex) {
+                    const submittedAnswer = answers.find((ans: any) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
+
+                    if (submittedAnswer && question.type === 'single-choice') {
+                        const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
+                        if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
                             correctAnswers++;
                         }
                     }
@@ -605,10 +608,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId, 
-                    answers: Object.entries(answers).map(([qIndex, answer]) => ({
-                        questionText: quizData.questions[parseInt(qIndex)].text,
-                        answer: answer,
-                    })),
+                    answers: answers, // Directly save the structured answers array
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
                 };

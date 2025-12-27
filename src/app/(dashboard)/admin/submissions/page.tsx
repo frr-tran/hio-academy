@@ -138,8 +138,8 @@ export default function SubmissionsPage() {
       
       const question = activeQuiz.questions.find(q => {
         const questionTextFromQuiz = getBilingualValue(q.text);
-        const questionTextFromAnswer = getBilingualValue(ans.questionText);
-        return questionTextFromQuiz === questionTextFromAnswer;
+        // ans.questionText is now guaranteed to be a string
+        return questionTextFromQuiz === ans.questionText;
       });
 
       if (!question) return ans.answer;
@@ -257,7 +257,7 @@ export default function SubmissionsPage() {
                     <div className="space-y-4 py-4">
                         {viewingSubmission.answers.map((ans, index) => (
                             <div key={index} className="p-4 border rounded-lg bg-muted/50">
-                                <p className="font-semibold text-sm">{index + 1}. {getBilingualValue(ans.questionText)}</p>
+                                <p className="font-semibold text-sm">{index + 1}. {ans.questionText}</p>
                                 <div className="mt-2 p-3 rounded-md bg-background text-sm">
                                     {isVideoUrl(ans.answer) ? (
                                         <div className="aspect-video w-full">

@@ -42,7 +42,7 @@ export type UpdateQuizData = Partial<Omit<Quiz, 'id' | 'createdBy' | 'createdAt'
 
 // Represents a student's answer for a single question
 export interface QuizAnswer {
-    questionText: string; // The original text of the question
+    questionText: string; // The original text of the question (NOW A STRING, NOT BILINGUAL OBJECT)
     answer: any; // Can be string (for text), number (for single-choice index), or object (for multiple-choice)
 }
 
@@ -50,7 +50,7 @@ export interface QuizAnswer {
 export interface QuizSubmission {
     id: string;
     quizId: string;
-    quizTitle: string; // The title of the quiz at the time of submission
+    quizTitle: BilingualText; // Still bilingual here
     userId: string;
     userName: string;
     submittedAt: Timestamp;
