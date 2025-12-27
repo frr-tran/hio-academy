@@ -16,5 +16,6 @@ import '@/ai/flows/assistant-schemas.ts';
 import '@/ai/flows/assistant-intent.ts';
 import '@/ai/flows/translate-text-flow.ts';
 import '@/ai/flows/generate-quiz-flow.ts';
-import '@/firebase/video-service';
+// DO NOT import video-service here. It will be imported dynamically inside assistant-flow.
+// import '@/firebase/video-service'; 
 import '@/ai/video-summarizer';

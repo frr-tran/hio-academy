@@ -15,7 +15,8 @@ import {
 } from './assistant-schemas';
 import { Course } from '@/firebase/courses';
 import { AssistantInput } from './assistant-schemas';
-import { extractFramesDirect } from '@/firebase/video-service';
+// Do not import video service at top level. It will be imported dynamically.
+// import { extractFramesDirect } from '@/firebase/video-service';
 
 type AssistantOutput = z.infer<typeof AssistantOutputSchema>;
 type Part =
@@ -233,6 +234,8 @@ Current user query: "${input.query}"
 
     if (fileUrl) {
       try {
+        // DYNAMIC IMPORT of video service
+        const { extractFramesDirect } = await import('@/firebase/video-service');
         let frames: string[] = [];
         try {
           frames = await extractFramesDirect(fileUrl);
