@@ -297,6 +297,7 @@
     "no_notifications_yet": "Bạn chưa có thông báo nào.",
     "all_your_notifications_are_here": "Tất cả thông báo của bạn đều ở đây.",
     "mark_all_as_read": "Đánh dấu tất cả là đã đọc",
+    "view_all_notifications": "Xem tất cả thông báo",
     "error_loading_course_data": "Không thể tải dữ liệu khóa học.",
     "create_course": "Tạo khóa học",
     "eg_intro_to_nextjs_vi": "ví dụ: Giới thiệu về Next.js",
