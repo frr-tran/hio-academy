@@ -7,6 +7,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { getSubmissions, updateSubmissionStatus, QuizSubmission } from '@/firebase/submissions';
+import { getQuizByIdViaFunction, Quiz } from '@/firebase/quizzes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDistanceToNow } from 'date-fns';
@@ -36,12 +37,14 @@ export default function SubmissionsPage() {
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [viewingSubmission, setViewingSubmission] = useState<QuizSubmission | null>(null);
+  const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
+  const [isDialogLoading, setIsDialogLoading] = useState(false);
 
   const getBilingualValue = (field: any) => {
     if (!field) return '';
     if (typeof field === 'string') return field;
     if (typeof field === 'object' && field !== null) {
-      return field[language] || field.vi;
+      return field[language] || field.vi || '';
     }
     return '';
   };
@@ -67,6 +70,20 @@ export default function SubmissionsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleOpenDetails = async (submission: QuizSubmission) => {
+    setViewingSubmission(submission);
+    setIsDialogLoading(true);
+    try {
+        const { quiz } = await getQuizByIdViaFunction(submission.quizId);
+        setActiveQuiz(quiz);
+    } catch (error) {
+        console.error("Failed to fetch quiz for submission details:", error);
+        toast({ variant: 'destructive', title: t('error'), description: 'Could not load quiz details.'});
+    } finally {
+        setIsDialogLoading(false);
+    }
+  }
 
   const handleUpdateStatus = async (submissionId: string, status: 'approved' | 'rejected') => {
     setIsUpdating(submissionId);
@@ -114,6 +131,19 @@ export default function SubmissionsPage() {
 
   const isVideoUrl = (text: any): text is string => {
     return typeof text === 'string' && text.includes('firebasestorage.googleapis.com');
+  };
+
+  const getAnswerText = (ans: any) => {
+      const question = activeQuiz?.questions.find(q => getBilingualValue(q.text) === getBilingualValue(ans.questionText));
+      if (!question) return ans.answer;
+
+      if (question.type === 'single-choice' && question.options) {
+          const selectedOptionIndex = parseInt(ans.answer, 10);
+          if (!isNaN(selectedOptionIndex) && question.options[selectedOptionIndex]) {
+              return getBilingualValue(question.options[selectedOptionIndex].text);
+          }
+      }
+      return ans.answer;
   };
 
   return (
@@ -166,14 +196,14 @@ export default function SubmissionsPage() {
                     <TableCell className="text-right">
                       {submission.status === 'pending-approval' ? (
                         <div className="flex gap-2 justify-end">
-                            <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)} disabled={!!isUpdating}><Eye className="mr-2 h-4 w-4" /> {t('view')}</Button>
+                            <Button variant="outline" size="sm" onClick={() => handleOpenDetails(submission)} disabled={!!isUpdating}><Eye className="mr-2 h-4 w-4" /> {t('view')}</Button>
                             <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(submission.id, 'approved')} disabled={!!isUpdating}>
                                 {isUpdating === submission.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} {t('approve')}
                             </Button>
                             <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(submission.id, 'rejected')} disabled={!!isUpdating}><X className="mr-2 h-4 w-4" /> {t('reject')}</Button>
                         </div>
                       ) : (
-                        <Button variant="outline" size="sm" onClick={() => setViewingSubmission(submission)}><Eye className="mr-2 h-4 w-4" /> {t('view')}</Button>
+                        <Button variant="outline" size="sm" onClick={() => handleOpenDetails(submission)}><Eye className="mr-2 h-4 w-4" /> {t('view')}</Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -191,7 +221,7 @@ export default function SubmissionsPage() {
       </CardContent>
     </Card>
     
-    <Dialog open={!!viewingSubmission} onOpenChange={(isOpen) => !isOpen && setViewingSubmission(null)}>
+    <Dialog open={!!viewingSubmission} onOpenChange={(isOpen) => { if (!isOpen) { setViewingSubmission(null); setActiveQuiz(null); } }}>
         <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
                 <DialogTitle>{t('submission_details_title')}</DialogTitle>
@@ -199,7 +229,11 @@ export default function SubmissionsPage() {
                     {t('submission_details_description', { userName: viewingSubmission?.userName || '', quizTitle: viewingSubmission?.quizTitle || '' })}
                 </DialogDescription>
             </DialogHeader>
-            {viewingSubmission && (
+            {isDialogLoading ? (
+                <div className="h-48 flex items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            ) : viewingSubmission && activeQuiz ? (
                 <ScrollArea className="max-h-[60vh] pr-4">
                     <div className="space-y-4 py-4">
                         {viewingSubmission.answers.map((ans, index) => (
@@ -217,13 +251,17 @@ export default function SubmissionsPage() {
                                             .filter(([, value]) => value === true)
                                             .map(([key]) => <div key={key}>- {t('option_selected', {index: parseInt(key) + 1})}</div>)
                                     ) : (
-                                        <p className="whitespace-pre-wrap">{ans.answer}</p>
+                                        <p className="whitespace-pre-wrap">{getAnswerText(ans)}</p>
                                     )}
                                 </div>
                             </div>
                         ))}
                     </div>
                 </ScrollArea>
+            ) : (
+                <div className="h-48 flex items-center justify-center text-destructive">
+                    Could not load submission details.
+                </div>
             )}
              <DialogFooter>
                 <Button onClick={() => setViewingSubmission(null)}>{t('close')}</Button>
@@ -233,5 +271,3 @@ export default function SubmissionsPage() {
     </>
   );
 }
-
-    
