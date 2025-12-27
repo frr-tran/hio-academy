@@ -564,18 +564,27 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data()!;
-                let correctAnswers = 0;
                 const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
-                questionsWithAnswers.forEach((question: any, index: number) => {
-                    const userAnswerIndex = parseInt(answers[String(index)], 10);
-                    if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
-                        correctAnswers++;
+                const totalQuestions = questionsWithAnswers.length;
+
+                let correctAnswers = 0;
+                questionsWithAnswers.forEach((question: any) => {
+                    const questionIndex = quizData.questions.findIndex((q: any) => q.text.vi === question.text.vi);
+                    const userAnswer = answers[String(questionIndex)];
+                    
+                    if (question.type === 'single-choice') {
+                        const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
+                        if (parseInt(userAnswer, 10) === correctOptionIndex) {
+                            correctAnswers++;
+                        }
                     }
                 });
-                const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
                 const submissionData = {
@@ -592,6 +601,8 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                         questionText: quizData.questions[parseInt(qIndex)].text,
                         answer: answer,
                     })),
+                    correctCount: requiresApproval ? null : correctAnswers,
+                    totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
@@ -916,3 +927,4 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+

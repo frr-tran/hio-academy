@@ -134,7 +134,8 @@ export default function SubmissionsPage() {
   };
 
   const getAnswerText = (ans: any) => {
-      const question = activeQuiz?.questions.find(q => getBilingualValue(q.text) === getBilingualValue(ans.questionText));
+      if (!activeQuiz) return ans.answer;
+      const question = activeQuiz.questions.find(q => getBilingualValue(q.text) === getBilingualValue(ans.questionText));
       if (!question) return ans.answer;
 
       if (question.type === 'single-choice' && question.options) {
@@ -162,6 +163,7 @@ export default function SubmissionsPage() {
                 <TableHead>{t('quiz_table_header_quiz')}</TableHead>
                 <TableHead>{t('date_submitted_header')}</TableHead>
                 <TableHead>{t('status_header')}</TableHead>
+                <TableHead>Kết quả</TableHead>
                 <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -173,6 +175,7 @@ export default function SubmissionsPage() {
                     <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-16" /></TableCell>
                     <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                   </TableRow>
                 ))
@@ -193,6 +196,15 @@ export default function SubmissionsPage() {
                     <TableCell>
                       <Badge variant={getStatusVariant(submission.status)}>{getStatusText(submission.status)}</Badge>
                     </TableCell>
+                    <TableCell>
+                        {submission.status === 'auto-passed' || submission.status === 'rejected' || submission.status === 'approved' ? (
+                            <span className="font-medium text-sm">
+                                {submission.correctCount ?? 'N/A'} / {submission.totalQuestions ?? 'N/A'}
+                            </span>
+                        ) : (
+                            <span className="text-sm text-muted-foreground">-</span>
+                        )}
+                    </TableCell>
                     <TableCell className="text-right">
                       {submission.status === 'pending-approval' ? (
                         <div className="flex gap-2 justify-end">
@@ -210,7 +222,7 @@ export default function SubmissionsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     {t('no_submissions_yet')}
                   </TableCell>
                 </TableRow>
@@ -271,3 +283,4 @@ export default function SubmissionsPage() {
     </>
   );
 }
+
