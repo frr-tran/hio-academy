@@ -1,3 +1,4 @@
+
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -576,20 +577,23 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const totalQuestions = questionsWithAnswers.length;
 
                 let correctAnswers = 0;
-                // The `answers` from client is now an array of { questionText: string, answer: any }
-                questionsWithAnswers.forEach((question: any) => {
+                // The `answers` from client is an array of { questionText: string, answer: any }
+                 questionsWithAnswers.forEach((question: any) => {
                     const questionTextVi = question.text?.vi || '';
                     const questionTextEn = question.text?.en || '';
                     
                     const submittedAnswer = answers.find((ans: any) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
-
+                    
                     if (submittedAnswer && question.type === 'single-choice') {
                         const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
-                        if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
+                        const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
+
+                        if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
                             correctAnswers++;
                         }
                     }
                 });
+
 
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
@@ -626,10 +630,14 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     });
                 }
                 await batch.commit();
+                
+                // IMPORTANT: The result of _checkAndEnrollUser now dictates the client's next action.
                 if (status === 'auto-passed' && courseId) {
-                    await _checkAndEnrollUser(uid, courseId);
+                    return await _checkAndEnrollUser(uid, courseId);
                 }
-                return { passed, score, status };
+                
+                return { status: 'submitted', message: 'Quiz submitted successfully.' };
+
             }
             catch (error: any) {
                 logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
@@ -670,7 +678,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 );
 
                 if (submissionData.courseId) {
-                    await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    return await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
             }
@@ -715,45 +723,44 @@ async function _checkAndEnrollUser(userId: string, courseId: string) {
         await enrollUserInCourse(userId, courseId);
         return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
+    
+    // Check all requirements
     let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
+        let isActionMet = false;
         if (action.type === 'quiz') {
             const requiredQuizId = action.config?.quizId;
             if (!requiredQuizId) continue;
             const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
-            if (!submissionDoc.exists) {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Quiz ${requiredQuizId} not submitted by user ${userId}.`);
-                break;
+            if (submissionDoc.exists) {
+                const submission = submissionDoc.data()!;
+                if (submission.status === 'auto-passed' || submission.status === 'approved') {
+                    isActionMet = true;
+                }
             }
-            const submission = submissionDoc.data()!;
-            if (submission.status !== 'auto-passed' && submission.status !== 'approved') {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Quiz ${requiredQuizId} submission status is '${submission.status}'.`);
-                break;
-            }
-        }
-        else if (action.type === 'book-appointment') {
+        } else if (action.type === 'book-appointment') {
             const appointmentSnapshot = await db.collection('appointments')
                 .where('studentId', '==', userId)
                 .where('courseId', '==', courseId)
                 .where('callStatus', '==', 'passed')
                 .limit(1)
                 .get();
-            if (appointmentSnapshot.empty) {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
-                break;
+            if (!appointmentSnapshot.empty) {
+                isActionMet = true;
             }
         } else if (action.type === 'popup-display') {
             const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.popupAction !== 'passed') {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Popup action not marked as passed for user ${userId} in course ${courseId}.`);
-                break;
+            if (flowSubmissionDoc.exists && flowSubmissionDoc.data()?.popupAction === 'passed') {
+                isActionMet = true;
             }
         }
+        if (!isActionMet) {
+            allRequirementsMet = false;
+            break; // Exit the loop as soon as one requirement is not met
+        }
     }
+
+
     if (allRequirementsMet) {
         logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
         await enrollUserInCourse(userId, courseId);
@@ -761,7 +768,29 @@ async function _checkAndEnrollUser(userId: string, courseId: string) {
     }
     else {
         logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
-        return { status: 'pending', message: 'Not all requirements met.' };
+        // Find the next uncompleted action
+        let nextAction: any = null;
+        for (const action of beforeEnrollTrigger.actions) {
+             let isActionMet = false;
+             if (action.type === 'quiz') {
+                const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${action.config?.quizId}`).get();
+                isActionMet = submissionDoc.exists && (submissionDoc.data()?.status === 'auto-passed' || submissionDoc.data()?.status === 'approved');
+            } else if (action.type === 'book-appointment') {
+                 const appointmentSnapshot = await db.collection('appointments').where('studentId', '==', userId).where('courseId', '==', courseId).where('callStatus', '==', 'passed').limit(1).get();
+                 isActionMet = !appointmentSnapshot.empty;
+            } // Add other action types here
+            
+            if (!isActionMet) {
+                nextAction = action;
+                break;
+            }
+        }
+        
+        return { 
+            status: 'pending', 
+            message: 'Not all requirements met.',
+            nextAction: nextAction // Include information about the next action
+        };
     }
 }
 

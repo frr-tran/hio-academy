@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -28,6 +29,7 @@ import { uploadFile } from '@/firebase/storage';
 import { Progress } from '@/components/ui/progress';
 import { initializeFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 
 const quizFormSchema = z.object({
@@ -155,7 +157,7 @@ const SubmissionResult = ({
                 <div className="space-y-4">
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
                      {quiz.questions.map((q, qIndex) => {
-                        const submissionAnswer = submission.answers.find(a => a.questionText === getBilingualValue(q.text));
+                        const submissionAnswer = submission.answers.find(a => getBilingualValue(a.questionText) === getBilingualValue(q.text));
                         const userAnswer = submissionAnswer?.answer;
 
                         let isCorrect = false;
@@ -331,6 +333,31 @@ export default function StandaloneQuizPage() {
     }
   };
 
+  const handleSubmissionResult = async (result: any) => {
+    if (result.status === 'enrolled') {
+        await fetchEnrolledCourses();
+        toast({ title: "Thành công!", description: "Bạn đã hoàn thành các yêu cầu và được ghi danh vào khóa học." });
+        router.push(`/courses/${courseId}`);
+    } else if (result.status === 'pending' && result.nextAction) {
+        const nextAction = result.nextAction;
+        let nextUrl = '/';
+        if (nextAction.type === 'quiz') {
+            nextUrl = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
+        } else if (nextAction.type === 'book-appointment') {
+            nextUrl = `/appointment/book?courseId=${courseId}`;
+        }
+        toast({ title: "Bước tiếp theo!", description: "Bạn đã hoàn thành một yêu cầu. Hãy tiếp tục với yêu cầu tiếp theo." });
+        router.push(nextUrl);
+    } else {
+        // Fallback or just show result if no next action or already enrolled
+        if (result.status === 'auto-passed') {
+             toast({ title: t('submission_passed_enrolled_title') });
+        } else if (result.status === 'pending-approval') {
+            toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
+        }
+    }
+  }
+
   const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
@@ -351,30 +378,8 @@ export default function StandaloneQuizPage() {
         }
 
         const result = await submitQuizViaFunction(finalAnswers, courseId, fetchEnrolledCourses);
-
-        setExistingSubmission({
-            id: `${user.uid}_${quiz.id}`,
-            quizId: quiz.id,
-            quizTitle: quiz.title,
-            userId: user.uid,
-            userName: user.displayName || 'Anonymous',
-            submittedAt: Timestamp.now(),
-            status: result.status as QuizSubmission['status'],
-            score: result.score,
-            requiresApproval: quiz.requiresApproval || quiz.questions.some(q => q.hasCorrectAnswer === false),
-            answers: Object.entries(finalAnswers).map(([qIndex, answer]) => ({
-                questionText: getBilingualValue(quiz.questions[parseInt(qIndex)].text),
-                answer: answer,
-            })),
-        });
-
-        if(result.status === 'pending-approval') {
-            toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
-        }
-
-        if (result.passed && courseId) {
-            toast({ title: t('submission_passed_enrolled_title'), description: t('submission_passed_enrolled_desc') });
-        }
+        await handleSubmissionResult(result);
+        
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
         toast({ variant: 'destructive', title: t('submission_failed_title'), description: error.message || t('submission_error_generic') });
