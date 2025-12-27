@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -34,13 +33,17 @@ const bilingualSchema = z.object({
   en: z.string().optional(),
 });
 
+const bilingualRequiredSchema = bilingualSchema.refine(data => data.vi || data.en, {
+    message: "This field must be filled in at least one language.",
+});
+
 const optionSchema = z.object({
-  text: bilingualSchema,
+  text: bilingualRequiredSchema,
   isCorrect: z.boolean().default(false),
 });
 
 const questionSchema = z.object({
-  text: bilingualSchema,
+  text: bilingualRequiredSchema,
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video']),
   options: z.array(optionSchema).optional(),
   explanation: bilingualSchema.optional(),
@@ -48,8 +51,10 @@ const questionSchema = z.object({
 });
 
 const quizFormSchema = z.object({
-  title: z.string().min(3, "quiz_title_min_chars"),
-  description: z.string().optional(),
+  title: bilingualRequiredSchema.refine(val => (val.vi && val.vi.length >= 3) || (val.en && val.en.length >= 3), {
+    message: "quiz_title_min_chars",
+  }),
+  description: bilingualSchema.optional(),
   isPublic: z.boolean().default(false),
   requiresApproval: z.boolean().default(false),
   questions: z.array(questionSchema).min(1, "quiz_min_one_question"),
@@ -59,6 +64,16 @@ type QuizFormValues = z.infer<typeof quizFormSchema>;
 
 interface QuizFormProps {
     quiz?: Quiz | null;
+}
+
+const getBilingualDefault = (field: any) => {
+    if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
+        return { vi: field.vi || '', en: field.en || '' };
+    }
+    if (typeof field === 'string') {
+        return { vi: field, en: field };
+    }
+    return { vi: '', en: '' };
 }
 
 const defaultQuestion: z.infer<typeof questionSchema> = {
@@ -83,8 +98,8 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
     defaultValues: {
-      title: '',
-      description: '',
+      title: { vi: '', en: '' },
+      description: { vi: '', en: '' },
       isPublic: false,
       requiresApproval: false,
       questions: [defaultQuestion],
@@ -99,24 +114,24 @@ export function QuizForm({ quiz }: QuizFormProps) {
   useEffect(() => {
     if (quiz) {
         form.reset({
-            title: quiz.title,
-            description: quiz.description,
+            title: getBilingualDefault(quiz.title),
+            description: getBilingualDefault(quiz.description),
             isPublic: quiz.isPublic,
             requiresApproval: quiz.requiresApproval || false,
             questions: quiz.questions.map(q => ({
                 ...q,
-                text: typeof q.text === 'string' ? { vi: q.text, en: '' } : q.text,
-                explanation: typeof q.explanation === 'string' ? { vi: q.explanation, en: '' } : q.explanation,
+                text: getBilingualDefault(q.text),
+                explanation: getBilingualDefault(q.explanation),
                 options: q.options?.map(opt => ({
                     ...opt,
-                    text: typeof opt.text === 'string' ? { vi: opt.text, en: '' } : opt.text,
+                    text: getBilingualDefault(opt.text),
                 }))
             })),
         });
     } else {
         form.reset({
-            title: '',
-            description: '',
+            title: { vi: '', en: '' },
+            description: { vi: '', en: '' },
             isPublic: false,
             requiresApproval: false,
             questions: [defaultQuestion],
@@ -127,6 +142,8 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
     const viText = field.vi || '';
     const enText = field.en || '';
+
+    if (!viText && !enText) return { vi: '', en: '' };
 
     if (viText && !enText) {
         const { translatedText } = await translateText({ textToTranslate: viText, targetLanguage: 'English' });
@@ -150,6 +167,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
     };
     setIsLoading(true);
     try {
+        const translatedTitle = await autoTranslateBilingualField(values.title);
+        const translatedDescription = values.description ? await autoTranslateBilingualField(values.description) : undefined;
+        
         const translatedQuestions = await Promise.all(
             values.questions.map(async (q) => {
                 const translatedQuestion = await autoTranslateBilingualField(q.text);
@@ -170,7 +190,12 @@ export function QuizForm({ quiz }: QuizFormProps) {
             })
         );
         
-        const finalValues = { ...values, questions: translatedQuestions };
+        const finalValues = { 
+            ...values,
+            title: translatedTitle,
+            description: translatedDescription,
+            questions: translatedQuestions 
+        };
 
         if (quiz) {
             await updateQuiz(quiz.id, finalValues);
@@ -223,16 +248,6 @@ export function QuizForm({ quiz }: QuizFormProps) {
         throw new Error(`Course with ID ${courseIdForGen} not found.`);
       }
       addLog(`Course found: "${typeof course.title === 'string' ? course.title : course.title.vi}".`);
-    
-      const getBilingualDefault = (field: any) => {
-        if (typeof field === 'object' && field !== null) {
-          return { vi: field.vi || '', en: field.en || '' };
-        }
-        if (typeof field === 'string') {
-          return { vi: field, en: field };
-        }
-        return { vi: '', en: '' };
-      };
     
       const getCourseContentForAI = (modules: Module[]): { vi: string; en: string } => {
         const content = { vi: '', en: '' };
@@ -302,9 +317,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
 
       form.setValue('questions', transformedQuestions);
       
-      const courseTitle = typeof course.title === 'string' ? course.title : course.title.vi;
-      form.setValue('title', `Quiz for: ${courseTitle}`);
-      form.setValue('description', `An automatically generated quiz based on the content of course "${courseTitle}".`);
+      const courseTitle = typeof course.title === 'string' ? {vi: course.title, en: ''} : course.title;
+      form.setValue('title', {vi: `Quiz cho: ${courseTitle.vi}`, en: `Quiz for: ${courseTitle.en}`});
+      form.setValue('description', {vi: `Một bài quiz được tạo tự động dựa trên nội dung của khóa học "${courseTitle.vi}".`, en: `An automatically generated quiz based on the content of course "${courseTitle.en}".`});
     
       toast({
         title: t('quiz_ai_generate_success_title'),
@@ -329,28 +344,62 @@ export function QuizForm({ quiz }: QuizFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-          control={form.control}
-          name="title"
-          render={({ field }) => (
-              <FormItem>
-              <FormLabel>{t('quiz_title_label')}</FormLabel>
-              <FormControl><Input placeholder={t('quiz_title_placeholder')} {...field} /></FormControl>
-              <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message)}</FormMessage>
-              </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field }) => (
-              <FormItem>
-              <FormLabel>{t('quiz_description_label')}</FormLabel>
-              <FormControl><Textarea placeholder={t('quiz_description_placeholder')} {...field} /></FormControl>
-              <FormMessage />
-              </FormItem>
-          )}
-        />
+        
+        <Tabs defaultValue="vi" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                <TabsTrigger value="en">English</TabsTrigger>
+            </TabsList>
+            <TabsContent value="vi" className="mt-4 space-y-4">
+                <FormField
+                    control={form.control}
+                    name="title.vi"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>{t('quiz_title_label')} (VI)</FormLabel>
+                        <FormControl><Input placeholder={t('quiz_title_placeholder')} {...field} /></FormControl>
+                        <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message as any)}</FormMessage>
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="description.vi"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>{t('quiz_description_label')} (VI)</FormLabel>
+                        <FormControl><Textarea placeholder={t('quiz_description_placeholder')} {...field} /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            </TabsContent>
+            <TabsContent value="en" className="mt-4 space-y-4">
+                <FormField
+                    control={form.control}
+                    name="title.en"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Quiz Title (EN)</FormLabel>
+                        <FormControl><Input placeholder="e.g., Basic Knowledge Check" {...field} /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="description.en"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Description (EN)</FormLabel>
+                        <FormControl><Textarea placeholder="Briefly describe the purpose of this quiz..." {...field} /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            </TabsContent>
+        </Tabs>
+        
         <div className="space-y-4">
              <FormField
                 control={form.control}
@@ -492,6 +541,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 </Tabs>
             </div>
           ))}
+          <FormMessage>{form.formState.errors.questions?.message && t(form.formState.errors.questions.message as any)}</FormMessage>
           <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}><PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_question')}</Button>
         </div>
 

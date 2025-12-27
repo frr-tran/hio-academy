@@ -108,7 +108,6 @@ async function sendStudentNotification(
     link: string
 ) {
     try {
-        // This now correctly writes to the root collection to trigger the `sendNotificationOnCreate` function.
         await db.collection('notifications').add({
             userId,
             titleKey,
@@ -133,22 +132,18 @@ export const sendNotificationOnCreate = onDocumentCreated(
     }
     const notification = snap.data();
 
+    // Check if the notification has already been processed to avoid re-sending.
+    if (notification.status === 'sent' || notification.status === 'error' || notification.status === 'processed_no_token') {
+        console.log(`Notification ${snap.id} already processed with status: ${notification.status}. Skipping.`);
+        return;
+    }
+
     const userId = notification.userId;
     if (!userId) {
       console.log("No userId found in the notification document");
       return;
     }
-
-    // Move the created document to the user's subcollection
-    const userNotificationsCol = db
-      .collection("users")
-      .doc(userId)
-      .collection("notifications");
-    await userNotificationsCol.add(notification);
-
-    // Delete the original document from the root collection
-    await snap.ref.delete();
-
+    
     // Get user's language preference
     const userLang = await getUserLanguage(userId);
 
@@ -164,10 +159,8 @@ export const sendNotificationOnCreate = onDocumentCreated(
       userLang
     );
 
-    // Prefer an app-hosted icon to avoid CORS/token issues
     const icon = "https://firebasestorage.googleapis.com/v0/b/studio-5325256781-a97f2.firebasestorage.app/o/icon-app-512.png?alt=media&token=a9c76ddb-42c8-4c2a-acd6-addb5ea1a545";
 
-    // Link to open when clicking notification
     const link =
       notification.link ||
       "https://studio--studio-5325256781-a97f2.us-central1.hosted.app/";
@@ -180,6 +173,8 @@ export const sendNotificationOnCreate = onDocumentCreated(
 
     if (tokensSnapshot.empty) {
       console.log("No FCM tokens found for user:", userId);
+      // Mark as processed even if no tokens are found to avoid retrying
+      await snap.ref.update({ status: 'processed_no_token' });
       return;
     }
 
@@ -190,10 +185,10 @@ export const sendNotificationOnCreate = onDocumentCreated(
 
     if (tokens.length === 0) {
       console.log("Token list is empty for user:", userId);
+       await snap.ref.update({ status: 'processed_no_token' });
       return;
     }
 
-    // DATA-ONLY payload: no 'notification' field
     const payload: admin.messaging.MulticastMessage = {
       tokens,
       data: {
@@ -203,7 +198,6 @@ export const sendNotificationOnCreate = onDocumentCreated(
         link,
       },
       webpush: {
-        // Optional headers (e.g., TTL). No fcmOptions.link needed since we handle clicks in SW.
         headers: {
           TTL: "60",
         },
@@ -211,7 +205,6 @@ export const sendNotificationOnCreate = onDocumentCreated(
       apns: {
         payload: {
           aps: {
-            // Background update; not strictly needed for web, but harmless.
             "content-available": 1,
           },
         },
@@ -224,6 +217,8 @@ export const sendNotificationOnCreate = onDocumentCreated(
     try {
       const response = await admin.messaging().sendEachForMulticast(payload);
       console.log("Successfully sent message:", response);
+      
+      await snap.ref.update({ status: 'sent', sentAt: admin.firestore.FieldValue.serverTimestamp() });
 
       const invalidTokens: string[] = [];
       response.responses.forEach((result, index) => {
@@ -242,7 +237,6 @@ export const sendNotificationOnCreate = onDocumentCreated(
       if (invalidTokens.length > 0) {
         console.log("Deleting invalid tokens:", invalidTokens);
         const batch = db.batch();
-        // Delete by matching field token (handles case where docId != token)
         invalidTokens.forEach((bad) => {
           const match = tokenDocs.find((d) => d.data().token === bad);
           if (match) batch.delete(match.ref);
@@ -251,6 +245,7 @@ export const sendNotificationOnCreate = onDocumentCreated(
       }
     } catch (error) {
       console.error("Error sending message:", error);
+      await snap.ref.update({ status: 'error', error: String(error) });
     }
   }
 );
@@ -292,7 +287,6 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
 
-        // Build blocks for each question and answer
         const answerBlocks: any[] = [];
         if (Array.isArray(submission.answers)) {
             submission.answers.forEach((ans: any, index: number) => {
@@ -300,12 +294,13 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                 if (typeof ans.answer === 'string') {
                     answerText = ans.answer;
                 } else if (typeof ans.answer === 'object' && ans.answer !== null) {
-                    // Handle multiple choice answers
                     answerText = Object.entries(ans.answer)
                         .filter(([, value]) => value === true)
                         .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
                         .join("\\n");
                 }
+                
+                const questionText = ans.questionText && typeof ans.questionText === 'object' ? ans.questionText.vi || ans.questionText.en || '' : ans.questionText || '';
 
                 answerBlocks.push({
                     type: "divider"
@@ -314,7 +309,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     type: "section",
                     text: {
                         type: "mrkdwn",
-                        text: `*Question ${index + 1}:* ${ans.questionText}`
+                        text: `*Question ${index + 1}:* ${questionText}`
                     }
                 });
                  answerBlocks.push({
@@ -348,7 +343,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                         { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
                     ],
                 },
-                ...answerBlocks, // Add the question/answer blocks here
+                ...answerBlocks, 
                 { type: "divider" },
                 {
                     type: "actions",
@@ -508,7 +503,6 @@ export const onProductCreate = onDocumentCreated("products/{productId}", (event)
 
   logger.log(`A new product was created: ${productName} (ID: ${event.params.productId})`);
 
-  // TODO: Add more logic here, e.g., send a notification to admins
 });
 
 export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (request) => {
@@ -570,18 +564,27 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data()!;
-                let correctAnswers = 0;
                 const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
-                questionsWithAnswers.forEach((question: any, index: number) => {
-                    const userAnswerIndex = parseInt(answers[String(index)], 10);
-                    if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
-                        correctAnswers++;
+                const totalQuestions = questionsWithAnswers.length;
+
+                let correctAnswers = 0;
+                questionsWithAnswers.forEach((question: any) => {
+                    const questionIndex = quizData.questions.findIndex((q: any) => q.text.vi === question.text.vi);
+                    const userAnswer = answers[String(questionIndex)];
+                    
+                    if (question.type === 'single-choice') {
+                        const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
+                        if (parseInt(userAnswer, 10) === correctOptionIndex) {
+                            correctAnswers++;
+                        }
                     }
                 });
-                const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
                 const submissionData = {
@@ -593,18 +596,19 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     status: status,
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
-                    courseId: courseId, // Save courseId with submission
+                    courseId: courseId, 
                     answers: Object.entries(answers).map(([qIndex, answer]) => ({
                         questionText: quizData.questions[parseInt(qIndex)].text,
                         answer: answer,
                     })),
+                    correctCount: requiresApproval ? null : correctAnswers,
+                    totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                     batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
                 }
-                // Add a document to trigger Slack notification
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
                     batch.set(notificationTriggerRef, {
@@ -638,13 +642,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     throw new HttpsError('not-found', 'Submission not found.');
                 const submissionData = submissionDoc.data()!;
                 const batch = db.batch();
-                // Update main submission
                 batch.update(submissionRef, {
                     status: 'approved',
                     reviewedBy: uid,
                     reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                 });
-                // Also update the subcollection status if it exists
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
                     batch.update(flowSubmissionRef, { status: 'approved' });
@@ -655,7 +657,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     submissionData.userId,
                     'notif_quiz_approved_title',
                     'notif_quiz_approved_message',
-                    { quizTitle: submissionData.quizTitle },
+                    { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') },
                     `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
                 );
 
@@ -782,7 +784,6 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
     const slackSignature = req.headers["x-slack-signature"] as string;
     const requestTimestamp = Number(req.headers["x-slack-request-timestamp"]);
     const body = req.rawBody.toString();
-    // Verify request signature
     const hmac = crypto.createHmac("sha256", signingSecret);
     const sigBasestring = `v0:${requestTimestamp}:${body}`;
     hmac.update(sigBasestring);
@@ -808,7 +809,6 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         const originalMessage = payload.message;
         const userWhoClicked = payload.user;
 
-        // Get user info to display in the updated message
         const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
         const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
         
@@ -841,12 +841,11 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             }
             await batch.commit();
 
-            // Send notification to student
              await sendStudentNotification(
                 userId,
                 newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title',
                 newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message',
-                { quizTitle: data.quizTitle },
+                { quizTitle: typeof data.quizTitle === 'string' ? data.quizTitle : (data.quizTitle.vi || data.quizTitle.en || '') },
                 `/quiz/${data.quizId}?courseId=${courseId}`
             );
 
@@ -870,7 +869,6 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             }
             await ref.update(updateData);
             
-            // Send notification to student
             await sendStudentNotification(
                 userId,
                 newStatus === 'approved' ? 'notif_appointment_approved_title' : 'notif_appointment_rejected_title',
@@ -884,7 +882,6 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             await _checkAndEnrollUser(userId, courseId);
         }
 
-        // Common logic to update Slack message
         if (newStatus) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
             if (actionsBlockIndex !== -1) {
@@ -921,7 +918,6 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         if (callStatus === 'passed') {
-            // Trigger the check to see if the user can now be enrolled
             await _checkAndEnrollUser(studentId, courseId);
         }
         return { success: true };
@@ -931,5 +927,3 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
-    

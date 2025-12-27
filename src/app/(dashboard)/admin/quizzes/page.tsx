@@ -41,6 +41,15 @@ export default function AdminQuizzesPage() {
     const [quizzes, setQuizzes] = useState<Quiz[]>([]);
     const [loading, setLoading] = useState(true);
 
+    const getBilingualValue = (field: any) => {
+        if (!field) return '';
+        if (typeof field === 'string') return field;
+        if (typeof field === 'object' && field !== null) {
+          return field[language] || field.vi;
+        }
+        return '';
+      };
+
     const fetchData = useCallback(async () => {
         if (!user || (role !== 'admin' && role !== 'teacher')) return;
         setLoading(true);
@@ -123,7 +132,7 @@ export default function AdminQuizzesPage() {
                             ) : quizzes.length > 0 ? (
                                 quizzes.map(quiz => (
                                     <TableRow key={quiz.id}>
-                                        <TableCell className="font-medium">{quiz.title}</TableCell>
+                                        <TableCell className="font-medium">{getBilingualValue(quiz.title)}</TableCell>
                                         <TableCell>{quiz.questions.length}</TableCell>
                                         <TableCell>
                                             <Badge variant={quiz.isPublic ? 'default' : 'secondary'} className="capitalize flex items-center gap-1">

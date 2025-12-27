@@ -60,7 +60,7 @@
           "items": {
             "type": "object",
             "properties": {
-              "triggerType": { "type": "string", "enum": ["before-enroll", "after-learning"] },
+              "triggerType": { "type": "string", "enum": ["before-enroll", "after-learning", "after-certification"] },
               "actions": {
                 "type": "array",
                 "items": {
@@ -94,8 +94,19 @@
         "description": "Represents a reusable popup modal.",
         "properties": {
             "id": { "type": "string" },
-            "title": { "type": "string" },
-            "content": { "type": "string", "description": "HTML content for the popup body." },
+            "title": { 
+                "oneOf": [
+                    { "type": "string" },
+                    { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+                ]
+            },
+            "content": {
+                "oneOf": [
+                    { "type": "string" },
+                    { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+                ],
+                "description": "HTML or text content for the popup body." 
+            },
             "contentType": { "type": "string", "enum": ["html", "text"], "description": "The type of content in the 'content' field." },
             "createdBy": { "type": "string" },
             "createdAt": { "type": "string", "format": "date-time" },
@@ -335,8 +346,18 @@
         "description": "Represents a standalone, reusable quiz.",
         "properties": {
             "id": { "type": "string" },
-            "title": { "type": "string" },
-            "description": { "type": "string" },
+            "title": {
+                "oneOf": [
+                    { "type": "string" },
+                    { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+                ]
+            },
+            "description": {
+                 "oneOf": [
+                    { "type": "string" },
+                    { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+                ]
+            },
             "isPublic": { "type": "boolean", "default": false },
             "requiresApproval": { "type": "boolean", "default": false, "description": "If true, quiz submissions need manual approval." },
             "createdBy": { "type": "string" },
@@ -386,6 +407,8 @@
         "submittedAt": { "type": "string", "format": "date-time" },
         "status": { "type": "string", "enum": ["pending-approval", "approved", "rejected", "auto-passed"] },
         "score": { "type": "number", "description": "Score in percentage if auto-graded." },
+        "correctCount": { "type": "number", "description": "Number of correctly answered questions." },
+        "totalQuestions": { "type": "number", "description": "Total number of gradable questions in the quiz." },
         "requiresApproval": { "type": "boolean" },
         "reviewedBy": { "type": "string", "description": "UID of the reviewer." },
         "reviewedAt": { "type": "string", "format": "date-time" },
