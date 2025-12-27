@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered, FileQuestion } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered, FileQuestion, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -35,6 +35,7 @@ import { useCourseLessonContext } from './layout'; // Import the shared context
 import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus } from '@/firebase/submissions';
+import { checkAppointmentStatus } from '@/firebase/appointments';
 
 
 export default function CourseViewerPage() {
@@ -86,6 +87,12 @@ export default function CourseViewerPage() {
                         const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
                         if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
                             newCompletedActions.add(action.config.quizId);
+                        }
+                    } else if (action.type === 'book-appointment') {
+                        const appointmentStatus = await checkAppointmentStatus(user.uid, course.id);
+                        if (appointmentStatus === 'passed') {
+                            // Use a unique identifier for appointment actions, e.g., the action type itself
+                            newCompletedActions.add('book-appointment');
                         }
                     }
                 }
@@ -196,30 +203,43 @@ export default function CourseViewerPage() {
         return <Skeleton className="h-24 w-full my-6" />
     }
 
-    // Case 1: Course has an after-learning flow
     if (afterLearningActions.length > 0) {
         const nextAction = afterLearningActions.find(action => {
             if (action.type === 'quiz' && action.config?.quizId) {
                 return !completedActions.has(action.config.quizId);
             }
-            // Add logic for other action types here if needed
+            if (action.type === 'book-appointment') {
+                return !completedActions.has('book-appointment');
+            }
             return false;
         });
 
         if (nextAction) {
+            let buttonText = t('start_final_quiz');
+            let buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
+            let link = '#';
+
+            if (nextAction.type === 'quiz') {
+                link = `/quiz/${nextAction.config.quizId}?courseId=${id}`;
+            } else if (nextAction.type === 'book-appointment') {
+                buttonText = "Đặt lịch hẹn";
+                buttonIcon = <CalendarDays className="mr-2 h-4 w-4" />;
+                link = `/appointment/book?courseId=${id}`;
+            }
+
              return (
                 <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
                      <div className="flex items-center">
-                        <FileQuestion className="h-8 w-8 text-secondary mr-4" />
+                        {buttonIcon}
                         <div>
                             <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
                             <p className="text-sm text-secondary/90">Bạn đã hoàn thành tất cả bài học. Hoàn thành yêu cầu cuối để nhận chứng chỉ.</p>
                         </div>
                     </div>
                     <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
-                        <Link href={`/quiz/${nextAction.config.quizId}?courseId=${id}`}>
-                            <FileQuestion className="mr-2 h-4 w-4" />
-                            Finish Requirements
+                        <Link href={link}>
+                            {buttonIcon}
+                            {buttonText}
                         </Link>
                     </Button>
                 </div>
@@ -470,6 +490,7 @@ export default function CourseViewerPage() {
 
 
     
+
 
 
 

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -244,30 +245,28 @@ export default function CertificatePage() {
           const completedModules = Array.from(progressMap.values()).filter(p => p.completed).length;
           const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
           
-          let hasPassedAllRequirements = false;
+          let hasPassedAllRequirements = true;
 
           if (fetchedCourse.courseFlowId) {
             const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
             
             if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
-                let allActionsPassed = true;
                 for (const action of afterLearningTrigger.actions) {
                     if (action.type === 'quiz' && action.config?.quizId) {
                         const submissionStatus = await getSubmissionStatus(targetUserId, action.config.quizId);
                         if (submissionStatus !== 'approved' && submissionStatus !== 'auto-passed') {
-                            allActionsPassed = false;
+                            hasPassedAllRequirements = false;
                             break;
                         }
                     } else if (action.type === 'book-appointment') {
                         const appointmentStatus = await checkAppointmentStatus(targetUserId, courseId);
                         if (appointmentStatus !== 'passed') {
-                            allActionsPassed = false;
+                            hasPassedAllRequirements = false;
                             break;
                         }
                     }
                 }
-                hasPassedAllRequirements = allActionsPassed;
             } else {
                  const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
                  if (hasLegacyQuiz) {
@@ -434,3 +433,4 @@ export default function CertificatePage() {
     </div>
   );
 }
+
