@@ -18,10 +18,10 @@ const bilingualSchema = z.object({
 });
 
 const QuizQuestionSchema = z.object({
-  question: z.object({ vi: z.string(), en: z.string() }).describe("The multiple-choice question text in both Vietnamese and English."),
-  options: z.array(z.object({ vi: z.string(), en: z.string() })).describe("An array of at least 3-4 possible answers in both languages."),
+  question: bilingualSchema.describe("The multiple-choice question text in both Vietnamese and English."),
+  options: z.array(bilingualSchema).describe("An array of at least 3-4 possible answers in both languages."),
   correctAnswer: z.number().describe("The 0-based index of the correct answer in the options array."),
-  explanation: z.object({ vi: z.string(), en: z.string() }).describe("A brief explanation of why the correct answer is right, in both languages."),
+  explanation: bilingualSchema.describe("A brief explanation of why the correct answer is right, in both languages."),
   type: z.literal('single-choice').default('single-choice'),
   hasCorrectAnswer: z.literal(true).default(true),
 });
@@ -131,7 +131,7 @@ const generateQuizFlow = ai.defineFlow(
 
 const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, en: string }> => {
     console.log(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
-    const course = await getCourseById(courseId); // Using the server-side function
+    const course = await getCourseById(courseId);
     if (!course) {
         console.error(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
         throw new Error(`Course with ID ${courseId} not found.`);

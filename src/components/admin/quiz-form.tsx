@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -23,6 +22,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { Separator } from '../ui/separator';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '../ui/card';
+import { getCourseById } from '@/firebase/courses';
+import type { Module } from '@/firebase/courses';
 
 const optionSchema = z.object({
   text: z.string().min(1, "option_content_required"),
@@ -149,7 +150,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
         setDebugLog([...logs]);
     };
     
-    setDebugLog([]); // Clear previous logs
+    setDebugLog([]);
     addLog('Starting AI Quiz Generation process...');
 
     if (!courseIdForGen) {
@@ -158,52 +159,102 @@ export function QuizForm({ quiz }: QuizFormProps) {
         return;
     }
     setIsAiQuizLoading(true);
-    addLog(`Attempting to generate quiz for course ID: ${courseIdForGen}`);
+    addLog(`Fetching content for course ID: ${courseIdForGen}`);
+
     try {
-      addLog('Sending request to /api/ai/generate-quiz...');
-      const res = await fetch('/api/ai/generate-quiz', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: courseIdForGen, numQuestions: 10 }),
-      });
-      addLog(`API response received with status: ${res.status}`);
-  
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({ detail: 'Could not parse error response.' }));
-        addLog(`ERROR: API request failed. Status: ${res.status}. Body: ${JSON.stringify(errBody)}`);
-        throw new Error(errBody?.detail || `Status ${res.status}`);
-      }
-  
-      const result = await res.json();
-      addLog('Successfully parsed API response.');
+        const course = await getCourseById(courseIdForGen);
+        if (!course) {
+            addLog(`ERROR: Course with ID ${courseIdForGen} not found.`);
+            throw new Error(`Course with ID ${courseIdForGen} not found.`);
+        }
+        addLog(`Course found: "${typeof course.title === 'string' ? course.title : course.title.vi}".`);
 
-      if (!result?.questions?.length) {
-        addLog('ERROR: AI response did not contain any questions.');
-        throw new Error('No questions returned from AI');
-      }
-  
-      addLog(`AI generated ${result.questions.length} questions. Setting form values...`);
-      form.setValue('questions', result.questions);
-      form.setValue('title', `Quiz for Course: ${courseIdForGen}`);
-      form.setValue('description', `An automatically generated quiz based on the content of course ID ${courseIdForGen}.`);
+        const getBilingualDefault = (field: any) => {
+            if (typeof field === 'object' && field !== null) {
+                return { vi: field.vi || '', en: field.en || '' };
+            }
+            if (typeof field === 'string') {
+                return { vi: field, en: field };
+            }
+            return { vi: '', en: '' };
+        }
 
-      toast({
-        title: t('quiz_ai_generate_success_title'),
-        description: t('quiz_ai_generate_success_desc', { count: result.questions.length }),
-      });
-      addLog('Process completed successfully.');
+        const getCourseContentForAI = (modules: Module[]): { vi: string; en: string } => {
+            const content = { vi: '', en: '' };
+            modules.forEach((module: Module) => {
+                let moduleVi = '';
+                let moduleEn = '';
+                const moduleTitle = getBilingualDefault(module.title);
+
+                if (module.transcript) {
+                    const transcriptContent = getBilingualDefault(module.transcript);
+                    moduleVi = transcriptContent.vi;
+                    moduleEn = transcriptContent.en;
+                } else if (module.type === 'text') {
+                    const textContent = getBilingualDefault(module.content);
+                    moduleVi = textContent.vi;
+                    moduleEn = textContent.en;
+                }
+
+                if (moduleVi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleVi}\n\n---\n\n`;
+                if (moduleEn) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleEn}\n\n---\n\n`;
+            });
+            return content;
+        };
+        
+        const courseContent = getCourseContentForAI(course.modules);
+        
+        if (!courseContent.vi.trim() && !courseContent.en.trim()) {
+            addLog('ERROR: No text content or transcripts found in the course modules.');
+            throw new Error('No content available in the course to generate a quiz from.');
+        }
+        addLog(`Extracted content. VI length: ${courseContent.vi.length}, EN length: ${courseContent.en.length}`);
+
+        addLog('Sending request to /api/ai/generate-quiz...');
+        const res = await fetch('/api/ai/generate-quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ courseContent, numQuestions: 10 }),
+        });
+        addLog(`API response received with status: ${res.status}`);
+
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({ detail: 'Could not parse error response.' }));
+            addLog(`ERROR: API request failed. Status: ${res.status}. Body: ${JSON.stringify(errBody)}`);
+            throw new Error(errBody?.detail || `API request failed with status ${res.status}`);
+        }
+
+        const result = await res.json();
+        addLog('Successfully parsed API response.');
+
+        if (!result?.questions?.length) {
+            addLog('ERROR: AI response did not contain any questions.');
+            throw new Error('No questions returned from AI');
+        }
+
+        addLog(`AI generated ${result.questions.length} questions. Setting form values...`);
+        form.setValue('questions', result.questions.map((q: any) => ({ ...q, type: 'single-choice', hasCorrectAnswer: true })));
+        const courseTitle = typeof course.title === 'string' ? course.title : course.title.vi;
+        form.setValue('title', `Quiz for: ${courseTitle}`);
+        form.setValue('description', `An automatically generated quiz based on the content of course "${courseTitle}".`);
+
+        toast({
+            title: t('quiz_ai_generate_success_title'),
+            description: t('quiz_ai_generate_success_desc', { count: result.questions.length }),
+        });
+        addLog('Process completed successfully.');
 
     } catch (error: any) {
-      addLog(`FATAL ERROR: ${error.message}`);
-      console.error('AI Quiz Generation Error (client):', error);
-      toast({
-        variant: 'destructive',
-        title: t('quiz_ai_generate_fail_title'),
-        description: t('quiz_ai_generate_fail_desc'),
-      });
+        addLog(`FATAL ERROR: ${error.message}`);
+        console.error('AI Quiz Generation Error (client):', error);
+        toast({
+            variant: 'destructive',
+            title: t('quiz_ai_generate_fail_title'),
+            description: t('quiz_ai_generate_fail_desc'),
+        });
     } finally {
-      setIsAiQuizLoading(false);
-      addLog('AI Generation process finished.');
+        setIsAiQuizLoading(false);
+        addLog('AI Generation process finished.');
     }
   };
 
