@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -20,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Checkbox } from '../ui/checkbox';
 import { useTranslation } from '@/hooks/use-translation';
 import { Separator } from '../ui/separator';
+import { Label } from '@/components/ui/label';
 
 const optionSchema = z.object({
   text: z.string().min(1, "option_content_required"),
@@ -443,3 +445,4 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
         </div>
     );
 }
+
