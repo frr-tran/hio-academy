@@ -139,3 +139,30 @@ export async function markAllNotificationsAsRead(userId: string): Promise<void> 
         throw serverError;
     }
 }
+
+export async function deleteAllUserNotifications(userId: string): Promise<void> {
+    ensureFirebaseInitialized();
+    const notificationsCol = collection(db, 'notifications');
+    const q = query(notificationsCol, where('userId', '==', userId));
+
+    try {
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+            return;
+        }
+
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: notificationsCol.path,
+            operation: 'delete', // Batch delete is conceptually a delete operation
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
