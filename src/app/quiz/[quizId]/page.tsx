@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar, ArrowRight } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar, ArrowRight, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction, checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission, QuizQuestion } from '@/models/quiz';
@@ -141,6 +141,17 @@ const SubmissionResult = ({
         
         if (isEnrolled) {
             return (
+                 <Button asChild className="w-full">
+                    <Link href={`/courses/${courseId}`}>
+                       <BookOpen className="mr-2 h-4 w-4" />
+                       {t('go_to_course')}
+                    </Link>
+                </Button>
+            );
+        }
+
+        if (isPassed && triggerType === 'before-enroll' && !nextAction) {
+             return (
                  <Button asChild className="w-full">
                     <Link href={`/courses/${courseId}`}>
                        <BookOpen className="mr-2 h-4 w-4" />
@@ -396,10 +407,13 @@ export default function StandaloneQuizPage() {
             }
         }
 
-        await submitQuizViaFunction(quizId, finalAnswers, courseId);
-        // No need to call setExistingSubmission here, the onSnapshot listener will handle it.
+        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
+
+        if (result.submission) {
+            setExistingSubmission(result.submission);
+        }
         
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
@@ -553,3 +567,4 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+
