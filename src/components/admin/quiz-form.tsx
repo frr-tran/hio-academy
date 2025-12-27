@@ -22,6 +22,7 @@ import { Checkbox } from '../ui/checkbox';
 import { useTranslation } from '@/hooks/use-translation';
 import { Separator } from '../ui/separator';
 import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '../ui/card';
 
 const optionSchema = z.object({
   text: z.string().min(1, "option_content_required"),
@@ -67,6 +68,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const [isAiQuizLoading, setIsAiQuizLoading] = useState(false);
   const [creationType, setCreationType] = useState<'manually' | 'from_course'>('manually');
   const [courseIdForGen, setCourseIdForGen] = useState('');
+  const [debugLog, setDebugLog] = useState<string[]>([]);
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -140,31 +142,47 @@ export function QuizForm({ quiz }: QuizFormProps) {
   }
 
   const handleGenerateQuizFromCourse = async () => {
+    const logs: string[] = [];
+    const addLog = (message: string) => {
+        const timestamp = new Date().toLocaleTimeString();
+        logs.push(`[${timestamp}] ${message}`);
+        setDebugLog([...logs]);
+    };
+    
+    setDebugLog([]); // Clear previous logs
+    addLog('Starting AI Quiz Generation process...');
+
     if (!courseIdForGen) {
+        addLog('ERROR: Course ID is empty.');
         toast({ variant: 'destructive', title: t('quiz_ai_no_content_title'), description: "Please enter a Course ID." });
         return;
     }
     setIsAiQuizLoading(true);
-    console.log(`[QUIZ FORM] Attempting to generate quiz for course ID: ${courseIdForGen}`);
+    addLog(`Attempting to generate quiz for course ID: ${courseIdForGen}`);
     try {
+      addLog('Sending request to /api/ai/generate-quiz...');
       const res = await fetch('/api/ai/generate-quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ courseId: courseIdForGen, numQuestions: 10 }),
       });
+      addLog(`API response received with status: ${res.status}`);
   
       if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        console.error('AI Quiz API failed:', res.status, errBody);
+        const errBody = await res.json().catch(() => ({ detail: 'Could not parse error response.' }));
+        addLog(`ERROR: API request failed. Status: ${res.status}. Body: ${JSON.stringify(errBody)}`);
         throw new Error(errBody?.detail || `Status ${res.status}`);
       }
   
       const result = await res.json();
+      addLog('Successfully parsed API response.');
+
       if (!result?.questions?.length) {
+        addLog('ERROR: AI response did not contain any questions.');
         throw new Error('No questions returned from AI');
       }
   
-      // Set form values for questions and also title/description
+      addLog(`AI generated ${result.questions.length} questions. Setting form values...`);
       form.setValue('questions', result.questions);
       form.setValue('title', `Quiz for Course: ${courseIdForGen}`);
       form.setValue('description', `An automatically generated quiz based on the content of course ID ${courseIdForGen}.`);
@@ -173,7 +191,10 @@ export function QuizForm({ quiz }: QuizFormProps) {
         title: t('quiz_ai_generate_success_title'),
         description: t('quiz_ai_generate_success_desc', { count: result.questions.length }),
       });
-    } catch (error) {
+      addLog('Process completed successfully.');
+
+    } catch (error: any) {
+      addLog(`FATAL ERROR: ${error.message}`);
       console.error('AI Quiz Generation Error (client):', error);
       toast({
         variant: 'destructive',
@@ -182,6 +203,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
       });
     } finally {
       setIsAiQuizLoading(false);
+      addLog('AI Generation process finished.');
     }
   };
 
@@ -286,6 +308,16 @@ export function QuizForm({ quiz }: QuizFormProps) {
                         {t('quiz_generate_with_ai')}
                     </Button>
                 </div>
+                 {debugLog.length > 0 && (
+                    <Card className="bg-muted/50 mt-4">
+                        <CardContent className="p-4">
+                            <p className="text-sm font-semibold text-foreground mb-2">Debug Console</p>
+                            <pre className="text-xs text-muted-foreground bg-background p-3 rounded-md whitespace-pre-wrap h-48 overflow-auto">
+                                <code>{debugLog.join('\n')}</code>
+                            </pre>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
         )}
 
