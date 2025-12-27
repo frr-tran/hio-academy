@@ -17,6 +17,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { Check, X, ArrowLeft, Loader2, Award, FileQuestion } from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const quizFormSchema = z.object({
   answers: z.record(z.string()),
@@ -35,7 +36,7 @@ export default function CourseQuizPage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean } | null>(null);
+  const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean; answers: Record<string, string> } | null>(null);
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -65,7 +66,6 @@ export default function CourseQuizPage() {
         }
         setCourse(courseData);
 
-        // Check for existing quiz progress
         const progressMap = await getLessonProgressForCourse(user.uid, courseId);
         const quizProgress = progressMap.get(`${courseId}_final_quiz`);
 
@@ -74,6 +74,7 @@ export default function CourseQuizPage() {
                 score: quizProgress.quizScore,
                 total: courseData.quiz.length,
                 passed: true,
+                answers: quizProgress.answers || {}, // Load answers if available
             });
         }
 
@@ -106,11 +107,10 @@ export default function CourseQuizPage() {
     const score = (correctAnswers / totalQuestions) * 100;
     const passed = score >= 80;
 
-    setQuizResult({ score, total: totalQuestions, passed });
+    setQuizResult({ score, total: totalQuestions, passed, answers: data.answers });
 
     try {
-        // IMPORTANT: Use 'final_quiz' to be consistent with lookup
-        await markLessonProgress(user.uid, courseId, 'final_quiz', 'complete', { quizScore: score });
+        await markLessonProgress(user.uid, courseId, 'final_quiz', 'complete', { quizScore: score, answers: data.answers });
     } catch(error) {
         console.error("Failed to save quiz score:", error);
     }
@@ -132,7 +132,7 @@ export default function CourseQuizPage() {
   }
 
   if (!course) {
-    return null; // or a proper error component
+    return null;
   }
 
   if (quizResult) {
@@ -147,12 +147,40 @@ export default function CourseQuizPage() {
             {t('you_scored', { score: quizResult.score.toFixed(0), total: quizResult.total })}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-            {quizResult.passed ? (
-                <p className="text-center text-green-600">{t('quiz_passed_desc')}</p>
-            ) : (
-                <p className="text-center text-destructive">{t('quiz_failed_desc')}</p>
-            )}
+        <CardContent className="space-y-4">
+            {course.quiz?.map((q, qIndex) => {
+                const userAnswerIndex = parseInt(quizResult.answers[qIndex], 10);
+                const isCorrect = userAnswerIndex === q.correctAnswer;
+                return (
+                    <div key={qIndex} className="p-4 border rounded-lg">
+                        <p className="font-semibold">{qIndex + 1}. {getBilingualValue(q.question)}</p>
+                        <div className="mt-2 space-y-2">
+                            {q.options.map((option, oIndex) => {
+                                const isUserAnswer = oIndex === userAnswerIndex;
+                                const isCorrectAnswer = oIndex === q.correctAnswer;
+                                
+                                return (
+                                    <div key={oIndex} className={cn(
+                                        "flex items-center gap-3 p-2 rounded-md border",
+                                        isUserAnswer && !isCorrect && "bg-red-100 border-red-300 dark:bg-red-900/30 dark:border-red-700",
+                                        isCorrectAnswer && "bg-green-100 border-green-300 dark:bg-green-900/30 dark:border-green-700"
+                                    )}>
+                                        {isUserAnswer && !isCorrect && <X className="h-5 w-5 text-red-600 flex-shrink-0" />}
+                                        {isCorrectAnswer && <Check className="h-5 w-5 text-green-600 flex-shrink-0" />}
+                                        {!isUserAnswer && !isCorrectAnswer && <div className="h-5 w-5 flex-shrink-0" />}
+                                        <span className="text-sm">{getBilingualValue(option)}</span>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                        {!isCorrect && (
+                            <div className="mt-3 text-xs p-2 bg-muted rounded-md">
+                                <strong>{t('quiz_explanation_label')}:</strong> {getBilingualValue(q.explanation)}
+                            </div>
+                        )}
+                    </div>
+                )
+            })}
         </CardContent>
         <CardFooter className="flex-col gap-4">
           {quizResult.passed ? (
@@ -231,3 +259,4 @@ export default function CourseQuizPage() {
     </div>
   );
 }
+

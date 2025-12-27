@@ -14,10 +14,10 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
-import type { Quiz, QuizSubmission } from '@/models/quiz';
+import type { Quiz, QuizSubmission, QuizQuestion } from '@/models/quiz';
 import { getCourseById } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { Timestamp, doc, onSnapshot } from 'firebase/firestore';
@@ -27,6 +27,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { uploadFile } from '@/firebase/storage';
 import { Progress } from '@/components/ui/progress';
 import { initializeFirebase } from '@/firebase';
+import { cn } from '@/lib/utils';
 
 
 const quizFormSchema = z.object({
@@ -66,7 +67,7 @@ const SubmissionResult = ({
                 return { 
                     icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
                     title: submission.score !== null ? t('quiz_passed_title') : t('submission_approved'),
-                    desc: submission.score !== null ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer).length }) : t('submission_approved_desc'),
+                    desc: submission.score !== null ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length }) : t('submission_approved_desc'),
                     variant: 'default'
                 };
             case 'rejected':
@@ -136,24 +137,60 @@ const SubmissionResult = ({
             <CardContent>
                 <div className="space-y-4">
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
-                    {submission.answers.map((ans, index) => (
-                        <div key={index} className="p-3 border rounded-md bg-muted/50">
-                            <p className="font-medium text-sm">{getBilingualValue(ans.questionText)}</p>
-                             <div className="mt-2 text-sm text-foreground">
-                                {isVideoUrl(ans.answer) ? (
-                                    <div className="aspect-video w-full rounded-md overflow-hidden bg-black">
-                                        <video controls src={ans.answer} className="w-full h-full">
-                                            Your browser does not support the video tag.
-                                        </video>
+                     {quiz.questions.map((q, qIndex) => {
+                        const submissionAnswer = submission.answers[qIndex];
+                        const userAnswer = submissionAnswer?.answer;
+
+                        let isCorrect = false;
+                        if (q.type === 'single-choice' && q.options) {
+                            const userAnswerIndex = parseInt(userAnswer, 10);
+                            isCorrect = userAnswerIndex === q.options.findIndex(opt => opt.isCorrect);
+                        }
+                        
+                        // Note: Auto-grading for other types not implemented in this view
+                        const hasCorrectAnswer = q.hasCorrectAnswer !== false;
+
+                        return (
+                            <div key={qIndex} className="p-3 border rounded-md">
+                                <p className="font-medium text-sm">{qIndex + 1}. {getBilingualValue(q.text)}</p>
+                                <div className="mt-2 space-y-2">
+                                    {q.type === 'single-choice' && q.options ? (
+                                        q.options.map((option, oIndex) => {
+                                            const isUserAnswer = oIndex === parseInt(userAnswer, 10);
+                                            const isCorrectAnswer = option.isCorrect;
+                                            return (
+                                                 <div key={oIndex} className={cn(
+                                                    "flex items-center gap-3 p-2 rounded-md border",
+                                                    isUserAnswer && !isCorrect && "bg-red-100 border-red-300 dark:bg-red-900/30 dark:border-red-700",
+                                                    isCorrectAnswer && "bg-green-100 border-green-300 dark:bg-green-900/30 dark:border-green-700"
+                                                )}>
+                                                    {isUserAnswer && !isCorrect && <X className="h-5 w-5 text-red-600 flex-shrink-0" />}
+                                                    {isCorrectAnswer && <Check className="h-5 w-5 text-green-600 flex-shrink-0" />}
+                                                    {!isUserAnswer && !isCorrectAnswer && <div className="h-5 w-5 flex-shrink-0" />}
+                                                    <span className="text-sm">{getBilingualValue(option.text)}</span>
+                                                </div>
+                                            )
+                                        })
+                                    ) : isVideoUrl(userAnswer) ? (
+                                         <div className="aspect-video w-full rounded-md overflow-hidden bg-black">
+                                            <video controls src={userAnswer} className="w-full h-full">
+                                                Your browser does not support the video tag.
+                                            </video>
+                                        </div>
+                                    ) : typeof userAnswer === 'object' && userAnswer !== null ? (
+                                        <p>{Object.keys(userAnswer).filter(k => userAnswer[k] === true).map(k => t('option_selected', {index: parseInt(k) + 1})).join(', ')}</p>
+                                    ) : (
+                                        <p className="whitespace-pre-wrap p-2 bg-muted/50 rounded">{userAnswer}</p>
+                                    )}
+                                </div>
+                                {hasCorrectAnswer && !isCorrect && (
+                                     <div className="mt-3 text-xs p-2 bg-muted rounded-md">
+                                        <strong>{t('quiz_explanation_label')}:</strong> {getBilingualValue(q.explanation)}
                                     </div>
-                                ) : typeof ans.answer === 'object' && ans.answer !== null ? (
-                                    <p>{Object.keys(ans.answer).filter(k => ans.answer[k] === true).map(k => t('option_selected', {index: parseInt(k) + 1})).join(', ')}</p>
-                                ) : (
-                                    <p className="whitespace-pre-wrap">{ans.answer}</p>
                                 )}
                             </div>
-                        </div>
-                    ))}
+                        )
+                    })}
                 </div>
             </CardContent>
             <CardFooter className="flex-col gap-4">
@@ -228,14 +265,19 @@ export default function StandaloneQuizPage() {
             setQuiz(result.quiz);
 
             if (result.submission) {
-                setExistingSubmission(result.submission);
+                const submissionData = { ...result.submission, submittedAt: new Timestamp(result.submission.submittedAt.seconds, result.submission.submittedAt.nanoseconds) };
+                setExistingSubmission(submissionData);
 
-                // Set up real-time listener for the submission document
                 const { firestore } = initializeFirebase();
                 const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
                 unsubscribe = onSnapshot(submissionRef, (doc) => {
                     if (doc.exists()) {
-                        setExistingSubmission({ id: doc.id, ...doc.data() } as QuizSubmission);
+                        const updatedData = doc.data();
+                        setExistingSubmission({ 
+                            id: doc.id, 
+                            ...updatedData,
+                            submittedAt: (updatedData.submittedAt as Timestamp)
+                         } as QuizSubmission);
                     }
                 });
             }
@@ -262,7 +304,7 @@ export default function StandaloneQuizPage() {
 
     fetchAndListen();
 
-    return () => unsubscribe(); // Cleanup listener on unmount
+    return () => unsubscribe();
 }, [quizId, user, authLoading, router, t, toast, courseId]);
 
 
@@ -288,7 +330,7 @@ export default function StandaloneQuizPage() {
                 const url = await uploadFile(file, `quiz_submissions/${user.uid}`, (progress) => {
                     setUploadProgress(prev => ({...prev, [qIndex]: progress}));
                 });
-                finalAnswers[qIndex] = url; // Replace file with URL
+                finalAnswers[qIndex] = url;
             }
         }
 
@@ -303,7 +345,7 @@ export default function StandaloneQuizPage() {
             submittedAt: Timestamp.now(),
             status: result.status as QuizSubmission['status'],
             score: result.score,
-            requiresApproval: quiz.requiresApproval || quiz.questions.some(q => !q.hasCorrectAnswer),
+            requiresApproval: quiz.requiresApproval || quiz.questions.some(q => q.hasCorrectAnswer === false),
             answers: Object.entries(finalAnswers).map(([qIndex, answer]) => ({
                 questionText: getBilingualValue(quiz.questions[parseInt(qIndex)].text),
                 answer: answer,
@@ -469,3 +511,4 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+
