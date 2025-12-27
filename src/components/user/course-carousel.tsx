@@ -308,6 +308,11 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
     
+    // Check if there's a trigger group with the type 'before-enroll'
+    const hasBeforeEnrollRequirements = course.enrollmentRequirements?.some(
+        (req) => req.triggerType === 'before-enroll' && req.actions.length > 0
+    );
+
     return (
         <>
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-white/50">
@@ -343,7 +348,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                     </Button>
                 )}
                  <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
-                    {isEnrolling ? <Loader2 className="animate-spin" /> : (course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll'))}
+                    {isEnrolling ? <Loader2 className="animate-spin" /> : (hasBeforeEnrollRequirements ? t('complete_requirements') : t('enroll'))}
                 </Button>
             </div>
         </Card>

@@ -241,6 +241,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                     .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
                     .join("\\n");
             }
+            const questionText = ans.questionText && typeof ans.questionText === 'object' ? ans.questionText.vi || ans.questionText.en || '' : ans.questionText || '';
             answerBlocks.push({
                 type: "divider"
             });
@@ -248,7 +249,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                 type: "section",
                 text: {
                     type: "mrkdwn",
-                    text: `*Question ${index + 1}:* ${ans.questionText}`
+                    text: `*Question ${index + 1}:* ${questionText}`
                 }
             });
             answerBlocks.push({
@@ -485,15 +486,20 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data();
-                let correctAnswers = 0;
                 const questionsWithAnswers = quizData.questions.filter((q) => q.hasCorrectAnswer !== false);
-                questionsWithAnswers.forEach((question, index) => {
-                    const userAnswerIndex = parseInt(answers[String(index)], 10);
-                    if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
-                        correctAnswers++;
+                const totalQuestions = questionsWithAnswers.length;
+                let correctAnswers = 0;
+                questionsWithAnswers.forEach((question) => {
+                    const questionIndex = quizData.questions.findIndex((q) => q.text.vi === question.text.vi);
+                    const userAnswer = answers[String(questionIndex)];
+                    if (question.type === 'single-choice') {
+                        const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect);
+                        if (parseInt(userAnswer, 10) === correctOptionIndex) {
+                            correctAnswers++;
+                        }
                     }
                 });
-                const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
@@ -513,6 +519,8 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                         questionText: quizData.questions[parseInt(qIndex)].text,
                         answer: answer,
                     })),
+                    correctCount: requiresApproval ? null : correctAnswers,
+                    totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
