@@ -1,34 +1,20 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getAllCourses, Course, enrollInCourse, getUserEnrolledCourses, getCourseRatingDetails, getCourseById } from '@/firebase/courses';
+import { getAllCourses, Course, enrollInCourse, getCourseRatingDetails } from '@/firebase/courses';
 import { getCourseFlowById, getAllCourseFlows, CourseFlow } from '@/firebase/course-flows';
 import { useAuth } from '@/hooks/use-auth';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, Search, CheckCircle, ArrowRight } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Loader2, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import Link from 'next/link';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import Image from 'next/image';
-import { StarIcon } from '@/components/icons/star-icon';
 import { useTranslation } from '@/hooks/use-translation';
-import { DiscoveryCourseCard } from '@/components/user/course-carousel';
-import { Popup, getPopupById } from '@/firebase/popups';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter
-} from "@/components/ui/dialog";
+import { DiscoveryCourseCard, EnrolledCourseCard } from '@/components/user/course-carousel';
+import { CourseWithProgress } from '@/firebase/courses';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
@@ -41,12 +27,10 @@ export type CourseWithRequirements = Course & {
 
 export default function CoursesPage() {
   const [allCourses, setAllCourses] = useState<CourseWithRequirements[]>([]);
-  const { user, loading: authLoading, enrolledCourseIds, fetchEnrolledCourses } = useAuth();
+  const { user, loading: authLoading, enrolledCourseIds, enrolledCourses, fetchEnrolledCourses } = useAuth();
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [enrolling, setEnrolling] = useState<string | null>(null);
-  const [activePopup, setActivePopup] = useState<Popup | null>(null);
-  const [popupContext, setPopupContext] = useState<{ courseId: string; flowId: string } | null>(null);
   
   const { t, language } = useTranslation();
   const { toast } = useToast();
@@ -71,16 +55,15 @@ export default function CoursesPage() {
             if (course.courseFlowId) {
                 const flow = flowsById.get(course.courseFlowId);
                 const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
-                if (flow && beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
+                if (flow && flow.triggerGroups.length > 0) {
                     hasRequirements = true;
-                    requirements = flow.triggerGroups; // Pass all trigger groups
+                    requirements = flow.triggerGroups;
                 }
             }
             
             return {
                 ...course,
-                averageRating: ratingDetails.averageRating,
-                ratingCount: ratingDetails.ratingCount,
+                ...ratingDetails,
                 hasEnrollmentRequirements: hasRequirements,
                 enrollmentRequirements: requirements,
             };
@@ -118,10 +101,6 @@ export default function CoursesPage() {
     );
   }, [searchTerm, allCourses, language]);
 
-  const myCourses = useMemo(() => {
-    return filteredCourses.filter(course => enrolledCourseIds.has(course.id));
-  }, [filteredCourses, enrolledCourseIds]);
-
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
@@ -130,28 +109,21 @@ export default function CoursesPage() {
     }
     setEnrolling(courseId);
     try {
-        const course = await getCourseById(courseId);
+        const course = allCourses.find(c => c.id === courseId);
         if (course?.courseFlowId) {
-            const flow = await getCourseFlowById(course.courseFlowId);
-            const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
-            if (beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
-                const firstAction = beforeEnrollTrigger.actions[0];
-                if (firstAction.type === 'quiz' && firstAction.config?.quizId) {
+            const hasBeforeEnroll = course.enrollmentRequirements?.some(
+                (req) => req.triggerType === 'before-enroll' && req.actions.length > 0
+            );
+
+            if(hasBeforeEnroll) {
+                const firstAction = course.enrollmentRequirements?.find(r => r.triggerType === 'before-enroll')?.actions[0];
+                 if (firstAction?.type === 'quiz' && firstAction.config?.quizId) {
                     router.push(`/quiz/${firstAction.config.quizId}?courseId=${courseId}`);
                     setEnrolling(null);
                     return;
                 }
-                if (firstAction.type === 'book-appointment') {
+                if (firstAction?.type === 'book-appointment') {
                     router.push(`/appointment/book?courseId=${courseId}&flowId=${course.courseFlowId}`);
-                    setEnrolling(null);
-                    return;
-                }
-                if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
-                    const popupData = await getPopupById(firstAction.config.popupId);
-                    if (popupData) {
-                        setPopupContext({ courseId, flowId: course.courseFlowId });
-                        setActivePopup(popupData);
-                    }
                     setEnrolling(null);
                     return;
                 }
@@ -175,48 +147,7 @@ export default function CoursesPage() {
     }
   }
 
-   const handleConfirmPopup = async () => {
-    if (!user || !popupContext) {
-        setActivePopup(null);
-        return;
-    }
-
-    const { courseId } = popupContext;
-    setActivePopup(null);
-    setPopupContext(null);
-    setEnrolling(courseId); // Show loading on the correct button
-
-    try {
-        const { firestore, functions } = initializeFirebase();
-        
-        // 1. Record that the user has completed this popup step
-        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
-        await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
-
-        // 2. Trigger the cloud function to check if all requirements are met
-        const checkEnrollmentFunction = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
-        await checkEnrollmentFunction({ userId: user.uid, courseId: courseId });
-
-        toast({
-            title: "Đã xác nhận",
-            description: "Hệ thống đang kiểm tra yêu cầu và sẽ tự động ghi danh bạn nếu đủ điều kiện.",
-        });
-        // Optionally refresh enrolled courses to reflect new enrollments
-        await fetchEnrolledCourses();
-
-    } catch (error) {
-        console.error("Lỗi khi xử lý đóng popup:", error);
-        toast({
-            variant: "destructive",
-            title: "Lỗi",
-            description: "Đã xảy ra lỗi khi ghi nhận hành động của bạn. Vui lòng thử lại.",
-        });
-    } finally {
-        setEnrolling(null);
-    }
-};
-  
-  const CourseGrid = ({ courses }: { courses: CourseWithRequirements[] }) => {
+  const CourseGrid = ({ courses, type }: { courses: (CourseWithRequirements | CourseWithProgress)[], type: 'discovery' | 'enrolled' }) => {
     if (loading || authLoading) {
        return (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -252,27 +183,26 @@ export default function CoursesPage() {
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses.map((course) => {
-            const isEnrolled = enrolledCourseIds.has(course.id);
-            if (isEnrolled) {
-                // In a real app, you might want a different card for enrolled courses.
-                // For now, we are filtering them out from this grid, as they are in "My Courses"
-                return null;
+            if (type === 'discovery') {
+                return (
+                    <DiscoveryCourseCard 
+                        key={course.id} 
+                        course={course as CourseWithRequirements} 
+                        onEnroll={handleEnroll}
+                        isEnrolling={enrolling === course.id}
+                    />
+                )
             }
-            return (
-              <DiscoveryCourseCard 
-                key={course.id} 
-                course={course} 
-                onEnroll={handleEnroll}
-                isEnrolling={enrolling === course.id}
-              />
-            )
+            if (type === 'enrolled') {
+                return <EnrolledCourseCard key={course.id} course={course as CourseWithProgress} />
+            }
+            return null;
         })}
         </div>
     )
   }
 
   return (
-    <>
     <div className="space-y-6">
       <Card>
         <CardHeader>
@@ -298,29 +228,12 @@ export default function CoursesPage() {
                 <TabsTrigger value="my-courses" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('my_courses')}</TabsTrigger>
             </TabsList>
             <TabsContent value="all" className="mt-6">
-                <CourseGrid courses={filteredCourses.filter(c => !enrolledCourseIds.has(c.id))} />
+                <CourseGrid courses={filteredCourses.filter(c => !enrolledCourseIds.has(c.id))} type="discovery" />
             </TabsContent>
             <TabsContent value="my-courses" className="mt-6">
-                 <CourseGrid courses={myCourses} />
+                 <CourseGrid courses={enrolledCourses} type="enrolled" />
             </TabsContent>
         </Tabs>
     </div>
-    
-    <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>{activePopup?.title}</DialogTitle>
-            </DialogHeader>
-            {activePopup?.contentType === 'html' ? (
-                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
-            ) : (
-                <p className="whitespace-pre-wrap">{activePopup?.content}</p>
-            )}
-            <DialogFooter>
-                <Button onClick={handleConfirmPopup}>{t('close')}</Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
-    </>
   );
 }
