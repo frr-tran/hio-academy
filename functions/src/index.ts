@@ -632,11 +632,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 
                 // IMPORTANT: The result of _checkAndEnrollUser now dictates the client's next action.
-                if (status === 'auto-passed' && courseId) {
+                if ((status === 'auto-passed' || status === 'approved') && courseId) {
                     return await _checkAndEnrollUser(uid, courseId);
                 }
                 
-                return { status: 'submitted', message: 'Quiz submitted successfully.' };
+                return { status, message: 'Quiz submitted successfully.' };
 
             }
             catch (error: any) {
@@ -725,7 +725,6 @@ async function _checkAndEnrollUser(userId: string, courseId: string) {
     }
     
     // Check all requirements
-    let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
         let isActionMet = false;
         if (action.type === 'quiz') {
@@ -754,44 +753,21 @@ async function _checkAndEnrollUser(userId: string, courseId: string) {
                 isActionMet = true;
             }
         }
-        if (!isActionMet) {
-            allRequirementsMet = false;
-            break; // Exit the loop as soon as one requirement is not met
-        }
-    }
-
-
-    if (allRequirementsMet) {
-        logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'All requirements met, user enrolled.' };
-    }
-    else {
-        logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
-        // Find the next uncompleted action
-        let nextAction: any = null;
-        for (const action of beforeEnrollTrigger.actions) {
-             let isActionMet = false;
-             if (action.type === 'quiz') {
-                const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${action.config?.quizId}`).get();
-                isActionMet = submissionDoc.exists && (submissionDoc.data()?.status === 'auto-passed' || submissionDoc.data()?.status === 'approved');
-            } else if (action.type === 'book-appointment') {
-                 const appointmentSnapshot = await db.collection('appointments').where('studentId', '==', userId).where('courseId', '==', courseId).where('callStatus', '==', 'passed').limit(1).get();
-                 isActionMet = !appointmentSnapshot.empty;
-            } // Add other action types here
-            
-            if (!isActionMet) {
-                nextAction = action;
-                break;
-            }
-        }
         
-        return { 
-            status: 'pending', 
-            message: 'Not all requirements met.',
-            nextAction: nextAction // Include information about the next action
-        };
+        if (!isActionMet) {
+             logger.log(`Requirement not met for user ${userId} in course ${courseId}. Next action:`, action);
+             return {
+                status: 'pending',
+                message: 'Not all requirements met.',
+                nextAction: action 
+             };
+        }
     }
+
+
+    logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
+    await enrollUserInCourse(userId, courseId);
+    return { status: 'enrolled', message: 'All requirements met, user enrolled.' };
 }
 
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
@@ -964,3 +940,4 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+

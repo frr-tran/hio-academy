@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission, QuizQuestion } from '@/models/quiz';
@@ -43,13 +43,15 @@ const SubmissionResult = ({
     submission, 
     courseId, 
     onRetry,
-    triggerType
+    triggerType,
+    nextAction
 }: { 
     quiz: Quiz, 
     submission: QuizSubmission, 
     courseId: string | null, 
     onRetry: () => void,
-    triggerType: 'before-enroll' | 'after-learning' | null 
+    triggerType: 'before-enroll' | 'after-learning' | null,
+    nextAction: any | null 
 }) => {
     const { t, language } = useTranslation();
 
@@ -65,19 +67,8 @@ const SubmissionResult = ({
     const questionsWithAnswers = quiz.questions.filter(q => q.hasCorrectAnswer !== false);
     const totalGradable = questionsWithAnswers.length;
 
-    const correctCount = Object.entries(submission.answers).reduce((count, [qIndex, answerObj]) => {
-        const question = quiz.questions[parseInt(qIndex)];
-        if (question && question.hasCorrectAnswer !== false && question.type === 'single-choice') {
-            const userAnswerIndex = parseInt(answerObj.answer, 10);
-            const correctOptionIndex = question.options?.findIndex(opt => opt.isCorrect);
-            if (userAnswerIndex === correctOptionIndex) {
-                return count + 1;
-            }
-        }
-        return count;
-    }, 0);
-    
-    const score = totalGradable > 0 ? (correctCount / totalGradable) * 100 : 100;
+    const correctCount = submission.correctCount ?? 0;
+    const score = submission.score ?? (totalGradable > 0 ? (correctCount / totalGradable) * 100 : 100);
 
     const getStatusInfo = (status: QuizSubmission['status']) => {
         switch (status) {
@@ -116,28 +107,54 @@ const SubmissionResult = ({
     const isRejected = submission.status === 'rejected';
 
     const renderPrimaryButton = () => {
-        if (!isPassed || !courseId) return null;
+        if (!courseId) return null; // No course context
 
-        if (triggerType === 'after-learning') {
-            return (
-                <Button asChild className="w-full">
-                    <Link href={`/courses/${courseId}/certificate`}>
-                        <Award className="mr-2 h-4 w-4" />
-                        {t('get_your_certificate')}
+        // If there's a next action, prioritize it
+        if (nextAction && nextAction.type) {
+             let buttonText = t('start_final_quiz');
+             let buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
+             let link = '#';
+
+             if (nextAction.type === 'quiz') {
+                 link = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
+             } else if (nextAction.type === 'book-appointment') {
+                 buttonText = "Đặt lịch hẹn";
+                 buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
+                 link = `/appointment/book?courseId=${courseId}`;
+             }
+             
+             return (
+                 <Button asChild className="w-full">
+                    <Link href={link}>
+                        {buttonIcon}
+                        {t('go_to_next_step', {defaultValue: 'Go to next step'})}
                     </Link>
                 </Button>
-            );
+             )
         }
 
-        if (triggerType === 'before-enroll') {
-            return (
-                 <Button asChild className="w-full">
-                    <Link href={`/courses/${courseId}`}>
-                       <BookOpen className="mr-2 h-4 w-4" />
-                       {t('go_to_course')}
-                    </Link>
-                </Button>
-            )
+        if (isPassed) {
+            if (triggerType === 'after-learning') {
+                return (
+                    <Button asChild className="w-full">
+                        <Link href={`/courses/${courseId}/certificate`}>
+                            <Award className="mr-2 h-4 w-4" />
+                            {t('get_your_certificate')}
+                        </Link>
+                    </Button>
+                );
+            }
+
+            if (triggerType === 'before-enroll') {
+                return (
+                     <Button asChild className="w-full">
+                        <Link href={`/courses/${courseId}`}>
+                           <BookOpen className="mr-2 h-4 w-4" />
+                           {t('go_to_course')}
+                        </Link>
+                    </Button>
+                )
+            }
         }
         
         return null;
@@ -250,6 +267,7 @@ export default function StandaloneQuizPage() {
   const [videoFiles, setVideoFiles] = useState<Record<string, File | null>>({});
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [nextAction, setNextAction] = useState<any | null>(null);
   
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -333,31 +351,6 @@ export default function StandaloneQuizPage() {
     }
   };
 
-  const handleSubmissionResult = async (result: any) => {
-    if (result.status === 'enrolled') {
-        await fetchEnrolledCourses();
-        toast({ title: "Thành công!", description: "Bạn đã hoàn thành các yêu cầu và được ghi danh vào khóa học." });
-        router.push(`/courses/${courseId}`);
-    } else if (result.status === 'pending' && result.nextAction) {
-        const nextAction = result.nextAction;
-        let nextUrl = '/';
-        if (nextAction.type === 'quiz') {
-            nextUrl = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
-        } else if (nextAction.type === 'book-appointment') {
-            nextUrl = `/appointment/book?courseId=${courseId}`;
-        }
-        toast({ title: "Bước tiếp theo!", description: "Bạn đã hoàn thành một yêu cầu. Hãy tiếp tục với yêu cầu tiếp theo." });
-        router.push(nextUrl);
-    } else {
-        // Fallback or just show result if no next action or already enrolled
-        if (result.status === 'auto-passed') {
-             toast({ title: t('submission_passed_enrolled_title') });
-        } else if (result.status === 'pending-approval') {
-            toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
-        }
-    }
-  }
-
   const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
@@ -378,7 +371,19 @@ export default function StandaloneQuizPage() {
         }
 
         const result = await submitQuizViaFunction(finalAnswers, courseId, fetchEnrolledCourses);
-        await handleSubmissionResult(result);
+        
+        if (result.status === 'enrolled') {
+            await fetchEnrolledCourses();
+            toast({ title: "Thành công!", description: "Bạn đã hoàn thành các yêu cầu và được ghi danh vào khóa học." });
+            setNextAction(null); // No next action, they are enrolled
+        } else if (result.status === 'pending' && result.nextAction) {
+            toast({ title: "Bước tiếp theo!", description: "Bạn đã hoàn thành một yêu cầu. Hãy tiếp tục với yêu cầu tiếp theo." });
+            setNextAction(result.nextAction); // Set the next action to be rendered by the result component
+        } else {
+             // Handle other statuses like 'auto-passed' without enrollment or 'pending-approval'
+            toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
+            setNextAction(null);
+        }
         
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
@@ -431,6 +436,7 @@ export default function StandaloneQuizPage() {
                 submission={existingSubmission} 
                 courseId={courseId} 
                 triggerType={triggerType}
+                nextAction={nextAction}
                 onRetry={() => {
                     setExistingSubmission(null);
                     setVideoFiles({});
@@ -532,3 +538,4 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+

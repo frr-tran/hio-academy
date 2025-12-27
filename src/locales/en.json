@@ -53,7 +53,7 @@
     "explore_courses": "Explore courses",
     "view_all_enrolled_courses": "View all enrolled courses",
     "overall_course_progress": "Overall Course Progress",
-    "your_progress_in_all_enrolled_courses": "Your progress in all enrolled courses.",
+    "your_progress_in_all_enrolled_courses": "Your progress in all your enrolled courses.",
     "you_havent_enrolled_in_any_courses": "You haven't enrolled in any courses. Enroll in a course to see your progress!",
     "progress": "Progress",
     "teacher_dashboard": "Teacher Dashboard",
@@ -533,7 +533,7 @@
     "submission_pending": "Pending Approval",
     "submission_pending_desc": "Your submission has been sent and is awaiting approval.",
     "your_answers": "Your answers:",
-    "go_to_course": "Go to Course",
+    "go_to_course": "Go to course",
     "retry": "Retry",
     "quiz_not_found_or_no_access": "This quiz was not found or you do not have permission to access it.",
     "quiz_load_error_log": "Error loading quiz:",
@@ -735,6 +735,7 @@
     "popup_content_type_label": "Content Type",
     "popup_content_type_html": "HTML",
     "popup_content_type_text": "Normal Text",
-    "popup_form_content_placeholder_text": "Enter the text content for the popup...",
-    "req_dialog_step_after_cert": "Post-Certification Steps"
+    "popup_form_content_placeholder_text": "Enter text content for the popup...",
+    "req_dialog_step_after_cert": "Post-Certification Steps",
+    "go_to_next_step": "Go to next step"
 }

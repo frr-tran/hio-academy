@@ -736,5 +736,7 @@
     "popup_content_type_html": "HTML",
     "popup_content_type_text": "Văn bản thường",
     "popup_form_content_placeholder_text": "Nhập nội dung văn bản cho popup...",
-    "req_dialog_step_after_cert": "Các bước sau chứng chỉ"
+    "req_dialog_step_after_cert": "Các bước sau chứng chỉ",
+    "go_to_next_step": "Đi tới bước tiếp theo"
 }
+
