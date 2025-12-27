@@ -49,19 +49,18 @@ export async function getAllCourses(): Promise<Course[]> {
     });
 }
 
-// NEW: Server-side version of getCourseById, now using collectionGroup
+// Corrected server-side version of getCourseById
 export async function getCourseById(id: string): Promise<Course | null> {
     if (!db) {
         console.error("Firestore Admin is not initialized. Cannot fetch course.");
         return null;
     }
     try {
-        // Use a collectionGroup query to find the course by its ID across all subcollections.
-        const courseQuery = db.collectionGroup('courses').where(admin.firestore.FieldPath.documentId(), '==', id).limit(1);
-        const querySnapshot = await courseQuery.get();
+        // Query the top-level 'courses' collection directly by document ID.
+        const docRef = db.collection('courses').doc(id);
+        const docSnap = await docRef.get();
 
-        if (!querySnapshot.empty) {
-            const docSnap = querySnapshot.docs[0];
+        if (docSnap.exists) {
             const data = docSnap.data() as DocumentData;
             return {
                 id: docSnap.id,
@@ -70,7 +69,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
                 updatedAt: data.updatedAt as Timestamp,
             } as Course;
         } else {
-            console.log(`[server-functions] Course with ID ${id} not found in any 'courses' collection.`);
+            console.log(`[server-functions] Course with ID ${id} not found in the root 'courses' collection.`);
             return null;
         }
     } catch (error) {
