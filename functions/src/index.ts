@@ -613,7 +613,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId, 
-                    answers: answers, // Directly save the structured answers array
+                    answers: answers,
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
                 };
@@ -632,12 +632,9 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 }
                 await batch.commit();
                 
-                // IMPORTANT: The result of _checkAndEnrollUser now dictates the client's next action.
-                if (status === 'auto-passed' && courseId) {
-                    return await _checkAndEnrollUser(uid, courseId);
-                }
-                
-                return { status, message: 'Quiz submitted successfully.' };
+                const submissionDoc = await submissionRef.get();
+
+                return { submission: submissionDoc.exists() ? submissionDoc.data() : null };
 
             }
             catch (error: any) {
@@ -679,7 +676,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 );
 
                 if (submissionData.courseId) {
-                    return await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    return await _checkFlowStatusAndProceed(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
             }
@@ -692,16 +689,16 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
     }
 });
 
-async function _checkAndEnrollUser(userId: string, courseId: string) {
+async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     if (!userId || !courseId) {
         logger.warn('Skipping enrollment check due to missing userId or courseId.');
         return { status: 'error', message: 'User ID and Course ID are required.' };
     }
 
-    logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
+    logger.log(`Checking flow status for user ${userId} in course ${courseId}`);
     const courseDoc = await db.collection('courses').doc(courseId).get();
     if (!courseDoc.exists) {
-        logger.warn(`Course ${courseId} not found for auto-enrollment check.`);
+        logger.warn(`Course ${courseId} not found for flow status check.`);
         return { status: 'error', message: 'Course not found.' };
     }
     const courseData = courseDoc.data()!;
@@ -776,7 +773,7 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
     if (!userId || !courseId) {
         throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
     }
-    return _checkAndEnrollUser(userId, courseId);
+    return _checkFlowStatusAndProceed(userId, courseId);
 });
 
 async function enrollUserInCourse(userId: string, courseId: string) {
@@ -893,7 +890,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         }
 
         if (newStatus && courseId && userId && newStatus === 'approved') {
-            await _checkAndEnrollUser(userId, courseId);
+            await _checkFlowStatusAndProceed(userId, courseId);
         }
 
         if (newStatus) {
@@ -932,7 +929,7 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         if (callStatus === 'passed') {
-            await _checkAndEnrollUser(studentId, courseId);
+            await _checkFlowStatusAndProceed(studentId, courseId);
         }
         return { success: true };
     }

@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -130,20 +131,16 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
+    quizId: string,
     answers: Record<string, any>,
-    courseId: string | null,
-    fetchEnrolledCourses: () => Promise<void>
-): Promise<{ status: string; message: string; nextAction?: any }> {
+    courseId: string | null
+): Promise<{ submission: QuizSubmission | null }> {
     ensureFirebaseInitialized();
     const { auth } = initializeFirebase();
     const user = auth.currentUser;
     if (!user) throw new Error("User not authenticated.");
 
-    const pathSegments = window.location.pathname.split('/');
-    const quizId = pathSegments[pathSegments.indexOf('quiz') + 1];
-
     if (!quizId) throw new Error("Could not determine Quiz ID from URL.");
-
 
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
@@ -161,10 +158,22 @@ export async function submitQuizViaFunction(
 
         const result = await submitQuiz({ action: 'submitQuiz', quizId, answers: serializableAnswers, courseId });
         
-        return result.data as { status: string; message: string; nextAction?: any; };
+        return result.data as { submission: QuizSubmission | null };
 
     } catch (error) {
         console.error("Cloud function 'submitQuiz' failed:", error);
+        throw error;
+    }
+}
+
+export async function checkAndEnrollUserAfterSubmission(userId: string, courseId: string) {
+    ensureFirebaseInitialized();
+    const checkFunction = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
+    try {
+        const result = await checkFunction({ userId, courseId });
+        return result.data as { status: string, message: string, nextAction?: any };
+    } catch (error) {
+        console.error("Cloud function 'checkAndEnrollUserAfterSubmission' failed:", error);
         throw error;
     }
 }
