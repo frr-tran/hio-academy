@@ -528,7 +528,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId,
-                    answers: answers, // Directly save the structured answers array
+                    answers: answers,
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
                 };

@@ -107,19 +107,17 @@ const SubmissionResult = ({
     const isRejected = submission.status === 'rejected';
 
     const renderPrimaryButton = () => {
-        if (!courseId) return null; // No course context
+        if (!courseId) return null;
 
-        // If there's a next action, prioritize it
+        // If a next action is explicitly provided, it takes highest priority.
         if (nextAction && nextAction.type) {
-             let buttonText = t('start_final_quiz');
-             let buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
+             let buttonText = t('go_to_next_step');
+             let buttonIcon: React.ReactNode = <ArrowRight className="mr-2 h-4 w-4" />;
              let link = '#';
 
              if (nextAction.type === 'quiz') {
                  link = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
              } else if (nextAction.type === 'book-appointment') {
-                 buttonText = "Đặt lịch hẹn";
-                 buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
                  link = `/appointment/book?courseId=${courseId}`;
              }
              
@@ -127,34 +125,34 @@ const SubmissionResult = ({
                  <Button asChild className="w-full">
                     <Link href={link}>
                         {buttonIcon}
-                        {t('go_to_next_step', {defaultValue: 'Go to next step'})}
+                        {buttonText}
                     </Link>
                 </Button>
              )
         }
 
-        if (isPassed) {
-            if (triggerType === 'after-learning') {
-                return (
-                    <Button asChild className="w-full">
-                        <Link href={`/courses/${courseId}/certificate`}>
-                            <Award className="mr-2 h-4 w-4" />
-                            {t('get_your_certificate')}
-                        </Link>
-                    </Button>
-                );
-            }
-
-            if (triggerType === 'before-enroll') {
-                return (
-                     <Button asChild className="w-full">
-                        <Link href={`/courses/${courseId}`}>
-                           <BookOpen className="mr-2 h-4 w-4" />
-                           {t('go_to_course')}
-                        </Link>
-                    </Button>
-                )
-            }
+        // If the action passed and it's for pre-enrollment, it means all steps are done.
+        if (isPassed && triggerType === 'before-enroll') {
+             return (
+                 <Button asChild className="w-full">
+                    <Link href={`/courses/${courseId}`}>
+                       <BookOpen className="mr-2 h-4 w-4" />
+                       {t('go_to_course')}
+                    </Link>
+                </Button>
+            )
+        }
+        
+        // If the action passed and it's for post-learning, it leads to the certificate.
+        if (isPassed && triggerType === 'after-learning') {
+            return (
+                <Button asChild className="w-full">
+                    <Link href={`/courses/${courseId}/certificate`}>
+                        <Award className="mr-2 h-4 w-4" />
+                        {t('get_your_certificate')}
+                    </Link>
+                </Button>
+            );
         }
         
         return null;
@@ -371,23 +369,21 @@ export default function StandaloneQuizPage() {
         }
 
         const result = await submitQuizViaFunction(finalAnswers, courseId, fetchEnrolledCourses);
-
-        // Immediately update local state to show the result view
         const { quiz: updatedQuiz, submission: newSubmission } = await getQuizByIdViaFunction(quizId);
+        
         if (newSubmission) {
             const submissionData = { ...newSubmission, submittedAt: new Timestamp(newSubmission.submittedAt.seconds, newSubmission.submittedAt.nanoseconds) };
             setExistingSubmission(submissionData);
         }
-        
+
         if (result.status === 'enrolled') {
             await fetchEnrolledCourses();
             toast({ title: "Thành công!", description: "Bạn đã hoàn thành các yêu cầu và được ghi danh vào khóa học." });
-            setNextAction(null); // No next action, they are enrolled
+            setNextAction(null);
         } else if (result.status === 'pending' && result.nextAction) {
             toast({ title: "Bước tiếp theo!", description: "Bạn đã hoàn thành một yêu cầu. Hãy tiếp tục với yêu cầu tiếp theo." });
-            setNextAction(result.nextAction); // Set the next action to be rendered by the result component
+            setNextAction(result.nextAction);
         } else {
-             // Handle other statuses like 'auto-passed' without enrollment or 'pending-approval'
             toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
             setNextAction(null);
         }
