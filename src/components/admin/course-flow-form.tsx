@@ -214,11 +214,18 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
 
 function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups }: { form: any, tgIndex: number, availableQuizzes: Quiz[], availablePopups: Popup[] }) {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const { fields, append, remove } = useFieldArray({
         control: form.control,
         name: `triggerGroups.${tgIndex}.actions`,
     });
+
+    const getDisplayTitle = (title: any) => {
+        if (typeof title === 'object' && title !== null) {
+            return title[language] || title.vi || title.en || '';
+        }
+        return title || '';
+    };
 
     const renderActionConfig = (actionIndex: number) => {
         const actionType = form.watch(`triggerGroups.${tgIndex}.actions.${actionIndex}.type`);
@@ -238,7 +245,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups }: { fo
                     </FormControl>
                     <SelectContent>
                     {availableQuizzes.map(quiz => (
-                        <SelectItem key={quiz.id} value={quiz.id}>{quiz.title}</SelectItem>
+                        <SelectItem key={quiz.id} value={quiz.id}>{getDisplayTitle(quiz.title)}</SelectItem>
                     ))}
                     </SelectContent>
                 </Select>
@@ -281,7 +288,7 @@ function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups }: { fo
                     </FormControl>
                     <SelectContent>
                       {availablePopups.map(popup => (
-                        <SelectItem key={popup.id} value={popup.id}>{popup.title}</SelectItem>
+                        <SelectItem key={popup.id} value={popup.id}>{getDisplayTitle(popup.title)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
