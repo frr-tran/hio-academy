@@ -499,12 +499,15 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const questionsWithAnswers = quizData.questions.filter((q) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
+                // The `answers` from client is an array of { questionText: string, answer: any }
                 questionsWithAnswers.forEach((question) => {
-                    const questionIndex = quizData.questions.findIndex((q) => (q.text.vi || q.text.en) === (question.text.vi || question.text.en));
-                    const userAnswer = answers[String(questionIndex)];
-                    if (question.type === 'single-choice') {
+                    const questionTextVi = question.text?.vi || '';
+                    const questionTextEn = question.text?.en || '';
+                    const submittedAnswer = answers.find((ans) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
+                    if (submittedAnswer && question.type === 'single-choice') {
+                        const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
                         const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect);
-                        if (parseInt(userAnswer, 10) === correctOptionIndex) {
+                        if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
                             correctAnswers++;
                         }
                     }
@@ -525,10 +528,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId,
-                    answers: Object.entries(answers).map(([qIndex, answer]) => ({
-                        questionText: quizData.questions[parseInt(qIndex)].text,
-                        answer: answer,
-                    })),
+                    answers: answers, // Directly save the structured answers array
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
                 };
@@ -546,10 +546,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     });
                 }
                 await batch.commit();
+                // IMPORTANT: The result of _checkAndEnrollUser now dictates the client's next action.
                 if (status === 'auto-passed' && courseId) {
-                    await _checkAndEnrollUser(uid, courseId);
+                    return await _checkAndEnrollUser(uid, courseId);
                 }
-                return { passed, score, status };
+                return { status: 'submitted', message: 'Quiz submitted successfully.' };
             }
             catch (error) {
                 logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
@@ -582,7 +583,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
                 if (submissionData.courseId) {
-                    await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    return await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
             }
@@ -625,23 +626,20 @@ async function _checkAndEnrollUser(userId, courseId) {
         await enrollUserInCourse(userId, courseId);
         return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
+    // Check all requirements
     let allRequirementsMet = true;
     for (const action of beforeEnrollTrigger.actions) {
+        let isActionMet = false;
         if (action.type === 'quiz') {
             const requiredQuizId = action.config?.quizId;
             if (!requiredQuizId)
                 continue;
             const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
-            if (!submissionDoc.exists) {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Quiz ${requiredQuizId} not submitted by user ${userId}.`);
-                break;
-            }
-            const submission = submissionDoc.data();
-            if (submission.status !== 'auto-passed' && submission.status !== 'approved') {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Quiz ${requiredQuizId} submission status is '${submission.status}'.`);
-                break;
+            if (submissionDoc.exists) {
+                const submission = submissionDoc.data();
+                if (submission.status === 'auto-passed' || submission.status === 'approved') {
+                    isActionMet = true;
+                }
             }
         }
         else if (action.type === 'book-appointment') {
@@ -651,19 +649,19 @@ async function _checkAndEnrollUser(userId, courseId) {
                 .where('callStatus', '==', 'passed')
                 .limit(1)
                 .get();
-            if (appointmentSnapshot.empty) {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
-                break;
+            if (!appointmentSnapshot.empty) {
+                isActionMet = true;
             }
         }
         else if (action.type === 'popup-display') {
             const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.popupAction !== 'passed') {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Popup action not marked as passed for user ${userId} in course ${courseId}.`);
-                break;
+            if (flowSubmissionDoc.exists && flowSubmissionDoc.data()?.popupAction === 'passed') {
+                isActionMet = true;
             }
+        }
+        if (!isActionMet) {
+            allRequirementsMet = false;
+            break; // Exit the loop as soon as one requirement is not met
         }
     }
     if (allRequirementsMet) {
@@ -673,7 +671,28 @@ async function _checkAndEnrollUser(userId, courseId) {
     }
     else {
         logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
-        return { status: 'pending', message: 'Not all requirements met.' };
+        // Find the next uncompleted action
+        let nextAction = null;
+        for (const action of beforeEnrollTrigger.actions) {
+            let isActionMet = false;
+            if (action.type === 'quiz') {
+                const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${action.config?.quizId}`).get();
+                isActionMet = submissionDoc.exists && (submissionDoc.data()?.status === 'auto-passed' || submissionDoc.data()?.status === 'approved');
+            }
+            else if (action.type === 'book-appointment') {
+                const appointmentSnapshot = await db.collection('appointments').where('studentId', '==', userId).where('courseId', '==', courseId).where('callStatus', '==', 'passed').limit(1).get();
+                isActionMet = !appointmentSnapshot.empty;
+            } // Add other action types here
+            if (!isActionMet) {
+                nextAction = action;
+                break;
+            }
+        }
+        return {
+            status: 'pending',
+            message: 'Not all requirements met.',
+            nextAction: nextAction // Include information about the next action
+        };
     }
 }
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {

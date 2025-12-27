@@ -133,18 +133,20 @@ export async function submitQuizViaFunction(
     answers: Record<string, any>,
     courseId: string | null,
     fetchEnrolledCourses: () => Promise<void>
-): Promise<{ passed: boolean; score: number; status: string; }> {
+): Promise<{ status: string; message: string; nextAction?: any }> {
     ensureFirebaseInitialized();
     const { auth } = initializeFirebase();
     const user = auth.currentUser;
     if (!user) throw new Error("User not authenticated.");
 
-    const quizId = (document.location.pathname.split('/').pop() as string) || '';
+    const pathSegments = window.location.pathname.split('/');
+    const quizId = pathSegments[pathSegments.indexOf('quiz') + 1];
+
+    if (!quizId) throw new Error("Could not determine Quiz ID from URL.");
+
 
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
-        // IMPORTANT FIX: The data sent to the Cloud Function must be serializable.
-        // We convert the bilingual text object of the question into a simple string before sending.
         const { quiz } = await getQuizByIdViaFunction(quizId);
         if (!quiz) throw new Error("Quiz not found during submission process.");
         
@@ -158,15 +160,9 @@ export async function submitQuizViaFunction(
         });
 
         const result = await submitQuiz({ action: 'submitQuiz', quizId, answers: serializableAnswers, courseId });
-        const data = result.data as { passed: boolean; score: number; status: string; };
+        
+        return result.data as { status: string; message: string; nextAction?: any; };
 
-        // If the submission was successful and related to a course,
-        // refresh the client's enrolled courses state.
-        if (courseId) {
-            await fetchEnrolledCourses();
-        }
-
-        return data;
     } catch (error) {
         console.error("Cloud function 'submitQuiz' failed:", error);
         throw error;
