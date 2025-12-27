@@ -287,6 +287,15 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
 
+        const getBilingualValue = (field: any) => {
+            if (!field) return '';
+            if (typeof field === 'string') return field;
+            if (typeof field === 'object' && field !== null) {
+              return field.vi || field.en || '';
+            }
+            return '';
+        };
+
         const answerBlocks: any[] = [];
         if (Array.isArray(submission.answers)) {
             submission.answers.forEach((ans: any, index: number) => {
@@ -300,7 +309,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                         .join("\\n");
                 }
                 
-                const questionText = ans.questionText && typeof ans.questionText === 'object' ? ans.questionText.vi || ans.questionText.en || '' : ans.questionText || '';
+                const questionText = getBilingualValue(ans.questionText);
 
                 answerBlocks.push({
                     type: "divider"
@@ -339,7 +348,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     type: "section",
                     fields: [
                         { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
-                        { type: "mrkdwn", text: `*Quiz:*\n${submission.quizTitle}` },
+                        { type: "mrkdwn", text: `*Quiz:*\n${getBilingualValue(submission.quizTitle)}` },
                         { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
                     ],
                 },
@@ -569,7 +578,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
 
                 let correctAnswers = 0;
                 questionsWithAnswers.forEach((question: any) => {
-                    const questionIndex = quizData.questions.findIndex((q: any) => q.text.vi === question.text.vi);
+                    const questionIndex = quizData.questions.findIndex((q: any) => (q.text.vi || q.text.en) === (question.text.vi || question.text.en));
                     const userAnswer = answers[String(questionIndex)];
                     
                     if (question.type === 'single-choice') {
@@ -927,3 +936,4 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+
