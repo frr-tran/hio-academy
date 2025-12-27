@@ -4,7 +4,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -17,17 +17,33 @@ import { RichTextEditor } from '../ui/rich-text-editor';
 import { useTranslation } from '@/hooks/use-translation';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Textarea } from '../ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+const bilingualSchema = z.object({
+  vi: z.string().optional(),
+  en: z.string().optional(),
+});
 
 const popupFormSchema = z.object({
-  title: z.string().min(3, 'popup_form_error_title_min'),
+  title: bilingualSchema,
   contentType: z.enum(['html', 'text']).default('html'),
-  content: z.string().min(10, 'popup_form_error_content_min'),
+  content: bilingualSchema,
 });
 
 type PopupFormValues = z.infer<typeof popupFormSchema>;
 
 interface PopupFormProps {
     popup?: Popup;
+}
+
+const getBilingualDefault = (field: any) => {
+    if (typeof field === 'object' && field !== null) {
+        return { vi: field.vi || '', en: field.en || '' };
+    }
+    if (typeof field === 'string') {
+        return { vi: field, en: field };
+    }
+    return { vi: '', en: '' };
 }
 
 export function PopupForm({ popup }: PopupFormProps) {
@@ -40,12 +56,12 @@ export function PopupForm({ popup }: PopupFormProps) {
   const form = useForm<PopupFormValues>({
     resolver: zodResolver(popupFormSchema),
     defaultValues: popup ? {
-        title: popup.title,
-        content: popup.content,
+        title: getBilingualDefault(popup.title),
+        content: getBilingualDefault(popup.content),
         contentType: popup.contentType || 'html',
     } : {
-      title: '',
-      content: '',
+      title: { vi: '', en: '' },
+      content: { vi: '', en: '' },
       contentType: 'html',
     },
   });
@@ -63,13 +79,13 @@ export function PopupForm({ popup }: PopupFormProps) {
             await updatePopup(popup.id, values);
             toast({
                 title: t('popup_update_success_title'),
-                description: t('popup_update_success_desc', { name: values.title }),
+                description: t('popup_update_success_desc', { name: values.title.vi || values.title.en }),
             });
         } else {
             await createPopup({ ...values, createdBy: user.uid });
             toast({
               title: t('popup_create_success_title'),
-              description: t('popup_create_success_desc', { name: values.title }),
+              description: t('popup_create_success_desc', { name: values.title.vi || values.title.en }),
             });
         }
         router.push('/admin/popups');
@@ -89,19 +105,43 @@ export function PopupForm({ popup }: PopupFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-            control={form.control}
-            name="title"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>{t('popup_form_title_label')}</FormLabel>
-                <FormControl>
-                    <Input placeholder={t('popup_form_title_placeholder')} {...field} />
-                </FormControl>
-                <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message)}</FormMessage>
-                </FormItem>
-            )}
-        />
+        
+        <Tabs defaultValue="vi" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+            <TabsTrigger value="en">English</TabsTrigger>
+          </TabsList>
+          <TabsContent value="vi" className="mt-4">
+            <FormField
+                control={form.control}
+                name="title.vi"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>{t('popup_form_title_label')} (VI)</FormLabel>
+                    <FormControl>
+                        <Input placeholder={t('popup_form_title_placeholder')} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+          </TabsContent>
+          <TabsContent value="en" className="mt-4">
+             <FormField
+                control={form.control}
+                name="title.en"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>{t('popup_form_title_label')} (EN)</FormLabel>
+                    <FormControl>
+                        <Input placeholder={t('popup_form_title_placeholder')} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+          </TabsContent>
+        </Tabs>
         
         <FormField
             control={form.control}
@@ -133,31 +173,66 @@ export function PopupForm({ popup }: PopupFormProps) {
                 </FormItem>
             )}
         />
-
-        <FormField
-            control={form.control}
-            name="content"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>{t('popup_form_content_label')}</FormLabel>
-                <FormControl>
-                    {contentType === 'html' ? (
-                        <Textarea 
-                            {...field} 
-                            placeholder={t('popup_form_content_placeholder')} 
-                            className="min-h-[200px] font-mono text-sm"
-                        />
-                    ) : (
-                        <RichTextEditor 
-                            {...field} 
-                            placeholder={t('popup_form_content_placeholder_text')}
-                        />
+        
+        <Tabs defaultValue="vi" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="vi">Nội dung (VI)</TabsTrigger>
+                <TabsTrigger value="en">Content (EN)</TabsTrigger>
+            </TabsList>
+             <TabsContent value="vi" className="mt-4">
+                <FormField
+                    control={form.control}
+                    name="content.vi"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormControl>
+                            {contentType === 'html' ? (
+                                <Textarea 
+                                    {...field} 
+                                    placeholder={t('popup_form_content_placeholder')} 
+                                    className="min-h-[200px] font-mono text-sm"
+                                />
+                            ) : (
+                                <RichTextEditor 
+                                    {...field} 
+                                    placeholder={t('popup_form_content_placeholder_text')}
+                                />
+                            )}
+                        </FormControl>
+                        <FormMessage/>
+                        </FormItem>
                     )}
-                </FormControl>
-                <FormMessage>{form.formState.errors.content?.message && t(form.formState.errors.content.message)}</FormMessage>
-                </FormItem>
-            )}
-        />
+                />
+            </TabsContent>
+            <TabsContent value="en" className="mt-4">
+                <FormField
+                    control={form.control}
+                    name="content.en"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormControl>
+                            {contentType === 'html' ? (
+                                <Textarea 
+                                    {...field} 
+                                    placeholder="Enter HTML content for the popup body..." 
+                                    className="min-h-[200px] font-mono text-sm"
+                                />
+                            ) : (
+                                <RichTextEditor 
+                                    {...field} 
+                                    placeholder="Enter text content for the popup..."
+                                />
+                            )}
+                        </FormControl>
+                        <FormMessage/>
+                        </FormItem>
+                    )}
+                />
+            </TabsContent>
+        </Tabs>
+        
+        <FormMessage>{form.formState.errors.content?.message && t(form.formState.errors.content.message)}</FormMessage>
+        
 
         <div className="flex items-center gap-4">
           <Button type="submit" disabled={isLoading}>
