@@ -135,7 +135,13 @@ export default function SubmissionsPage() {
 
   const getAnswerText = (ans: any) => {
       if (!activeQuiz) return ans.answer;
-      const question = activeQuiz.questions.find(q => getBilingualValue(q.text) === getBilingualValue(ans.questionText));
+      
+      const question = activeQuiz.questions.find(q => {
+        const questionTextFromQuiz = getBilingualValue(q.text);
+        const questionTextFromAnswer = getBilingualValue(ans.questionText);
+        return questionTextFromQuiz === questionTextFromAnswer;
+      });
+
       if (!question) return ans.answer;
 
       if (question.type === 'single-choice' && question.options) {
@@ -198,7 +204,7 @@ export default function SubmissionsPage() {
                     </TableCell>
                     <TableCell>
                         {(submission.status === 'auto-passed' || submission.status === 'rejected' || submission.status === 'approved') &&
-                         typeof submission.correctCount === 'number' && typeof submission.totalQuestions === 'number' ? (
+                         typeof submission.correctCount === 'number' && typeof submission.totalQuestions === 'number' && submission.totalQuestions > 0 ? (
                             <span className="font-medium text-sm">
                                 {submission.correctCount} / {submission.totalQuestions}
                             </span>
