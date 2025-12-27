@@ -1,4 +1,5 @@
 
+
 'use client';
 import {
     getFirestore,
@@ -140,8 +141,6 @@ export async function submitQuizViaFunction(
     const user = auth.currentUser;
     if (!user) throw new Error("User not authenticated.");
 
-    if (!quizId) throw new Error("Could not determine Quiz ID from URL.");
-
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
         const { quiz } = await getQuizByIdViaFunction(quizId);
@@ -177,3 +176,4 @@ export async function checkAndEnrollUserAfterSubmission(userId: string, courseId
         throw error;
     }
 }
+

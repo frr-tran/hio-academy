@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -51,7 +52,7 @@ const SubmissionResult = ({
     triggerType: 'before-enroll' | 'after-learning' | null
 }) => {
     const { t, language } = useTranslation();
-    const { user } = useAuth();
+    const { user, fetchEnrolledCourses } = useAuth();
     const [nextAction, setNextAction] = useState<any | null>(null);
     const [isCheckingNextStep, setIsCheckingNextStep] = useState(false);
     const [isEnrolled, setIsEnrolled] = useState(false);
@@ -67,6 +68,7 @@ const SubmissionResult = ({
                 const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
                 if (result.status === 'enrolled') {
                     setIsEnrolled(true);
+                    await fetchEnrolledCourses(); // Refresh auth context
                 } else if (result.status === 'pending' && result.nextAction) {
                     setNextAction(result.nextAction);
                 }
@@ -78,7 +80,7 @@ const SubmissionResult = ({
         };
 
         checkNextStep();
-    }, [submission.status, user, courseId]);
+    }, [submission.status, user, courseId, fetchEnrolledCourses]);
 
 
     const getBilingualValue = (field: any) => {
@@ -133,12 +135,21 @@ const SubmissionResult = ({
     const isRejected = submission.status === 'rejected';
 
     const renderPrimaryButton = () => {
-        if (!courseId || !isPassed) return null;
-
         if (isCheckingNextStep) {
             return <Button className="w-full" disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking next step...</Button>
         }
         
+        if (isEnrolled) {
+            return (
+                 <Button asChild className="w-full">
+                    <Link href={`/courses/${courseId}`}>
+                       <BookOpen className="mr-2 h-4 w-4" />
+                       {t('go_to_course')}
+                    </Link>
+                </Button>
+            );
+        }
+
         if (nextAction && nextAction.type) {
              let buttonText = t('go_to_next_step');
              let buttonIcon: React.ReactNode = <ArrowRight className="mr-2 h-4 w-4" />;
@@ -159,20 +170,9 @@ const SubmissionResult = ({
                 </Button>
              )
         }
-
-        if (isEnrolled) {
-             return (
-                 <Button asChild className="w-full">
-                    <Link href={`/courses/${courseId}`}>
-                       <BookOpen className="mr-2 h-4 w-4" />
-                       {t('go_to_course')}
-                    </Link>
-                </Button>
-            )
-        }
         
         // This case handles after-learning triggers that lead to certificates
-        if (triggerType === 'after-learning' && !nextAction) {
+        if (isPassed && triggerType === 'after-learning' && !nextAction) {
             return (
                 <Button asChild className="w-full">
                     <Link href={`/courses/${courseId}/certificate`}>
@@ -556,3 +556,4 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+

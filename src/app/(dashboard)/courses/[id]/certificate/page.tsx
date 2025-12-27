@@ -86,7 +86,7 @@ export default function CertificatePage() {
         const formattedDate = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
         const safeName = slugify(certificateData.userName);
         const courseTitle = typeof certificateData.courseTitle === 'object' 
-            ? (certificateData.courseTitle[language] || (certificateData.courseTitle as any).vi) 
+            ? ((certificateData.courseTitle as any)[language] || (certificateData.courseTitle as any).vi) 
             : certificateData.courseTitle;
         const safeCourseName = slugify(courseTitle);
 
@@ -329,11 +329,11 @@ export default function CertificatePage() {
   // Case 1: Certificate exists, show it.
   if (certificateData) {
     const displayMessage = typeof certificateData.congratulatoryMessage === 'object' 
-        ? certificateData.congratulatoryMessage[language] || (certificateData.congratulatoryMessage as any).vi
+        ? (certificateData.congratulatoryMessage as any)[language] || (certificateData.congratulatoryMessage as any).vi
         : certificateData.congratulatoryMessage;
 
     const displayCourseTitle = typeof certificateData.courseTitle === 'object'
-        ? certificateData.courseTitle[language] || (certificateData.courseTitle as any).vi
+        ? (certificateData.courseTitle as any)[language] || (certificateData.courseTitle as any).vi
         : certificateData.courseTitle;
 
     return (
@@ -433,4 +433,5 @@ export default function CertificatePage() {
     </div>
   );
 }
+
 

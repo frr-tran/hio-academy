@@ -134,7 +134,7 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
     }
 }
 
-export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string): Promise<void> {
+export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string): Promise<any> {
     ensureFirebaseInitialized();
     const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
     
