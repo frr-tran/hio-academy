@@ -37,6 +37,15 @@ export default function SubmissionsPage() {
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [viewingSubmission, setViewingSubmission] = useState<QuizSubmission | null>(null);
 
+  const getBilingualValue = (field: any) => {
+    if (!field) return '';
+    if (typeof field === 'string') return field;
+    if (typeof field === 'object' && field !== null) {
+      return field[language] || field.vi;
+    }
+    return '';
+  };
+  
   const fetchData = useCallback(async () => {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
     setLoading(true);
@@ -195,7 +204,7 @@ export default function SubmissionsPage() {
                     <div className="space-y-4 py-4">
                         {viewingSubmission.answers.map((ans, index) => (
                             <div key={index} className="p-4 border rounded-lg bg-muted/50">
-                                <p className="font-semibold text-sm">{index + 1}. {ans.questionText}</p>
+                                <p className="font-semibold text-sm">{index + 1}. {getBilingualValue(ans.questionText)}</p>
                                 <div className="mt-2 p-3 rounded-md bg-background text-sm">
                                     {isVideoUrl(ans.answer) ? (
                                         <div className="aspect-video w-full">

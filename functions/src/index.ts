@@ -299,6 +299,8 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                         .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
                         .join("\\n");
                 }
+                
+                const questionText = ans.questionText && typeof ans.questionText === 'object' ? ans.questionText.vi || ans.questionText.en || '' : ans.questionText || '';
 
                 answerBlocks.push({
                     type: "divider"
@@ -307,7 +309,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     type: "section",
                     text: {
                         type: "mrkdwn",
-                        text: `*Question ${index + 1}:* ${ans.questionText}`
+                        text: `*Question ${index + 1}:* ${questionText}`
                     }
                 });
                  answerBlocks.push({
