@@ -191,7 +191,7 @@ export default function SubmissionsPage() {
                         <span className="font-medium">{submission.userName}</span>
                       </div>
                     </TableCell>
-                    <TableCell>{submission.quizTitle}</TableCell>
+                    <TableCell>{getBilingualValue(submission.quizTitle)}</TableCell>
                     <TableCell>{formatDistanceToNow(submission.submittedAt.toDate(), { addSuffix: true, locale })}</TableCell>
                     <TableCell>
                       <Badge variant={getStatusVariant(submission.status)}>{getStatusText(submission.status)}</Badge>
@@ -239,7 +239,7 @@ export default function SubmissionsPage() {
             <DialogHeader>
                 <DialogTitle>{t('submission_details_title')}</DialogTitle>
                 <DialogDescription>
-                    {t('submission_details_description', { userName: viewingSubmission?.userName || '', quizTitle: viewingSubmission?.quizTitle || '' })}
+                    {t('submission_details_description', { userName: viewingSubmission?.userName || '', quizTitle: getBilingualValue(viewingSubmission?.quizTitle) || '' })}
                 </DialogDescription>
             </DialogHeader>
             {isDialogLoading ? (
