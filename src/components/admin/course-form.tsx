@@ -561,10 +561,9 @@ async function onSubmit(values: CourseFormValues) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Tabs defaultValue="info" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 bg-muted/80 backdrop-blur-sm rounded-[14px]">
+            <TabsList className="grid w-full grid-cols-3 bg-muted/80 backdrop-blur-sm rounded-[14px]">
                 <TabsTrigger value="info" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('course_info')}</TabsTrigger>
                 <TabsTrigger value="modules" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('modules')}</TabsTrigger>
-                <TabsTrigger value="quiz" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('quiz_tab_title')}</TabsTrigger>
                 <TabsTrigger value="settings" className="text-[10px] font-semibold uppercase leading-normal px-2 py-2.5 h-auto data-[state=active]:bg-tab-active-bg data-[state=active]:text-foreground data-[state=active]:rounded-[10px] data-[state=active]:border data-[state=active]:border-white data-[state=active]:shadow-tab-shadow">{t('settings')}</TabsTrigger>
             </TabsList>
             <TabsContent value="info" className="mt-6">
@@ -860,11 +859,6 @@ async function onSubmit(values: CourseFormValues) {
                         <PlusCircle className="mr-2 h-4 w-4" />
                         {t('add_module')}
                     </Button>
-                </div>
-            </TabsContent>
-            <TabsContent value="quiz" className="mt-6">
-                <div className="p-4 border rounded-lg bg-background">
-                    <QuizBuilder form={form} defaultQuestion={defaultQuestion} isAiQuizLoading={isAiQuizLoading} handleGenerateQuiz={handleGenerateQuiz}/>
                 </div>
             </TabsContent>
             <TabsContent value="settings" className="mt-6">
