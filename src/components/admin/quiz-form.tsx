@@ -26,6 +26,7 @@ import { Card, CardContent } from '../ui/card';
 import { getCourseById } from '@/firebase/courses';
 import type { Module } from '@/firebase/courses';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 
 const bilingualSchema = z.object({
@@ -123,6 +124,21 @@ export function QuizForm({ quiz }: QuizFormProps) {
     }
   }, [quiz, form]);
 
+  const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
+    const viText = field.vi || '';
+    const enText = field.en || '';
+
+    if (viText && !enText) {
+        const { translatedText } = await translateText({ textToTranslate: viText, targetLanguage: 'English' });
+        return { vi: viText, en: translatedText };
+    }
+    if (enText && !viText) {
+        const { translatedText } = await translateText({ textToTranslate: enText, targetLanguage: 'Vietnamese' });
+        return { vi: translatedText, en: enText };
+    }
+    return { vi: viText, en: enText };
+  };
+
   async function onSubmit(values: QuizFormValues) {
     if (!user) {
         toast({
@@ -134,12 +150,34 @@ export function QuizForm({ quiz }: QuizFormProps) {
     };
     setIsLoading(true);
     try {
+        const translatedQuestions = await Promise.all(
+            values.questions.map(async (q) => {
+                const translatedQuestion = await autoTranslateBilingualField(q.text);
+                const translatedExplanation = q.explanation ? await autoTranslateBilingualField(q.explanation) : undefined;
+                const translatedOptions = q.options ? await Promise.all(
+                    q.options.map(async opt => ({
+                        ...opt,
+                        text: await autoTranslateBilingualField(opt.text)
+                    }))
+                ) : undefined;
+
+                return {
+                    ...q,
+                    text: translatedQuestion,
+                    explanation: translatedExplanation,
+                    options: translatedOptions,
+                };
+            })
+        );
+        
+        const finalValues = { ...values, questions: translatedQuestions };
+
         if (quiz) {
-            await updateQuiz(quiz.id, values);
+            await updateQuiz(quiz.id, finalValues);
             toast({ title: t('success'), description: t('quiz_update_success_desc') });
         } else {
             await createQuiz({
-                ...values,
+                ...finalValues,
                 createdBy: user.uid,
             });
             toast({ title: t('success'), description: t('quiz_create_success_desc') });

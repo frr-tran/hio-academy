@@ -11,7 +11,7 @@ import { TranslateTextInput, TranslateTextInputSchema, TranslateTextOutput, Tran
 
 
 export async function translateText(input: TranslateTextInput): Promise<TranslateTextOutput> {
-  if (!input.textToTranslate.trim()) {
+  if (!input.textToTranslate || !input.textToTranslate.trim()) {
     return { translatedText: '' };
   }
   return translateTextFlow(input);
