@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -18,6 +19,9 @@ import { CourseWithProgress } from '@/firebase/courses';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
+import { checkAndEnrollUserAfterSubmission, getSubmissionStatus } from '@/firebase/quizzes';
+import { checkAppointmentStatus } from '@/firebase/appointments';
+
 
 export type CourseWithRequirements = Course & {
     hasEnrollmentRequirements: boolean;
@@ -110,23 +114,25 @@ export default function CoursesPage() {
     setEnrolling(courseId);
     try {
         const course = allCourses.find(c => c.id === courseId);
-        if (course?.courseFlowId) {
-            const hasBeforeEnroll = course.enrollmentRequirements?.some(
-                (req) => req.triggerType === 'before-enroll' && req.actions.length > 0
-            );
-
-            if(hasBeforeEnroll) {
-                const firstAction = course.enrollmentRequirements?.find(r => r.triggerType === 'before-enroll')?.actions[0];
-                 if (firstAction?.type === 'quiz' && firstAction.config?.quizId) {
-                    router.push(`/quiz/${firstAction.config.quizId}?courseId=${courseId}`);
-                    setEnrolling(null);
-                    return;
+        
+        // Always check flow status first if requirements exist
+        if (course?.hasEnrollmentRequirements) {
+            const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
+            if (result.status === 'enrolled') {
+                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+                await fetchEnrolledCourses();
+                router.push(`/courses/${courseId}`);
+                return;
+            }
+            
+            if (result.status === 'pending' && result.nextAction) {
+                const { type, config } = result.nextAction;
+                if (type === 'quiz' && config?.quizId) {
+                    router.push(`/quiz/${config.quizId}?courseId=${courseId}`);
+                } else if (type === 'book-appointment') {
+                    router.push(`/appointment/book?courseId=${courseId}`);
                 }
-                if (firstAction?.type === 'book-appointment') {
-                    router.push(`/appointment/book?courseId=${courseId}&flowId=${course.courseFlowId}`);
-                    setEnrolling(null);
-                    return;
-                }
+                return;
             }
         }
 
@@ -139,11 +145,7 @@ export default function CoursesPage() {
         console.error("Đăng ký không thành công:", error);
         toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
     } finally {
-        // Only stop loading if we haven't navigated away
-        const currentPath = window.location.pathname;
-        if (currentPath === '/courses') {
-            setEnrolling(null);
-        }
+        setEnrolling(null);
     }
   }
 
