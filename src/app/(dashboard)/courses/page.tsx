@@ -70,7 +70,8 @@ export default function CoursesPage() {
 
             if (course.courseFlowId) {
                 const flow = flowsById.get(course.courseFlowId);
-                if (flow && flow.triggerGroups.length > 0) {
+                const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
+                if (flow && beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
                     hasRequirements = true;
                     requirements = flow.triggerGroups; // Pass all trigger groups
                 }

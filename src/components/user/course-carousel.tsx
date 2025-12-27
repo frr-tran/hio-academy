@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -306,7 +307,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
 
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
-
+    
     return (
         <>
         <Card className="h-full flex flex-col overflow-hidden transition-all duration-200 hover:shadow-lg bg-white/50">
@@ -342,7 +343,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                     </Button>
                 )}
                  <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
-                    {isEnrolling ? t('enrolling') : (course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll'))}
+                    {isEnrolling ? <Loader2 className="animate-spin" /> : (course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll'))}
                 </Button>
             </div>
         </Card>
