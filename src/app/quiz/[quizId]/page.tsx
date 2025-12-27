@@ -371,6 +371,13 @@ export default function StandaloneQuizPage() {
         }
 
         const result = await submitQuizViaFunction(finalAnswers, courseId, fetchEnrolledCourses);
+
+        // Immediately update local state to show the result view
+        const { quiz: updatedQuiz, submission: newSubmission } = await getQuizByIdViaFunction(quizId);
+        if (newSubmission) {
+            const submissionData = { ...newSubmission, submittedAt: new Timestamp(newSubmission.submittedAt.seconds, newSubmission.submittedAt.nanoseconds) };
+            setExistingSubmission(submissionData);
+        }
         
         if (result.status === 'enrolled') {
             await fetchEnrolledCourses();
@@ -538,4 +545,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-

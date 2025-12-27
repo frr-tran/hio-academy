@@ -501,8 +501,8 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 let correctAnswers = 0;
                 // The `answers` from client is an array of { questionText: string, answer: any }
                 questionsWithAnswers.forEach((question) => {
-                    const questionTextVi = question.text?.vi || '';
-                    const questionTextEn = question.text?.en || '';
+                    const questionTextVi = typeof question.text === 'object' ? question.text?.vi : question.text;
+                    const questionTextEn = typeof question.text === 'object' ? question.text?.en : question.text;
                     const submittedAnswer = answers.find((ans) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
                     if (submittedAnswer && question.type === 'single-choice') {
                         const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
@@ -547,7 +547,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 }
                 await batch.commit();
                 // IMPORTANT: The result of _checkAndEnrollUser now dictates the client's next action.
-                if ((status === 'auto-passed' || status === 'approved') && courseId) {
+                if (status === 'auto-passed' && courseId) {
                     return await _checkAndEnrollUser(uid, courseId);
                 }
                 return { status, message: 'Quiz submitted successfully.' };
