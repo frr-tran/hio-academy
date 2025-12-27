@@ -60,9 +60,18 @@ const SubmissionResult = ({
         return '';
     };
 
-    const correctCount = submission.score !== null 
-        ? Math.round((submission.score / 100) * quiz.questions.filter(q => q.hasCorrectAnswer !== false).length)
-        : null;
+    const correctCount = quiz.questions.reduce((count, question, index) => {
+      if (question.hasCorrectAnswer === false) return count;
+      const userAnswer = submission.answers[index]?.answer;
+      if (question.type === 'single-choice') {
+        const userAnswerIndex = parseInt(userAnswer, 10);
+        const correctOptionIndex = question.options?.findIndex(opt => opt.isCorrect);
+        if (userAnswerIndex === correctOptionIndex) {
+          return count + 1;
+        }
+      }
+      return count;
+    }, 0);
 
     const getStatusInfo = (status: QuizSubmission['status']) => {
         switch (status) {
@@ -70,19 +79,15 @@ const SubmissionResult = ({
             case 'auto-passed':
                 return { 
                     icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
-                    title: correctCount !== null ? t('quiz_passed_title') : t('submission_approved'),
-                    desc: correctCount !== null 
-                        ? `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`
-                        : t('submission_approved_desc'),
+                    title: t('quiz_passed_title'),
+                    desc: `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`,
                     variant: 'default'
                 };
             case 'rejected':
                 return { 
                     icon: <XCircle className="h-12 w-12 text-destructive"/>, 
                     title: t('submission_failed'),
-                    desc: correctCount !== null
-                        ? `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`
-                        : t('submission_failed_desc'),
+                    desc: `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`,
                     variant: 'destructive'
                 };
             case 'pending-approval':
@@ -518,4 +523,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-

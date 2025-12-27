@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -71,7 +70,18 @@ export default function CourseQuizPage() {
 
         if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
             const totalQuestions = courseData.quiz.length;
-            const correctCount = Math.round((quizProgress.quizScore / 100) * totalQuestions);
+            let correctCount = 0;
+            if (quizProgress.answers) {
+              courseData.quiz.forEach((question, index) => {
+                const userAnswerIndex = parseInt(quizProgress.answers![String(index)], 10);
+                if (userAnswerIndex === question.correctAnswer) {
+                  correctCount++;
+                }
+              });
+            } else {
+              correctCount = Math.round((quizProgress.quizScore / 100) * totalQuestions);
+            }
+
             setQuizResult({
                 score: quizProgress.quizScore,
                 total: totalQuestions,
@@ -262,4 +272,3 @@ export default function CourseQuizPage() {
     </div>
   );
 }
-
