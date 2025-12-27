@@ -60,18 +60,22 @@ const SubmissionResult = ({
         return '';
     };
 
-    const correctCount = quiz.questions.reduce((count, question, index) => {
-      if (question.hasCorrectAnswer === false) return count;
-      const userAnswer = submission.answers[index]?.answer;
-      if (question.type === 'single-choice') {
-        const userAnswerIndex = parseInt(userAnswer, 10);
-        const correctOptionIndex = question.options?.findIndex(opt => opt.isCorrect);
-        if (userAnswerIndex === correctOptionIndex) {
-          return count + 1;
+    const questionsWithAnswers = quiz.questions.filter(q => q.hasCorrectAnswer !== false);
+    const totalGradable = questionsWithAnswers.length;
+
+    const correctCount = Object.entries(submission.answers).reduce((count, [qIndex, answerObj]) => {
+        const question = quiz.questions[parseInt(qIndex)];
+        if (question && question.hasCorrectAnswer !== false && question.type === 'single-choice') {
+            const userAnswerIndex = parseInt(answerObj.answer, 10);
+            const correctOptionIndex = question.options?.findIndex(opt => opt.isCorrect);
+            if (userAnswerIndex === correctOptionIndex) {
+                return count + 1;
+            }
         }
-      }
-      return count;
+        return count;
     }, 0);
+    
+    const score = totalGradable > 0 ? (correctCount / totalGradable) * 100 : 100;
 
     const getStatusInfo = (status: QuizSubmission['status']) => {
         switch (status) {
@@ -80,14 +84,14 @@ const SubmissionResult = ({
                 return { 
                     icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
                     title: t('quiz_passed_title'),
-                    desc: `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`,
+                    desc: `${t('you_scored_count', { correct: correctCount, total: totalGradable })} (${score.toFixed(0)}%)`,
                     variant: 'default'
                 };
             case 'rejected':
                 return { 
                     icon: <XCircle className="h-12 w-12 text-destructive"/>, 
                     title: t('submission_failed'),
-                    desc: `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`,
+                    desc: `${t('you_scored_count', { correct: correctCount, total: totalGradable })} (${score.toFixed(0)}%)`,
                     variant: 'destructive'
                 };
             case 'pending-approval':
@@ -151,7 +155,7 @@ const SubmissionResult = ({
                 <div className="space-y-4">
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
                      {quiz.questions.map((q, qIndex) => {
-                        const submissionAnswer = submission.answers[qIndex];
+                        const submissionAnswer = submission.answers.find(a => a.questionText === getBilingualValue(q.text));
                         const userAnswer = submissionAnswer?.answer;
 
                         let isCorrect = false;

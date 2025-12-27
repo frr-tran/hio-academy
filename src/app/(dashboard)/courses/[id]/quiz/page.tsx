@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -79,6 +80,7 @@ export default function CourseQuizPage() {
                 }
               });
             } else {
+              // Estimate if answers are not stored
               correctCount = Math.round((quizProgress.quizScore / 100) * totalQuestions);
             }
 
@@ -117,7 +119,7 @@ export default function CourseQuizPage() {
       }
     });
 
-    const score = (correctAnswers / totalQuestions) * 100;
+    const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
     const passed = score >= 80;
 
     setQuizResult({ score, total: totalQuestions, passed, answers: data.answers, correctCount: correctAnswers });
@@ -149,6 +151,17 @@ export default function CourseQuizPage() {
   }
 
   if (quizResult) {
+    const questionsWithAnswers = course.quiz?.filter(q => q.correctAnswer != null) ?? [];
+    const totalGradable = questionsWithAnswers.length;
+    const correctCount = Object.entries(quizResult.answers).reduce((acc, [qIndex, answer]) => {
+      const question = course.quiz![parseInt(qIndex)];
+      if (question && parseInt(answer) === question.correctAnswer) {
+        return acc + 1;
+      }
+      return acc;
+    }, 0);
+    const score = totalGradable > 0 ? (correctCount / totalGradable) * 100 : 0;
+    
     return (
       <Card className="max-w-2xl mx-auto">
         <CardHeader className="text-center">
@@ -157,7 +170,7 @@ export default function CourseQuizPage() {
             </div>
           <CardTitle className="text-2xl">{quizResult.passed ? t('quiz_passed_title') : t('quiz_failed_title')}</CardTitle>
           <CardDescription>
-            {t('you_scored_count', { correct: quizResult.correctCount, total: quizResult.total })} ({quizResult.score.toFixed(0)}%)
+            {t('you_scored_count', { correct: correctCount, total: totalGradable })} ({score.toFixed(0)}%)
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
