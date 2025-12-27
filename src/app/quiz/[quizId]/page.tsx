@@ -60,21 +60,29 @@ const SubmissionResult = ({
         return '';
     };
 
+    const correctCount = submission.score !== null 
+        ? Math.round((submission.score / 100) * quiz.questions.filter(q => q.hasCorrectAnswer !== false).length)
+        : null;
+
     const getStatusInfo = (status: QuizSubmission['status']) => {
         switch (status) {
             case 'approved':
             case 'auto-passed':
                 return { 
                     icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
-                    title: submission.score !== null ? t('quiz_passed_title') : t('submission_approved'),
-                    desc: submission.score !== null ? t('you_scored', { score: submission.score.toFixed(0), total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length }) : t('submission_approved_desc'),
+                    title: correctCount !== null ? t('quiz_passed_title') : t('submission_approved'),
+                    desc: correctCount !== null 
+                        ? `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`
+                        : t('submission_approved_desc'),
                     variant: 'default'
                 };
             case 'rejected':
                 return { 
                     icon: <XCircle className="h-12 w-12 text-destructive"/>, 
                     title: t('submission_failed'),
-                    desc: t('submission_failed_desc'),
+                    desc: correctCount !== null
+                        ? `${t('you_scored_count', { correct: correctCount, total: quiz.questions.filter(q => q.hasCorrectAnswer !== false).length })} (${submission.score?.toFixed(0)}%)`
+                        : t('submission_failed_desc'),
                     variant: 'destructive'
                 };
             case 'pending-approval':
@@ -147,7 +155,6 @@ const SubmissionResult = ({
                             isCorrect = userAnswerIndex === q.options.findIndex(opt => opt.isCorrect);
                         }
                         
-                        // Note: Auto-grading for other types not implemented in this view
                         const hasCorrectAnswer = q.hasCorrectAnswer !== false;
 
                         return (
@@ -183,7 +190,7 @@ const SubmissionResult = ({
                                         <p className="whitespace-pre-wrap p-2 bg-muted/50 rounded">{userAnswer}</p>
                                     )}
                                 </div>
-                                {hasCorrectAnswer && !isCorrect && (
+                                {hasCorrectAnswer && !isCorrect && q.explanation && (
                                      <div className="mt-3 text-xs p-2 bg-muted rounded-md">
                                         <strong>{t('quiz_explanation_label')}:</strong> {getBilingualValue(q.explanation)}
                                     </div>

@@ -36,7 +36,7 @@ export default function CourseQuizPage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean; answers: Record<string, string> } | null>(null);
+  const [quizResult, setQuizResult] = useState<{ score: number; total: number; passed: boolean; answers: Record<string, string>; correctCount: number } | null>(null);
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -70,11 +70,14 @@ export default function CourseQuizPage() {
         const quizProgress = progressMap.get(`${courseId}_final_quiz`);
 
         if (quizProgress && quizProgress.quizScore && quizProgress.quizScore >= 80) {
+            const totalQuestions = courseData.quiz.length;
+            const correctCount = Math.round((quizProgress.quizScore / 100) * totalQuestions);
             setQuizResult({
                 score: quizProgress.quizScore,
-                total: courseData.quiz.length,
+                total: totalQuestions,
                 passed: true,
                 answers: quizProgress.answers || {}, // Load answers if available
+                correctCount: correctCount,
             });
         }
 
@@ -107,7 +110,7 @@ export default function CourseQuizPage() {
     const score = (correctAnswers / totalQuestions) * 100;
     const passed = score >= 80;
 
-    setQuizResult({ score, total: totalQuestions, passed, answers: data.answers });
+    setQuizResult({ score, total: totalQuestions, passed, answers: data.answers, correctCount: correctAnswers });
 
     try {
         await markLessonProgress(user.uid, courseId, 'final_quiz', 'complete', { quizScore: score, answers: data.answers });
@@ -144,7 +147,7 @@ export default function CourseQuizPage() {
             </div>
           <CardTitle className="text-2xl">{quizResult.passed ? t('quiz_passed_title') : t('quiz_failed_title')}</CardTitle>
           <CardDescription>
-            {t('you_scored', { score: quizResult.score.toFixed(0), total: quizResult.total })}
+            {t('you_scored_count', { correct: quizResult.correctCount, total: quizResult.total })} ({quizResult.score.toFixed(0)}%)
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -173,7 +176,7 @@ export default function CourseQuizPage() {
                                 )
                             })}
                         </div>
-                        {!isCorrect && (
+                        {!isCorrect && q.explanation && (
                             <div className="mt-3 text-xs p-2 bg-muted rounded-md">
                                 <strong>{t('quiz_explanation_label')}:</strong> {getBilingualValue(q.explanation)}
                             </div>
