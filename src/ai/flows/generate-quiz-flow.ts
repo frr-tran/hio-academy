@@ -1,3 +1,4 @@
+
 import 'server-only';
 /**
  * @fileOverview A flow to generate a quiz from course content.
@@ -91,11 +92,14 @@ const generateQuizFlow = ai.defineFlow(
   },
   async (input) => {
     // Step 1: Generate the quiz in Vietnamese
+    console.log("[AI FLOW] Starting Vietnamese quiz generation.");
     const { output: vietnameseOutput } = await prompt(input);
 
     if (!vietnameseOutput || !vietnameseOutput.questions || vietnameseOutput.questions.length === 0) {
+        console.error("[AI FLOW] AI failed to generate VI quiz questions in the expected format.");
         throw new Error("AI failed to generate quiz questions in the expected format.");
     }
+    console.log(`[AI FLOW] Generated ${vietnameseOutput.questions.length} VI questions. Now translating.`);
     
     // Step 2: Translate each question, its options, and explanation to English
     const translatedQuestions: z.infer<typeof QuizQuestionSchema>[] = await Promise.all(
@@ -119,17 +123,20 @@ const generateQuizFlow = ai.defineFlow(
             };
         })
     );
-
+    console.log("[AI FLOW] Translation complete.");
     return { questions: translatedQuestions };
   }
 );
 
 
 const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, en: string }> => {
+    console.log(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
     const course = await getCourseById(courseId); // Using the server-side function
     if (!course) {
+        console.error(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
         throw new Error(`Course with ID ${courseId} not found.`);
     }
+    console.log(`[AI FLOW] Course found: ${course.title}`);
 
     const getBilingualDefault = (field: any): { vi: string, en: string } => {
         if (typeof field === 'object' && field !== null) {
@@ -155,21 +162,26 @@ const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, e
         if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
         if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
     });
+    console.log(`[AI FLOW] Extracted content. VI length: ${content.vi.length}, EN length: ${content.en.length}`);
     return content;
 }
 
 
 export async function generateQuizForCourse(input: GenerateQuizInput): Promise<GenerateQuizOutput> {
+  console.log('[AI FLOW] generateQuizForCourse invoked with:', input);
   let finalInput = { ...input };
 
   if (input.courseId && !input.courseContent) {
+      console.log('[AI FLOW] courseId provided, fetching course content...');
       const courseContent = await getCourseContentFromId(input.courseId);
       finalInput.courseContent = courseContent;
   }
   
-  if (!finalInput.courseContent) {
-    throw new Error('Course content or courseId must be provided.');
+  if (!finalInput.courseContent || (!finalInput.courseContent.vi && !finalInput.courseContent.en)) {
+    console.error('[AI FLOW] No course content available to generate quiz.');
+    throw new Error('Course content or courseId must be provided, and content must not be empty.');
   }
 
+  console.log('[AI FLOW] Calling the main generateQuizFlow...');
   return generateQuizFlow(finalInput);
 }

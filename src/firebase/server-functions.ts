@@ -10,10 +10,13 @@ import { Role } from './auth';
 
 // Helper function to initialize Firebase Admin SDK if not already done
 function initializeAdminApp() {
+    console.log('[SERVER FUNCTIONS] initializeAdminApp called.');
     if (admin.apps.length > 0) {
+        console.log('[SERVER FUNCTIONS] Firebase Admin App already exists.');
         return admin.app();
     }
 
+    console.log('[SERVER FUNCTIONS] Initializing new Firebase Admin App.');
     const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     if (serviceAccountKey) {
         try {
@@ -22,11 +25,11 @@ function initializeAdminApp() {
                 credential: admin.credential.cert(serviceAccount),
             });
         } catch (e) {
-            console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
+            console.error("[SERVER FUNCTIONS] Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
             throw new Error("Could not initialize Firebase Admin SDK. Service account key is invalid.");
         }
     } else {
-        console.warn("Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
+        console.warn("[SERVER FUNCTIONS] Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
         throw new Error("Could not initialize Firebase Admin SDK. Service account key is not set.");
     }
 }
@@ -57,8 +60,9 @@ export async function getAllCourses(): Promise<Course[]> {
 
 // Corrected server-side version of getCourseById
 export async function getCourseById(id: string): Promise<Course | null> {
+    console.log(`[SERVER FUNCTIONS] getCourseById called for ID: ${id}`);
     if (!db) {
-        console.error("Firestore Admin is not initialized. Cannot fetch course.");
+        console.error("[SERVER FUNCTIONS] Firestore Admin is not initialized. Cannot fetch course.");
         return null;
     }
     try {
@@ -66,6 +70,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
         const docSnap = await docRef.get();
 
         if (docSnap.exists) {
+            console.log(`[SERVER FUNCTIONS] Found course document for ID: ${id}`);
             const data = docSnap.data() as DocumentData;
             return {
                 id: docSnap.id,
@@ -74,11 +79,11 @@ export async function getCourseById(id: string): Promise<Course | null> {
                 updatedAt: data.updatedAt as Timestamp,
             } as Course;
         } else {
-            console.log(`[server-functions] Course with ID ${id} not found in the root 'courses' collection.`);
+            console.log(`[SERVER FUNCTIONS] Course with ID ${id} not found in the root 'courses' collection.`);
             return null;
         }
     } catch (error) {
-        console.error(`Error fetching course with ID ${id} from server:`, error);
+        console.error(`[SERVER FUNCTIONS] Error fetching course with ID ${id} from server:`, error);
         return null;
     }
 }

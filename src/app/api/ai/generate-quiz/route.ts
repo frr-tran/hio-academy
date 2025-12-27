@@ -9,32 +9,33 @@ import {
 import { generateQuizForCourse } from "@/ai/flows/generate-quiz-flow";
 
 export async function POST(req: NextRequest) {
+  console.log("[API QUIZ] Request received.");
   try {
     const body = (await req.json()) as GenerateQuizInput;
 
-    console.log("[AI QUIZ] Incoming body:", JSON.stringify(body).slice(0, 500));
+    console.log("[API QUIZ] Incoming body:", JSON.stringify(body).slice(0, 500));
 
     // Validate input: must have either courseId or courseContent
     if (!body.courseId && (!body.courseContent || (!body.courseContent.vi && !body.courseContent.en))) {
-      console.error("[AI QUIZ] Missing courseId or courseContent");
+      console.error("[API QUIZ] Missing courseId or courseContent");
       return NextResponse.json(
         { error: "Missing courseId or courseContent" },
         { status: 400 }
       );
     }
 
-    // The logic is now inside generateQuizForCourse, so we just pass the input along
+    console.log("[API QUIZ] Calling generateQuizForCourse flow...");
     const result = await generateQuizForCourse({
       courseId: body.courseId,
       courseContent: body.courseContent,
       numQuestions: body.numQuestions ?? 10,
     });
 
-    console.log("[AI QUIZ] Generated questions:", result.questions.length);
+    console.log("[API QUIZ] Flow finished. Generated questions:", result.questions.length);
 
     return NextResponse.json(result, { status: 200 });
   } catch (err: any) {
-    console.error("[AI QUIZ] ERROR in route:", err);
+    console.error("[API QUIZ] ERROR in route:", err);
     return NextResponse.json(
       {
         error: "Internal error while generating quiz",

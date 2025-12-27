@@ -145,6 +145,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
         return;
     }
     setIsAiQuizLoading(true);
+    console.log(`[QUIZ FORM] Attempting to generate quiz for course ID: ${courseIdForGen}`);
     try {
       const res = await fetch('/api/ai/generate-quiz', {
         method: 'POST',
@@ -154,6 +155,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
   
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
+        console.error('AI Quiz API failed:', res.status, errBody);
         throw new Error(errBody?.detail || `Status ${res.status}`);
       }
   
@@ -445,4 +447,3 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
         </div>
     );
 }
-
