@@ -198,7 +198,8 @@ service cloud.firestore {
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
       // Allow teachers and admins to manage quizzes.
-      allow read, write: if isTeacherOrAdmin();
+      allow read: if isSignedIn();
+      allow write: if isTeacherOrAdmin();
     }
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
