@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -13,13 +12,14 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor, Video } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor, Video, Sparkles } from 'lucide-react';
 import { Textarea } from '../ui/textarea';
 import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Checkbox } from '../ui/checkbox';
 import { useTranslation } from '@/hooks/use-translation';
+import { Separator } from '../ui/separator';
 
 const optionSchema = z.object({
   text: z.string().min(1, "option_content_required"),
@@ -62,6 +62,9 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
+  const [isAiQuizLoading, setIsAiQuizLoading] = useState(false);
+  const [creationType, setCreationType] = useState<'manually' | 'from_course'>('manually');
+  const [courseIdForGen, setCourseIdForGen] = useState('');
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -134,43 +137,76 @@ export function QuizForm({ quiz }: QuizFormProps) {
     }
   }
 
-  const QuestionTypeIcon = ({type}: {type: string}) => {
-    switch (type) {
-        case 'single-choice': return <Baseline className="h-4 w-4 text-muted-foreground" />;
-        case 'multiple-choice': return <CheckSquare className="h-4 w-4 text-muted-foreground" />;
-        case 'text': return <TextCursor className="h-4 w-4 text-muted-foreground" />;
-        case 'textarea': return <FileText className="h-4 w-4 text-muted-foreground" />;
-        case 'video': return <Video className="h-4 w-4 text-muted-foreground" />;
-        default: return null;
+  const handleGenerateQuizFromCourse = async () => {
+    if (!courseIdForGen) {
+        toast({ variant: 'destructive', title: t('quiz_ai_no_content_title'), description: "Please enter a Course ID." });
+        return;
     }
-  }
+    setIsAiQuizLoading(true);
+    try {
+      const res = await fetch('/api/ai/generate-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ courseId: courseIdForGen, numQuestions: 10 }),
+      });
+  
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody?.detail || `Status ${res.status}`);
+      }
+  
+      const result = await res.json();
+      if (!result?.questions?.length) {
+        throw new Error('No questions returned from AI');
+      }
+  
+      // Set form values for questions and also title/description
+      form.setValue('questions', result.questions);
+      form.setValue('title', `Quiz for Course: ${courseIdForGen}`);
+      form.setValue('description', `An automatically generated quiz based on the content of course ID ${courseIdForGen}.`);
+
+      toast({
+        title: t('quiz_ai_generate_success_title'),
+        description: t('quiz_ai_generate_success_desc', { count: result.questions.length }),
+      });
+    } catch (error) {
+      console.error('AI Quiz Generation Error (client):', error);
+      toast({
+        variant: 'destructive',
+        title: t('quiz_ai_generate_fail_title'),
+        description: t('quiz_ai_generate_fail_desc'),
+      });
+    } finally {
+      setIsAiQuizLoading(false);
+    }
+  };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <FormField
+          control={form.control}
+          name="title"
+          render={({ field }) => (
+              <FormItem>
+              <FormLabel>{t('quiz_title_label')}</FormLabel>
+              <FormControl><Input placeholder={t('quiz_title_placeholder')} {...field} /></FormControl>
+              <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message)}</FormMessage>
+              </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+              <FormItem>
+              <FormLabel>{t('quiz_description_label')}</FormLabel>
+              <FormControl><Textarea placeholder={t('quiz_description_placeholder')} {...field} /></FormControl>
+              <FormMessage />
+              </FormItem>
+          )}
+        />
         <div className="space-y-4">
-            <FormField
-            control={form.control}
-            name="title"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>{t('quiz_title_label')}</FormLabel>
-                <FormControl><Input placeholder={t('quiz_title_placeholder')} {...field} /></FormControl>
-                <FormMessage>{form.formState.errors.title?.message && t(form.formState.errors.title.message)}</FormMessage>
-                </FormItem>
-            )}
-            />
-            <FormField
-            control={form.control}
-            name="description"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>{t('quiz_description_label')}</FormLabel>
-                <FormControl><Textarea placeholder={t('quiz_description_placeholder')} {...field} /></FormControl>
-                <FormMessage />
-                </FormItem>
-            )}
-            />
              <FormField
                 control={form.control}
                 name="requiresApproval"
@@ -213,11 +249,43 @@ export function QuizForm({ quiz }: QuizFormProps) {
             />
         </div>
 
-        <div className="space-y-6">
+        <Separator />
+
+        <div>
+            <h3 className="text-lg font-medium">{t('quiz_questions_title')}</h3>
+            <p className="text-sm text-muted-foreground">{t('quiz_questions_desc')}</p>
+        </div>
+
+        <RadioGroup value={creationType} onValueChange={(v) => setCreationType(v as any)} className="grid grid-cols-2 gap-4">
             <div>
-                <h3 className="text-lg font-medium">{t('quiz_questions_title')}</h3>
-                <p className="text-sm text-muted-foreground">{t('quiz_questions_desc')}</p>
+                <RadioGroupItem value="manually" id="manually" className="peer sr-only" />
+                <Label htmlFor="manually" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                    Tạo thủ công
+                </Label>
             </div>
+             <div>
+                <RadioGroupItem value="from_course" id="from_course" className="peer sr-only" />
+                <Label htmlFor="from_course" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                    Tạo từ Khóa học
+                </Label>
+            </div>
+        </RadioGroup>
+
+        {creationType === 'from_course' && (
+            <div className="p-4 border rounded-lg space-y-4">
+                <FormLabel>Tạo Quiz bằng AI từ một Khóa học</FormLabel>
+                <FormDescription>Nhập ID của khóa học để tự động tạo câu hỏi dựa trên nội dung các bài học.</FormDescription>
+                <div className="flex items-center gap-2">
+                    <Input placeholder="Nhập Course ID..." value={courseIdForGen} onChange={(e) => setCourseIdForGen(e.target.value)} />
+                    <Button type="button" onClick={handleGenerateQuizFromCourse} disabled={isAiQuizLoading}>
+                        {isAiQuizLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                        {t('quiz_generate_with_ai')}
+                    </Button>
+                </div>
+            </div>
+        )}
+
+        <div className="space-y-6">
           {fields.map((field, index) => (
             <div key={field.id} className="rounded-lg border p-4 space-y-4 relative bg-muted/20">
                 <div className="flex items-center justify-between">

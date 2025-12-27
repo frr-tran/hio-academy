@@ -14,18 +14,20 @@ export async function POST(req: NextRequest) {
 
     console.log("[AI QUIZ] Incoming body:", JSON.stringify(body).slice(0, 500));
 
-    // Validate input đơn giản (tránh bị null toàn bộ)
-    if (!body.courseContent || (!body.courseContent.vi && !body.courseContent.en)) {
-      console.error("[AI QUIZ] Missing courseContent");
+    // Validate input: must have either courseId or courseContent
+    if (!body.courseId && (!body.courseContent || (!body.courseContent.vi && !body.courseContent.en))) {
+      console.error("[AI QUIZ] Missing courseId or courseContent");
       return NextResponse.json(
-        { error: "Missing courseContent" },
+        { error: "Missing courseId or courseContent" },
         { status: 400 }
       );
     }
 
+    // The logic is now inside generateQuizForCourse, so we just pass the input along
     const result = await generateQuizForCourse({
+      courseId: body.courseId,
       courseContent: body.courseContent,
-      numQuestions: body.numQuestions ?? 5,
+      numQuestions: body.numQuestions ?? 10,
     });
 
     console.log("[AI QUIZ] Generated questions:", result.questions.length);

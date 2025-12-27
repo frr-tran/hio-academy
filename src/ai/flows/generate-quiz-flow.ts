@@ -1,4 +1,3 @@
-
 import 'server-only';
 /**
  * @fileOverview A flow to generate a quiz from course content.
@@ -9,24 +8,29 @@ import 'server-only';
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { translateText } from './translate-text-flow';
+import { getCourseById } from '@/firebase/courses';
+import type { Module } from '@/firebase/courses';
 
-const BilingualStringSchema = z.object({
+const bilingualSchema = z.object({
     vi: z.string(),
     en: z.string(),
 });
 
 const QuizQuestionSchema = z.object({
-  question: BilingualStringSchema.describe("The multiple-choice question text in both Vietnamese and English."),
-  options: z.array(BilingualStringSchema).describe("An array of at least 3-4 possible answers in both languages."),
+  question: z.object({ vi: z.string(), en: z.string() }).describe("The multiple-choice question text in both Vietnamese and English."),
+  options: z.array(z.object({ vi: z.string(), en: z.string() })).describe("An array of at least 3-4 possible answers in both languages."),
   correctAnswer: z.number().describe("The 0-based index of the correct answer in the options array."),
-  explanation: BilingualStringSchema.describe("A brief explanation of why the correct answer is right, in both languages."),
+  explanation: z.object({ vi: z.string(), en: z.string() }).describe("A brief explanation of why the correct answer is right, in both languages."),
+  type: z.literal('single-choice').default('single-choice'),
+  hasCorrectAnswer: z.literal(true).default(true),
 });
 
 const GenerateQuizInputSchema = z.object({
   courseContent: z.object({
     vi: z.string().optional(),
     en: z.string().optional(),
-  }).describe('The full text content of the course, structured by language.'),
+  }).describe('The full text content of the course, structured by language.').optional(),
+  courseId: z.string().optional().describe('The ID of the course to generate the quiz from.'),
   numQuestions: z.number().optional().default(5).describe('The desired number of questions to generate.'),
 });
 export type GenerateQuizInput = z.infer<typeof GenerateQuizInputSchema>;
@@ -110,6 +114,8 @@ const generateQuizFlow = ai.defineFlow(
                 })),
                 correctAnswer: q.correctAnswer,
                 explanation: { vi: q.explanation, en: explanationEn },
+                type: 'single-choice',
+                hasCorrectAnswer: true,
             };
         })
     );
@@ -119,6 +125,51 @@ const generateQuizFlow = ai.defineFlow(
 );
 
 
+const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, en: string }> => {
+    const course = await getCourseById(courseId);
+    if (!course) {
+        throw new Error(`Course with ID ${courseId} not found.`);
+    }
+
+    const getBilingualDefault = (field: any): { vi: string, en: string } => {
+        if (typeof field === 'object' && field !== null) {
+            return { vi: field.vi || '', en: field.en || '' };
+        }
+        if (typeof field === 'string') {
+            return { vi: field, en: field };
+        }
+        return { vi: '', en: '' };
+    }
+
+    const content = { vi: '', en: '' };
+    course.modules.forEach((module: Module) => {
+        const moduleTitle = getBilingualDefault(module.title);
+        let moduleContent = { vi: '', en: '' };
+
+        if (module.transcript) {
+            moduleContent = getBilingualDefault(module.transcript);
+        } else if (module.type === 'text' && module.content) {
+            moduleContent = getBilingualDefault(module.content);
+        }
+
+        if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
+        if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
+    });
+    return content;
+}
+
+
 export async function generateQuizForCourse(input: GenerateQuizInput): Promise<GenerateQuizOutput> {
-  return generateQuizFlow(input);
+  let finalInput = { ...input };
+
+  if (input.courseId && !input.courseContent) {
+      const courseContent = await getCourseContentFromId(input.courseId);
+      finalInput.courseContent = courseContent;
+  }
+  
+  if (!finalInput.courseContent) {
+    throw new Error('Course content or courseId must be provided.');
+  }
+
+  return generateQuizFlow(finalInput);
 }
