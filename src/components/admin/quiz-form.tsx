@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -24,17 +25,24 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '../ui/card';
 import { getCourseById } from '@/firebase/courses';
 import type { Module } from '@/firebase/courses';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+
+const bilingualSchema = z.object({
+  vi: z.string().optional(),
+  en: z.string().optional(),
+});
 
 const optionSchema = z.object({
-  text: z.string().min(1, "option_content_required"),
+  text: bilingualSchema,
   isCorrect: z.boolean().default(false),
 });
 
 const questionSchema = z.object({
-  text: z.string().min(1, "question_content_required"),
+  text: bilingualSchema,
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video']),
   options: z.array(optionSchema).optional(),
-  explanation: z.string().optional(),
+  explanation: bilingualSchema.optional(),
   hasCorrectAnswer: z.boolean().default(true),
 });
 
@@ -53,10 +61,10 @@ interface QuizFormProps {
 }
 
 const defaultQuestion: z.infer<typeof questionSchema> = {
-    text: '',
+    text: { vi: '', en: '' },
     type: 'single-choice',
-    options: [{ text: '', isCorrect: true }, { text: '', isCorrect: false }],
-    explanation: '',
+    options: [{ text: { vi: '', en: '' }, isCorrect: true }, { text: { vi: '', en: '' }, isCorrect: false }],
+    explanation: { vi: '', en: '' },
     hasCorrectAnswer: true,
 };
 
@@ -94,7 +102,15 @@ export function QuizForm({ quiz }: QuizFormProps) {
             description: quiz.description,
             isPublic: quiz.isPublic,
             requiresApproval: quiz.requiresApproval || false,
-            questions: quiz.questions,
+            questions: quiz.questions.map(q => ({
+                ...q,
+                text: typeof q.text === 'string' ? { vi: q.text, en: '' } : q.text,
+                explanation: typeof q.explanation === 'string' ? { vi: q.explanation, en: '' } : q.explanation,
+                options: q.options?.map(opt => ({
+                    ...opt,
+                    text: typeof opt.text === 'string' ? { vi: opt.text, en: '' } : opt.text,
+                }))
+            })),
         });
     } else {
         form.reset({
@@ -233,7 +249,15 @@ export function QuizForm({ quiz }: QuizFormProps) {
         }
 
         addLog(`AI generated ${result.questions.length} questions. Setting form values...`);
-        form.setValue('questions', result.questions.map((q: any) => ({ ...q, type: 'single-choice', hasCorrectAnswer: true })));
+        form.setValue('questions', result.questions.map((q: any) => ({
+             ...q,
+             type: 'single-choice', 
+             hasCorrectAnswer: true,
+             options: q.options.map((opt: any) => ({
+                text: opt,
+                isCorrect: false, // Default value, will be handled by radio group
+             }))
+        })));
         const courseTitle = typeof course.title === 'string' ? course.title : course.title.vi;
         form.setValue('title', `Quiz for: ${courseTitle}`);
         form.setValue('description', `An automatically generated quiz based on the content of course "${courseTitle}".`);
@@ -254,7 +278,6 @@ export function QuizForm({ quiz }: QuizFormProps) {
         });
     } finally {
         setIsAiQuizLoading(false);
-        addLog('AI Generation process finished.');
     }
   };
 
@@ -388,7 +411,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
                                 <Select onValueChange={(value) => {
                                     field.onChange(value);
                                     const currentQuestion = form.getValues(`questions.${index}`);
-                                    const newOptions = (value === 'single-choice' || value === 'multiple-choice') ? [{ text: '', isCorrect: false}] : [];
+                                    const newOptions = (value === 'single-choice' || value === 'multiple-choice') ? [{ text: {vi: '', en: ''}, isCorrect: false}] : [];
                                     form.setValue(`questions.${index}.options`, newOptions);
                                 }} defaultValue={field.value}>
                                     <FormControl>
@@ -410,19 +433,18 @@ export function QuizForm({ quiz }: QuizFormProps) {
                     </div>
                 </div>
 
-                <FormField
-                    control={form.control}
-                    name={`questions.${index}.text`}
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="sr-only">{t('quiz_question_content_label')}</FormLabel>
-                            <FormControl><Textarea placeholder={t('quiz_question_content_placeholder')} {...field} /></FormControl>
-                            <FormMessage>{form.formState.errors.questions?.[index]?.text?.message && t(form.formState.errors.questions?.[index]?.text?.message as string)}</FormMessage>
-                        </FormItem>
-                    )}
-                />
-                
-                <QuestionOptionsBuilder form={form} questionIndex={index} />
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                        <TabsTrigger value="en">English</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4 space-y-4">
+                        <QuestionContentEditor form={form} questionIndex={index} lang="vi" />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4 space-y-4">
+                        <QuestionContentEditor form={form} questionIndex={index} lang="en" />
+                    </TabsContent>
+                </Tabs>
             </div>
           ))}
           <Button type="button" variant="outline" size="sm" onClick={() => append(defaultQuestion)}><PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_question')}</Button>
@@ -437,52 +459,38 @@ export function QuizForm({ quiz }: QuizFormProps) {
   );
 }
 
-
-function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIndex: number }) {
+function QuestionContentEditor({ form, questionIndex, lang }: { form: any, questionIndex: number, lang: 'vi' | 'en' }) {
     const { t } = useTranslation();
     const questionType = useWatch({ control: form.control, name: `questions.${questionIndex}.type` });
     const hasCorrectAnswer = useWatch({ control: form.control, name: `questions.${questionIndex}.hasCorrectAnswer` });
     const { fields, append, remove } = useFieldArray({ control: form.control, name: `questions.${questionIndex}.options` });
-
-    const showOptions = questionType === 'single-choice' || questionType === 'multiple-choice';
 
     const handleRadioChange = (optionIndex: number) => {
         fields.forEach((_, index) => {
             form.setValue(`questions.${questionIndex}.options.${index}.isCorrect`, index === optionIndex, { shouldValidate: true });
         });
     }
-
-    if (questionType === 'video') {
-        return (
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border bg-background p-3 shadow-sm text-muted-foreground">
-                <p className="text-sm">{t('quiz_video_upload_desc')}</p>
-            </FormItem>
-        )
-    }
-
+    
     return (
-        <div className="space-y-4">
+        <>
             <FormField
                 control={form.control}
-                name={`questions.${questionIndex}.hasCorrectAnswer`}
+                name={`questions.${questionIndex}.text.${lang}`}
                 render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border bg-background p-3 shadow-sm">
-                        <div className="space-y-0.5">
-                            <FormLabel>{t('quiz_provide_correct_answer_label')}</FormLabel>
-                            <FormDescription>{t('quiz_provide_correct_answer_desc')}</FormDescription>
-                        </div>
-                        <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
+                    <FormItem>
+                        <FormLabel>{t('quiz_question_content_label')} ({lang.toUpperCase()})</FormLabel>
+                        <FormControl><Textarea placeholder={t('quiz_question_content_placeholder')} {...field} /></FormControl>
+                        <FormMessage />
                     </FormItem>
                 )}
             />
-            {showOptions && (
+
+            {(questionType === 'single-choice' || questionType === 'multiple-choice') && (
                  <div className="space-y-2 pl-4 border-l-2">
-                    <FormLabel>{t('quiz_options_label')}</FormLabel>
+                    <FormLabel>{t('quiz_options_label')} ({lang.toUpperCase()})</FormLabel>
                     {fields.map((item, optionIndex) => (
                         <div key={item.id} className="flex items-center gap-2">
-                            {hasCorrectAnswer && (
+                             {hasCorrectAnswer && lang === 'vi' && (
                                 <FormControl>
                                     {questionType === 'single-choice' ? (
                                         <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} >
@@ -498,35 +506,38 @@ function QuestionOptionsBuilder({ form, questionIndex }: { form: any, questionIn
                                     )}
                                 </FormControl>
                             )}
+                             {!hasCorrectAnswer && lang === 'vi' && <div className="w-4 h-4 mr-2 flex-shrink-0" />}
                             <FormField
                                 control={form.control}
-                                name={`questions.${questionIndex}.options.${optionIndex}.text`}
+                                name={`questions.${questionIndex}.options.${optionIndex}.text.${lang}`}
                                 render={({ field }) => (
                                    <FormControl><Input {...field} placeholder={t('quiz_option_placeholder', { index: optionIndex + 1 })} /></FormControl>
                                 )}
                             />
-                            {fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
+                            {lang === 'vi' && fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
                         </div>
                     ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => append({ text: '', isCorrect: false })}>
-                        <PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_option')}
-                    </Button>
+                    {lang === 'vi' && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => append({ text: {vi: '', en: ''}, isCorrect: false })}>
+                            <PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_option')}
+                        </Button>
+                    )}
                 </div>
             )}
             
             {hasCorrectAnswer && (
                 <FormField
                     control={form.control}
-                    name={`questions.${questionIndex}.explanation`}
+                    name={`questions.${questionIndex}.explanation.${lang}`}
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>{t('quiz_explanation_label')}</FormLabel>
+                            <FormLabel>{t('quiz_explanation_label')} ({lang.toUpperCase()})</FormLabel>
                             <FormControl><Textarea {...field} placeholder={t('quiz_explanation_placeholder')} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )}
                 />
             )}
-        </div>
-    );
+        </>
+    )
 }
