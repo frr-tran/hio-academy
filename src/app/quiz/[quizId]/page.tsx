@@ -171,7 +171,6 @@ const SubmissionResult = ({
              )
         }
         
-        // This case handles after-learning triggers that lead to certificates
         if (isPassed && triggerType === 'after-learning' && !nextAction) {
             return (
                 <Button asChild className="w-full">
@@ -320,28 +319,30 @@ export default function StandaloneQuizPage() {
         setLoading(true);
         setLoadError(null);
         try {
+            const { firestore } = initializeFirebase();
+            const submissionRef = doc(firestore, 'quizSubmissions', `${user.uid}_${quizId}`);
+            
+            // Set up the real-time listener first
+            unsubscribe = onSnapshot(submissionRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const updatedData = docSnap.data();
+                    setExistingSubmission({ 
+                        id: docSnap.id, 
+                        ...updatedData,
+                        submittedAt: (updatedData.submittedAt as Timestamp)
+                     } as QuizSubmission);
+                } else {
+                    setExistingSubmission(null);
+                }
+            }, (error) => {
+                console.error("Error listening to submission:", error);
+            });
+
+            // Then fetch the initial quiz data
             const result = await getQuizByIdViaFunction(quizId);
             if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
             
             setQuiz(result.quiz);
-
-            if (result.submission) {
-                const submissionData = { ...result.submission, submittedAt: new Timestamp(result.submission.submittedAt.seconds, result.submission.submittedAt.nanoseconds) };
-                setExistingSubmission(submissionData);
-
-                const { firestore } = initializeFirebase();
-                const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
-                unsubscribe = onSnapshot(submissionRef, (doc) => {
-                    if (doc.exists()) {
-                        const updatedData = doc.data();
-                        setExistingSubmission({ 
-                            id: doc.id, 
-                            ...updatedData,
-                            submittedAt: (updatedData.submittedAt as Timestamp)
-                         } as QuizSubmission);
-                    }
-                });
-            }
 
             if (courseId) {
                 const courseData = await getCourseById(courseId);
@@ -395,12 +396,8 @@ export default function StandaloneQuizPage() {
             }
         }
 
-        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
-        
-        if (result.submission) {
-            const submissionData = { ...result.submission, submittedAt: new Timestamp(result.submission.submittedAt.seconds, result.submission.submittedAt.nanoseconds) };
-            setExistingSubmission(submissionData);
-        }
+        await submitQuizViaFunction(quizId, finalAnswers, courseId);
+        // No need to call setExistingSubmission here, the onSnapshot listener will handle it.
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
@@ -556,4 +553,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-
