@@ -3,7 +3,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, LessonProgress, getLessonProgressForCourse } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -36,6 +36,7 @@ export const useCourseLessonContext = () => {
 export default function CourseLayout({ children }: { children: ReactNode }) {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, role, loading: authLoading, enrolledCourseIds } = useAuth();
   const { toast } = useToast();
   const courseId = params.id as string;
@@ -59,10 +60,15 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
       
       const isEnrolled = enrolledCourseIds.has(courseId);
       let canAccess = role === 'admin' || role === 'teacher' || isEnrolled;
+      
+      const popupIdToShow = searchParams.get('showPopup');
+      if (popupIdToShow) {
+          canAccess = true;
+      }
 
       // New logic: If the course is public but has before-enroll requirements,
       // an unenrolled user should NOT have access.
-      if (fetchedCourse.isPublic && !isEnrolled && role === 'user') {
+      else if (fetchedCourse.isPublic && !isEnrolled && role === 'user') {
           if (fetchedCourse.courseFlowId) {
               const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
               const hasBeforeEnroll = flow?.triggerGroups.some(tg => tg.triggerType === 'before-enroll' && tg.actions.length > 0);
@@ -89,7 +95,7 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [courseId, user, role, router, toast, enrolledCourseIds]);
+  }, [courseId, user, role, router, toast, enrolledCourseIds, searchParams]);
 
   useEffect(() => {
     if (!authLoading && user) {
