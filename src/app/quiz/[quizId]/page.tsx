@@ -405,6 +405,7 @@ export default function StandaloneQuizPage() {
         }
 
         // Snapshot listener will update the submission state, so we don't need to do it here.
+        router.refresh();
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
