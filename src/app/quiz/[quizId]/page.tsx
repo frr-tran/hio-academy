@@ -137,13 +137,15 @@ const SubmissionResult = ({
     const handleNextActionClick = () => {
         if (!nextAction || !courseId) return;
 
+        let path = '#';
         if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
-            router.push(`/quiz/${nextAction.config.quizId}?courseId=${courseId}`);
+            path = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
         } else if (nextAction.type === 'book-appointment') {
-            router.push(`/appointment/book?courseId=${courseId}`);
+            path = `/appointment/book?courseId=${courseId}`;
         } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
-            router.push(`/courses/${courseId}?showPopup=${nextAction.config.popupId}`);
+            path = `/courses/${courseId}?showPopup=${nextAction.config.popupId}`;
         }
+        router.push(path);
     };
 
     const renderPrimaryButton = () => {
@@ -162,18 +164,18 @@ const SubmissionResult = ({
             );
         }
 
-        if (nextAction && nextAction.type) {
+        if (isPassed && nextAction?.type) {
              let buttonText = t('go_to_next_step');
              let buttonIcon: React.ReactNode = <ArrowRight className="mr-2 h-4 w-4" />;
              
              if (nextAction.type === 'book-appointment') {
-                buttonText = "Đặt lịch hẹn";
+                buttonText = t('appointment_book_title');
                 buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
              } else if (nextAction.type === 'quiz') {
-                buttonText = "Bắt đầu kiểm tra";
+                buttonText = t('start_final_quiz');
                 buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
              } else if (nextAction.type === 'popup-display') {
-                 buttonText = "Hiển thị thông báo";
+                 buttonText = t('req_dialog_view_popup');
                  buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
              }
              
@@ -185,7 +187,7 @@ const SubmissionResult = ({
              )
         }
         
-        if (isPassed && triggerType === 'after-learning' && !nextAction) {
+        if (isPassed && !nextAction) {
             return (
                 <Button asChild className="w-full">
                     <Link href={`/courses/${courseId}/certificate`}>
@@ -567,6 +569,7 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+
 
 
 
