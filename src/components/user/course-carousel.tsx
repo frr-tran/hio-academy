@@ -384,10 +384,10 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         if (!user || !activePopup) return;
 
         const { firestore } = initializeFirebase();
-        const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
+        const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions`, user.uid);
         
         try {
-            await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
+            await setDoc(flowSubmissionRef, { popupAction: 'passed', userId: user.uid }, { merge: true });
             setIsPopupOpen(false);
             setActivePopup(null);
             // After confirming, re-trigger the enroll/next-action check
@@ -502,4 +502,3 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </>
     )
 }
-

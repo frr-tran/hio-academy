@@ -1,3 +1,4 @@
+
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -616,10 +617,17 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
+
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                    batch.set(flowSubmissionRef, { 
+                        userId: uid, 
+                        quizId: quizId, 
+                        status: status, 
+                        submittedAt: admin.firestore.FieldValue.serverTimestamp() 
+                    }, { merge: true });
                 }
+
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
                     batch.set(notificationTriggerRef, {
@@ -667,7 +675,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.update(flowSubmissionRef, { status: 'approved' });
+                    batch.update(flowSubmissionRef, { status: 'approved', userId: submissionData.userId });
                 }
                 await batch.commit();
                 
@@ -852,7 +860,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             });
             if (courseId) {
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
-                batch.update(flowSubmissionRef, { status: newStatus });
+                batch.update(flowSubmissionRef, { status: newStatus, userId: userId });
             }
             await batch.commit();
 
