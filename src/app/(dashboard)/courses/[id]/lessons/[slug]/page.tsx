@@ -46,6 +46,7 @@ export default function LessonDetailPage() {
   const [isSummaryPermanent, setIsSummaryPermanent] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [showCompletionDialog, setShowCompletionDialog] = useState(false);
+  const [afterLearningFlow, setAfterLearningFlow] = useState<any>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
@@ -146,27 +147,32 @@ export default function LessonDetailPage() {
 
   const showCompletionNotification = useCallback(async (completedModules: number) => {
     if (!course) return;
-
+    
     const totalModules = course.modules.length;
     const isCourseCompleted = totalModules > 0 && completedModules >= totalModules;
-
+    
     if (isCourseCompleted) {
+        if (course.courseFlowId) {
+            const flow = await getCourseFlowById(course.courseFlowId);
+            const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            setAfterLearningFlow(afterLearningTrigger || null);
+        }
         setShowCompletionDialog(true);
     } else {
-      toast({
-        title: t('lesson_completed'),
-        description: nextLessonSlug ? t('well_done_move_on') : '',
-        action: nextLessonSlug ? (
-          <Button asChild size="sm">
-            <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
-              {t('next_lesson')}
-            </Link>
-          </Button>
-        ) : undefined,
-        duration: 8000,
-      });
+        toast({
+            title: t('lesson_completed'),
+            description: nextLessonSlug ? t('well_done_move_on') : '',
+            action: nextLessonSlug ? (
+                <Button asChild size="sm">
+                    <Link href={`/courses/${courseId}/lessons/${nextLessonSlug}`}>
+                        {t('next_lesson')}
+                    </Link>
+                </Button>
+            ) : undefined,
+            duration: 8000,
+        });
     }
-}, [course, courseId, nextLessonSlug, t, toast]);
+  }, [course, courseId, nextLessonSlug, t, toast]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -408,33 +414,30 @@ export default function LessonDetailPage() {
   const renderCompletionDialogContent = () => {
     if (!course) return null;
 
-    let hasAfterLearningActions = false;
-    let nextActionType = null;
-    let nextActionLink = '#';
+    const hasFlowRequirements = afterLearningFlow && afterLearningFlow.actions.length > 0;
+    const hasLegacyQuiz = course.quiz && course.quiz.length > 0;
 
-    // This logic must NOT be async. Assume flow data could be pre-fetched or passed down.
-    // For now, we'll check based on what we have on the `course` object.
-    if (course.courseFlowId) {
-        hasAfterLearningActions = true; // Simplified assumption
-        nextActionLink = `/courses/${courseId}`; // Default to course page, which has the logic
-    } else if (hasQuiz) {
-        hasAfterLearningActions = true;
+    let buttonText = t('get_your_certificate');
+    let nextActionLink = `/courses/${courseId}/certificate`;
+    
+    if (hasFlowRequirements) {
+        const firstAction = afterLearningFlow.actions[0];
+        if (firstAction.type === 'quiz' && firstAction.config?.quizId) {
+            buttonText = t('start_final_quiz');
+            nextActionLink = `/quiz/${firstAction.config.quizId}?courseId=${courseId}`;
+        } else if (firstAction.type === 'book-appointment') {
+            buttonText = 'Đặt lịch hẹn';
+            nextActionLink = `/appointment/book?courseId=${courseId}`;
+        } else if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
+            buttonText = 'Xem thông báo';
+            nextActionLink = `/courses/${courseId}?showPopup=${firstAction.config.popupId}`;
+        }
+    } else if (hasLegacyQuiz) {
+        buttonText = t('start_final_quiz');
         nextActionLink = `/courses/${courseId}/quiz`;
     }
-
-    const actionButton = hasAfterLearningActions ? (
-        <AlertDialogAction asChild>
-            <Link href={nextActionLink}>{t('start_final_quiz')}</Link>
-        </AlertDialogAction>
-    ) : (
-        <AlertDialogAction asChild>
-            <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
-                {t('get_your_certificate')}
-            </Link>
-        </AlertDialogAction>
-    );
     
-    const description = hasAfterLearningActions 
+    const description = (hasFlowRequirements || hasLegacyQuiz)
         ? t('quiz_next_step') 
         : t('you_are_eligible_for_certificate');
 
@@ -451,7 +454,9 @@ export default function LessonDetailPage() {
             </AlertDialogHeader>
             <AlertDialogFooter className="sm:justify-center">
                 <AlertDialogCancel>{t('close')}</AlertDialogCancel>
-                {actionButton}
+                <AlertDialogAction asChild>
+                    <Link href={nextActionLink}>{buttonText}</Link>
+                </AlertDialogAction>
             </AlertDialogFooter>
         </>
     );
