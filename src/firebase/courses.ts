@@ -517,6 +517,12 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
         querySnapshot.forEach((d) => {
             const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
             
+            // Safety check: ensure updatedAt exists and is a Timestamp before calling .toDate()
+            if (!data.updatedAt || typeof data.updatedAt.toDate !== 'function') {
+                console.warn(`Progress document ${d.id} for user ${userId} is missing or has an invalid 'updatedAt' field. Skipping.`);
+                return; // Skip this invalid document
+            }
+
             // Handle both 'final-quiz' and 'final_quiz' for backward compatibility
             const lessonId = data.lessonId === 'final-quiz' ? 'final_quiz' : data.lessonId;
             const clientKey = `${courseId}_${lessonId}`;
@@ -1003,6 +1009,7 @@ export async function addCourseComment({
     lessonSlug,
   }: AddCommentParams) {
     ensureFirebaseInitialized();
+    const notificationsCol = collection(db, 'notifications');
     const commentsCol = collection(db, 'courses', courseId, 'comments');
   
     const newCommentData = {
@@ -1060,7 +1067,7 @@ export async function addCourseComment({
         
         // Notify course owner if they aren't the one commenting
         if (course.createdBy !== userId) {
-            await addDoc(collection(db, 'notifications'), {
+            await addDoc(notificationsCol, {
                 userId: course.createdBy,
                 senderId: userId,
                 titleKey: "notif_new_comment_title",
@@ -1074,7 +1081,7 @@ export async function addCourseComment({
       
         // Notify the person being replied to
         if (parentComment && parentComment.userId !== userId) {
-            await addDoc(collection(db, 'notifications'), {
+            await addDoc(notificationsCol, {
                 userId: parentComment.userId,
                 senderId: userId,
                 titleKey: "notif_reply_comment_title",
