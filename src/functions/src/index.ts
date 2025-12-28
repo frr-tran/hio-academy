@@ -599,8 +599,8 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
                 
-                type Status = 'pending-approval' | 'auto-passed' | 'rejected';
-                const status: Status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                type SubmissionStatus = 'pending-approval' | 'auto-passed' | 'rejected';
+                const status: SubmissionStatus = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
