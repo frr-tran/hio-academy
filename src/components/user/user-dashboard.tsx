@@ -256,7 +256,10 @@ export function UserDashboard() {
             const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
             
             if (result.status === 'enrolled') {
-                onEnroll(courseId);
+                await enrollInCourse(user.uid, courseId);
+                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+                await fetchEnrolledCourses();
+                router.push(`/courses/${courseId}`);
                 return;
             }
 
@@ -458,5 +461,3 @@ export function UserDashboard() {
     </>
   );
 }
-
-    
