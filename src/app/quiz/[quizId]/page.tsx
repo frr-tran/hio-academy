@@ -322,14 +322,13 @@ export default function StandaloneQuizPage() {
             const { firestore } = initializeFirebase();
             const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
             
-            // Set up the real-time listener
             unsubscribe = onSnapshot(submissionRef, (docSnap) => {
                 if (docSnap.exists()) {
                     const updatedData = docSnap.data();
                     setExistingSubmission({ 
                         id: docSnap.id, 
                         ...updatedData,
-                        submittedAt: (updatedData.submittedAt as Timestamp)
+                        submittedAt: (updatedData.submittedAt as Timestamp)?.toDate ? (updatedData.submittedAt as Timestamp).toDate() : new Date(),
                      } as QuizSubmission);
                 } else {
                     setExistingSubmission(null);
@@ -338,7 +337,6 @@ export default function StandaloneQuizPage() {
                 console.error("Error listening to submission:", error);
             });
 
-            // Fetch the initial quiz data
             const result = await getQuizByIdViaFunction(quizId);
             if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
             
@@ -396,17 +394,14 @@ export default function StandaloneQuizPage() {
             }
         }
 
-        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
+        await submitQuizViaFunction(quizId, finalAnswers, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
 
-        if (result.submission) {
-             setExistingSubmission({
-                ...result.submission,
-                submittedAt: (result.submission.submittedAt as any).toDate ? (result.submission.submittedAt as any).toDate() : new Date(),
-            } as QuizSubmission);
-        }
-        
+        // No need to set state here, onSnapshot will handle it.
+        // We can just refresh the page for simplicity as requested previously.
+        router.refresh();
+
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
         toast({ variant: 'destructive', title: t('submission_failed_title'), description: error.message || t('submission_error_generic') });
@@ -560,4 +555,3 @@ export default function StandaloneQuizPage() {
   );
 }
 
-    
