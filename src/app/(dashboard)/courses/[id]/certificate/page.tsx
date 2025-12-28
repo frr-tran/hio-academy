@@ -325,16 +325,18 @@ export default function CertificatePage() {
       </div>
     );
   }
+  
+  const getDisplayValue = (field: any) => {
+    if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
+      return field[language] || field.vi;
+    }
+    return field || '';
+  };
 
   // Case 1: Certificate exists, show it.
   if (certificateData) {
-    const displayMessage = typeof certificateData.congratulatoryMessage === 'object' 
-        ? (certificateData.congratulatoryMessage as any)[language] || (certificateData.congratulatoryMessage as any).vi || ''
-        : certificateData.congratulatoryMessage;
-
-    const displayCourseTitle = typeof certificateData.courseTitle === 'object'
-        ? (certificateData.courseTitle as any)[language] || (certificateData.courseTitle as any).vi || ''
-        : certificateData.courseTitle;
+    const displayMessage = getDisplayValue(certificateData.congratulatoryMessage);
+    const displayCourseTitle = getDisplayValue(certificateData.courseTitle);
 
     return (
       <>
@@ -378,12 +380,12 @@ export default function CertificatePage() {
       <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>{activePopup?.title}</DialogTitle>
+                <DialogTitle>{getDisplayValue(activePopup?.title)}</DialogTitle>
             </DialogHeader>
             {activePopup?.contentType === 'html' ? (
-                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: activePopup?.content || '' }} />
+                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getDisplayValue(activePopup?.content) }} />
             ) : (
-                <p className="whitespace-pre-wrap">{activePopup?.content}</p>
+                <p className="whitespace-pre-wrap">{getDisplayValue(activePopup?.content)}</p>
             )}
             <DialogFooter>
                 <Button onClick={handleConfirmPopup}>{t('close')}</Button>
@@ -433,6 +435,7 @@ export default function CertificatePage() {
     </div>
   );
 }
+
 
 
 
