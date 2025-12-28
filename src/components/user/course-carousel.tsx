@@ -382,16 +382,20 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
 
     const handleConfirmPopup = async () => {
         if (!user || !activePopup) return;
-
+        
         const { firestore } = initializeFirebase();
-        const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions`, user.uid);
+        const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
         
         try {
+            // Mark the popup as 'passed' in the user's flow submission
             await setDoc(flowSubmissionRef, { popupAction: 'passed', userId: user.uid }, { merge: true });
+            
             setIsPopupOpen(false);
             setActivePopup(null);
-            // After confirming, re-trigger the enroll/next-action check
+            
+            // After confirming, re-trigger the enroll/next-action check.
             handleEnrollClick();
+
         } catch (error) {
             console.error("Error marking popup as passed:", error);
         }
@@ -421,7 +425,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                 onEnroll(course.id, result.nextAction);
             }
         } else {
-            // Default enroll if no specific next action
+            // Fallback for direct enrollment if no flow or no pending actions
             onEnroll(course.id);
         }
     };
