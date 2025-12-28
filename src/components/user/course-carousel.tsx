@@ -37,7 +37,7 @@ import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
 import { checkAndEnrollUserAfterSubmission } from "@/firebase/quizzes";
 import { Popup, getPopupById } from "@/firebase/popups";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
@@ -103,6 +103,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         
         const fetchStatuses = async () => {
             setIsLoading(true);
+            const { firestore } = initializeFirebase();
+            const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
+            const flowSubmissionSnap = await getDoc(flowSubmissionRef);
+            const flowSubmissionData = flowSubmissionSnap.data();
+
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
             
             const statuses = await Promise.all(allActions.map(async (action): Promise<ActionWithStatus> => {
@@ -119,6 +124,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         status = appointment.callStatus || appointment.status; 
                     }
                     link = `/appointment/book?courseId=${course.id}`;
+                } else if (action.type === 'popup-display') {
+                    if (flowSubmissionData?.popupAction === 'passed') {
+                        status = 'passed';
+                    }
+                    link = `/courses/${course.id}?showPopup=${action.config?.popupId}`;
                 }
                 
                 return { ...action, status, link };
