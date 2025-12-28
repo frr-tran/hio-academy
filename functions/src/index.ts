@@ -541,6 +541,16 @@ export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (requ
         throw new HttpsError("internal", "An error occurred while fetching certificates.");
     }
 });
+
+const getBilingualValueHelper = (field: any, lang: string = 'vi') => {
+    if (!field) return '';
+    if (typeof field === 'string') return field;
+    if (typeof field === 'object' && field !== null) {
+      return field[lang] || field.vi || field.en || '';
+    }
+    return '';
+};
+
 export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
@@ -619,12 +629,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { 
-                        userId: uid, 
-                        quizId: quizId, 
-                        status: status, 
-                        submittedAt: admin.firestore.FieldValue.serverTimestamp() 
-                    }, { merge: true });
+                    batch.set(flowSubmissionRef, { userId: uid, quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
                 }
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
@@ -673,15 +678,17 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.set(flowSubmissionRef, { status: 'approved', userId: submissionData.userId }, { merge: true });
+                    batch.update(flowSubmissionRef, { status: 'approved', userId: submissionData.userId });
                 }
                 await batch.commit();
+                
+                const studentLang = await getUserLanguage(submissionData.userId);
                 
                 await sendStudentNotification(
                     submissionData.userId,
                     'notif_quiz_approved_title',
                     'notif_quiz_approved_message',
-                    { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') },
+                    { quizTitle: getBilingualValueHelper(submissionData.quizTitle, studentLang) },
                     `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
                 );
 
@@ -714,25 +721,25 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     const courseData = courseDoc.data()!;
     const flowId = courseData.courseFlowId;
     if (!flowId) {
-        // No flow associated, so user can enroll directly.
-        // DO NOT auto-enroll here. Let the client do it.
-        return { status: 'enrollable', message: 'No flow, can enroll directly.' };
+        logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
+        await enrollUserInCourse(userId, courseId);
+        return { status: 'enrolled', message: 'No flow, enrolled directly.' };
     }
     const flowDoc = await db.collection('courseFlows').doc(flowId).get();
     if (!flowDoc.exists) {
-        // Flow is defined but not found, this is like no flow.
-        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Allowing direct enrollment.`);
-        return { status: 'enrollable', message: 'Flow not found, can enroll directly.' };
+        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
+        await enrollUserInCourse(userId, courseId);
+        return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
     }
     const flowData = flowDoc.data()!;
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
-        // No 'before-enroll' actions, user can enroll directly.
-        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Allowing direct enrollment.`);
-        return { status: 'enrollable', message: 'No before-enroll actions, can enroll directly.' };
+        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
+        await enrollUserInCourse(userId, courseId);
+        return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
     
-    // Check all 'before-enroll' requirements
+    // Check all requirements
     for (const action of beforeEnrollTrigger.actions) {
         let isActionMet = false;
         if (action.type === 'quiz') {
@@ -858,7 +865,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             });
             if (courseId) {
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
-                batch.set(flowSubmissionRef, { status: newStatus, userId: userId }, { merge: true });
+                batch.update(flowSubmissionRef, { status: newStatus, userId: userId });
             }
             await batch.commit();
 
@@ -964,4 +971,4 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     }
 });
 
-    
+  
