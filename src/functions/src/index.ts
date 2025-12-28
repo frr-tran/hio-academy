@@ -617,17 +617,10 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
-
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { 
-                        userId: uid, 
-                        quizId: quizId, 
-                        status: status, 
-                        submittedAt: admin.firestore.FieldValue.serverTimestamp() 
-                    }, { merge: true });
+                    batch.set(flowSubmissionRef, { userId: uid, quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
                 }
-
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
                     batch.set(notificationTriggerRef, {
@@ -936,10 +929,21 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     }
     const appointmentRef = db.collection('appointments').doc(appointmentId);
     try {
-        await appointmentRef.update({
+        const batch = db.batch();
+        batch.update(appointmentRef, {
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+
+        if (callStatus === 'passed') {
+            const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
+            batch.set(flowSubmissionRef, { 
+                appointmentAction: 'passed',
+                userId: studentId 
+            }, { merge: true });
+        }
+
+        await batch.commit();
         
         if (callStatus === 'passed') {
             // IMPORTANT: Return the result of the check
