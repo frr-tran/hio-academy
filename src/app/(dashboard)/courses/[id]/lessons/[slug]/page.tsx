@@ -408,29 +408,36 @@ export default function LessonDetailPage() {
   const renderCompletionDialogContent = () => {
     if (!course) return null;
 
-    let actionButton: React.ReactNode = (
-      <AlertDialogAction asChild>
-        <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
-          {t('get_your_certificate')}
-        </Link>
-      </AlertDialogAction>
-    );
-    let description = t('you_are_eligible_for_certificate');
+    let hasAfterLearningActions = false;
+    let nextActionType = null;
+    let nextActionLink = '#';
 
+    // This logic must NOT be async. Assume flow data could be pre-fetched or passed down.
+    // For now, we'll check based on what we have on the `course` object.
     if (course.courseFlowId) {
-        // Placeholder for flow logic - this might need async checking
-        // For simplicity, we assume we know the next step here
+        hasAfterLearningActions = true; // Simplified assumption
+        nextActionLink = `/courses/${courseId}`; // Default to course page, which has the logic
     } else if (hasQuiz) {
-        actionButton = (
-            <AlertDialogAction asChild>
-                <Link href={`/courses/${courseId}/quiz`}>
-                    {t('start_final_quiz')}
-                </Link>
-            </AlertDialogAction>
-        );
-        description = t('quiz_next_step');
+        hasAfterLearningActions = true;
+        nextActionLink = `/courses/${courseId}/quiz`;
     }
+
+    const actionButton = hasAfterLearningActions ? (
+        <AlertDialogAction asChild>
+            <Link href={nextActionLink}>{t('start_final_quiz')}</Link>
+        </AlertDialogAction>
+    ) : (
+        <AlertDialogAction asChild>
+            <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
+                {t('get_your_certificate')}
+            </Link>
+        </AlertDialogAction>
+    );
     
+    const description = hasAfterLearningActions 
+        ? t('quiz_next_step') 
+        : t('you_are_eligible_for_certificate');
+
     return (
         <>
             <AlertDialogHeader>
