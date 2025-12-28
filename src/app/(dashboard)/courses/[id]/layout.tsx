@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
@@ -10,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getCourseFlowById } from '@/firebase/course-flows';
 
 // --- Context Definition ---
 interface CourseLessonContextType {
@@ -56,7 +58,23 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
       setCourse(fetchedCourse);
       
       const isEnrolled = enrolledCourseIds.has(courseId);
-      const canAccess = fetchedCourse.isPublic || role === 'admin' || role === 'teacher' || isEnrolled;
+      let canAccess = role === 'admin' || role === 'teacher' || isEnrolled;
+
+      // New logic: If the course is public but has before-enroll requirements,
+      // an unenrolled user should NOT have access.
+      if (fetchedCourse.isPublic && !isEnrolled && role === 'user') {
+          if (fetchedCourse.courseFlowId) {
+              const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
+              const hasBeforeEnroll = flow?.triggerGroups.some(tg => tg.triggerType === 'before-enroll' && tg.actions.length > 0);
+              if (hasBeforeEnroll) {
+                  canAccess = false; // Block access
+              } else {
+                  canAccess = true; // Allow access if public and no requirements
+              }
+          } else {
+              canAccess = true; // Allow access if public and no flow
+          }
+      }
       
       setHasAccess(canAccess);
       
@@ -115,7 +133,7 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
          <Card className="flex flex-col items-center justify-center p-8 text-center">
             <Lock className="w-16 h-16 text-primary mb-4" />
             <CardTitle className="text-2xl mb-2">Truy cập bị từ chối</CardTitle>
-            <CardDescription className="mb-6">Bạn phải đăng ký khóa học này để xem nội dung của nó.</CardDescription>
+            <CardDescription className="mb-6">Bạn phải hoàn thành các yêu cầu đăng ký để xem nội dung khóa học này.</CardDescription>
             <Button onClick={() => router.push('/courses')}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Trở lại các khóa học

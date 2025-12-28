@@ -99,23 +99,10 @@ export default function CourseViewerPage() {
           setIsPopupOpen(false);
           setActivePopup(null);
           
-          // Clear the query parameter from the URL without reloading the page
+          // CRITICAL FIX: Instead of trying complex logic, just reload the page without the query param.
+          // The useEffect that checks the flow status will re-run and handle the next step correctly.
           router.replace(`/courses/${course.id}`, { scroll: false });
-          
-          // Re-check the flow status to proceed to the next step
-          const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
-          if (result.status === 'enrolled') {
-              toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-              await fetchEnrolledCourses();
-              router.push(`/courses/${course.id}`);
-          } else if (result.status === 'pending' && result.nextAction) {
-              const { type, config } = result.nextAction;
-              if (type === 'quiz' && config?.quizId) {
-                  router.push(`/quiz/${config.quizId}?courseId=${course.id}`);
-              } else if (type === 'book-appointment') {
-                  router.push(`/appointment/book?courseId=${course.id}`);
-              }
-          }
+          router.refresh(); // Forces a server-side re-render to re-evaluate access.
 
       } catch (error) {
           console.error("Error marking popup as passed:", error);
