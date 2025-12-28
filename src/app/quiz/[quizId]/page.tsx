@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -15,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar, ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar, ArrowRight, ExternalLink, PanelTopOpen } from 'lucide-react';
 import Link from 'next/link';
 import { getQuizByIdViaFunction, submitQuizViaFunction, checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission, QuizQuestion } from '@/models/quiz';
@@ -144,7 +142,6 @@ const SubmissionResult = ({
         } else if (nextAction.type === 'book-appointment') {
             router.push(`/appointment/book?courseId=${courseId}`);
         } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
-            // Redirect to the course page with a query param to trigger the popup
             router.push(`/courses/${courseId}?showPopup=${nextAction.config.popupId}`);
         }
     };
@@ -172,6 +169,12 @@ const SubmissionResult = ({
              if (nextAction.type === 'book-appointment') {
                 buttonText = "Đặt lịch hẹn";
                 buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
+             } else if (nextAction.type === 'quiz') {
+                buttonText = "Bắt đầu kiểm tra";
+                buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
+             } else if (nextAction.type === 'popup-display') {
+                 buttonText = "Hiển thị thông báo";
+                 buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
              }
              
              return (
@@ -410,7 +413,6 @@ export default function StandaloneQuizPage() {
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
 
         // No need to set state here, onSnapshot will handle it.
-        // We can just refresh the page for simplicity as requested previously.
         router.refresh();
 
     } catch(error: any) {
@@ -565,6 +567,7 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+
 
 
 
