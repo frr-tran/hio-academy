@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -225,13 +226,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                          </div>
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
-                                            {req.status !== 'not-started' && (
-                                                <Button asChild size="icon" variant="ghost">
-                                                    <Link href={req.link} target="_blank">
-                                                        <ExternalLink className="h-4 w-4" />
-                                                    </Link>
-                                                </Button>
-                                            )}
+                                            <Button asChild size="icon" variant="ghost">
+                                                <Link href={req.link} target="_blank">
+                                                    <ExternalLink className="h-4 w-4" />
+                                                </Link>
+                                            </Button>
                                          </div>
                                     </div>
                                 ))}
@@ -260,13 +259,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                         </div>
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
-                                            {req.status !== 'not-started' && (
-                                                <Button asChild size="icon" variant="ghost">
-                                                    <Link href={req.link} target="_blank">
-                                                        <ExternalLink className="h-4 w-4" />
-                                                    </Link>
-                                                </Button>
-                                            )}
+                                            <Button asChild size="icon" variant="ghost">
+                                                <Link href={req.link} target="_blank">
+                                                    <ExternalLink className="h-4 w-4" />
+                                                </Link>
+                                            </Button>
                                          </div>
                                     </div>
                                 ))}
@@ -294,13 +291,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                         </div>
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
-                                             {req.status !== 'not-started' && (
-                                                <Button asChild size="icon" variant="ghost">
-                                                    <Link href={req.link} target="_blank">
-                                                         <ExternalLink className="h-4 w-4" />
-                                                    </Link>
-                                                </Button>
-                                            )}
+                                             <Button asChild size="icon" variant="ghost">
+                                                <Link href={req.link} target="_blank">
+                                                        <ExternalLink className="h-4 w-4" />
+                                                </Link>
+                                            </Button>
                                          </div>
                                     </div>
                                 ))}
@@ -360,13 +355,11 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
     
-    const hasBeforeEnrollRequirements = course.enrollmentRequirements?.some(
-        (req) => req.triggerType === 'before-enroll' && req.actions.length > 0
-    );
+    const hasRequirements = !!course.courseFlowId;
 
     useEffect(() => {
         const checkInitialAction = async () => {
-            if (!user || !hasBeforeEnrollRequirements) return;
+            if (!user || !hasRequirements) return;
             setIsChecking(true);
             try {
                 const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
@@ -388,7 +381,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         };
 
         checkInitialAction();
-    }, [user, course, hasBeforeEnrollRequirements, t]);
+    }, [user, course, hasRequirements, t]);
 
 
     const handleConfirmPopup = async () => {
@@ -445,7 +438,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                 </Button>
             );
         }
-        if (hasBeforeEnrollRequirements) {
+        if (hasRequirements && nextActionInfo) {
             return (
                 <Button className="w-full" onClick={handleEnrollClick}>
                     {nextActionInfo?.icon}
@@ -489,7 +482,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                  </Link>
             </CardContent>
              <div className="p-4 pt-0 flex flex-col gap-1">
-                {course.hasEnrollmentRequirements && (
+                {hasRequirements && (
                     <Button variant="link" className="w-full text-xs" onClick={() => setRequirementDialogOpen(true)}>
                         {t('view_requirements')}
                     </Button>
@@ -497,7 +490,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                  {renderEnrollButton()}
             </div>
         </Card>
-        {course.hasEnrollmentRequirements && (
+        {hasRequirements && (
             <RequirementDialog 
                 open={isRequirementDialogOpen} 
                 onOpenChange={setRequirementDialogOpen} 
