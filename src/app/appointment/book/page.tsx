@@ -8,9 +8,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
-import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
+import { createAppointment, getAppointmentForCourse, Appointment, updateCallStatus } from '@/firebase/appointments';
 import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video } from 'lucide-react';
-import { addDays, format, isBefore } from 'date-fns';
+import { addDays, format, isBefore, isSameDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -117,6 +117,8 @@ function AppointmentBooking() {
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  
+  const now = new Date();
 
   const availableTimes = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
 
@@ -183,9 +185,11 @@ function AppointmentBooking() {
     return (
         <Card>
              <CardHeader>
-                <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    {t('go_back')}
+                <Button variant="ghost" asChild className="absolute top-4 left-4">
+                    <Link href={`/courses/${courseId}`}>
+                      <ArrowLeft className="mr-2 h-4 w-4" />
+                      {t('back_to_course')}
+                    </Link>
                 </Button>
                 <CardTitle className="text-center pt-12">{t('appointment_status_title')}</CardTitle>
                 <CardDescription className="text-center">
@@ -218,9 +222,11 @@ function AppointmentBooking() {
   return (
     <Card>
       <CardHeader>
-        <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('go_back')}
+        <Button variant="ghost" asChild className="absolute top-4 left-4">
+           <Link href={`/courses/${courseId}`}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                {t('back_to_course')}
+            </Link>
         </Button>
         <CardTitle className="text-center pt-12">{t('appointment_book_title')}</CardTitle>
         <CardDescription className="text-center">
@@ -242,19 +248,28 @@ function AppointmentBooking() {
         <div className="space-y-4">
             <h4 className="font-semibold">{t('appointment_select_time')}: {selectedDate ? format(selectedDate, 'dd/MM/yyyy') : ''}</h4>
             <div className="grid grid-cols-3 gap-2">
-                {availableTimes.map(time => (
-                    <Button
-                        key={time}
-                        variant={selectedTime === time ? 'default' : 'outline'}
-                        onClick={() => setSelectedTime(time)}
-                    >
-                        {time}
-                    </Button>
-                ))}
+                {availableTimes.map(time => {
+                    const [hours, minutes] = time.split(':').map(Number);
+                    const slotDateTime = new Date(selectedDate || now);
+                    slotDateTime.setHours(hours, minutes, 0, 0);
+
+                    const isPast = selectedDate && isSameDay(selectedDate, now) && isBefore(slotDateTime, now);
+
+                    return (
+                        <Button
+                            key={time}
+                            variant={selectedTime === time ? 'default' : 'outline'}
+                            onClick={() => setSelectedTime(time)}
+                            disabled={isPast}
+                        >
+                            {time}
+                        </Button>
+                    )
+                })}
             </div>
         </div>
       </CardContent>
-      <CardContent>
+      <CardContent className="flex flex-col gap-2">
          <Button 
             className="w-full" 
             disabled={!selectedDate || !selectedTime || isSubmitting}
