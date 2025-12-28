@@ -328,11 +328,19 @@ export default function StandaloneQuizPage() {
             unsubscribe = onSnapshot(submissionRef, (docSnap) => {
                 if (docSnap.exists()) {
                     const updatedData = docSnap.data();
-                    setExistingSubmission({ 
+                    const submission = { 
                         id: docSnap.id, 
                         ...updatedData,
                         submittedAt: (updatedData.submittedAt as Timestamp)?.toDate ? (updatedData.submittedAt as Timestamp).toDate() : new Date(),
-                     } as QuizSubmission);
+                     } as QuizSubmission;
+                     setExistingSubmission(submission);
+
+                     // When submission is passed, check flow status
+                     if ((submission.status === 'approved' || submission.status === 'auto-passed') && courseId) {
+                         checkAndEnrollUserAfterSubmission(user!.uid, courseId).then(flowRes => {
+                            setFlowResult(flowRes);
+                         });
+                     }
                 } else {
                     setExistingSubmission(null);
                 }
@@ -405,7 +413,8 @@ export default function StandaloneQuizPage() {
             setFlowResult(result.flowResult);
         }
 
-        router.refresh();
+        // No need for router.refresh() as onSnapshot will handle the update
+        // router.refresh();
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
