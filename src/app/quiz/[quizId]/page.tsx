@@ -43,7 +43,7 @@ const SubmissionResult = ({
     courseId, 
     onRetry,
     triggerType,
-    flowResult // New prop to receive the flow status from the parent
+    flowResult
 }: { 
     quiz: Quiz, 
     submission: QuizSubmission, 
@@ -412,9 +412,7 @@ export default function StandaloneQuizPage() {
         if (result.flowResult) {
             setFlowResult(result.flowResult);
         }
-
-        // No need for router.refresh() as onSnapshot will handle the update
-        // router.refresh();
+        router.refresh();
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
