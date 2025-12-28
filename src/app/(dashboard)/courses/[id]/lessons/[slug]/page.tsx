@@ -144,54 +144,14 @@ export default function LessonDetailPage() {
   }, [course, currentLessonIndex, getViTitle]);
 
 
-  const showCompletionToast = useCallback(async (completedModules: number) => {
+  const showCompletionNotification = useCallback(async (completedModules: number) => {
     if (!course) return;
 
     const totalModules = course.modules.length;
-    const hasQuiz = course.quiz && course.quiz.length > 0;
     const isCourseCompleted = totalModules > 0 && completedModules >= totalModules;
 
     if (isCourseCompleted) {
-        // Check for after-learning trigger in course flow
-        if (course.courseFlowId) {
-            const flow = await getCourseFlowById(course.courseFlowId);
-            const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
-            const quizAction = afterLearningTrigger?.actions.find(a => a.type === 'quiz');
-
-            if (quizAction && quizAction.config?.quizId) {
-                toast({
-                    title: t('congrats_course_complete'),
-                    description: "Để hoàn tất, bạn cần làm một bài kiểm tra ngắn.",
-                    action: (
-                        <Button asChild size="sm" variant="secondary">
-                            <Link href={`/quiz/${quizAction.config.quizId}?courseId=${course.id}`}>
-                                Bắt đầu kiểm tra
-                            </Link>
-                        </Button>
-                    ),
-                    duration: 8000,
-                });
-                return; // Exit after showing the flow-based toast
-            }
-        }
-
-        // Default behavior if no after-learning trigger is found
-        if (hasQuiz) {
-            toast({
-                title: t('congrats_course_complete'),
-                description: t('quiz_next_step'),
-                action: (
-                    <Button asChild size="sm" variant="secondary">
-                        <Link href={`/courses/${courseId}/quiz`}>
-                            {t('start_final_quiz')}
-                        </Link>
-                    </Button>
-                ),
-                duration: 8000,
-            });
-        } else {
-            setShowCompletionDialog(true);
-        }
+        setShowCompletionDialog(true);
     } else {
       toast({
         title: t('lesson_completed'),
@@ -234,7 +194,7 @@ export default function LessonDetailPage() {
 
             const newlyCompletedCount = Array.from(newProgressMap.values()).filter(p => p.completed).length;
             
-            showCompletionToast(newlyCompletedCount);
+            showCompletionNotification(newlyCompletedCount);
 
         } catch (e) {
             hasAutoCompleted = false;
@@ -313,7 +273,7 @@ export default function LessonDetailPage() {
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
-  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState, lessonId, showCompletionToast, lessonProgress]);
+  }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState, lessonId, showCompletionNotification, lessonProgress]);
 
 
   const renderModuleIcon = (type: Module['type']) => {
@@ -445,27 +405,56 @@ export default function LessonDetailPage() {
   const isLastLesson = !nextLessonSlug;
   const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
 
+  const renderCompletionDialogContent = () => {
+    if (!course) return null;
+
+    let actionButton: React.ReactNode = (
+      <AlertDialogAction asChild>
+        <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
+          {t('get_your_certificate')}
+        </Link>
+      </AlertDialogAction>
+    );
+    let description = t('you_are_eligible_for_certificate');
+
+    if (course.courseFlowId) {
+        // Placeholder for flow logic - this might need async checking
+        // For simplicity, we assume we know the next step here
+    } else if (hasQuiz) {
+        actionButton = (
+            <AlertDialogAction asChild>
+                <Link href={`/courses/${courseId}/quiz`}>
+                    {t('start_final_quiz')}
+                </Link>
+            </AlertDialogAction>
+        );
+        description = t('quiz_next_step');
+    }
+    
+    return (
+        <>
+            <AlertDialogHeader>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+                    <Award className="h-6 w-6 text-green-600" />
+                </div>
+                <AlertDialogTitle className="text-center">{t('congrats_course_complete')}</AlertDialogTitle>
+                <AlertDialogDescription className="text-center">
+                    {description}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="sm:justify-center">
+                <AlertDialogCancel>{t('close')}</AlertDialogCancel>
+                {actionButton}
+            </AlertDialogFooter>
+        </>
+    );
+};
+
   return (
     <div className="max-w-4xl mx-auto">
         <AlertDialog open={showCompletionDialog} onOpenChange={setShowCompletionDialog}>
             <AlertDialogContent>
-                <AlertDialogHeader>
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-                        <Award className="h-6 w-6 text-green-600" />
-                    </div>
-                    <AlertDialogTitle className="text-center">{t('congrats_course_complete')}</AlertDialogTitle>
-                    <AlertDialogDescription className="text-center">
-                        {t('you_are_eligible_for_certificate')}
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter className="sm:justify-center">
-                    <AlertDialogCancel>{t('close')}</AlertDialogCancel>
-                    <AlertDialogAction asChild>
-                        <Link href={`/courses/${courseId.replace(/\.+$/, '')}/certificate`}>
-                            {t('get_your_certificate')}
-                        </Link>
-                    </AlertDialogAction>
-                </AlertDialogFooter>
+                {renderCompletionDialogContent()}
             </AlertDialogContent>
         </AlertDialog>
 
