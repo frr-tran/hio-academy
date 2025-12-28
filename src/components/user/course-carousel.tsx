@@ -373,7 +373,8 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
     
-    const hasRequirements = course.enrollmentRequirements && course.enrollmentRequirements.some(req => req.triggerType === 'before-enroll' && req.actions.length > 0);
+    // Updated logic: if a course has a courseFlowId, it has requirements.
+    const hasRequirements = !!course.courseFlowId;
 
     const handleEnrollClick = () => {
         if (!user) {
@@ -419,7 +420,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                 )}
                  <Button className="w-full" onClick={handleEnrollClick} disabled={isEnrolling}>
                     {isEnrolling && <Loader2 className="animate-spin" />}
-                    {hasRequirements ? t('complete_requirements') : t('enroll')}
+                    {course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll')}
                 </Button>
             </div>
         </Card>
@@ -433,5 +434,3 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </>
     )
 }
-
-    
