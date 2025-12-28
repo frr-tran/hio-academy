@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -404,7 +405,6 @@ export default function StandaloneQuizPage() {
             setFlowResult(result.flowResult);
         }
 
-        // Snapshot listener will update the submission state, so we don't need to do it here.
         router.refresh();
 
     } catch(error: any) {
