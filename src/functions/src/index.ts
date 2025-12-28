@@ -636,7 +636,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
 
-                if ((status === 'auto-passed' || status === 'approved') && courseId) {
+                if (status === 'auto-passed' && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }
