@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Suspense } from 'react';
@@ -19,11 +18,12 @@ import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
+import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 
 function AppointmentBooking() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, profile } = useAuth();
+  const { user, profile, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const { t } = useTranslation();
 
@@ -58,13 +58,10 @@ function AppointmentBooking() {
             }
             setCourse(courseData);
 
-            // Directly listen to the potential document
-            const { firestore } = initializeFirebase();
-            // Assuming we need a unique appointment per user+course, we can derive the ID
-            // but for now, we'll rely on a query and then listen
             const appointment = await getAppointmentForCourse(user.uid, courseId);
 
             if (appointment && appointment.id) {
+                const { firestore } = initializeFirebase();
                 const appointmentRef = doc(firestore, 'appointments', appointment.id);
                 unsubscribe = onSnapshot(appointmentRef, (docSnap) => {
                     if (docSnap.exists()) {
@@ -91,9 +88,32 @@ function AppointmentBooking() {
 
     setupListener();
 
-    // Cleanup the listener on component unmount
     return () => unsubscribe();
   }, [user, courseId, router, toast, t]);
+
+  useEffect(() => {
+    const handlePassedCall = async () => {
+        if (existingAppointment?.callStatus === 'passed' && user && courseId) {
+            try {
+                const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+                if (result.status === 'enrolled') {
+                    await fetchEnrolledCourses();
+                    toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+                    router.push(`/courses/${courseId}`);
+                } else if (result.status === 'pending' && result.nextAction) {
+                    const { type, config } = result.nextAction;
+                    if (type === 'quiz' && config?.quizId) {
+                        router.push(`/quiz/${config.quizId}?courseId=${courseId}`);
+                    }
+                }
+            } catch (error) {
+                console.error("Error checking next step after call:", error);
+            }
+        }
+    };
+
+    handlePassedCall();
+  }, [existingAppointment?.callStatus, user, courseId, router, toast, fetchEnrolledCourses]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -117,7 +137,7 @@ function AppointmentBooking() {
         studentName: profile.name,
         courseId: course.id,
         courseTitle: typeof course.title === 'string' ? course.title : course.title.vi,
-        teacherId: course.createdBy, // Assuming the course creator is the teacher
+        teacherId: course.createdBy,
         requestedSlot: requestedSlot,
         status: 'pending',
       });
@@ -126,7 +146,6 @@ function AppointmentBooking() {
         title: t('appointment_request_sent_title'),
         description: t('appointment_request_sent_desc'),
       });
-      // The onSnapshot listener will automatically update the UI, no need to refresh.
       router.refresh();
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
