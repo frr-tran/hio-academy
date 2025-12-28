@@ -20,7 +20,6 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Timestamp, doc, getDoc, setDoc } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
-import { HiocareApplicationModal } from '@/components/course/hiocare-application-modal';
 import { Popup, getPopupById } from '@/firebase/popups';
 import {
     Dialog,
@@ -54,7 +53,6 @@ export default function CertificatePage() {
   const [isEligible, setIsEligible] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [activePopup, setActivePopup] = useState<Popup | null>(null);
   const [popupContext, setPopupContext] = useState<{ popupId: string; flowId: string } | null>(null);
 
@@ -142,9 +140,6 @@ export default function CertificatePage() {
 
       setCertificateData(finalCertData);
       setIsEligible(true);
-      if (targetUserId === user?.uid) {
-        setIsModalOpen(true);
-      }
 
     } catch (error: any) {
         console.error('Lỗi trong quá trình tạo chứng chỉ mới:', error);
@@ -227,9 +222,6 @@ export default function CertificatePage() {
               setCertificateData(existingCert);
               setIsEligible(true);
               triggerAfterCertificationActions(fetchedCourse); // Trigger actions if cert exists
-              if (targetUserId === user?.uid) {
-                setIsModalOpen(true);
-              }
               setLoading(false);
               return;
           }
@@ -366,15 +358,7 @@ export default function CertificatePage() {
               completionDate={certificateData.completionDate.toDate()}
               congratulatoryMessage={displayMessage}
           />
-           {targetUserId === user?.uid && (
-              <div className="mt-6 text-center">
-                  <Button variant="link" onClick={() => setIsModalOpen(true)}>
-                      Xem lại hướng dẫn đăng ký Hiocare
-                  </Button>
-              </div>
-           )}
       </div>
-      <HiocareApplicationModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} />
       
       {/* Dialog for After-Certification Popups */}
       <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
@@ -435,6 +419,7 @@ export default function CertificatePage() {
     </div>
   );
 }
+
 
 
 
