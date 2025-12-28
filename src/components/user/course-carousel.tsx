@@ -96,6 +96,7 @@ type ActionWithStatus = {
 function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOpenChange: (open: boolean) => void, course: CourseWithRequirements }) {
     const { t } = useTranslation();
     const { user } = useAuth();
+    const router = useRouter();
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -125,11 +126,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         status = appointment.callStatus || appointment.status; 
                     }
                     link = `/appointment/book?courseId=${course.id}`;
-                } else if (action.type === 'popup-display') {
+                } else if (action.type === 'popup-display' && action.config?.popupId) {
                     if (flowSubmissionData?.popupAction === 'passed') {
                         status = 'passed';
                     }
-                    link = `/courses/${course.id}?showPopup=${action.config?.popupId}`;
+                    link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
                 }
                 
                 return { ...action, status, link };
@@ -226,10 +227,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                          </div>
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
-                                            <Button asChild size="icon" variant="ghost">
-                                                <Link href={req.link} target="_blank">
-                                                    <ExternalLink className="h-4 w-4" />
-                                                </Link>
+                                            <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
+                                                <ExternalLink className="h-4 w-4" />
                                             </Button>
                                          </div>
                                     </div>
@@ -259,10 +258,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                         </div>
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
-                                            <Button asChild size="icon" variant="ghost">
-                                                <Link href={req.link} target="_blank">
-                                                    <ExternalLink className="h-4 w-4" />
-                                                </Link>
+                                            <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
+                                                <ExternalLink className="h-4 w-4" />
                                             </Button>
                                          </div>
                                     </div>
@@ -291,10 +288,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                         </div>
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
-                                             <Button asChild size="icon" variant="ghost">
-                                                <Link href={req.link} target="_blank">
-                                                        <ExternalLink className="h-4 w-4" />
-                                                </Link>
+                                             <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
+                                                <ExternalLink className="h-4 w-4" />
                                             </Button>
                                          </div>
                                     </div>
