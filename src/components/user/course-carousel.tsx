@@ -40,6 +40,7 @@ import { checkAndEnrollUserAfterSubmission } from "@/firebase/quizzes";
 import { Popup, getPopupById } from "@/firebase/popups";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
+import { ScrollArea } from "../ui/scroll-area";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -351,7 +352,9 @@ export function PopupDisplayDialog({
                 <DialogHeader>
                     <DialogTitle>{getTranslation(popup?.title || '', language)}</DialogTitle>
                 </DialogHeader>
-                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
+                <ScrollArea className="max-h-[60vh] pr-4">
+                    <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
+                </ScrollArea>
                 <DialogFooter>
                     <Button onClick={handleConfirm}>{t('close')}</Button>
                 </DialogFooter>
