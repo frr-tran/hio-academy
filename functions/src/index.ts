@@ -714,25 +714,25 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     const courseData = courseDoc.data()!;
     const flowId = courseData.courseFlowId;
     if (!flowId) {
-        logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'No flow, enrolled directly.' };
+        // No flow associated, so user can enroll directly.
+        // DO NOT auto-enroll here. Let the client do it.
+        return { status: 'enrollable', message: 'No flow, can enroll directly.' };
     }
     const flowDoc = await db.collection('courseFlows').doc(flowId).get();
     if (!flowDoc.exists) {
-        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
+        // Flow is defined but not found, this is like no flow.
+        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Allowing direct enrollment.`);
+        return { status: 'enrollable', message: 'Flow not found, can enroll directly.' };
     }
     const flowData = flowDoc.data()!;
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
     if (!beforeEnrollTrigger || !beforeEnrollTrigger.actions || beforeEnrollTrigger.actions.length === 0) {
-        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Enrolling directly.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
+        // No 'before-enroll' actions, user can enroll directly.
+        logger.log(`No 'before-enroll' actions found in flow ${flowId} for course ${courseId}. Allowing direct enrollment.`);
+        return { status: 'enrollable', message: 'No before-enroll actions, can enroll directly.' };
     }
     
-    // Check all requirements
+    // Check all 'before-enroll' requirements
     for (const action of beforeEnrollTrigger.actions) {
         let isActionMet = false;
         if (action.type === 'quiz') {
@@ -963,3 +963,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+
+    
