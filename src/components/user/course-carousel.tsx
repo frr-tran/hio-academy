@@ -348,7 +348,7 @@ export function PopupDisplayDialog({
     
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl flex flex-col">
                 <DialogHeader>
                     <DialogTitle>{getTranslation(popup?.title || '', language)}</DialogTitle>
                 </DialogHeader>
