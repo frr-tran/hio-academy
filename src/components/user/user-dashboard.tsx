@@ -40,7 +40,7 @@ export function UserDashboard() {
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRequirements[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRequirements[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isAiLoading, setIsAiLoading] = useState(isAiLoading);
+  const [isAiLoading, setIsAiLoading] = useState(true);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<Course[]>([]);
@@ -256,10 +256,11 @@ export function UserDashboard() {
             const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
             
             if (result.status === 'enrolled') {
-                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                await fetchEnrolledCourses();
-                router.push(`/courses/${courseId}`);
-            } else if (result.status === 'pending' && result.nextAction) {
+                onEnroll(courseId);
+                return;
+            }
+
+            if (result.status === 'pending' && result.nextAction) {
                 const { type, config } = result.nextAction;
 
                 if (type === 'popup-display' && config?.popupId) {
@@ -457,3 +458,5 @@ export function UserDashboard() {
     </>
   );
 }
+
+    
