@@ -139,9 +139,9 @@ export async function updateCallStatus(appointmentId: string, callStatus: 'passe
     const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
     
     try {
+        // The callable function now returns the result of _checkFlowStatusAndProceed
         const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId });
-        // The cloud function now handles re-checking enrollment, so no extra client logic needed here.
-        return result.data as any;
+        return result.data as any; // This will include { status, message, nextAction }
     } catch (error: any) {
         console.error("Cloud function 'updateAppointmentCallStatus' failed:", error);
         throw new Error(error.message || "Failed to update call status via cloud function.");
