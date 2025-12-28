@@ -305,7 +305,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     )
 }
 
-function PopupDisplayDialog({
+export function PopupDisplayDialog({
     open,
     onOpenChange,
     popup,
@@ -316,18 +316,18 @@ function PopupDisplayDialog({
     popup: Popup | null;
     onConfirm: () => void;
 }) {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{getTranslation(popup?.title || '', 'vi')}</DialogTitle>
+                    <DialogTitle>{getTranslation(popup?.title || '', language)}</DialogTitle>
                 </DialogHeader>
                 {popup?.contentType === 'html' ? (
-                    <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', 'vi') }} />
+                    <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
                 ) : (
-                    <p className="whitespace-pre-wrap">{getTranslation(popup?.content || '', 'vi')}</p>
+                    <p className="whitespace-pre-wrap">{getTranslation(popup?.content || '', language)}</p>
                 )}
                 <DialogFooter>
                     <Button onClick={onConfirm}>{t('close')}</Button>
