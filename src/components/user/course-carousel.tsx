@@ -351,11 +351,7 @@ export function PopupDisplayDialog({
                 <DialogHeader>
                     <DialogTitle>{getTranslation(popup?.title || '', language)}</DialogTitle>
                 </DialogHeader>
-                {popup?.contentType === 'html' ? (
-                    <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
-                ) : (
-                    <p className="whitespace-pre-wrap">{getTranslation(popup?.content || '', language)}</p>
-                )}
+                <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
                 <DialogFooter>
                     <Button onClick={handleConfirm}>{t('close')}</Button>
                 </DialogFooter>
