@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { Suspense } from 'react';
@@ -128,6 +127,7 @@ function AppointmentBooking() {
         description: t('appointment_request_sent_desc'),
       });
       // The onSnapshot listener will automatically update the UI, no need to refresh.
+      router.refresh();
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });
@@ -285,5 +285,3 @@ export default function BookAppointmentPage() {
         </Suspense>
     )
 }
-
-    
