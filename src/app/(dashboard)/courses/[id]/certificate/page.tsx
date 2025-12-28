@@ -56,6 +56,12 @@ export default function CertificatePage() {
   const [activePopup, setActivePopup] = useState<Popup | null>(null);
   const [popupContext, setPopupContext] = useState<{ popupId: string; flowId: string } | null>(null);
 
+  const getDisplayValue = (field: any) => {
+    if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
+      return field[language] || field.vi;
+    }
+    return field || '';
+  };
 
   const handleDownload = async () => {
     if (!certificateRef.current || !certificateData) {
@@ -83,9 +89,7 @@ export default function CertificatePage() {
         const date = certificateData.completionDate.toDate();
         const formattedDate = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
         const safeName = slugify(certificateData.userName);
-        const courseTitle = typeof certificateData.courseTitle === 'object' 
-            ? ((certificateData.courseTitle as any)[language] || (certificateData.courseTitle as any).vi) 
-            : certificateData.courseTitle;
+        const courseTitle = getDisplayValue(certificateData.courseTitle);
         const safeCourseName = slugify(courseTitle);
 
         link.download = `HioAcademy_${safeName}_${safeCourseName}_${formattedDate}_Certificate.png`;
@@ -317,13 +321,6 @@ export default function CertificatePage() {
       </div>
     );
   }
-  
-  const getDisplayValue = (field: any) => {
-    if (typeof field === 'object' && field !== null && (field.vi || field.en)) {
-      return field[language] || field.vi;
-    }
-    return field || '';
-  };
 
   // Case 1: Certificate exists, show it.
   if (certificateData) {
@@ -419,8 +416,3 @@ export default function CertificatePage() {
     </div>
   );
 }
-
-
-
-
-
