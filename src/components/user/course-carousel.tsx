@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -225,9 +226,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
                                             {req.status !== 'not-started' && (
-                                                <Button asChild size="sm" variant="ghost">
-                                                    <Link href={req.link}>
-                                                        {t('req_dialog_view_details')} <ExternalLink className="ml-1 h-3 w-3" />
+                                                <Button asChild size="icon" variant="ghost">
+                                                    <Link href={req.link} target="_blank">
+                                                        <ExternalLink className="h-4 w-4" />
                                                     </Link>
                                                 </Button>
                                             )}
@@ -260,9 +261,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
                                             {req.status !== 'not-started' && (
-                                                <Button asChild size="sm" variant="ghost">
-                                                    <Link href={req.link}>
-                                                        {t('req_dialog_view_details')} <ExternalLink className="ml-1 h-3 w-3" />
+                                                <Button asChild size="icon" variant="ghost">
+                                                    <Link href={req.link} target="_blank">
+                                                        <ExternalLink className="h-4 w-4" />
                                                     </Link>
                                                 </Button>
                                             )}
@@ -294,9 +295,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                          <div className="flex items-center gap-2">
                                             {getStatusBadge(req.status)}
                                              {req.status !== 'not-started' && (
-                                                <Button asChild size="sm" variant="ghost">
-                                                    <Link href={req.link}>
-                                                        {t('req_dialog_view_details')} <ExternalLink className="ml-1 h-3 w-3" />
+                                                <Button asChild size="icon" variant="ghost">
+                                                    <Link href={req.link} target="_blank">
+                                                         <ExternalLink className="h-4 w-4" />
                                                     </Link>
                                                 </Button>
                                             )}
