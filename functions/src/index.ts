@@ -1,5 +1,3 @@
-
-
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -635,7 +633,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
 
-                if (status === 'auto-passed' && courseId) {
+                if ((status === 'auto-passed' || status === 'approved') && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }

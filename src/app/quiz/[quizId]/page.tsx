@@ -41,46 +41,32 @@ const SubmissionResult = ({
     submission, 
     courseId, 
     onRetry,
-    triggerType
+    triggerType,
+    flowResult // New prop to receive the flow status from the parent
 }: { 
     quiz: Quiz, 
     submission: QuizSubmission, 
     courseId: string | null, 
     onRetry: () => void,
-    triggerType: 'before-enroll' | 'after-learning' | null
+    triggerType: 'before-enroll' | 'after-learning' | null,
+    flowResult?: { status: string, message: string, nextAction?: any } | null;
 }) => {
     const { t, language } = useTranslation();
     const { user, fetchEnrolledCourses } = useAuth();
-    const [nextAction, setNextAction] = useState<any | null>(null);
-    const [isCheckingNextStep, setIsCheckingNextStep] = useState(false);
-    const [isEnrolled, setIsEnrolled] = useState(false);
     const router = useRouter();
 
+    const [isCheckingNextStep, setIsCheckingNextStep] = useState(false);
+
+    // Derivations from props
+    const isPassed = submission.status === 'approved' || submission.status === 'auto-passed';
+    const isEnrolled = flowResult?.status === 'enrolled';
+    const nextAction = isPassed ? flowResult?.nextAction : null;
 
     useEffect(() => {
-        const checkNextStep = async () => {
-            if (!user || !courseId || (submission.status !== 'approved' && submission.status !== 'auto-passed')) {
-                return;
-            }
-
-            setIsCheckingNextStep(true);
-            try {
-                const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
-                if (result.status === 'enrolled') {
-                    setIsEnrolled(true);
-                    await fetchEnrolledCourses(); // Refresh auth context
-                } else if (result.status === 'pending' && result.nextAction) {
-                    setNextAction(result.nextAction);
-                }
-            } catch (error) {
-                console.error("Error checking for next step:", error);
-            } finally {
-                setIsCheckingNextStep(false);
-            }
-        };
-
-        checkNextStep();
-    }, [submission.status, user, courseId, fetchEnrolledCourses]);
+        if (isEnrolled && triggerType === 'before-enroll') {
+             fetchEnrolledCourses();
+        }
+    }, [isEnrolled, triggerType, fetchEnrolledCourses]);
 
 
     const getBilingualValue = (field: any) => {
@@ -131,7 +117,6 @@ const SubmissionResult = ({
     };
 
     const info = getStatusInfo(submission.status);
-    const isPassed = submission.status === 'approved' || submission.status === 'auto-passed';
     const isRejected = submission.status === 'rejected';
 
     const handleNextActionClick = () => {
@@ -308,6 +293,7 @@ export default function StandaloneQuizPage() {
   const [videoFiles, setVideoFiles] = useState<Record<string, File | null>>({});
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [flowResult, setFlowResult] = useState<any | null>(null);
   
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -410,12 +396,15 @@ export default function StandaloneQuizPage() {
             }
         }
 
-        await submitQuizViaFunction(quizId, finalAnswers, courseId);
+        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
 
-        // No need to set state here, onSnapshot will handle it.
-        router.refresh();
+        if (result.flowResult) {
+            setFlowResult(result.flowResult);
+        }
+
+        // Snapshot listener will update the submission state, so we don't need to do it here.
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
@@ -468,6 +457,7 @@ export default function StandaloneQuizPage() {
                 submission={existingSubmission} 
                 courseId={courseId} 
                 triggerType={triggerType}
+                flowResult={flowResult}
                 onRetry={() => {
                     setExistingSubmission(null);
                     setVideoFiles({});
@@ -569,8 +559,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-
-
-
-
-

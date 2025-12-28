@@ -1,5 +1,3 @@
-
-
 'use client';
 import {
     getFirestore,
@@ -135,7 +133,7 @@ export async function submitQuizViaFunction(
     quizId: string,
     answers: Record<string, any>,
     courseId: string | null
-): Promise<{ submission: QuizSubmission | null }> {
+): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
     ensureFirebaseInitialized();
     const { auth } = initializeFirebase();
     const user = auth.currentUser;
@@ -157,7 +155,7 @@ export async function submitQuizViaFunction(
 
         const result = await submitQuiz({ action: 'submitQuiz', quizId, answers: serializableAnswers, courseId });
         
-        return result.data as { submission: QuizSubmission | null };
+        return result.data as { submission: QuizSubmission | null, flowResult?: any };
 
     } catch (error) {
         console.error("Cloud function 'submitQuiz' failed:", error);
@@ -176,4 +174,3 @@ export async function checkAndEnrollUserAfterSubmission(userId: string, courseId
         throw error;
     }
 }
-
