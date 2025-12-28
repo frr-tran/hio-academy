@@ -101,14 +101,14 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        if (!open || !user) return;
+        if (!open) return;
         
         const fetchStatuses = async () => {
             setIsLoading(true);
             const { firestore } = initializeFirebase();
-            const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
-            const flowSubmissionSnap = await getDoc(flowSubmissionRef);
-            const flowSubmissionData = flowSubmissionSnap.data();
+            const flowSubmissionRef = user ? doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`) : null;
+            const flowSubmissionSnap = flowSubmissionRef ? await getDoc(flowSubmissionRef) : null;
+            const flowSubmissionData = flowSubmissionSnap?.data();
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
             
@@ -116,21 +116,22 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 let status: ActionWithStatus['status'] = 'not-started';
                 let link = '#';
 
-                if (action.type === 'quiz' && action.config?.quizId) {
-                    const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
-                    status = submissionStatus;
-                    link = `/quiz/${action.config.quizId}?courseId=${course.id}`;
-                } else if (action.type === 'book-appointment') {
-                    const appointment = await getAppointmentForCourse(user.uid, course.id);
-                    if (appointment) {
-                        status = appointment.callStatus || appointment.status; 
+                if (user) {
+                    if (action.type === 'quiz' && action.config?.quizId) {
+                        status = await getSubmissionStatus(user.uid, action.config.quizId);
+                        link = `/quiz/${action.config.quizId}?courseId=${course.id}`;
+                    } else if (action.type === 'book-appointment') {
+                        const appointment = await getAppointmentForCourse(user.uid, course.id);
+                        if (appointment) {
+                            status = appointment.callStatus || appointment.status; 
+                        }
+                        link = `/appointment/book?courseId=${course.id}`;
+                    } else if (action.type === 'popup-display' && action.config?.popupId) {
+                        if (flowSubmissionData?.popupAction === 'passed') {
+                            status = 'passed';
+                        }
+                        link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
                     }
-                    link = `/appointment/book?courseId=${course.id}`;
-                } else if (action.type === 'popup-display' && action.config?.popupId) {
-                    if (flowSubmissionData?.popupAction === 'passed') {
-                        status = 'passed';
-                    }
-                    link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
                 }
                 
                 return { ...action, status, link };
@@ -501,3 +502,4 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </>
     )
 }
+
