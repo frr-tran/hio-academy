@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Suspense } from 'react';
@@ -50,9 +51,7 @@ function AppointmentBooking() {
     const setupListener = async () => {
         setIsLoading(true);
         try {
-            const appointment = await getAppointmentForCourse(user.uid, courseId);
             const courseData = await getCourseById(courseId);
-            
             if (!courseData) {
                 toast({ variant: 'destructive', title: t('error'), description: t('appointment_course_not_found') });
                 router.push('/courses');
@@ -60,10 +59,14 @@ function AppointmentBooking() {
             }
             setCourse(courseData);
 
+            // Directly listen to the potential document
+            const { firestore } = initializeFirebase();
+            // Assuming we need a unique appointment per user+course, we can derive the ID
+            // but for now, we'll rely on a query and then listen
+            const appointment = await getAppointmentForCourse(user.uid, courseId);
+
             if (appointment && appointment.id) {
-                const { firestore } = initializeFirebase();
                 const appointmentRef = doc(firestore, 'appointments', appointment.id);
-                
                 unsubscribe = onSnapshot(appointmentRef, (docSnap) => {
                     if (docSnap.exists()) {
                          const data = docSnap.data();
@@ -77,7 +80,7 @@ function AppointmentBooking() {
                     }
                 });
             } else {
-                setExistingAppointment(null);
+                 setExistingAppointment(null);
             }
         } catch (error) {
             console.error(t('appointment_check_error'), error);
@@ -124,7 +127,7 @@ function AppointmentBooking() {
         title: t('appointment_request_sent_title'),
         description: t('appointment_request_sent_desc'),
       });
-      router.refresh();
+      // The onSnapshot listener will automatically update the UI, no need to refresh.
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });
@@ -282,3 +285,5 @@ export default function BookAppointmentPage() {
         </Suspense>
     )
 }
+
+    

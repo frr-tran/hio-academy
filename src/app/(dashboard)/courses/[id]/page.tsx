@@ -36,11 +36,12 @@ import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
+import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 
 
 export default function CourseViewerPage() {
   const router = useRouter();
-  const { user, role, loading: authLoading } = useAuth();
+  const { user, role, loading: authLoading, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const { t, language } = useTranslation();
   
@@ -495,3 +496,6 @@ export default function CourseViewerPage() {
 
 
 
+
+
+    

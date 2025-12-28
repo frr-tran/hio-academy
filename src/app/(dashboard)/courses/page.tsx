@@ -59,7 +59,7 @@ export default function CoursesPage() {
             if (course.courseFlowId) {
                 const flow = flowsById.get(course.courseFlowId);
                 const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
-                if (flow && flow.triggerGroups.length > 0) {
+                if (flow && beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
                     hasRequirements = true;
                     requirements = flow.triggerGroups;
                 }
@@ -106,41 +106,39 @@ export default function CoursesPage() {
   }, [searchTerm, allCourses, language]);
 
 
-  const handleEnroll = async (courseId: string) => {
+  const handleEnroll = async (courseId: string, nextAction?: any) => {
     if (!user) {
         toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
+        router.push('/login');
         return;
     }
+    
+    if (nextAction) {
+        if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
+            router.push(`/quiz/${nextAction.config.quizId}?courseId=${courseId}`);
+        } else if (nextAction.type === 'book-appointment') {
+            router.push(`/appointment/book?courseId=${courseId}`);
+        }
+        return;
+    }
+
     setEnrolling(courseId);
     try {
-        const course = allCourses.find(c => c.id === courseId);
-        
-        // Always check flow status first if requirements exist
-        if (course?.hasEnrollmentRequirements) {
-            const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
-            if (result.status === 'enrolled') {
-                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                await fetchEnrolledCourses();
-                router.push(`/courses/${courseId}`);
-                return;
-            }
-            
-            if (result.status === 'pending' && result.nextAction) {
-                const { type, config } = result.nextAction;
-                if (type === 'quiz' && config?.quizId) {
-                    router.push(`/quiz/${config.quizId}?courseId=${courseId}`);
-                } else if (type === 'book-appointment') {
-                    router.push(`/appointment/book?courseId=${courseId}`);
-                }
-                return;
-            }
-        }
+        const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
 
-        // If no flow or no pre-enroll action, enroll directly
-        await enrollInCourse(user.uid, courseId);
-        await fetchEnrolledCourses(); // Refresh enrolled courses in context
-        toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-        router.push(`/courses/${courseId}`);
+        if (result.status === 'enrolled') {
+            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+            await fetchEnrolledCourses();
+            router.push(`/courses/${courseId}`);
+        } else if (result.status === 'pending' && result.nextAction) {
+            handleEnroll(courseId, result.nextAction); // Recursively call to handle the next action
+        } else {
+             // Fallback for direct enrollment if no flow or no pending actions
+            await enrollInCourse(user.uid, courseId);
+            await fetchEnrolledCourses(); // Refresh enrolled courses in context
+            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+            router.push(`/courses/${courseId}`);
+        }
     } catch (error) {
         console.error("Đăng ký không thành công:", error);
         toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
@@ -239,3 +237,5 @@ export default function CoursesPage() {
     </div>
   );
 }
+
+    

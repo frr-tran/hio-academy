@@ -139,18 +139,7 @@ const SubmissionResult = ({
             return <Button className="w-full" disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking next step...</Button>
         }
         
-        if (isEnrolled) {
-            return (
-                 <Button asChild className="w-full">
-                    <Link href={`/courses/${courseId}`}>
-                       <BookOpen className="mr-2 h-4 w-4" />
-                       {t('go_to_course')}
-                    </Link>
-                </Button>
-            );
-        }
-
-        if (isPassed && triggerType === 'before-enroll' && !nextAction) {
+        if (isEnrolled && triggerType === 'before-enroll') {
              return (
                  <Button asChild className="w-full">
                     <Link href={`/courses/${courseId}`}>
@@ -333,7 +322,7 @@ export default function StandaloneQuizPage() {
             const { firestore } = initializeFirebase();
             const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
             
-            // Set up the real-time listener first
+            // Set up the real-time listener
             unsubscribe = onSnapshot(submissionRef, (docSnap) => {
                 if (docSnap.exists()) {
                     const updatedData = docSnap.data();
@@ -349,7 +338,7 @@ export default function StandaloneQuizPage() {
                 console.error("Error listening to submission:", error);
             });
 
-            // Then fetch the initial quiz data
+            // Fetch the initial quiz data
             const result = await getQuizByIdViaFunction(quizId);
             if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
             
@@ -407,12 +396,16 @@ export default function StandaloneQuizPage() {
             }
         }
 
-        await submitQuizViaFunction(quizId, finalAnswers, courseId);
+        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
 
-        // Force a page reload to show the result
-        router.refresh();
+        if (result.submission) {
+             setExistingSubmission({
+                ...result.submission,
+                submittedAt: (result.submission.submittedAt as any).toDate ? (result.submission.submittedAt as any).toDate() : new Date(),
+            } as QuizSubmission);
+        }
         
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
@@ -566,3 +559,5 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+
+    

@@ -633,8 +633,14 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 
                 const submissionDoc = await submissionRef.get();
+                const resultData = submissionDoc.exists() ? submissionDoc.data() : null;
 
-                return { submission: submissionDoc.exists() ? submissionDoc.data() : null };
+                if (status === 'auto-passed' && courseId) {
+                    const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
+                    return { submission: resultData, flowResult };
+                }
+
+                return { submission: resultData };
 
             }
             catch (error: any) {
@@ -938,6 +944,5 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
 
     
