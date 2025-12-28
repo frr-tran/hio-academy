@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered, FileQuestion, CalendarDays } from 'lucide-react';
+import { File as FileIcon, Link as LinkIcon, Type, Video as VideoIcon, ArrowLeft, Lock, LogOut, CheckCircle, Circle, ChevronRight, Award, PlayCircle, Users, ListOrdered, FileQuestion, CalendarDays, PanelTopOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -39,7 +39,7 @@ import { checkAppointmentStatus } from '@/firebase/appointments';
 import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 
 
@@ -127,6 +127,7 @@ export default function CourseViewerPage() {
             };
             
             setCheckingFlowStatus(true);
+            const { firestore } = initializeFirebase();
             const flow = await getCourseFlowById(course.courseFlowId);
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
             
@@ -134,6 +135,9 @@ export default function CourseViewerPage() {
                 setAfterLearningActions(afterLearningTrigger.actions);
 
                 const newCompletedActions = new Set<string>();
+                const flowSubmissionSnap = await getDoc(doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`));
+                const flowSubmissionData = flowSubmissionSnap.data();
+
                 for (const action of afterLearningTrigger.actions) {
                     if (action.type === 'quiz' && action.config?.quizId) {
                         const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
@@ -145,6 +149,10 @@ export default function CourseViewerPage() {
                         if (appointmentStatus === 'passed') {
                             // Use a unique identifier for appointment actions, e.g., the action type itself
                             newCompletedActions.add('book-appointment');
+                        }
+                    } else if (action.type === 'popup-display') {
+                        if (flowSubmissionData?.popupAction === 'passed') {
+                           newCompletedActions.add(action.config.popupId);
                         }
                     }
                 }
@@ -263,6 +271,9 @@ export default function CourseViewerPage() {
             if (action.type === 'book-appointment') {
                 return !completedActions.has('book-appointment');
             }
+            if (action.type === 'popup-display' && action.config?.popupId) {
+                return !completedActions.has(action.config.popupId);
+            }
             return false;
         });
 
@@ -277,6 +288,10 @@ export default function CourseViewerPage() {
                 buttonText = "Đặt lịch hẹn";
                 buttonIcon = <CalendarDays className="mr-2 h-4 w-4" />;
                 link = `/appointment/book?courseId=${id}`;
+            } else if (nextAction.type === 'popup-display') {
+                 buttonText = t('req_dialog_view_popup');
+                 buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
+                 link = `/courses/${id}?showPopup=${nextAction.config.popupId}`;
             }
 
              return (
@@ -557,3 +572,6 @@ export default function CourseViewerPage() {
 
     
 
+
+
+    
