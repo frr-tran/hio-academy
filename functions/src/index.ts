@@ -633,7 +633,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 
                 const submissionDoc = await submissionRef.get();
-                const resultData = submissionDoc.exists ? submissionDoc.data() : null;
+                const resultData = submissionDoc.exists() ? submissionDoc.data() : null;
 
                 if (status === 'auto-passed' && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
@@ -920,7 +920,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         res.status(500).send("Internal Server Error");
     }
 });
-export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECRET] }, async (request) => {
+export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in.");
     }
@@ -934,15 +934,17 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+        
         if (callStatus === 'passed') {
-            await _checkFlowStatusAndProceed(studentId, courseId);
+            // IMPORTANT: Return the result of the check
+            return await _checkFlowStatusAndProceed(studentId, courseId);
         }
-        return { success: true };
+        
+        // Return a simple success if status is not 'passed'
+        return { success: true, status: 'updated' };
     }
     catch (error: any) {
         logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
-    
