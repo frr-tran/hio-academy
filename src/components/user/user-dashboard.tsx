@@ -11,7 +11,7 @@ import { Button } from '../ui/button';
 import Link from 'next/link';
 import { ArrowRight, Star, Sparkles, BookCheck } from 'lucide-react';
 import { Course } from '@/firebase/courses';
-import { EnrolledCourseCard, DiscoveryCourseCard } from './course-carousel';
+import { EnrolledCourseCard, DiscoveryCourseCard, PopupDisplayDialog } from './course-carousel';
 import { useRouter } from 'next/navigation';
 import { ShapeDeco } from '../shape-deco';
 import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
@@ -21,6 +21,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { CourseFlow, getAllCourseFlows } from '@/firebase/course-flows';
 import { CourseWithRequirements } from '@/app/(dashboard)/courses/page';
+import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
+import { getPopupById, Popup } from '@/firebase/popups';
 
 
 type CourseWithRating = Course & { averageRating: number; ratingCount: number };
@@ -37,11 +39,15 @@ export function UserDashboard() {
   const [recommendedCourses, setRecommendedCourses] = useState<CourseWithRequirements[]>([]);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRequirements[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isAiLoading, setIsAiLoading] = useState(true);
+  const [isAiLoading, setIsAiLoading] = useState(isAiLoading);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<Course[]>([]);
   const [learningPathDeclined, setLearningPathDeclined] = useState(false);
+  
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const [activePopup, setActivePopup] = useState<Popup | null>(null);
+  const [popupCourseContext, setPopupCourseContext] = useState<string | null>(null);
 
 
   const router = useRouter();
@@ -113,7 +119,8 @@ export function UserDashboard() {
 
                   if (course.courseFlowId) {
                       const flow = flowsById.get(course.courseFlowId);
-                      if (flow && flow.triggerGroups.length > 0) {
+                      const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
+                      if (flow && beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
                           hasRequirements = true;
                           requirements = flow.triggerGroups;
                       }
@@ -235,24 +242,59 @@ export function UserDashboard() {
     }
   };
   
-  const handleEnroll = async (courseId: string) => {
-    if (!user) {
-        toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
-        return;
+    const handleEnroll = async (courseId: string, nextAction?: any) => {
+        if (!user) {
+            toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
+            router.push('/login');
+            return;
+        }
+        
+        setEnrolling(courseId);
+
+        try {
+            const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+            
+            if (result.status === 'enrolled') {
+                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+                await fetchEnrolledCourses();
+                router.push(`/courses/${courseId}`);
+            } else if (result.status === 'pending' && result.nextAction) {
+                const { type, config } = result.nextAction;
+
+                if (type === 'popup-display' && config?.popupId) {
+                    const popupData = await getPopupById(config.popupId);
+                    setActivePopup(popupData || null);
+                    setPopupCourseContext(courseId); // Set context for the popup
+                    setIsPopupOpen(true);
+                } else if (type === 'quiz' && config?.quizId) {
+                    router.push(`/quiz/${config.quizId}?courseId=${courseId}`);
+                } else if (type === 'book-appointment') {
+                    router.push(`/appointment/book?courseId=${courseId}`);
+                }
+            } else {
+                // Fallback for direct enrollment if no flow or no pending actions
+                await enrollInCourse(user.uid, courseId);
+                await fetchEnrolledCourses();
+                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+                router.push(`/courses/${courseId}`);
+            }
+        } catch (error) {
+            console.error("Đăng ký không thành công:", error);
+            toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
+        } finally {
+            setEnrolling(null);
+        }
     }
-    setEnrolling(courseId);
-    try {
-        await enrollInCourse(user.uid, courseId);
-        await fetchEnrolledCourses(); // Refresh context
-        router.push(`/courses/${courseId}`);
-    } catch (error) {
-        console.error("Đăng ký không thành công:", error);
-        toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
-    } finally {
-        setEnrolling(null);
-    }
-}
-  
+
+    const handleConfirmPopup = async () => {
+        if (!user || !popupCourseContext) return;
+        setIsPopupOpen(false);
+        setActivePopup(null);
+        // After confirming, re-trigger the enroll/next-action check for the correct course
+        await handleEnroll(popupCourseContext);
+        setPopupCourseContext(null);
+    };
+
   const recentCourses = useMemo(() => {
     return [...enrolledCourses]
         .sort((a,b) => (b.lastViewedAt?.getTime() || 0) - (a.lastViewedAt?.getTime() || 0));
@@ -289,6 +331,7 @@ export function UserDashboard() {
   }
 
   return (
+    <>
     <div className="space-y-8">
         <div className="relative overflow-hidden rounded-xl p-6 md:p-8 bg-[#9BA0FC]">
             {/* Decorative shapes */}
@@ -404,5 +447,12 @@ export function UserDashboard() {
             </div>
        )}
     </div>
+    <PopupDisplayDialog 
+        open={isPopupOpen}
+        onOpenChange={setIsPopupOpen}
+        popup={activePopup}
+        onConfirm={handleConfirmPopup}
+    />
+    </>
   );
 }
