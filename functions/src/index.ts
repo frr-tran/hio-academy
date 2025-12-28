@@ -597,7 +597,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
-                const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const status: 'pending-approval' | 'auto-passed' | 'rejected' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
@@ -633,7 +633,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
 
-                if ((status === 'auto-passed' || status === 'approved') && courseId) {
+                if (status === 'auto-passed' && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }
@@ -946,3 +946,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
+
+    
