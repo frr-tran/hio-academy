@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from "react";
@@ -354,6 +353,8 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
     const [isPopupOpen, setIsPopupOpen] = useState(false);
     const [activePopup, setActivePopup] = useState<Popup | null>(null);
+    const [nextActionInfo, setNextActionInfo] = useState<{type: string, text: string, icon: React.ReactNode} | null>(null);
+    const [isChecking, setIsChecking] = useState(false);
 
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
@@ -361,6 +362,33 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const hasBeforeEnrollRequirements = course.enrollmentRequirements?.some(
         (req) => req.triggerType === 'before-enroll' && req.actions.length > 0
     );
+
+    useEffect(() => {
+        const checkInitialAction = async () => {
+            if (!user || !hasBeforeEnrollRequirements) return;
+            setIsChecking(true);
+            try {
+                const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
+                if (result.status === 'pending' && result.nextAction) {
+                    const { type } = result.nextAction;
+                    if (type === 'quiz') setNextActionInfo({ type, text: t('start_final_quiz'), icon: <FileQuestion /> });
+                    else if (type === 'book-appointment') setNextActionInfo({ type, text: t('appointment_book_title'), icon: <Calendar /> });
+                    else if (type === 'popup-display') setNextActionInfo({ type, text: t('req_dialog_view_popup'), icon: <PanelTopOpen /> });
+                    else setNextActionInfo(null);
+                } else {
+                    setNextActionInfo(null);
+                }
+            } catch (error) {
+                console.error("Error checking initial action:", error);
+                setNextActionInfo(null);
+            } finally {
+                setIsChecking(false);
+            }
+        };
+
+        checkInitialAction();
+    }, [user, course, hasBeforeEnrollRequirements, t]);
+
 
     const handleConfirmPopup = async () => {
         if (!user || !activePopup) return;
@@ -373,7 +401,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
             setIsPopupOpen(false);
             setActivePopup(null);
             // After confirming, re-trigger the enroll/next-action check
-            onEnroll(course.id);
+            handleEnrollClick();
         } catch (error) {
             console.error("Error marking popup as passed:", error);
         }
@@ -407,6 +435,29 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
             onEnroll(course.id);
         }
     };
+
+    const renderEnrollButton = () => {
+        if (isEnrolling || isChecking) {
+            return (
+                <Button className="w-full" disabled>
+                    <Loader2 className="animate-spin" />
+                </Button>
+            );
+        }
+        if (hasBeforeEnrollRequirements) {
+            return (
+                <Button className="w-full" onClick={handleEnrollClick}>
+                    {nextActionInfo?.icon}
+                    {nextActionInfo?.text || t('complete_requirements')}
+                </Button>
+            );
+        }
+        return (
+            <Button className="w-full" onClick={handleEnrollClick}>
+                {t('enroll')}
+            </Button>
+        );
+    }
 
     return (
         <>
@@ -442,9 +493,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         {t('view_requirements')}
                     </Button>
                 )}
-                 <Button className="w-full" onClick={handleEnrollClick} disabled={isEnrolling}>
-                    {isEnrolling ? <Loader2 className="animate-spin" /> : (hasBeforeEnrollRequirements ? t('complete_requirements') : t('enroll'))}
-                </Button>
+                 {renderEnrollButton()}
             </div>
         </Card>
         {course.hasEnrollmentRequirements && (
