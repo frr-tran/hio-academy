@@ -310,27 +310,27 @@ export function PopupDisplayDialog({
     open,
     onOpenChange,
     popup,
-    onConfirm
+    onConfirm,
+    courseId,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     popup: Popup | null;
     onConfirm: () => void;
+    courseId: string | null;
 }) {
     const { t, language } = useTranslation();
-    const { user } = useAuth(); // Get user
+    const { user } = useAuth();
     const { toast } = useToast();
 
     const handleConfirm = async () => {
-        if (!user || !popup) {
+        if (!user || !popup || !courseId) {
             onConfirm();
             return;
         }
 
-        // Logic to update flowSubmissions
         const { firestore } = initializeFirebase();
-        // The document ID is the user's UID for course-specific flow submissions
-        const flowSubmissionRef = doc(firestore, `courses/${popupCourseContext}/flowSubmissions/${user.uid}`);
+        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
         
         try {
             await setDoc(flowSubmissionRef, { popupAction: 'passed', userId: user.uid }, { merge: true });
@@ -345,11 +345,6 @@ export function PopupDisplayDialog({
         }
     };
     
-    // Find the course ID from the URL to use in the firestore path
-    const pathSegments = typeof window !== 'undefined' ? window.location.pathname.split('/') : [];
-    const courseIdIndex = pathSegments.indexOf('courses') + 1;
-    const popupCourseContext = pathSegments[courseIdIndex];
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
@@ -378,6 +373,8 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const [activePopup, setActivePopup] = useState<Popup | null>(null);
     const [nextActionInfo, setNextActionInfo] = useState<{type: string, text: string, icon: React.ReactNode} | null>(null);
     const [isChecking, setIsChecking] = useState(false);
+    const [popupCourseContext, setPopupCourseContext] = useState<string | null>(null);
+
 
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
@@ -412,36 +409,35 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
 
 
     const handleConfirmPopup = async () => {
-        if (!user || !activePopup) return;
+        if (!user || !activePopup || !popupCourseContext) return;
         
         const { firestore } = initializeFirebase();
-        const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
+        const flowSubmissionRef = doc(firestore, `courses/${popupCourseContext}/flowSubmissions/${user.uid}`);
         
         try {
-            // Mark the popup as 'passed' in the user's flow submission
             await setDoc(flowSubmissionRef, { popupAction: 'passed', userId: user.uid }, { merge: true });
             
             setIsPopupOpen(false);
             setActivePopup(null);
             
-            // After confirming, re-trigger the enroll/next-action check.
-            handleEnrollClick();
+            await handleEnrollClick(popupCourseContext);
+            setPopupCourseContext(null);
 
         } catch (error) {
             console.error("Error marking popup as passed:", error);
         }
     };
 
-    const handleEnrollClick = async () => {
+    const handleEnrollClick = async (courseIdToEnroll: string) => {
         if (!user) {
             router.push('/login');
             return;
         }
 
-        const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
+        const result = await checkAndEnrollUserAfterSubmission(user.uid, courseIdToEnroll);
 
         if (result.status === 'enrolled') {
-            onEnroll(course.id);
+            onEnroll(courseIdToEnroll);
             return;
         }
 
@@ -451,13 +447,13 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
             if (type === 'popup-display' && config?.popupId) {
                 const popupData = await getPopupById(config.popupId);
                 setActivePopup(popupData || null);
+                setPopupCourseContext(courseIdToEnroll); 
                 setIsPopupOpen(true);
             } else {
-                onEnroll(course.id, result.nextAction);
+                onEnroll(courseIdToEnroll, result.nextAction);
             }
         } else {
-            // Fallback for direct enrollment if no flow or no pending actions
-            onEnroll(course.id);
+            onEnroll(courseIdToEnroll);
         }
     };
 
@@ -471,14 +467,14 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         }
         if (hasRequirements && nextActionInfo) {
             return (
-                <Button className="w-full" onClick={handleEnrollClick}>
+                <Button className="w-full" onClick={() => handleEnrollClick(course.id)}>
                     {nextActionInfo?.icon}
                     {nextActionInfo?.text || t('complete_requirements')}
                 </Button>
             );
         }
         return (
-            <Button className="w-full" onClick={handleEnrollClick}>
+            <Button className="w-full" onClick={() => handleEnrollClick(course.id)}>
                 {t('enroll')}
             </Button>
         );
@@ -533,6 +529,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
             onOpenChange={setIsPopupOpen}
             popup={activePopup}
             onConfirm={handleConfirmPopup}
+            courseId={popupCourseContext}
         />
         </>
     )
