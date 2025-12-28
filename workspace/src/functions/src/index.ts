@@ -104,7 +104,7 @@ async function sendStudentNotification(
     userId: string, 
     titleKey: string, 
     messageKey: string, 
-    messageParams: Record<string, string>, 
+    messageParams: Record<string, any>, 
     link: string
 ) {
     try {
@@ -133,7 +133,7 @@ export const sendNotificationOnCreate = onDocumentCreated(
     const notification = snap.data();
 
     // Check if the notification has already been processed to avoid re-sending.
-    if (notification.status === 'sent' || notification.status === 'error') {
+    if (notification.status === 'sent' || notification.status === 'error' || notification.status === 'processed_no_token') {
         console.log(`Notification ${snap.id} already processed with status: ${notification.status}. Skipping.`);
         return;
     }
@@ -287,6 +287,15 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
 
+        const getBilingualValue = (field: any) => {
+            if (!field) return '';
+            if (typeof field === 'string') return field;
+            if (typeof field === 'object' && field !== null) {
+              return field.vi || field.en || '';
+            }
+            return '';
+        };
+
         const answerBlocks: any[] = [];
         if (Array.isArray(submission.answers)) {
             submission.answers.forEach((ans: any, index: number) => {
@@ -299,6 +308,8 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                         .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
                         .join("\\n");
                 }
+                
+                const questionText = getBilingualValue(ans.questionText);
 
                 answerBlocks.push({
                     type: "divider"
@@ -307,7 +318,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     type: "section",
                     text: {
                         type: "mrkdwn",
-                        text: `*Question ${index + 1}:* ${ans.questionText}`
+                        text: `*Question ${index + 1}:* ${questionText}`
                     }
                 });
                  answerBlocks.push({
@@ -337,7 +348,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     type: "section",
                     fields: [
                         { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
-                        { type: "mrkdwn", text: `*Quiz:*\n${submission.quizTitle}` },
+                        { type: "mrkdwn", text: `*Quiz:*\n${getBilingualValue(submission.quizTitle)}` },
                         { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
                     ],
                 },
@@ -562,18 +573,33 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data()!;
-                let correctAnswers = 0;
                 const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
-                questionsWithAnswers.forEach((question: any, index: number) => {
-                    const userAnswerIndex = parseInt(answers[String(index)], 10);
-                    if (!isNaN(userAnswerIndex) && userAnswerIndex === question.correctAnswer) {
-                        correctAnswers++;
+                const totalQuestions = questionsWithAnswers.length;
+
+                let correctAnswers = 0;
+                // The `answers` from client is an array of { questionText: string, answer: any }
+                 questionsWithAnswers.forEach((question: any) => {
+                    const questionTextVi = typeof question.text === 'object' ? question.text?.vi : question.text;
+                    const questionTextEn = typeof question.text === 'object' ? question.text?.en : question.text;
+                    
+                    const submittedAnswer = answers.find((ans: any) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
+                    
+                    if (submittedAnswer && question.type === 'single-choice') {
+                        const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
+                        const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
+
+                        if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
+                            correctAnswers++;
+                        }
                     }
                 });
-                const score = questionsWithAnswers.length > 0 ? (correctAnswers / questionsWithAnswers.length) * 100 : 100;
+
+
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
-                const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const status: 'pending-approval' | 'auto-passed' | 'rejected' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
                 const submissionData = {
@@ -586,10 +612,9 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId, 
-                    answers: Object.entries(answers).map(([qIndex, answer]) => ({
-                        questionText: quizData.questions[parseInt(qIndex)].text,
-                        answer: answer,
-                    })),
+                    answers: answers,
+                    correctCount: requiresApproval ? null : correctAnswers,
+                    totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
@@ -605,10 +630,17 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     });
                 }
                 await batch.commit();
+                
+                const submissionDoc = await submissionRef.get();
+                const resultData = submissionDoc.exists ? submissionDoc.data() : null;
+
                 if (status === 'auto-passed' && courseId) {
-                    await _checkAndEnrollUser(uid, courseId);
+                    const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
+                    return { submission: resultData, flowResult };
                 }
-                return { passed, score, status };
+
+                return { submission: resultData };
+
             }
             catch (error: any) {
                 logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
@@ -644,12 +676,12 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     submissionData.userId,
                     'notif_quiz_approved_title',
                     'notif_quiz_approved_message',
-                    { quizTitle: submissionData.quizTitle },
+                    { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') },
                     `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
                 );
 
                 if (submissionData.courseId) {
-                    await _checkAndEnrollUser(submissionData.userId, submissionData.courseId);
+                    return await _checkFlowStatusAndProceed(submissionData.userId, submissionData.courseId);
                 }
                 return { success: true, message: "Submission approved." };
             }
@@ -662,16 +694,16 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
     }
 });
 
-async function _checkAndEnrollUser(userId: string, courseId: string) {
+async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     if (!userId || !courseId) {
         logger.warn('Skipping enrollment check due to missing userId or courseId.');
         return { status: 'error', message: 'User ID and Course ID are required.' };
     }
 
-    logger.log(`Checking auto-enrollment for user ${userId} in course ${courseId}`);
+    logger.log(`Checking flow status for user ${userId} in course ${courseId}`);
     const courseDoc = await db.collection('courses').doc(courseId).get();
     if (!courseDoc.exists) {
-        logger.warn(`Course ${courseId} not found for auto-enrollment check.`);
+        logger.warn(`Course ${courseId} not found for flow status check.`);
         return { status: 'error', message: 'Course not found.' };
     }
     const courseData = courseDoc.data()!;
@@ -694,54 +726,51 @@ async function _checkAndEnrollUser(userId: string, courseId: string) {
         await enrollUserInCourse(userId, courseId);
         return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
-    let allRequirementsMet = true;
+    
+    // Check all requirements
     for (const action of beforeEnrollTrigger.actions) {
+        let isActionMet = false;
         if (action.type === 'quiz') {
             const requiredQuizId = action.config?.quizId;
             if (!requiredQuizId) continue;
             const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
-            if (!submissionDoc.exists) {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Quiz ${requiredQuizId} not submitted by user ${userId}.`);
-                break;
+            if (submissionDoc.exists) {
+                const submission = submissionDoc.data()!;
+                if (submission.status === 'auto-passed' || submission.status === 'approved') {
+                    isActionMet = true;
+                }
             }
-            const submission = submissionDoc.data()!;
-            if (submission.status !== 'auto-passed' && submission.status !== 'approved') {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Quiz ${requiredQuizId} submission status is '${submission.status}'.`);
-                break;
-            }
-        }
-        else if (action.type === 'book-appointment') {
+        } else if (action.type === 'book-appointment') {
             const appointmentSnapshot = await db.collection('appointments')
                 .where('studentId', '==', userId)
                 .where('courseId', '==', courseId)
                 .where('callStatus', '==', 'passed')
                 .limit(1)
                 .get();
-            if (appointmentSnapshot.empty) {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: No passed appointment found for user ${userId} in course ${courseId}.`);
-                break;
+            if (!appointmentSnapshot.empty) {
+                isActionMet = true;
             }
         } else if (action.type === 'popup-display') {
             const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-            if (!flowSubmissionDoc.exists || flowSubmissionDoc.data()?.popupAction !== 'passed') {
-                allRequirementsMet = false;
-                logger.log(`Requirement not met: Popup action not marked as passed for user ${userId} in course ${courseId}.`);
-                break;
+            if (flowSubmissionDoc.exists && flowSubmissionDoc.data()?.popupAction === 'passed') {
+                isActionMet = true;
             }
         }
+        
+        if (!isActionMet) {
+             logger.log(`Requirement not met for user ${userId} in course ${courseId}. Next action:`, action);
+             return {
+                status: 'pending',
+                message: 'Not all requirements met.',
+                nextAction: action 
+             };
+        }
     }
-    if (allRequirementsMet) {
-        logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'All requirements met, user enrolled.' };
-    }
-    else {
-        logger.log(`Not all 'before-enroll' requirements met for user ${userId} in course ${courseId}. No enrollment.`);
-        return { status: 'pending', message: 'Not all requirements met.' };
-    }
+
+
+    logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
+    await enrollUserInCourse(userId, courseId);
+    return { status: 'enrolled', message: 'All requirements met, user enrolled.' };
 }
 
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
@@ -749,7 +778,7 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
     if (!userId || !courseId) {
         throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
     }
-    return _checkAndEnrollUser(userId, courseId);
+    return _checkFlowStatusAndProceed(userId, courseId);
 });
 
 async function enrollUserInCourse(userId: string, courseId: string) {
@@ -832,7 +861,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 userId,
                 newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title',
                 newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message',
-                { quizTitle: data.quizTitle },
+                { quizTitle: typeof data.quizTitle === 'string' ? data.quizTitle : (data.quizTitle.vi || data.quizTitle.en || '') },
                 `/quiz/${data.quizId}?courseId=${courseId}`
             );
 
@@ -866,7 +895,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         }
 
         if (newStatus && courseId && userId && newStatus === 'approved') {
-            await _checkAndEnrollUser(userId, courseId);
+            await _checkFlowStatusAndProceed(userId, courseId);
         }
 
         if (newStatus) {
@@ -890,7 +919,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         res.status(500).send("Internal Server Error");
     }
 });
-export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECRET] }, async (request) => {
+export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in.");
     }
@@ -904,17 +933,19 @@ export const updateAppointmentCallStatus = onCall({ secrets: [SLACK_SIGNING_SECR
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+        
         if (callStatus === 'passed') {
-            await _checkAndEnrollUser(studentId, courseId);
+            // IMPORTANT: Return the result of the check
+            return await _checkFlowStatusAndProceed(studentId, courseId);
         }
-        return { success: true };
+        
+        // Return a simple success if status is not 'passed'
+        return { success: true, status: 'updated' };
     }
     catch (error: any) {
         logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
-    
 
     
