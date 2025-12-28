@@ -318,7 +318,38 @@ export function PopupDisplayDialog({
     onConfirm: () => void;
 }) {
     const { t, language } = useTranslation();
+    const { user } = useAuth(); // Get user
+    const { toast } = useToast();
+
+    const handleConfirm = async () => {
+        if (!user || !popup) {
+            onConfirm();
+            return;
+        }
+
+        // Logic to update flowSubmissions
+        const { firestore } = initializeFirebase();
+        // The document ID is the user's UID for course-specific flow submissions
+        const flowSubmissionRef = doc(firestore, `courses/${popupCourseContext}/flowSubmissions/${user.uid}`);
+        
+        try {
+            await setDoc(flowSubmissionRef, { popupAction: 'passed', userId: user.uid }, { merge: true });
+            onConfirm();
+        } catch (error) {
+            console.error("Error marking popup as passed:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Could not save your action. Please try again.",
+            });
+        }
+    };
     
+    // Find the course ID from the URL to use in the firestore path
+    const pathSegments = typeof window !== 'undefined' ? window.location.pathname.split('/') : [];
+    const courseIdIndex = pathSegments.indexOf('courses') + 1;
+    const popupCourseContext = pathSegments[courseIdIndex];
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
@@ -331,7 +362,7 @@ export function PopupDisplayDialog({
                     <p className="whitespace-pre-wrap">{getTranslation(popup?.content || '', language)}</p>
                 )}
                 <DialogFooter>
-                    <Button onClick={onConfirm}>{t('close')}</Button>
+                    <Button onClick={handleConfirm}>{t('close')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

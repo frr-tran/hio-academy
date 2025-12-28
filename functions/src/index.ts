@@ -1,3 +1,4 @@
+
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -618,7 +619,12 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                    batch.set(flowSubmissionRef, { 
+                        userId: uid, 
+                        quizId: quizId, 
+                        status: status, 
+                        submittedAt: admin.firestore.FieldValue.serverTimestamp() 
+                    }, { merge: true });
                 }
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
@@ -667,7 +673,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.update(flowSubmissionRef, { status: 'approved' });
+                    batch.set(flowSubmissionRef, { status: 'approved', userId: submissionData.userId }, { merge: true });
                 }
                 await batch.commit();
                 
@@ -852,7 +858,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             });
             if (courseId) {
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
-                batch.update(flowSubmissionRef, { status: newStatus });
+                batch.set(flowSubmissionRef, { status: newStatus, userId: userId }, { merge: true });
             }
             await batch.commit();
 
@@ -928,10 +934,21 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     }
     const appointmentRef = db.collection('appointments').doc(appointmentId);
     try {
-        await appointmentRef.update({
+        const batch = db.batch();
+        batch.update(appointmentRef, {
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+
+        if (callStatus === 'passed') {
+            const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
+            batch.set(flowSubmissionRef, { 
+                appointmentAction: 'passed',
+                userId: studentId 
+            }, { merge: true });
+        }
+
+        await batch.commit();
         
         if (callStatus === 'passed') {
             // IMPORTANT: Return the result of the check
@@ -946,5 +963,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
-    
