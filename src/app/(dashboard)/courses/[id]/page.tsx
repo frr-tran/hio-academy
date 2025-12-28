@@ -2,8 +2,8 @@
 
 'use client';
 
-import { useMemo, useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { withdrawFromCourse } from '@/firebase/courses';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -37,10 +37,15 @@ import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
 import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
+import { PopupDisplayDialog } from '@/components/user/course-carousel';
+import { getPopupById, Popup } from '@/firebase/popups';
+import { doc, setDoc } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
 
 
 export default function CourseViewerPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, role, loading: authLoading, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const { t, language } = useTranslation();
@@ -59,6 +64,65 @@ export default function CourseViewerPage() {
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
   const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
+
+  // New state for handling URL-triggered popups
+  const [activePopup, setActivePopup] = useState<Popup | null>(null);
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
+
+  // This effect handles the popup logic triggered by URL query parameters
+  useEffect(() => {
+    const popupIdToShow = searchParams.get('showPopup');
+    if (popupIdToShow && course && user) {
+        const fetchAndShowPopup = async () => {
+            const popupData = await getPopupById(popupIdToShow);
+            if (popupData) {
+                setActivePopup(popupData);
+                setIsPopupOpen(true);
+            } else {
+                toast({ variant: 'destructive', title: "Popup not found" });
+            }
+        };
+        fetchAndShowPopup();
+    }
+  }, [searchParams, course, user, toast]);
+
+  const handleConfirmPopup = async () => {
+      if (!user || !course || !activePopup) return;
+      
+      const { firestore } = initializeFirebase();
+      const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
+      
+      try {
+          // Mark the popup as 'passed' in the user's flow submission
+          await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
+          
+          setIsPopupOpen(false);
+          setActivePopup(null);
+          
+          // Clear the query parameter from the URL without reloading the page
+          router.replace(`/courses/${course.id}`, { scroll: false });
+          
+          // Re-check the flow status to proceed to the next step
+          const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
+          if (result.status === 'enrolled') {
+              toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+              await fetchEnrolledCourses();
+              router.push(`/courses/${course.id}`);
+          } else if (result.status === 'pending' && result.nextAction) {
+              const { type, config } = result.nextAction;
+              if (type === 'quiz' && config?.quizId) {
+                  router.push(`/quiz/${config.quizId}?courseId=${course.id}`);
+              } else if (type === 'book-appointment') {
+                  router.push(`/appointment/book?courseId=${course.id}`);
+              }
+          }
+
+      } catch (error) {
+          console.error("Error marking popup as passed:", error);
+          toast({ variant: 'destructive', title: "Error", description: "Could not save your action."});
+      }
+  };
+
 
   
   // This part can be simplified as well, but for now we keep it to avoid breaking things.
@@ -484,6 +548,12 @@ export default function CourseViewerPage() {
         ratings={allRatings}
         courseTitle={displayTitle}
       />
+      <PopupDisplayDialog 
+        open={isPopupOpen}
+        onOpenChange={setIsPopupOpen}
+        popup={activePopup}
+        onConfirm={handleConfirmPopup}
+    />
     </>
   );
 }

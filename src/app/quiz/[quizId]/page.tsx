@@ -139,12 +139,13 @@ const SubmissionResult = ({
     const handleNextActionClick = () => {
         if (!nextAction || !courseId) return;
 
-        if (nextAction.type === 'book-appointment') {
+        if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
+            router.push(`/quiz/${nextAction.config.quizId}?courseId=${courseId}`);
+        } else if (nextAction.type === 'book-appointment') {
             router.push(`/appointment/book?courseId=${courseId}`);
-        } else if (nextAction.type === 'popup-display') {
-            // This case requires triggering a dialog, which needs state management lift-up
-            // For now, we can log it or show a toast.
-            alert('Next action is to display a popup. This functionality needs to be implemented.');
+        } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
+            // Redirect to the course page with a query param to trigger the popup
+            router.push(`/courses/${courseId}?showPopup=${nextAction.config.popupId}`);
         }
     };
 
@@ -168,17 +169,6 @@ const SubmissionResult = ({
              let buttonText = t('go_to_next_step');
              let buttonIcon: React.ReactNode = <ArrowRight className="mr-2 h-4 w-4" />;
              
-             if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
-                 const link = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
-                 return (
-                    <Button asChild className="w-full">
-                        <Link href={link}>
-                            {buttonIcon}
-                            {buttonText}
-                        </Link>
-                    </Button>
-                 )
-             }
              if (nextAction.type === 'book-appointment') {
                 buttonText = "Đặt lịch hẹn";
                 buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
@@ -575,5 +565,6 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
+
 
 
