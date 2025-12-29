@@ -19,7 +19,8 @@ import { CourseWithProgress } from '@/firebase/courses';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { checkAndEnrollUserAfterSubmission, getSubmissionStatus } from '@/firebase/quizzes';
+import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
+import { getSubmissionStatus } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
@@ -41,6 +42,10 @@ export default function CoursesPage() {
   const { t, language } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();
+  
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const [activePopup, setActivePopup] = useState<Popup | null>(null);
+  const [popupCourseContext, setPopupCourseContext] = useState<string | null>(null);
 
   const fetchCourses = useCallback(async () => {
     setLoading(true);
@@ -171,6 +176,11 @@ export default function CoursesPage() {
                 router.push(`/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`);
             } else if (type === 'book-appointment') {
                 router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}`);
+            } else if (type === 'popup-display' && config?.popupId) {
+                 const popupData = await getPopupById(config.popupId);
+                 setActivePopup(popupData || null);
+                 setPopupCourseContext(courseId);
+                 setIsPopupOpen(true);
             } else {
                  throw new Error("Next action is defined but has no valid navigation target.");
             }
@@ -188,6 +198,15 @@ export default function CoursesPage() {
         setEnrolling(null);
     }
   }
+
+  const handleConfirmPopup = async () => {
+    if (!user || !popupCourseContext) return;
+    setIsPopupOpen(false);
+    setActivePopup(null);
+    // After confirming, re-trigger the enroll/next-action check for the correct course
+    await handleEnroll(popupCourseContext);
+    setPopupCourseContext(null);
+  };
 
 
   const CourseGrid = ({ courses, type }: { courses: (CourseWithRequirements | CourseWithProgress)[], type: 'discovery' | 'enrolled' }) => {
@@ -277,6 +296,14 @@ export default function CoursesPage() {
                  <CourseGrid courses={enrolledCourses} type="enrolled" />
             </TabsContent>
         </Tabs>
+
+        <PopupDisplayDialog 
+            open={isPopupOpen}
+            onOpenChange={setIsPopupOpen}
+            popup={activePopup}
+            onConfirm={handleConfirmPopup}
+            courseId={popupCourseContext}
+        />
     </div>
   );
 }
