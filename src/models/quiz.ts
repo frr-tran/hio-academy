@@ -14,11 +14,19 @@ export interface QuizOption {
 
 // Represents a single question in a quiz
 export interface QuizQuestion {
+    id: string; // For react-hook-form keys
     text: BilingualText;
     type: 'single-choice' | 'multiple-choice' | 'text' | 'textarea' | 'video';
     options?: QuizOption[];
     explanation?: BilingualText;
     hasCorrectAnswer: boolean;
+}
+
+// Represents a group of questions
+export interface QuestionGroup {
+    id: string; // For react-hook-form keys
+    title: BilingualText;
+    questions: QuizQuestion[];
 }
 
 // Represents the entire Quiz object as stored in Firestore
@@ -32,6 +40,7 @@ export interface Quiz {
     createdAt: Timestamp;
     updatedAt: Timestamp;
     questions: QuizQuestion[];
+    groups: QuestionGroup[];
 }
 
 // Data structure for creating a new quiz
@@ -42,24 +51,25 @@ export type UpdateQuizData = Partial<Omit<Quiz, 'id' | 'createdBy' | 'createdAt'
 
 // Represents a student's answer for a single question
 export interface QuizAnswer {
-    questionText: string; // The original text of the question (NOW A STRING, NOT BILINGUAL OBJECT)
-    answer: any; // Can be string (for text), number (for single-choice index), or object (for multiple-choice)
+    questionId: string;
+    questionText: string;
+    answer: any; 
 }
 
 // Represents a full submission for a quiz
 export interface QuizSubmission {
     id: string;
     quizId: string;
-    quizTitle: BilingualText; // Still bilingual here
+    quizTitle: BilingualText; 
     userId: string;
     userName: string;
     submittedAt: Timestamp;
     status: 'pending-approval' | 'approved' | 'rejected' | 'auto-passed';
-    score?: number; // Score in percentage if auto-graded
+    score?: number; 
     correctCount?: number;
     totalQuestions?: number;
     requiresApproval: boolean;
-    reviewedBy?: string; // UID of the admin/teacher who reviewed it
+    reviewedBy?: string;
     reviewedAt?: Timestamp;
     answers: QuizAnswer[];
 }

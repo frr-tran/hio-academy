@@ -144,10 +144,13 @@ export async function submitQuizViaFunction(
         const { quiz } = await getQuizByIdViaFunction(quizId);
         if (!quiz) throw new Error("Quiz not found during submission process.");
         
-        const serializableAnswers = Object.entries(answers).map(([qIndex, answer]) => {
-            const question = quiz.questions[parseInt(qIndex)];
-            const questionText = (typeof question.text === 'string') ? question.text : (question.text.vi || question.text.en || '');
+        const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+
+        const serializableAnswers = Object.entries(answers).map(([qId, answer]) => {
+            const question = allQuestions.find(q => q.id === qId);
+            const questionText = (typeof question?.text === 'string') ? question.text : (question?.text?.vi || question?.text?.en || '');
             return {
+                questionId: qId,
                 questionText: questionText,
                 answer: answer,
             };
