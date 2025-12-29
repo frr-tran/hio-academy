@@ -464,16 +464,6 @@ export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (requ
         throw new HttpsError("internal", "An error occurred while fetching certificates.");
     }
 });
-const getBilingualValueHelper = (field, lang = 'vi') => {
-    if (!field)
-        return '';
-    if (typeof field === 'string')
-        return field;
-    if (typeof field === 'object' && field !== null) {
-        return field[lang] || field.vi || field.en || '';
-    }
-    return '';
-};
 export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
@@ -593,8 +583,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     batch.update(flowSubmissionRef, { status: 'approved', userId: submissionData.userId });
                 }
                 await batch.commit();
-                const studentLang = await getUserLanguage(submissionData.userId);
-                await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: getBilingualValueHelper(submissionData.quizTitle, studentLang) }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
+                await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
                 if (submissionData.courseId) {
                     return await _checkFlowStatusAndProceed(submissionData.userId, submissionData.courseId);
                 }
@@ -640,6 +629,8 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
         return { status: 'enrolled', message: 'No before-enroll actions, enrolled directly.' };
     }
     // Check all requirements
+    const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+    const flowSubmissionData = flowSubmissionDoc.data() || {};
     for (const action of beforeEnrollTrigger.actions) {
         let isActionMet = false;
         if (action.type === 'quiz') {
@@ -655,19 +646,14 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
             }
         }
         else if (action.type === 'book-appointment') {
-            const appointmentSnapshot = await db.collection('appointments')
-                .where('studentId', '==', userId)
-                .where('courseId', '==', courseId)
-                .where('callStatus', '==', 'passed')
-                .limit(1)
-                .get();
-            if (!appointmentSnapshot.empty) {
+            // Check the trigger-specific field in flowSubmissions
+            if (flowSubmissionData['before-enroll_book-appointment'] === 'passed') {
                 isActionMet = true;
             }
         }
         else if (action.type === 'popup-display') {
-            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-            if (flowSubmissionDoc.exists && flowSubmissionDoc.data()?.popupAction === 'passed') {
+            // This relies on client-side state, but we can check if it has ever been passed.
+            if (flowSubmissionData['before-enroll_popup-display'] === 'passed') {
                 isActionMet = true;
             }
         }
@@ -817,29 +803,48 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     }
     const appointmentRef = db.collection('appointments').doc(appointmentId);
     try {
+        // Find which trigger this appointment belongs to
+        const courseDoc = await db.collection('courses').doc(courseId).get();
+        if (!courseDoc.exists)
+            throw new Error("Course not found");
+        const flowId = courseDoc.data().courseFlowId;
+        if (!flowId)
+            throw new Error("Course has no flow attached");
+        const flowDoc = await db.collection('courseFlows').doc(flowId).get();
+        if (!flowDoc.exists)
+            throw new Error("Course Flow not found");
+        const flowData = flowDoc.data();
+        const triggerGroup = flowData.triggerGroups.find((tg) => tg.actions.some((a) => a.type === 'book-appointment'));
+        if (!triggerGroup)
+            throw new Error("No appointment action found in the course flow");
+        const triggerType = triggerGroup.triggerType;
+        const actionIdentifier = `${triggerType}_book-appointment`;
+        // Start a batch write
         const batch = db.batch();
+        // 1. Update the appointment status
         batch.update(appointmentRef, {
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+        // 2. If the call passed, update the trigger-specific field in flowSubmissions
         if (callStatus === 'passed') {
             const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
             batch.set(flowSubmissionRef, {
-                appointmentAction: 'passed',
+                [actionIdentifier]: 'passed',
                 userId: studentId
             }, { merge: true });
         }
+        // Commit all writes
         await batch.commit();
+        // If the call passed, check the next steps for the user
         if (callStatus === 'passed') {
-            // IMPORTANT: Return the result of the check
             return await _checkFlowStatusAndProceed(studentId, courseId);
         }
-        // Return a simple success if status is not 'passed'
         return { success: true, status: 'updated' };
     }
     catch (error) {
         logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
-        throw new HttpsError("internal", "Failed to update call status.");
+        throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
 //# sourceMappingURL=index.js.map
