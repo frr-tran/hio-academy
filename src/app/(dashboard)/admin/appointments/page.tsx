@@ -14,10 +14,13 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin, Search } from 'lucide-react';
+import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin, Search, Calendar as CalendarIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { DateRange } from 'react-day-picker';
 
 
 export default function AppointmentsPage() {
@@ -31,10 +34,11 @@ export default function AppointmentsPage() {
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
 
   // Filter states
-  const [courseFilter, setCourseFilter] = useState('');
+  const [courseFilter, setCourseFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [callStatusFilter, setCallStatusFilter] = useState('all');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,16 +66,29 @@ export default function AppointmentsPage() {
     fetchData();
   }, [fetchData]);
 
+  const uniqueCourses = useMemo(() => {
+    const courseTitles = new Set(appointments.map(a => a.courseTitle));
+    return Array.from(courseTitles);
+  }, [appointments]);
+
   const filteredAppointments = useMemo(() => {
     return appointments.filter(appointment => {
-        const courseMatch = courseFilter === '' || appointment.courseTitle.toLowerCase().includes(courseFilter.toLowerCase());
+        const courseMatch = courseFilter === 'all' || appointment.courseTitle === courseFilter;
         const typeMatch = typeFilter === 'all' || (typeFilter === 'online' && !appointment.isOffline) || (typeFilter === 'offline' && appointment.isOffline);
         const statusMatch = statusFilter === 'all' || appointment.status === statusFilter;
         const callStatusMatch = callStatusFilter === 'all' || (callStatusFilter === 'not-called' && !appointment.callStatus) || appointment.callStatus === callStatusFilter;
         
-        return courseMatch && typeMatch && statusMatch && callStatusMatch;
+        let dateMatch = true;
+        if (dateRange?.from) {
+            dateMatch = appointment.requestedSlot >= dateRange.from;
+        }
+        if (dateRange?.to) {
+            dateMatch = dateMatch && appointment.requestedSlot <= dateRange.to;
+        }
+
+        return courseMatch && typeMatch && statusMatch && callStatusMatch && dateMatch;
     });
-  }, [appointments, courseFilter, typeFilter, statusFilter, callStatusFilter]);
+  }, [appointments, courseFilter, typeFilter, statusFilter, callStatusFilter, dateRange]);
 
   const paginatedAppointments = useMemo(() => {
     const startIndex = (currentPage - 1) * rowsPerPage;
@@ -154,15 +171,52 @@ export default function AppointmentsPage() {
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap items-center gap-4 mb-6">
-            <div className="relative flex-grow sm:flex-grow-0 sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input 
-                    placeholder="Lọc theo tên khóa học..."
-                    value={courseFilter}
-                    onChange={(e) => setCourseFilter(e.target.value)}
-                    className="pl-10"
-                />
-            </div>
+            <Select value={courseFilter} onValueChange={setCourseFilter}>
+                <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectValue placeholder="Lọc theo khóa học" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Tất cả khóa học</SelectItem>
+                    {uniqueCourses.map(title => (
+                        <SelectItem key={title} value={title}>{title}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button
+                        id="date"
+                        variant={"outline"}
+                        className="w-full sm:w-[300px] justify-start text-left font-normal"
+                    >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {dateRange?.from ? (
+                        dateRange.to ? (
+                            <>
+                            {format(dateRange.from, "LLL dd, y")} -{" "}
+                            {format(dateRange.to, "LLL dd, y")}
+                            </>
+                        ) : (
+                            format(dateRange.from, "LLL dd, y")
+                        )
+                        ) : (
+                        <span>Chọn khoảng thời gian</span>
+                        )}
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                        initialFocus
+                        mode="range"
+                        defaultMonth={dateRange?.from}
+                        selected={dateRange}
+                        onSelect={setDateRange}
+                        numberOfMonths={2}
+                    />
+                </PopoverContent>
+            </Popover>
+
             <div className="flex flex-wrap gap-4">
                  <Select value={typeFilter} onValueChange={setTypeFilter}>
                       <SelectTrigger className="w-[160px]">
