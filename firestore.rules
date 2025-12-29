@@ -198,8 +198,7 @@ service cloud.firestore {
     /* ---------- QUIZZES (standalone) ---------- */
     match /quizzes/{quizId} {
       // Allow teachers and admins to manage quizzes.
-      allow read: if isSignedIn();
-      allow write: if isTeacherOrAdmin();
+      allow read, write: if isTeacherOrAdmin();
     }
 
     /* ---------- QUIZ SUBMISSIONS (standalone) ---------- */
@@ -355,6 +354,11 @@ service cloud.firestore {
     function lpUpdateValid(newD, oldD) {
       return hasOnlyAllowedKeys(newD) && lpCommonTypesValid(newD)
         && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
+    }
+
+    /* ---------- APPOINTMENT SETTINGS (Top-level) ---------- */
+    match /appointmentSettings/{settingId} {
+        allow read, write: if isTeacherOrAdmin();
     }
 
     /* ---------- APPOINTMENTS (Top-level) ---------- */
