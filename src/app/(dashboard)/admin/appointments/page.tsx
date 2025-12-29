@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -325,7 +326,7 @@ export default function AppointmentsPage() {
                         </div>
                       ) : appointment.status === 'approved' ? (
                          <div className="flex gap-2 justify-end">
-                            {!appointment.isOffline && (
+                            {!appointment.isOffline && !appointment.callStatus && (
                                 <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
                                     <Link href={appointment.callLink || '#'}>
                                         <Video className="mr-2 h-4 w-4" /> {t('start_call')}
