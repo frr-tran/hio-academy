@@ -14,9 +14,10 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin } from 'lucide-react';
+import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin, Search } from 'lucide-react';
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 
 
 export default function AppointmentsPage() {
@@ -28,6 +29,12 @@ export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
+
+  // Filter states
+  const [courseFilter, setCourseFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [callStatusFilter, setCallStatusFilter] = useState('all');
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,13 +62,24 @@ export default function AppointmentsPage() {
     fetchData();
   }, [fetchData]);
 
+  const filteredAppointments = useMemo(() => {
+    return appointments.filter(appointment => {
+        const courseMatch = courseFilter === '' || appointment.courseTitle.toLowerCase().includes(courseFilter.toLowerCase());
+        const typeMatch = typeFilter === 'all' || (typeFilter === 'online' && !appointment.isOffline) || (typeFilter === 'offline' && appointment.isOffline);
+        const statusMatch = statusFilter === 'all' || appointment.status === statusFilter;
+        const callStatusMatch = callStatusFilter === 'all' || (callStatusFilter === 'not-called' && !appointment.callStatus) || appointment.callStatus === callStatusFilter;
+        
+        return courseMatch && typeMatch && statusMatch && callStatusMatch;
+    });
+  }, [appointments, courseFilter, typeFilter, statusFilter, callStatusFilter]);
+
   const paginatedAppointments = useMemo(() => {
     const startIndex = (currentPage - 1) * rowsPerPage;
     const endIndex = startIndex + rowsPerPage;
-    return appointments.slice(startIndex, endIndex);
-  }, [appointments, currentPage, rowsPerPage]);
+    return filteredAppointments.slice(startIndex, endIndex);
+  }, [filteredAppointments, currentPage, rowsPerPage]);
 
-  const totalPages = Math.ceil(appointments.length / rowsPerPage);
+  const totalPages = Math.ceil(filteredAppointments.length / rowsPerPage);
 
   const handleUpdateStatus = async (appointmentId: string, status: 'approved' | 'rejected') => {
     setIsUpdating(appointmentId);
@@ -135,6 +153,52 @@ export default function AppointmentsPage() {
         <CardDescription>{t('appointment_manage_desc')}</CardDescription>
       </CardHeader>
       <CardContent>
+        <div className="flex flex-wrap items-center gap-4 mb-6">
+            <div className="relative flex-grow sm:flex-grow-0 sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Lọc theo tên khóa học..."
+                    value={courseFilter}
+                    onChange={(e) => setCourseFilter(e.target.value)}
+                    className="pl-10"
+                />
+            </div>
+            <div className="flex flex-wrap gap-4">
+                 <Select value={typeFilter} onValueChange={setTypeFilter}>
+                      <SelectTrigger className="w-[160px]">
+                          <SelectValue placeholder="Lọc theo loại" />
+                      </SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="all">Tất cả các loại</SelectItem>
+                          <SelectItem value="online">Online</SelectItem>
+                          <SelectItem value="offline">Offline</SelectItem>
+                      </SelectContent>
+                  </Select>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                      <SelectTrigger className="w-[160px]">
+                          <SelectValue placeholder={t('filter_by_status')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="all">{t('all_statuses')}</SelectItem>
+                          <SelectItem value="pending">{t('status_pending')}</SelectItem>
+                          <SelectItem value="approved">{t('status_approved')}</SelectItem>
+                          <SelectItem value="rejected">{t('status_rejected')}</SelectItem>
+                      </SelectContent>
+                  </Select>
+                 <Select value={callStatusFilter} onValueChange={setCallStatusFilter}>
+                      <SelectTrigger className="w-[180px]">
+                          <SelectValue placeholder="Lọc theo trạng thái cuộc gọi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="all">Tất cả trạng thái cuộc gọi</SelectItem>
+                          <SelectItem value="not-called">{t('call_status_not_called')}</SelectItem>
+                          <SelectItem value="passed">{t('call_status_passed')}</SelectItem>
+                          <SelectItem value="failed">{t('call_status_failed')}</SelectItem>
+                      </SelectContent>
+                  </Select>
+            </div>
+        </div>
+
         <div className="rounded-md border">
           <Table>
             <TableHeader>
@@ -237,7 +301,7 @@ export default function AppointmentsPage() {
       <CardFooter>
         <div className="flex items-center justify-between w-full">
             <div className="text-xs text-muted-foreground">
-                Hiển thị từ {appointments.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, appointments.length)} trên {appointments.length} kết quả
+                Hiển thị từ {filteredAppointments.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, filteredAppointments.length)} trên {filteredAppointments.length} kết quả
             </div>
             <div className="flex items-center gap-2">
                 <Button
