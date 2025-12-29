@@ -358,7 +358,8 @@ service cloud.firestore {
 
     /* ---------- APPOINTMENT SETTINGS (Top-level) ---------- */
     match /appointmentSettings/{settingId} {
-        allow read, write: if isTeacherOrAdmin();
+        allow read: if isSignedIn();
+        allow write: if isTeacherOrAdmin();
     }
 
     /* ---------- APPOINTMENTS (Top-level) ---------- */
