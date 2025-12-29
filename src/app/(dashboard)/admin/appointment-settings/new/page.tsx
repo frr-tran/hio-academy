@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,9 +11,9 @@ export default function NewAppointmentSettingPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tạo Cài đặt Lịch hẹn mới</CardTitle>
+        <CardTitle>{t('appointment_settings_form_create_title')}</CardTitle>
         <CardDescription>
-          Định cấu hình một bộ quy tắc đặt lịch hẹn có thể tái sử dụng.
+          {t('appointment_settings_form_create_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -21,3 +22,5 @@ export default function NewAppointmentSettingPage() {
     </Card>
   );
 }
+
+    

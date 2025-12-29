@@ -49,7 +49,7 @@ export default function AppointmentSettingsPage() {
             toast({
                 variant: 'destructive',
                 title: t('error'),
-                description: "Could not load appointment settings."
+                description: t('appointment_settings_load_error')
             });
         } finally {
             setLoading(false);
@@ -64,16 +64,16 @@ export default function AppointmentSettingsPage() {
         try {
             await deleteAppointmentSetting(settingId);
             toast({
-                title: "Deleted!",
-                description: "The appointment setting has been deleted.",
+                title: t('appointment_settings_delete_success_title'),
+                description: t('appointment_settings_delete_success_desc'),
             });
             fetchData();
         } catch(error) {
             console.error('Failed to delete setting:', error);
             toast({
                 variant: 'destructive',
-                title: "Delete Failed",
-                description: "Could not delete the setting. Please try again."
+                title: t('appointment_settings_delete_fail_title'),
+                description: t('appointment_settings_delete_fail_desc')
             });
         }
     };
@@ -83,13 +83,13 @@ export default function AppointmentSettingsPage() {
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>Appointment Settings</CardTitle>
-                        <CardDescription>Create and manage reusable appointment configurations.</CardDescription>
+                        <CardTitle>{t('appointment_settings_title')}</CardTitle>
+                        <CardDescription>{t('appointment_settings_desc')}</CardDescription>
                     </div>
                     <Button asChild>
                         <Link href="/admin/appointment-settings/new">
                             <PlusCircle className="mr-2 h-4 w-4" />
-                            New Setting
+                            {t('appointment_settings_new_button')}
                         </Link>
                     </Button>
                 </div>
@@ -99,11 +99,11 @@ export default function AppointmentSettingsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Times</TableHead>
-                                <TableHead>Last Updated</TableHead>
-                                <TableHead><span className="sr-only">Actions</span></TableHead>
+                                <TableHead>{t('appointment_settings_table_name')}</TableHead>
+                                <TableHead>{t('appointment_settings_table_type')}</TableHead>
+                                <TableHead>{t('appointment_settings_table_times')}</TableHead>
+                                <TableHead>{t('last_updated_header')}</TableHead>
+                                <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -137,36 +137,36 @@ export default function AppointmentSettingsPage() {
                                                     <DropdownMenuTrigger asChild>
                                                         <Button aria-haspopup="true" size="icon" variant="ghost">
                                                             <MoreHorizontal className="h-4 w-4" />
-                                                            <span className="sr-only">Open menu</span>
+                                                            <span className="sr-only">{t('open_menu')}</span>
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem asChild>
                                                             <Link href={`/admin/appointment-settings/${setting.id}`}>
-                                                                <Edit className="mr-2 h-4 w-4" /> Edit
+                                                                <Edit className="mr-2 h-4 w-4" /> {t('edit')}
                                                             </Link>
                                                         </DropdownMenuItem>
                                                         <AlertDialogTrigger asChild>
                                                             <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                                <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                                                             </DropdownMenuItem>
                                                         </AlertDialogTrigger>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                                 <AlertDialogContent>
                                                     <AlertDialogHeader>
-                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                        <AlertDialogTitle>{t('are_you_sure')}</AlertDialogTitle>
                                                         <AlertDialogDescription>
-                                                            This action cannot be undone. This will permanently delete the appointment setting.
+                                                            {t('appointment_settings_delete_confirm_desc')}
                                                         </AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                                                         <AlertDialogAction
                                                             onClick={() => handleDelete(setting.id)}
                                                             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                                                         >
-                                                            Delete
+                                                            {t('delete')}
                                                         </AlertDialogAction>
                                                     </AlertDialogFooter>
                                                 </AlertDialogContent>
@@ -177,7 +177,7 @@ export default function AppointmentSettingsPage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
-                                        No appointment settings found.
+                                        {t('appointment_settings_not_found')}
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -188,3 +188,5 @@ export default function AppointmentSettingsPage() {
         </Card>
     );
 }
+
+    

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -24,24 +25,24 @@ export default function EditAppointmentSettingPage() {
         if (fetchedSetting) {
           setSetting(fetchedSetting);
         } else {
-          console.error("Không tìm thấy cài đặt lịch hẹn!");
+          console.error(t('appointment_settings_edit_error_load'));
         }
       } catch (error) {
-        console.error("Lỗi tải cài đặt lịch hẹn:", error);
+        console.error(t('appointment_settings_edit_error_fetch'), error);
       } finally {
         setLoading(false);
       }
     }
 
     fetchSetting();
-  }, [settingId]);
+  }, [settingId, t]);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Chỉnh sửa Cài đặt Lịch hẹn</CardTitle>
+        <CardTitle>{t('appointment_settings_form_edit_title')}</CardTitle>
         <CardDescription>
-          Cập nhật các chi tiết cho cấu hình lịch hẹn này.
+          {t('appointment_settings_form_edit_desc')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -58,3 +59,5 @@ export default function EditAppointmentSettingPage() {
     </Card>
   );
 }
+
+    

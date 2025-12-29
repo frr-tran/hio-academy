@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -17,9 +18,9 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
 
 const appointmentSettingFormSchema = z.object({
-  name: z.string().min(3, "Tên cài đặt phải có ít nhất 3 ký tự."),
-  type: z.enum(['online', 'offline'], { required_error: "Vui lòng chọn loại lịch hẹn." }),
-  availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Thời gian không hợp lệ (HH:mm)")).min(1, "Phải có ít nhất một khung giờ."),
+  name: z.string().min(3, "appointment_settings_form_error_name_min"),
+  type: z.enum(['online', 'offline'], { required_error: "appointment_settings_form_error_type_required" }),
+  availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")).min(1, "appointment_settings_form_error_times_min"),
   address: z.string().optional(),
 }).refine(data => {
     if (data.type === 'offline') {
@@ -27,7 +28,7 @@ const appointmentSettingFormSchema = z.object({
     }
     return true;
 }, {
-    message: "Địa chỉ là bắt buộc cho lịch hẹn offline và phải dài hơn 5 ký tự.",
+    message: "appointment_settings_form_error_address_required",
     path: ['address'],
 });
 
@@ -72,10 +73,10 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         try {
             if (setting) {
                 await updateAppointmentSetting(setting.id, values);
-                toast({ title: "Đã cập nhật!", description: "Cài đặt lịch hẹn đã được cập nhật." });
+                toast({ title: t('appointment_settings_update_success_title'), description: t('appointment_settings_update_success_desc') });
             } else {
                 await createAppointmentSetting({ ...values, createdBy: user.uid });
-                toast({ title: "Đã tạo!", description: "Cài đặt lịch hẹn mới đã được tạo." });
+                toast({ title: t('appointment_settings_create_success_title'), description: t('appointment_settings_create_success_desc') });
             }
             router.push('/admin/appointment-settings');
             router.refresh();
@@ -83,8 +84,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             console.error("Lỗi lưu cài đặt lịch hẹn:", error);
             toast({
                 variant: "destructive",
-                title: "Lưu thất bại",
-                description: "Đã xảy ra lỗi khi lưu. Vui lòng thử lại."
+                title: t('appointment_settings_save_fail_title'),
+                description: t('appointment_settings_save_fail_desc')
             });
         } finally {
             setIsLoading(false);
@@ -99,11 +100,11 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                     name="name"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Tên Cài đặt</FormLabel>
+                        <FormLabel>{t('appointment_settings_form_name_label')}</FormLabel>
                         <FormControl>
-                            <Input placeholder="Ví dụ: Lịch tư vấn buổi sáng" {...field} />
+                            <Input placeholder={t('appointment_settings_form_name_placeholder')} {...field} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage>{form.formState.errors.name?.message && t(form.formState.errors.name.message)}</FormMessage>
                         </FormItem>
                     )}
                 />
@@ -112,7 +113,7 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                     name="type"
                     render={({ field }) => (
                         <FormItem className="space-y-3">
-                        <FormLabel>Loại lịch hẹn</FormLabel>
+                        <FormLabel>{t('appointment_settings_form_type_label')}</FormLabel>
                         <FormControl>
                             <RadioGroup
                             onValueChange={field.onChange}
@@ -121,15 +122,15 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                             >
                             <FormItem className="flex items-center space-x-3 space-y-0">
                                 <FormControl><RadioGroupItem value="online" /></FormControl>
-                                <FormLabel className="font-normal">Online</FormLabel>
+                                <FormLabel className="font-normal">{t('appointment_settings_form_type_online')}</FormLabel>
                             </FormItem>
                              <FormItem className="flex items-center space-x-3 space-y-0">
                                 <FormControl><RadioGroupItem value="offline" /></FormControl>
-                                <FormLabel className="font-normal">Offline</FormLabel>
+                                <FormLabel className="font-normal">{t('appointment_settings_form_type_offline')}</FormLabel>
                             </FormItem>
                             </RadioGroup>
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage>{form.formState.errors.type?.message && t(form.formState.errors.type.message)}</FormMessage>
                         </FormItem>
                     )}
                 />
@@ -140,11 +141,11 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                         name="address"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Địa chỉ</FormLabel>
+                            <FormLabel>{t('appointment_settings_form_address_label')}</FormLabel>
                             <FormControl>
-                                <Input placeholder="Nhập địa chỉ cho buổi hẹn offline" {...field} />
+                                <Input placeholder={t('appointment_settings_form_address_placeholder')} {...field} />
                             </FormControl>
-                            <FormMessage />
+                            <FormMessage>{form.formState.errors.address?.message && t(form.formState.errors.address.message)}</FormMessage>
                             </FormItem>
                         )}
                     />
@@ -153,8 +154,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                 <Separator />
 
                 <div>
-                    <h3 className="text-lg font-medium">Khung giờ có sẵn</h3>
-                    <p className="text-sm text-muted-foreground">Thêm các khung giờ mà học viên có thể chọn.</p>
+                    <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
                 </div>
 
                 <div className="space-y-4">
@@ -168,7 +169,7 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                                         <FormControl>
                                             <Input type="time" {...field} />
                                         </FormControl>
-                                        <FormMessage />
+                                        <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
                                     </FormItem>
                                 )}
                             />
@@ -177,23 +178,25 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                             </Button>
                         </div>
                     ))}
-                    <FormMessage>{form.formState.errors.availableTimes?.message}</FormMessage>
+                    <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message)}</FormMessage>
                     <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
                         <PlusCircle className="mr-2 h-4 w-4" />
-                        Thêm khung giờ
+                        {t('appointment_settings_form_add_slot')}
                     </Button>
                 </div>
 
                 <div className="flex items-center gap-4">
                     <Button type="submit" disabled={isLoading}>
                         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {setting ? "Cập nhật" : "Lưu cài đặt"}
+                        {setting ? t('appointment_settings_form_update_button') : t('appointment_settings_form_save_button')}
                     </Button>
                      <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isLoading}>
-                        Hủy
+                        {t('cancel')}
                     </Button>
                 </div>
             </form>
         </Form>
     );
 }
+
+    
