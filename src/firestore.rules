@@ -81,13 +81,8 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       // Allow any authenticated user to create a notification document.
       allow create: if isSignedIn();
-      // Allow a user to read their own notifications.
-      allow read: if isSignedIn() && resource.data.userId == uid();
-      // Allow a user to mark their own notification as read.
-      allow update: if isSignedIn() && resource.data.userId == uid()
-                      && request.resource.data.diff(resource.data).changedKeys().hasOnly(['isRead']);
-      // Allow a user to delete their own notifications.
-      allow delete: if isSignedIn() && resource.data.userId == uid();
+      // Allow a user to read, update or delete their own notifications.
+      allow read, update, delete: if isSignedIn() && resource.data.userId == uid();
     }
     
     match /submissionNotifications/{notificationId} {
@@ -359,6 +354,12 @@ service cloud.firestore {
     function lpUpdateValid(newD, oldD) {
       return hasOnlyAllowedKeys(newD) && lpCommonTypesValid(newD)
         && newD.ownerId == oldD.ownerId && newD.updatedAt == request.time;
+    }
+
+    /* ---------- APPOINTMENT SETTINGS (Top-level) ---------- */
+    match /appointmentSettings/{settingId} {
+        allow read: if isSignedIn();
+        allow write: if isTeacherOrAdmin();
     }
 
     /* ---------- APPOINTMENTS (Top-level) ---------- */

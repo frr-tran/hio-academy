@@ -40,6 +40,16 @@ const quizFormSchema = z.object({
 
 type QuizFormValues = z.infer<typeof quizFormSchema>;
 
+const getBilingualValueStatic = (field: any, lang: 'vi' | 'en') => {
+    if (!field) return '';
+    if (typeof field === 'string') return field;
+    if (typeof field === 'object' && field !== null) {
+      return field[lang] || field.vi;
+    }
+    return '';
+};
+
+
 const SubmissionResult = ({ 
     quiz, 
     submission, 
@@ -74,12 +84,7 @@ const SubmissionResult = ({
 
 
     const getBilingualValue = (field: any) => {
-        if (!field) return '';
-        if (typeof field === 'string') return field;
-        if (typeof field === 'object' && field !== null) {
-          return field[language] || field.vi;
-        }
-        return '';
+        return getBilingualValueStatic(field, language);
     };
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
@@ -280,10 +285,15 @@ const SubmissionResult = ({
 function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: any, question: QuizQuestion, qIndex: number, fieldNamePrefix: string }) {
     const { t } = useTranslation();
     const videoInputRef = useRef<HTMLInputElement | null>(null);
+    const { language } = useTranslation();
     
     // Using a more specific state that includes the file name for display
     const [videoFile, setVideoFile] = useState<{ file: File | null, name: string | null }>({ file: null, name: null });
     const [uploadProgress, setUploadProgress] = useState(0);
+
+    const getBilingualValue = (field: any) => {
+        return getBilingualValueStatic(field, language);
+    };
 
     const handleVideoFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
@@ -369,14 +379,6 @@ function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: a
     );
 }
 
-const getBilingualValueStatic = (field: any, lang: 'vi' | 'en') => {
-    if (!field) return '';
-    if (typeof field === 'string') return field;
-    if (typeof field === 'object' && field !== null) {
-      return field[lang] || field.vi;
-    }
-    return '';
-};
 
 export default function StandaloneQuizPage() {
   const params = useParams();
@@ -407,6 +409,11 @@ export default function StandaloneQuizPage() {
     return getBilingualValueStatic(field, language);
   };
   
+  const { remove: removeQuestion } = useFieldArray({
+    control: form.control,
+    name: "questions"
+  });
+
   const { remove: removeGroup } = useFieldArray({
     control: form.control,
     name: "groups"
@@ -611,5 +618,3 @@ export default function StandaloneQuizPage() {
     </div>
   );
 }
-
-    
