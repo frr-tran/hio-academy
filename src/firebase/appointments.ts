@@ -45,6 +45,8 @@ export interface Appointment {
     callStatus?: 'passed' | 'failed';
     createdAt?: Timestamp;
     updatedAt?: Timestamp;
+    isOffline?: boolean;
+    address?: string;
 }
 
 export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
@@ -56,16 +58,17 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
         ...data,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        status: 'pending',
     };
     batch.set(newAppointmentRef, newAppointmentData);
     
-    // Create a trigger document for the Slack notification
-    const notificationTriggerRef = doc(collection(db, 'appointmentNotifications'));
-    batch.set(notificationTriggerRef, {
-        appointmentId: newAppointmentRef.id,
-        createdAt: serverTimestamp(),
-    });
+    // Only trigger notification for online appointments that need approval
+    if (!data.isOffline) {
+        const notificationTriggerRef = doc(collection(db, 'appointmentNotifications'));
+        batch.set(notificationTriggerRef, {
+            appointmentId: newAppointmentRef.id,
+            createdAt: serverTimestamp(),
+        });
+    }
 
     try {
         await batch.commit();

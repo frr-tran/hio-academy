@@ -8,8 +8,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
-import { createAppointment, getAppointmentForCourse, Appointment, updateCallStatus } from '@/firebase/appointments';
-import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video } from 'lucide-react';
+import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
+import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video, MapPin } from 'lucide-react';
 import { addDays, format, isBefore, isSameDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -19,6 +19,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
+import { getCourseFlowById } from '@/firebase/course-flows';
+import { getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointment-settings';
 
 function AppointmentBooking() {
   const router = useRouter();
@@ -29,6 +31,7 @@ function AppointmentBooking() {
 
   const [course, setCourse] = useState<Course | null>(null);
   const [existingAppointment, setExistingAppointment] = useState<Appointment | null>(null);
+  const [appointmentSetting, setAppointmentSetting] = useState<AppointmentSetting | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,6 +60,15 @@ function AppointmentBooking() {
                 return;
             }
             setCourse(courseData);
+
+            if (courseData.courseFlowId) {
+                const flow = await getCourseFlowById(courseData.courseFlowId);
+                const appointmentAction = flow?.triggerGroups.flatMap(tg => tg.actions).find(a => a.type === 'book-appointment');
+                if (appointmentAction?.config?.appointmentSettingId) {
+                    const setting = await getAppointmentSettingById(appointmentAction.config.appointmentSettingId);
+                    setAppointmentSetting(setting || null);
+                }
+            }
 
             const appointment = await getAppointmentForCourse(user.uid, courseId);
 
@@ -120,7 +132,7 @@ function AppointmentBooking() {
   
   const now = new Date();
 
-  const availableTimes = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
+  const availableTimes = appointmentSetting?.availableTimes || ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
 
   const handleBookAppointment = async () => {
     if (!user || !profile || !course || !selectedDate || !selectedTime) {
@@ -133,6 +145,8 @@ function AppointmentBooking() {
     const requestedSlot = new Date(selectedDate);
     requestedSlot.setHours(hours, minutes, 0, 0);
 
+    const isOffline = appointmentSetting?.type === 'offline';
+
     try {
       await createAppointment({
         studentId: user.uid,
@@ -141,14 +155,36 @@ function AppointmentBooking() {
         courseTitle: typeof course.title === 'string' ? course.title : course.title.vi,
         teacherId: course.createdBy,
         requestedSlot: requestedSlot,
-        status: 'pending',
+        status: isOffline ? 'approved' : 'pending',
+        isOffline,
+        address: isOffline ? appointmentSetting?.address : undefined,
       });
 
       toast({
-        title: t('appointment_request_sent_title'),
-        description: t('appointment_request_sent_desc'),
+        title: isOffline ? 'Xác nhận thành công!' : t('appointment_request_sent_title'),
+        description: isOffline ? 'Bạn đã xác nhận tham gia buổi hẹn offline.' : t('appointment_request_sent_desc'),
       });
-      router.refresh();
+
+      // For offline, directly check the next step as it's auto-approved
+      if (isOffline) {
+          const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
+           if (result.status === 'enrolled') {
+                await fetchEnrolledCourses();
+                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+                router.push(`/courses/${course.id}`);
+            } else if (result.status === 'pending' && result.nextAction) {
+                // Navigate to next step
+                const { type, config } = result.nextAction;
+                if (type === 'quiz' && config?.quizId) {
+                    router.push(`/quiz/${config.quizId}?courseId=${course.id}`);
+                }
+            } else {
+                 router.refresh();
+            }
+      } else {
+        router.refresh();
+      }
+
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });
@@ -200,8 +236,19 @@ function AppointmentBooking() {
                  {getStatusBadge(existingAppointment.status)}
                 <p>{t('course')}: <strong>{course ? (typeof course.title === 'string' ? course.title : course.title.vi) : ''}</strong></p>
                 <p>{t('appointment_requested_time')}: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
+                
+                {existingAppointment.isOffline && existingAppointment.address && (
+                    <div className="flex items-center gap-2 rounded-md bg-muted p-3 text-sm">
+                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        <div>
+                            <p className="font-semibold">Địa điểm:</p>
+                            <p>{existingAppointment.address}</p>
+                        </div>
+                    </div>
+                )}
+                
                 {existingAppointment.status === 'pending' && <p className="text-muted-foreground">{t('appointment_pending_desc')}</p>}
-                {existingAppointment.status === 'approved' && (
+                {existingAppointment.status === 'approved' && !existingAppointment.isOffline && (
                     <div className="space-y-4">
                         <p className="text-green-600 font-semibold">{t('appointment_approved_desc')}</p>
                         {existingAppointment.callLink && (
@@ -214,10 +261,15 @@ function AppointmentBooking() {
                         )}
                     </div>
                 )}
+                 {existingAppointment.status === 'approved' && existingAppointment.isOffline && (
+                    <p className="text-green-600 font-semibold">Vui lòng đến đúng giờ và địa điểm đã hẹn.</p>
+                 )}
             </CardContent>
         </Card>
     )
   }
+
+  const isOffline = appointmentSetting?.type === 'offline';
 
   return (
     <Card>
@@ -235,48 +287,84 @@ function AppointmentBooking() {
           {t('appointment_select_slot_for_course')} {course ? (typeof course.title === 'string' ? course.title : course.title.vi) : <Loader2 className="inline-block h-4 w-4 animate-spin"/>}
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid md:grid-cols-2 gap-8">
-        <div className="flex justify-center">
-            <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={setSelectedDate}
-                disabled={(date) => isBefore(date, today)}
-                className="rounded-md border"
-            />
-        </div>
-        <div className="space-y-4">
-            <h4 className="font-semibold">{t('appointment_select_time')}: {selectedDate ? format(selectedDate, 'dd/MM/yyyy') : ''}</h4>
-            <div className="grid grid-cols-3 gap-2">
-                {availableTimes.map(time => {
-                    const [hours, minutes] = time.split(':').map(Number);
-                    const slotDateTime = new Date(selectedDate || now);
-                    slotDateTime.setHours(hours, minutes, 0, 0);
+      <CardContent className={isOffline ? "" : "grid md:grid-cols-2 gap-8"}>
+        {!isOffline ? (
+            <>
+                <div className="flex justify-center">
+                    <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={setSelectedDate}
+                        disabled={(date) => isBefore(date, today)}
+                        className="rounded-md border"
+                    />
+                </div>
+                <div className="space-y-4">
+                    <h4 className="font-semibold">{t('appointment_select_time')}: {selectedDate ? format(selectedDate, 'dd/MM/yyyy') : ''}</h4>
+                    <div className="grid grid-cols-3 gap-2">
+                        {availableTimes.map(time => {
+                            const [hours, minutes] = time.split(':').map(Number);
+                            const slotDateTime = new Date(selectedDate || now);
+                            slotDateTime.setHours(hours, minutes, 0, 0);
 
-                    const isPast = selectedDate && isSameDay(selectedDate, now) && isBefore(slotDateTime, now);
+                            const isPast = selectedDate && isSameDay(selectedDate, now) && isBefore(slotDateTime, now);
 
-                    return (
-                        <Button
-                            key={time}
-                            variant={selectedTime === time ? 'default' : 'outline'}
-                            onClick={() => setSelectedTime(time)}
-                            disabled={isPast}
-                        >
-                            {time}
-                        </Button>
-                    )
-                })}
+                            return (
+                                <Button
+                                    key={time}
+                                    variant={selectedTime === time ? 'default' : 'outline'}
+                                    onClick={() => setSelectedTime(time)}
+                                    disabled={isPast}
+                                >
+                                    {time}
+                                </Button>
+                            )
+                        })}
+                    </div>
+                </div>
+            </>
+        ) : (
+             <div className="space-y-4 rounded-md border p-4">
+                <h4 className="font-semibold">Thông tin buổi hẹn Offline</h4>
+                <div className="flex items-center gap-2">
+                    <MapPin className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                        <p className="font-medium">Địa điểm:</p>
+                        <p>{appointmentSetting?.address}</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Clock className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                        <p className="font-medium">Các khung giờ có thể diễn ra:</p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                            {availableTimes.map(time => <Badge key={time} variant="secondary">{time}</Badge>)}
+                        </div>
+                    </div>
+                </div>
+                <p className="text-sm text-muted-foreground pt-2">Lưu ý: Bạn chỉ cần xác nhận tham gia. Thời gian và địa điểm cụ thể sẽ được giáo viên sắp xếp và thông báo sau.</p>
             </div>
-        </div>
+        )}
       </CardContent>
       <CardContent className="flex flex-col gap-2">
          <Button 
             className="w-full" 
-            disabled={!selectedDate || !selectedTime || isSubmitting}
-            onClick={handleBookAppointment}
+            disabled={isSubmitting || (isOffline && !appointmentSetting)}
+            onClick={() => {
+                if (isOffline) {
+                    // For offline, we can just pick a default time to satisfy the logic.
+                    // The actual time will be arranged separately.
+                    setSelectedDate(new Date());
+                    setSelectedTime(availableTimes[0]);
+                    // Use a timeout to ensure state is set before submitting
+                    setTimeout(() => handleBookAppointment(), 0);
+                } else {
+                    handleBookAppointment();
+                }
+            }}
         >
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {t('appointment_confirm_booking')}
+            {isOffline ? "Xác nhận tham gia" : t('appointment_confirm_booking')}
         </Button>
       </CardContent>
     </Card>
