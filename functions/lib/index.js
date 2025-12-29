@@ -496,15 +496,13 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data();
-                const questionsWithAnswers = quizData.questions.filter((q) => q.hasCorrectAnswer !== false);
+                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g) => g.questions)];
+                const questionsWithAnswers = allQuestions.filter((q) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
-                // The `answers` from client is an array of { questionText: string, answer: any }
                 questionsWithAnswers.forEach((question) => {
-                    const questionTextVi = typeof question.text === 'object' ? question.text?.vi : question.text;
-                    const questionTextEn = typeof question.text === 'object' ? question.text?.en : question.text;
-                    const submittedAnswer = answers.find((ans) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
-                    if (submittedAnswer && question.type === 'single-choice') {
+                    const submittedAnswer = answers.find((ans) => ans.questionId === question.id);
+                    if (submittedAnswer && question.type === 'single-choice' && question.options) {
                         const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
                         const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect);
                         if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
@@ -514,7 +512,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
-                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q) => q.hasCorrectAnswer === false);
+                const requiresApproval = quizData.requiresApproval || allQuestions.some((q) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
@@ -580,7 +578,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.update(flowSubmissionRef, { status: 'approved', userId: submissionData.userId });
+                    batch.update(flowSubmissionRef, { status: 'approved' });
                 }
                 await batch.commit();
                 await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
@@ -612,9 +610,14 @@ async function isActionCompleted(userId, courseId, action, triggerType) {
         return false;
     }
     else if (action.type === 'book-appointment') {
-        // Use the trigger-specific key to check the status.
-        const actionIdentifier = `${triggerType}_book-appointment`;
-        return flowSubmissionData[actionIdentifier] === 'passed';
+        const appointmentSnapshot = await db.collection('appointments')
+            .where('studentId', '==', userId)
+            .where('courseId', '==', courseId)
+            .where('triggerType', '==', triggerType) // Check for specific trigger
+            .where('callStatus', '==', 'passed')
+            .limit(1)
+            .get();
+        return !appointmentSnapshot.empty;
     }
     else if (action.type === 'popup-display') {
         const actionIdentifier = `${triggerType}_popup-display`;

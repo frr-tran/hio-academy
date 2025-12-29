@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -147,7 +148,7 @@ export default function CertificatePage() {
         console.error('Lỗi trong quá trình tạo chứng chỉ mới:', error);
         toast({ variant: 'destructive', title: t('error'), description: `Không thể tạo chứng chỉ của bạn: ${error.message}` });
     } finally {
-        setGenerating(false);
+        generating && setGenerating(false);
     }
   }, [targetUserId, course, toast, language, certificateData, user]);
 
@@ -157,22 +158,17 @@ export default function CertificatePage() {
     const { firestore } = initializeFirebase();
     const flowSubmissionRef = doc(firestore, `courses/${currentCourse.id}/flowSubmissions/${user.uid}`);
     const flowSubmissionSnap = await getDoc(flowSubmissionRef);
-    const flowSubmissionData = flowSubmissionSnap.data();
+    const flowData = flowSubmissionSnap.data();
 
-    // Check if the popup action has already been marked as passed
-    if (flowSubmissionData?.popupAction === 'passed') {
-        return;
-    }
-
-    const flow = await getCourseFlowById(currentCourse.courseFlowId);
-    const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
+    const afterCertTrigger = flowData?.triggerGroups.find((tg: any) => tg.triggerType === 'after-certification');
     
     if (afterCertTrigger && afterCertTrigger.actions.length > 0) {
-        const firstAction = afterCertTrigger.actions[0];
-        if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
-            const popupData = await getPopupById(firstAction.config.popupId);
+        const popupAction = afterCertTrigger.actions.find((a: any) => a.type === 'popup-display');
+        
+        if (popupAction && popupAction.config?.popupId && popupAction.status !== 'passed') {
+            const popupData = await getPopupById(popupAction.config.popupId);
             if (popupData) {
-                setPopupContext({ popupId: firstAction.config.popupId, flowId: currentCourse.courseFlowId });
+                setPopupContext({ popupId: popupAction.config.popupId, flowId: currentCourse.courseFlowId });
                 setTimeout(() => {
                     setActivePopup(popupData);
                 }, 500);
@@ -191,7 +187,25 @@ export default function CertificatePage() {
     const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
     
     try {
-        await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
+        const flowSubmissionSnap = await getDoc(flowSubmissionRef);
+        if (flowSubmissionSnap.exists()) {
+            const flowData = flowSubmissionSnap.data();
+            const updatedGroups = flowData.triggerGroups.map((group: any) => {
+                if (group.triggerType === 'after-certification') {
+                    return {
+                        ...group,
+                        actions: group.actions.map((act: any) => {
+                            if (act.type === 'popup-display' && act.config?.popupId === popupContext.popupId) {
+                                return { ...act, status: 'passed', updatedAt: serverTimestamp() };
+                            }
+                            return act;
+                        })
+                    };
+                }
+                return group;
+            });
+            await updateDoc(flowSubmissionRef, { triggerGroups: updatedGroups });
+        }
         setActivePopup(null);
         setPopupContext(null);
     } catch (error) {
@@ -242,33 +256,27 @@ export default function CertificatePage() {
           let hasPassedAllRequirements = true;
 
           if (fetchedCourse.courseFlowId) {
-            const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
-            const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            const { firestore } = initializeFirebase();
+            const flowSubmissionRef = doc(firestore, 'courses', courseId, 'flowSubmissions', targetUserId);
+            const flowSubmissionSnap = await getDoc(flowSubmissionRef);
             
-            if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
-                for (const action of afterLearningTrigger.actions) {
-                    if (action.type === 'quiz' && action.config?.quizId) {
-                        const submissionStatus = await getSubmissionStatus(targetUserId, action.config.quizId);
-                        if (submissionStatus !== 'approved' && submissionStatus !== 'auto-passed') {
-                            hasPassedAllRequirements = false;
-                            break;
-                        }
-                    } else if (action.type === 'book-appointment') {
-                        const appointmentStatus = await checkAppointmentStatus(targetUserId, courseId);
-                        if (appointmentStatus !== 'passed') {
+            if (flowSubmissionSnap.exists()) {
+                const flowSubmissionData = flowSubmissionSnap.data();
+                const afterLearningTrigger = flowSubmissionData.triggerGroups?.find((tg: any) => tg.triggerType === 'after-learning');
+                if (afterLearningTrigger?.actions?.length > 0) {
+                    for (const action of afterLearningTrigger.actions) {
+                        if (action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed') {
                             hasPassedAllRequirements = false;
                             break;
                         }
                     }
                 }
             } else {
-                 const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
-                 if (hasLegacyQuiz) {
-                     const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-                     hasPassedAllRequirements = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
-                 } else {
-                     hasPassedAllRequirements = true;
-                 }
+                // If there's a flow but no submission doc, they haven't started the requirements.
+                const flowDef = await getCourseFlowById(fetchedCourse.courseFlowId);
+                if (flowDef?.triggerGroups.some(tg => tg.triggerType === 'after-learning' && tg.actions.length > 0)) {
+                    hasPassedAllRequirements = false;
+                }
             }
           } else {
             // Legacy check if no flow is attached
@@ -276,8 +284,6 @@ export default function CertificatePage() {
             if (hasLegacyQuiz) {
                 const quizProgress = progressMap.get(`${courseId}_final_quiz`);
                 hasPassedAllRequirements = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
-            } else {
-                hasPassedAllRequirements = true; // No quiz means passed
             }
           }
 
