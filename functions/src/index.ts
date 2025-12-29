@@ -573,18 +573,16 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data()!;
-                const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
+                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g: any) => g.questions)];
+
+                const questionsWithAnswers = allQuestions.filter((q: any) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
 
                 let correctAnswers = 0;
-                // The `answers` from client is an array of { questionText: string, answer: any }
                  questionsWithAnswers.forEach((question: any) => {
-                    const questionTextVi = typeof question.text === 'object' ? question.text?.vi : question.text;
-                    const questionTextEn = typeof question.text === 'object' ? question.text?.en : question.text;
+                    const submittedAnswer = answers.find((ans: any) => ans.questionId === question.id);
                     
-                    const submittedAnswer = answers.find((ans: any) => ans.questionText === questionTextVi || ans.questionText === questionTextEn);
-                    
-                    if (submittedAnswer && question.type === 'single-choice') {
+                    if (submittedAnswer && question.type === 'single-choice' && question.options) {
                         const userAnswerIndex = parseInt(submittedAnswer.answer, 10);
                         const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
 
@@ -594,10 +592,9 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     }
                 });
 
-
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
-                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
+                const requiresApproval = quizData.requiresApproval || allQuestions.some((q: any) => q.hasCorrectAnswer === false);
                 const status: 'pending-approval' | 'auto-passed' | 'rejected' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 
                 const batch = db.batch();
@@ -668,7 +665,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.update(flowSubmissionRef, { status: 'approved', userId: submissionData.userId });
+                    batch.update(flowSubmissionRef, { status: 'approved' });
                 }
                 await batch.commit();
                 
@@ -694,7 +691,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
     }
 });
 
-async function isActionCompleted(userId: string, courseId: string, action: any, triggerType: string): Promise<boolean> {
+async function isActionCompleted(userId: string, courseId: string, action: any, triggerType: 'before-enroll' | 'after-learning' | 'after-certification'): Promise<boolean> {
     const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
     const flowSubmissionData = flowSubmissionDoc.data() || {};
   
@@ -708,9 +705,14 @@ async function isActionCompleted(userId: string, courseId: string, action: any, 
       }
       return false;
     } else if (action.type === 'book-appointment') {
-      // Use the trigger-specific key to check the status.
-      const actionIdentifier = `${triggerType}_book-appointment`;
-      return flowSubmissionData[actionIdentifier] === 'passed';
+        const appointmentSnapshot = await db.collection('appointments')
+            .where('studentId', '==', userId)
+            .where('courseId', '==', courseId)
+            .where('triggerType', '==', triggerType) // Check for specific trigger
+            .where('callStatus', '==', 'passed')
+            .limit(1)
+            .get();
+        return !appointmentSnapshot.empty;
     } else if (action.type === 'popup-display') {
       const actionIdentifier = `${triggerType}_popup-display`;
       return flowSubmissionData[actionIdentifier] === 'passed';
@@ -985,4 +987,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
+
 
