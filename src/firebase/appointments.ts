@@ -63,8 +63,6 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
         updatedAt: serverTimestamp(),
     };
     
-    // Firestore does not support `undefined` values.
-    // Ensure address and triggerType are either a string or not present at all.
     if (newAppointmentData.address === undefined) {
         delete newAppointmentData.address;
     }
@@ -74,7 +72,6 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
 
     batch.set(newAppointmentRef, newAppointmentData);
     
-    // Always trigger notification for appointments that need approval
     const notificationTriggerRef = doc(collection(db, 'appointmentNotifications'));
     batch.set(notificationTriggerRef, {
         appointmentId: newAppointmentRef.id,
@@ -131,7 +128,6 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
         updatedAt: serverTimestamp(),
     };
     
-    // Generate a call link when the appointment is approved and it's not offline
     const appointmentSnap = await getDoc(appointmentDoc);
     const isOffline = appointmentSnap.data()?.isOffline;
 
@@ -157,9 +153,8 @@ export async function updateCallStatus(appointmentId: string, callStatus: 'passe
     const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
     
     try {
-        // The callable function now returns the result of _checkFlowStatusAndProceed
         const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId, triggerType });
-        return result.data as any; // This will include { status, message, nextAction }
+        return result.data as any;
     } catch (error: any) {
         console.error("Cloud function 'updateAppointmentCallStatus' failed:", error);
         throw new Error(error.message || "Failed to update call status via cloud function.");
@@ -171,26 +166,18 @@ export async function getAppointmentForCourse(userId: string, courseId: string, 
     ensureFirebaseInitialized();
     const appointmentsCol = collection(db, 'appointments');
     
-    let q;
+    const constraints = [
+        where('studentId', '==', userId),
+        where('courseId', '==', courseId),
+        orderBy('createdAt', 'desc'),
+        limit(1)
+    ];
+
     if (triggerType) {
-         q = query(
-            appointmentsCol,
-            where('studentId', '==', userId),
-            where('courseId', '==', courseId),
-            where('triggerType', '==', triggerType),
-            orderBy('createdAt', 'desc'),
-            limit(1)
-        );
-    } else {
-        q = query(
-            appointmentsCol,
-            where('studentId', '==', userId),
-            where('courseId', '==', courseId),
-            orderBy('createdAt', 'desc'),
-            limit(1)
-        );
+        constraints.push(where('triggerType', '==', triggerType));
     }
 
+    const q = query(appointmentsCol, ...constraints);
 
     try {
         const snapshot = await getDocs(q);
@@ -207,12 +194,10 @@ export async function getAppointmentForCourse(userId: string, courseId: string, 
             updatedAt: data.updatedAt,
         } as Appointment;
     } catch (serverError: any) {
-        // Don't throw a global error if permission is denied, just return null
         if (serverError.code === 'permission-denied') {
              console.warn("Permission denied when checking for existing appointment. This may be expected for non-admins.");
              return null;
         }
-        // For other errors, log it and re-throw
         console.error("Error fetching appointment for course:", serverError);
         throw serverError;
     }

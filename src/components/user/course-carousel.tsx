@@ -119,19 +119,18 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 if (user) {
                     if (action.type === 'quiz' && action.config?.quizId) {
                         status = await getSubmissionStatus(user.uid, action.config.quizId);
-                        link = `/quiz/${action.config.quizId}?courseId=${course.id}`;
+                        link = `/quiz/${action.config.quizId}?courseId=${course.id}&triggerType=${action.triggerType}`;
                     } else if (action.type === 'book-appointment') {
-                        const appointment = await getAppointmentForCourse(user.uid, course.id);
+                        // Pass triggerType to get the correct appointment
+                        const appointment = await getAppointmentForCourse(user.uid, course.id, action.triggerType);
                         if (appointment) {
-                            // Check the specific trigger status in flowSubmissions
-                            const actionIdentifier = `${action.triggerType}_book-appointment`;
-                            if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
+                            if (appointment.callStatus === 'passed') {
                                 status = 'passed';
                             } else {
-                                status = appointment.status; // Fallback to overall appointment status
+                                status = appointment.status; // 'pending', 'approved', 'rejected'
                             }
                         }
-                        link = `/appointment/book?courseId=${course.id}`;
+                        link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}`;
                     } else if (action.type === 'popup-display' && action.config?.popupId) {
                          const actionIdentifier = `${action.triggerType}_popup-display`;
                         if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
@@ -318,39 +317,13 @@ export function PopupDisplayDialog({
     onOpenChange,
     popup,
     onConfirm,
-    courseId, // Added courseId prop
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     popup: Popup | null;
     onConfirm: () => void;
-    courseId: string | null; // Make it nullable
 }) {
     const { t, language } = useTranslation();
-    const { user } = useAuth();
-    const { toast } = useToast();
-
-    const handleConfirm = async () => {
-        if (!user || !popup || !courseId) {
-            onConfirm();
-            return;
-        }
-
-        const { firestore } = initializeFirebase();
-        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
-        
-        try {
-            await setDoc(flowSubmissionRef, { popupAction: 'passed', userId: user.uid }, { merge: true });
-            onConfirm(); // Call the passed-in confirm handler
-        } catch (error) {
-            console.error("Error marking popup as passed:", error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "Could not save your action. Please try again.",
-            });
-        }
-    };
     
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -362,7 +335,7 @@ export function PopupDisplayDialog({
                     <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
                 </ScrollArea>
                 <DialogFooter>
-                    <Button onClick={handleConfirm}>{t('close')}</Button>
+                    <Button onClick={onConfirm}>{t('close')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
