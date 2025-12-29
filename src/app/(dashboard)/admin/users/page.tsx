@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminUserSearch } from '@/ai/flows/admin-user-search';
@@ -10,12 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Search, User, PlusCircle, MoreHorizontal, Edit } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { Loader2, Search, User, PlusCircle, MoreHorizontal, Edit, Calendar as CalendarIcon } from 'lucide-react';
+import { format, formatDistanceToNow, startOfDay, endOfDay } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -27,11 +28,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EditUserRoleForm } from '@/components/admin/edit-user-role-form';
 import { useAuth } from '@/hooks/use-auth';
 import { useTranslation } from '@/hooks/use-translation';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+
 
 export default function UserManagementPage() {
   const { user: currentUser } = useAuth();
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
-  const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
@@ -41,12 +45,18 @@ export default function UserManagementPage() {
   const { t, language } = useTranslation();
   const locale = language === 'vi' ? vi : enUS;
 
+  // Filter and pagination states
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const users = await getAllUsers();
       setAllUsers(users);
-      setFilteredUsers(users);
     } catch (error) {
       console.error('Không thể tìm nạp người dùng:', error);
       toast({
@@ -63,66 +73,34 @@ export default function UserManagementPage() {
     fetchUsers();
   }, [fetchUsers]);
   
-  const handleSearch = useCallback(async (query: string) => {
-    if (!query) {
-      setFilteredUsers(allUsers);
-      return;
-    }
-    
-    setIsSearching(true);
-    try {
-      const serializableUsers = allUsers.map(user => ({
-        ...user,
-        createdAt: user.createdAt.toISOString(),
-      }));
-      const results = await adminUserSearch({ query, userProfiles: serializableUsers });
-      const resultUids = new Set(results.map(u => (u as any).uid));
-      const restoredResults = results.map(u => ({...u, createdAt: new Date(u.createdAt)}));
-      
-      const sortedResults = restoredResults
-        .filter(u => resultUids.has(u.uid))
-        .sort((a, b) => results.findIndex(r => (r as any).uid === a.uid) - results.findIndex(r => (r as any).uid === b.uid));
+  const filteredUsers = useMemo(() => {
+    return allUsers.filter(user => {
+        const lowercasedQuery = searchTerm.toLowerCase();
+        const searchMatch = lowercasedQuery === '' ||
+                            user.name.toLowerCase().includes(lowercasedQuery) ||
+                            user.email.toLowerCase().includes(lowercasedQuery);
 
-      setFilteredUsers(sortedResults);
-    } catch (error) {
-        console.error("Lỗi tìm kiếm AI:", error);
-        toast({
-            variant: "destructive",
-            title: "Lỗi tìm kiếm",
-            description: "Tìm kiếm AI không thành công. Vui lòng thử một truy vấn đơn giản hơn.",
-        });
-        // Fallback to simple client-side search
-        const lowercasedQuery = query.toLowerCase();
-        const fallbackResults = allUsers.filter(user =>
-            user.name.toLowerCase().includes(lowercasedQuery) ||
-            user.email.toLowerCase().includes(lowercasedQuery) ||
-            user.role.toLowerCase().includes(lowercasedQuery)
-        );
-        setFilteredUsers(fallbackResults);
-    } finally {
-      setIsSearching(false);
-    }
-  }, [allUsers, toast]);
+        const roleMatch = roleFilter === 'all' || user.role === roleFilter;
 
-  const debouncedSearch = useMemo(() => {
-    let timeout: NodeJS.Timeout;
-    return (query: string) => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => {
-        handleSearch(query);
-      }, 500);
-    };
-  }, [handleSearch]);
+        let dateMatch = true;
+        if (startDate) {
+            dateMatch = user.createdAt >= startOfDay(startDate);
+        }
+        if (endDate) {
+            dateMatch = dateMatch && user.createdAt <= endOfDay(endDate);
+        }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const query = e.target.value;
-    setSearchTerm(query);
-    if(query.trim() === '') {
-        setFilteredUsers(allUsers);
-    } else {
-        debouncedSearch(query);
-    }
-  };
+        return searchMatch && roleMatch && dateMatch;
+    });
+  }, [allUsers, searchTerm, roleFilter, startDate, endDate]);
+
+  const paginatedUsers = useMemo(() => {
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    const endIndex = startIndex + rowsPerPage;
+    return filteredUsers.slice(startIndex, endIndex);
+  }, [filteredUsers, currentPage, rowsPerPage]);
+
+  const totalPages = Math.ceil(filteredUsers.length / rowsPerPage);
 
   const onUserCreated = () => {
     fetchUsers();
@@ -171,15 +149,76 @@ export default function UserManagementPage() {
         </Dialog>
       </CardHeader>
       <CardContent>
-        <div className="relative mb-6">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t('search_users')}
-            value={searchTerm}
-            onChange={handleInputChange}
-            className="pl-10 w-full"
-          />
-          {isSearching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
+        <div className="flex flex-wrap items-center gap-4 mb-6">
+          <div className="relative flex-grow">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder={t('search_users')}
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1); // Reset to first page on search
+              }}
+              className="pl-10 w-full"
+            />
+          </div>
+
+           <Select value={roleFilter} onValueChange={(value) => {setRoleFilter(value); setCurrentPage(1);}}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                    <SelectValue placeholder="Lọc theo vai trò" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Tất cả vai trò</SelectItem>
+                    <SelectItem value="admin">Quản trị viên</SelectItem>
+                    <SelectItem value="teacher">Giáo viên</SelectItem>
+                    <SelectItem value="user">Người dùng</SelectItem>
+                </SelectContent>
+            </Select>
+
+            <div className="flex gap-2">
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="start-date"
+                            variant={"outline"}
+                            className="w-[150px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {startDate ? format(startDate, "LLL dd, y") : <span>Ngày bắt đầu</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            initialFocus
+                            mode="single"
+                            selected={startDate}
+                            onSelect={(date) => {setStartDate(date); setCurrentPage(1);}}
+                            numberOfMonths={1}
+                        />
+                    </PopoverContent>
+                </Popover>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="end-date"
+                            variant={"outline"}
+                            className="w-[150px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {endDate ? format(endDate, "LLL dd, y") : <span>Ngày kết thúc</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            initialFocus
+                            mode="single"
+                            selected={endDate}
+                            onSelect={(date) => {setEndDate(date); setCurrentPage(1);}}
+                            numberOfMonths={1}
+                        />
+                    </PopoverContent>
+                </Popover>
+            </div>
         </div>
         
         <div className="rounded-md border">
@@ -210,8 +249,8 @@ export default function UserManagementPage() {
                         <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
                 ))
-              ) : filteredUsers.length > 0 ? (
-                filteredUsers.map((user) => (
+              ) : paginatedUsers.length > 0 ? (
+                paginatedUsers.map((user) => (
                   <TableRow key={user.uid}>
                     <TableCell>
                       <div className="flex items-center gap-4">
@@ -227,7 +266,7 @@ export default function UserManagementPage() {
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <Badge variant={getRoleVariant(user.role)}>
-                        {user.role}
+                        {t(user.role)}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
@@ -261,6 +300,34 @@ export default function UserManagementPage() {
           </Table>
         </div>
       </CardContent>
+       <CardFooter>
+        <div className="flex items-center justify-between w-full">
+            <div className="text-xs text-muted-foreground">
+                Hiển thị từ {filteredUsers.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, filteredUsers.length)} trên {filteredUsers.length} kết quả
+            </div>
+            <div className="flex items-center gap-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                >
+                    Trang trước
+                </Button>
+                 <span className="text-sm font-medium">
+                    Trang {currentPage} / {totalPages > 0 ? totalPages : 1}
+                 </span>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                >
+                    Trang sau
+                </Button>
+            </div>
+        </div>
+      </CardFooter>
     </Card>
     <Dialog open={!!editingUser} onOpenChange={(isOpen) => !isOpen && setEditingUser(null)}>
         <DialogContent>
