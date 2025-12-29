@@ -496,7 +496,8 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data();
-                const questionsWithAnswers = quizData.questions.filter((q) => q.hasCorrectAnswer !== false);
+                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g) => g.questions)];
+                const questionsWithAnswers = allQuestions.filter((q) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
                 questionsWithAnswers.forEach((question) => {
@@ -511,7 +512,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
-                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q) => q.hasCorrectAnswer === false);
+                const requiresApproval = quizData.requiresApproval || allQuestions.some((q) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
@@ -533,7 +534,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                     const flowSubmissionSnap = await flowSubmissionRef.get();
-                    if (flowSubmissionSnap.exists()) {
+                    if (flowSubmissionSnap.exists) {
                         const flowData = flowSubmissionSnap.data();
                         const updatedGroups = flowData.triggerGroups.map((group) => ({
                             ...group,
@@ -591,7 +592,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
                     const flowSubmissionSnap = await flowSubmissionRef.get();
-                    if (flowSubmissionSnap.exists()) {
+                    if (flowSubmissionSnap.exists) {
                         const flowData = flowSubmissionSnap.data();
                         const updatedGroups = flowData.triggerGroups.map((group) => ({
                             ...group,
@@ -620,12 +621,38 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
-async function isActionCompleted(action, flowSubmissionData, userId, courseId) {
-    const actionStatus = flowSubmissionData.triggerGroups
-        ?.flatMap((g) => g.actions)
-        .find((a) => a.type === action.type && JSON.stringify(a.config) === JSON.stringify(action.config))
-        ?.status;
-    return actionStatus === 'passed' || actionStatus === 'approved' || actionStatus === 'auto-passed';
+async function isActionCompleted(action, flowSubmissionData, userId, courseId, triggerType) {
+    const actionInSubmission = flowSubmissionData.triggerGroups
+        ?.find((g) => g.triggerType === triggerType)
+        ?.actions?.find((a) => a.type === action.type && JSON.stringify(a.config) === JSON.stringify(action.config));
+    if (!actionInSubmission)
+        return false;
+    const status = actionInSubmission.status;
+    if (status === 'passed' || status === 'approved' || status === 'auto-passed') {
+        return true;
+    }
+    if (status === 'pending-approval' || status === 'not-started') {
+        return false;
+    }
+    // Re-check from source if not completed
+    if (action.type === 'quiz' && action.config?.quizId) {
+        const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${action.config.quizId}`).get();
+        if (submissionDoc.exists) {
+            const submissionStatus = submissionDoc.data().status;
+            return submissionStatus === 'approved' || submissionStatus === 'auto-passed';
+        }
+    }
+    else if (action.type === 'book-appointment') {
+        const appointmentSnapshot = await db.collection('appointments')
+            .where('studentId', '==', userId)
+            .where('courseId', '==', courseId)
+            .where('triggerType', '==', triggerType)
+            .where('callStatus', '==', 'passed')
+            .limit(1)
+            .get();
+        return !appointmentSnapshot.empty;
+    }
+    return false;
 }
 async function _checkFlowStatusAndProceed(userId, courseId) {
     if (!userId || !courseId) {
@@ -640,11 +667,9 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
     }
     const courseData = courseDoc.data();
     const flowId = courseData.courseFlowId;
-    // Check if user is already enrolled
     const enrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
     const enrollmentDoc = await enrollmentRef.get();
     const isEnrolled = enrollmentDoc.exists;
-    // No flow? Enroll if not already.
     if (!flowId) {
         if (!isEnrolled) {
             logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
@@ -665,7 +690,7 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
         const beforeEnrollTrigger = flowSubmissionData.triggerGroups.find((tg) => tg.triggerType === 'before-enroll');
         if (beforeEnrollTrigger && beforeEnrollTrigger.actions && beforeEnrollTrigger.actions.length > 0) {
             for (const action of beforeEnrollTrigger.actions) {
-                const isMet = await isActionCompleted(action, flowSubmissionData, userId, courseId);
+                const isMet = await isActionCompleted(action, flowSubmissionData, userId, courseId, 'before-enroll');
                 if (!isMet) {
                     logger.log(`'before-enroll' requirement not met for user ${userId}. Next action:`, action);
                     return { status: 'pending', message: 'Not all pre-enrollment requirements met.', nextAction: action };
@@ -675,7 +700,6 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
         // All 'before-enroll' actions met, enroll user
         logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
         await enrollUserInCourse(userId, courseId);
-        // After enrolling, immediately re-check for after-learning actions
         return _checkFlowStatusAndProceed(userId, courseId);
     }
     // --- Check After-Learning Triggers (only if enrolled) ---
@@ -683,7 +707,7 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
     if (afterLearningTrigger && afterLearningTrigger.actions && afterLearningTrigger.actions.length > 0) {
         // We'd add logic here to check if lessons are complete before checking actions
         for (const action of afterLearningTrigger.actions) {
-            const isMet = await isActionCompleted(action, flowSubmissionData, userId, courseId);
+            const isMet = await isActionCompleted(action, flowSubmissionData, userId, courseId, 'after-learning');
             if (!isMet) {
                 logger.log(`'after-learning' requirement not met for user ${userId}. Next action:`, action);
                 return { status: 'pending', message: 'Not all post-learning requirements met.', nextAction: action };
@@ -770,7 +794,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             if (courseId) {
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
                 const flowSubmissionSnap = await flowSubmissionRef.get();
-                if (flowSubmissionSnap.exists()) {
+                if (flowSubmissionSnap.exists) {
                     const flowData = flowSubmissionSnap.data();
                     const updatedGroups = flowData.triggerGroups.map((group) => ({
                         ...group,
@@ -850,7 +874,7 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         if (callStatus === 'passed' && triggerType) {
             const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
             const flowSubmissionSnap = await flowSubmissionRef.get();
-            if (flowSubmissionSnap.exists()) {
+            if (flowSubmissionSnap.exists) {
                 const flowData = flowSubmissionSnap.data();
                 const updatedGroups = flowData.triggerGroups.map((group) => {
                     if (group.triggerType === triggerType) {

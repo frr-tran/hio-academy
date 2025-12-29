@@ -18,9 +18,11 @@ import { DiscoveryCourseCard, EnrolledCourseCard } from '@/components/user/cours
 import { CourseWithProgress } from '@/firebase/courses';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { checkAndEnrollUserAfterSubmission, getSubmissionStatus } from '@/firebase/quizzes';
 import { checkAppointmentStatus } from '@/firebase/appointments';
+import { PopupDisplayDialog } from '@/components/user/course-carousel';
+import { getPopupById, Popup } from '@/firebase/popups';
 
 
 export type CourseWithRequirements = Course & {
@@ -58,7 +60,8 @@ export default function CoursesPage() {
 
             if (course.courseFlowId) {
                 const flow = flowsById.get(course.courseFlowId);
-                if (flow && flow.triggerGroups && flow.triggerGroups.length > 0) {
+                const beforeEnrollTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'before-enroll');
+                if (flow && beforeEnrollTrigger && beforeEnrollTrigger.actions.length > 0) {
                     hasRequirements = true;
                     requirements = flow.triggerGroups;
                 }
@@ -105,46 +108,87 @@ export default function CoursesPage() {
   }, [searchTerm, allCourses, language]);
 
 
-  const handleEnroll = async (courseId: string, nextAction?: any) => {
+  const handleEnroll = async (courseId: string) => {
     if (!user) {
         toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
         router.push('/login');
         return;
     }
-    
-    if (nextAction) {
-        if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
-            router.push(`/quiz/${nextAction.config.quizId}?courseId=${courseId}`);
-        } else if (nextAction.type === 'book-appointment') {
-            router.push(`/appointment/book?courseId=${courseId}`);
-        }
-        return;
-    }
 
     setEnrolling(courseId);
     try {
-        const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+        const courseToEnroll = allCourses.find(c => c.id === courseId);
+        if (!courseToEnroll) throw new Error("Course not found");
 
-        if (result.status === 'enrolled') {
-            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+        const { firestore } = initializeFirebase();
+
+        // If the course has no pre-enrollment requirements, enroll directly.
+        if (!courseToEnroll.hasEnrollmentRequirements) {
+            await enrollInCourse(user.uid, courseId);
             await fetchEnrolledCourses();
+            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+            router.push(`/courses/${courseId}`);
+            return;
+        }
+
+        // --- Logic for courses WITH requirements ---
+        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
+        let flowSubmissionSnap = await getDoc(flowSubmissionRef);
+
+        // 1. Create the user's flow submission document if it doesn't exist
+        if (!flowSubmissionSnap.exists()) {
+            const courseFlow = await getCourseFlowById(courseToEnroll.courseFlowId!);
+            if (!courseFlow) throw new Error("Course flow definition not found.");
+
+            const submissionData = {
+                userId: user.uid,
+                courseId: courseId,
+                flowId: courseToEnroll.courseFlowId,
+                triggerGroups: courseFlow.triggerGroups.map(group => ({
+                    ...group,
+                    actions: group.actions.map(action => ({
+                        ...action,
+                        status: 'not-started',
+                        updatedAt: null,
+                    })),
+                })),
+            };
+            await setDoc(flowSubmissionRef, submissionData);
+            flowSubmissionSnap = await getDoc(flowSubmissionRef); // Re-fetch the newly created doc
+        }
+        
+        // 2. Check the flow status to find the next action
+        const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+        
+        if (result.status === 'enrolled') {
+            await fetchEnrolledCourses();
+            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
             router.push(`/courses/${courseId}`);
         } else if (result.status === 'pending' && result.nextAction) {
-            handleEnroll(courseId, result.nextAction); // Recursively call to handle the next action
+            const { type, config, triggerType } = result.nextAction;
+            // 3. Navigate to the next required action
+            if (type === 'quiz' && config?.quizId) {
+                router.push(`/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`);
+            } else if (type === 'book-appointment') {
+                router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}`);
+            } else {
+                 throw new Error("Next action is defined but has no valid navigation target.");
+            }
         } else {
-             // Fallback for direct enrollment if no flow or no pending actions
+             // This case might happen if all actions are done but enrollment somehow failed.
             await enrollInCourse(user.uid, courseId);
-            await fetchEnrolledCourses(); // Refresh enrolled courses in context
-            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+            await fetchEnrolledCourses();
             router.push(`/courses/${courseId}`);
         }
-    } catch (error) {
-        console.error("Đăng ký không thành công:", error);
-        toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
+
+    } catch (error: any) {
+        console.error("Enrollment process failed:", error);
+        toast({ variant: "destructive", title: t('enroll_failed'), description: error.message || t('enroll_failed_desc') });
     } finally {
         setEnrolling(null);
     }
   }
+
 
   const CourseGrid = ({ courses, type }: { courses: (CourseWithRequirements | CourseWithProgress)[], type: 'discovery' | 'enrolled' }) => {
     if (loading || authLoading) {
@@ -236,5 +280,7 @@ export default function CoursesPage() {
     </div>
   );
 }
+
+    
 
     
