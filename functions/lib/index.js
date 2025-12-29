@@ -510,7 +510,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                         }
                     }
                 });
-                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || allQuestions.some((q) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
@@ -536,18 +536,21 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                         const flowSubmissionData = flowSubmissionSnap.data();
-                        const updatedGroups = flowSubmissionData.triggerGroups.map((group) => {
-                            return {
-                                ...group,
-                                actions: group.actions.map((act) => {
-                                    if (act.type === 'quiz' && act.config?.quizId === quizId) {
-                                        return { ...act, status: status, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
-                                    }
-                                    return act;
-                                })
-                            };
+                        let tgIndex = -1;
+                        let actionIndex = -1;
+                        flowSubmissionData.triggerGroups.find((group, groupIdx) => {
+                            const actIdx = group.actions.findIndex((act) => act.type === 'quiz' && act.config?.quizId === quizId);
+                            if (actIdx !== -1) {
+                                tgIndex = groupIdx;
+                                actionIndex = actIdx;
+                                return true;
+                            }
+                            return false;
                         });
-                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
+                        if (tgIndex !== -1 && actionIndex !== -1) {
+                            const statusUpdate = { [`triggerGroups.${tgIndex}.actions.${actionIndex}.status`]: status, [`triggerGroups.${tgIndex}.actions.${actionIndex}.updatedAt`]: admin.firestore.FieldValue.serverTimestamp() };
+                            batch.update(flowSubmissionRef, statusUpdate);
+                        }
                     }
                 }
                 if (requiresApproval) {
@@ -561,7 +564,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
-                if (status === 'auto-passed' && courseId) {
+                if ((status === 'auto-passed' || status === 'approved') && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }
@@ -596,18 +599,21 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                         const flowSubmissionData = flowSubmissionSnap.data();
-                        const updatedGroups = flowSubmissionData.triggerGroups.map((group) => {
-                            return {
-                                ...group,
-                                actions: group.actions.map((act) => {
-                                    if (act.type === 'quiz' && act.config?.quizId === submissionData.quizId) {
-                                        return { ...act, status: 'approved', updatedAt: admin.firestore.FieldValue.serverTimestamp() };
-                                    }
-                                    return act;
-                                })
-                            };
+                        let tgIndex = -1;
+                        let actionIndex = -1;
+                        flowSubmissionData.triggerGroups.find((group, groupIdx) => {
+                            const actIdx = group.actions.findIndex((act) => act.type === 'quiz' && act.config?.quizId === submissionData.quizId);
+                            if (actIdx !== -1) {
+                                tgIndex = groupIdx;
+                                actionIndex = actIdx;
+                                return true;
+                            }
+                            return false;
                         });
-                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
+                        if (tgIndex !== -1 && actionIndex !== -1) {
+                            const statusUpdate = { [`triggerGroups.${tgIndex}.actions.${actionIndex}.status`]: 'approved', [`triggerGroups.${tgIndex}.actions.${actionIndex}.updatedAt`]: admin.firestore.FieldValue.serverTimestamp() };
+                            batch.update(flowSubmissionRef, statusUpdate);
+                        }
                     }
                 }
                 await batch.commit();
