@@ -41,11 +41,10 @@ import { vi, enUS } from 'date-fns/locale';
 import { useTranslation } from '@/hooks/use-translation';
 import { Badge } from '@/components/ui/badge';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 
 export default function CourseFlowsPage() {
   const { user, role } = useAuth();
@@ -129,7 +128,6 @@ export default function CourseFlowsPage() {
 
 
   return (
-    <TooltipProvider>
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center">
@@ -176,16 +174,16 @@ export default function CourseFlowsPage() {
                     <TableCell className="font-medium">{flow.name}</TableCell>
                     <TableCell>
                         {appliedCourses.length > 0 ? (
-                            <Tooltip>
-                                <TooltipTrigger asChild>
+                            <Popover>
+                                <PopoverTrigger asChild>
                                     <Badge variant="outline" className="cursor-pointer">{appliedCourses.length} khóa học</Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <ul className="list-disc pl-4">
-                                        {appliedCourses.map((title, i) => <li key={i}>{title}</li>)}
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-2">
+                                    <ul className="list-disc pl-5 space-y-1">
+                                        {appliedCourses.map((title, i) => <li key={i} className="text-sm">{title}</li>)}
                                     </ul>
-                                </TooltipContent>
-                            </Tooltip>
+                                </PopoverContent>
+                            </Popover>
                         ) : (
                             <span className="text-xs text-muted-foreground">Chưa có</span>
                         )}
@@ -282,6 +280,5 @@ export default function CourseFlowsPage() {
         </div>
       </CardFooter>
     </Card>
-    </TooltipProvider>
   );
 }
