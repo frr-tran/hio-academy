@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getAppointments, updateAppointmentStatus, Appointment, updateCallStatus } from '@/firebase/appointments';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format } from 'date-fns';
+import { format, startOfDay, endOfDay } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
@@ -80,10 +80,11 @@ export default function AppointmentsPage() {
         
         let dateMatch = true;
         if (dateRange?.from) {
-            dateMatch = appointment.requestedSlot >= dateRange.from;
-        }
-        if (dateRange?.to) {
-            dateMatch = dateMatch && appointment.requestedSlot <= dateRange.to;
+            const fromDate = startOfDay(dateRange.from);
+            // If only 'from' is selected, filter for that entire day.
+            // If 'to' is also selected, use it as the end of the range.
+            const toDate = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
+            dateMatch = appointment.requestedSlot >= fromDate && appointment.requestedSlot <= toDate;
         }
 
         return courseMatch && typeMatch && statusMatch && callStatusMatch && dateMatch;
