@@ -6,7 +6,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { getSubmissions, updateSubmissionStatus, QuizSubmission } from '@/firebase/submissions';
-import { getQuizByIdViaFunction, Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
+import { getQuizByIdViaFunction, Quiz } from '@/firebase/quizzes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -37,7 +37,6 @@ export default function SubmissionsPage() {
   const locale = language === 'vi' ? vi : enUS;
 
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
-  const [allQuizzes, setAllQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [viewingSubmission, setViewingSubmission] = useState<QuizSubmission | null>(null);
@@ -66,12 +65,8 @@ export default function SubmissionsPage() {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
     setLoading(true);
     try {
-      const [fetchedSubmissions, fetchedQuizzes] = await Promise.all([
-        getSubmissions(),
-        getAllQuizzesForStaff(),
-      ]);
+      const fetchedSubmissions = await getSubmissions();
       setSubmissions(fetchedSubmissions);
-      setAllQuizzes(fetchedQuizzes);
     } catch (error) {
       console.error("Failed to fetch data:", error);
       toast({
@@ -88,6 +83,16 @@ export default function SubmissionsPage() {
     fetchData();
   }, [fetchData]);
   
+  const uniqueQuizzesInSubmissions = useMemo(() => {
+    const quizzes = new Map<string, { id: string, title: any }>();
+    submissions.forEach(submission => {
+        if (!quizzes.has(submission.quizId)) {
+            quizzes.set(submission.quizId, { id: submission.quizId, title: submission.quizTitle });
+        }
+    });
+    return Array.from(quizzes.values());
+  }, [submissions]);
+
   const filteredSubmissions = useMemo(() => {
     return submissions.filter(submission => {
         const quizMatch = quizFilter === 'all' || submission.quizId === quizFilter;
@@ -210,7 +215,7 @@ export default function SubmissionsPage() {
                 </SelectTrigger>
                 <SelectContent>
                     <SelectItem value="all">Tất cả bài quiz</SelectItem>
-                    {allQuizzes.map(quiz => (
+                    {uniqueQuizzesInSubmissions.map(quiz => (
                         <SelectItem key={quiz.id} value={quiz.id}>{getBilingualValue(quiz.title)}</SelectItem>
                     ))}
                 </SelectContent>
