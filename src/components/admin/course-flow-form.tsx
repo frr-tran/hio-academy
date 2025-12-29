@@ -18,12 +18,14 @@ import { Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
 import { Popup, getAllPopups } from '@/firebase/popups';
 import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
+import { AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointment-settings';
 
 const actionSchema = z.object({
   type: z.enum(['quiz', 'book-appointment', 'popup-display'], { required_error: 'cf_form_error_action_type' }),
   config: z.object({
     quizId: z.string().optional(),
     appointmentTitle: z.string().optional(),
+    appointmentSettingId: z.string().optional(),
     popupId: z.string().optional(),
   }).default({}),
 });
@@ -55,18 +57,21 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
   const [availablePopups, setAvailablePopups] = useState<Popup[]>([]);
+  const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
 
   useEffect(() => {
     async function fetchData() {
         try {
-            const [quizzes, popups] = await Promise.all([
+            const [quizzes, popups, appointmentSettings] = await Promise.all([
               getAllQuizzesForStaff(),
-              getAllPopups()
+              getAllPopups(),
+              getAllAppointmentSettings()
             ]);
             setAvailableQuizzes(quizzes);
             setAvailablePopups(popups);
+            setAvailableAppointmentSettings(appointmentSettings);
         } catch (error) {
-            console.error("Failed to fetch quizzes or popups for form:", error);
+            console.error("Failed to fetch form data:", error);
             toast({
                 variant: 'destructive',
                 title: t('error'),
@@ -184,7 +189,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
                     <div className="pl-4 border-l-2 space-y-4">
                         <h4 className="font-semibold text-sm">{t('cf_form_actions_title')}</h4>
-                        <ActionsArray form={form} tgIndex={tgIndex} availableQuizzes={availableQuizzes} availablePopups={availablePopups} />
+                        <ActionsArray form={form} tgIndex={tgIndex} availableQuizzes={availableQuizzes} availablePopups={availablePopups} availableAppointmentSettings={availableAppointmentSettings} />
                     </div>
                 </div>
             ))}
@@ -213,7 +218,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 }
 
 
-function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups }: { form: any, tgIndex: number, availableQuizzes: Quiz[], availablePopups: Popup[] }) {
+function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups, availableAppointmentSettings }: { form: any, tgIndex: number, availableQuizzes: Quiz[], availablePopups: Popup[], availableAppointmentSettings: AppointmentSetting[] }) {
     const { t, language } = useTranslation();
     const { fields, append, remove } = useFieldArray({
         control: form.control,
@@ -257,15 +262,24 @@ function ActionsArray({ form, tgIndex, availableQuizzes, availablePopups }: { fo
         }
         if (actionType === 'book-appointment') {
           return (
-            <FormField
+             <FormField
               control={form.control}
-              name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.appointmentTitle`}
+              name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.appointmentSettingId`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('cf_form_action_appointment_title')}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t('cf_form_action_appointment_placeholder')} {...field} />
-                  </FormControl>
+                  <FormLabel>Cài đặt Lịch hẹn</FormLabel>
+                   <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Chọn một cài đặt lịch hẹn..." />
+                    </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                    {availableAppointmentSettings.map(setting => (
+                        <SelectItem key={setting.id} value={setting.id}>{setting.name}</SelectItem>
+                    ))}
+                    </SelectContent>
+                </Select>
                   <FormMessage />
                 </FormItem>
               )}

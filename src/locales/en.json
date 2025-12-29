@@ -737,5 +737,6 @@
     "popup_content_type_text": "Normal Text",
     "popup_form_content_placeholder_text": "Enter text content for the popup...",
     "req_dialog_step_after_cert": "Post-Certification Steps",
-    "go_to_next_step": "Go to next step"
+    "go_to_next_step": "Go to next step",
+    "appointment_settings": "Appointment Settings"
 }
