@@ -9,7 +9,7 @@ import { getSubmissions, updateSubmissionStatus, QuizSubmission } from '@/fireba
 import { getQuizByIdViaFunction, Quiz } from '@/firebase/quizzes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format, startOfDay, endOfDay } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
@@ -46,7 +46,8 @@ export default function SubmissionsPage() {
   // Filter states
   const [quizFilter, setQuizFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -99,16 +100,17 @@ export default function SubmissionsPage() {
         const statusMatch = statusFilter === 'all' || submission.status === statusFilter;
         
         let dateMatch = true;
-        if (dateRange?.from) {
-            dateMatch = submission.submittedAt.toDate() >= dateRange.from;
+        const submissionDate = submission.submittedAt.toDate();
+        if (startDate) {
+            dateMatch = submissionDate >= startOfDay(startDate);
         }
-        if (dateRange?.to) {
-            dateMatch = dateMatch && submission.submittedAt.toDate() <= dateRange.to;
+        if (endDate) {
+            dateMatch = dateMatch && submissionDate <= endOfDay(endDate);
         }
 
         return quizMatch && statusMatch && dateMatch;
     });
-  }, [submissions, quizFilter, statusFilter, dateRange]);
+  }, [submissions, quizFilter, statusFilter, startDate, endDate]);
   
   const paginatedSubmissions = useMemo(() => {
     const startIndex = (currentPage - 1) * rowsPerPage;
@@ -234,39 +236,50 @@ export default function SubmissionsPage() {
                 </SelectContent>
             </Select>
             
-             <Popover>
-                <PopoverTrigger asChild>
-                <Button
-                    id="date"
-                    variant={"outline"}
-                    className="w-[300px] justify-start text-left font-normal"
-                >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateRange?.from ? (
-                    dateRange.to ? (
-                        <>
-                        {format(dateRange.from, "LLL dd, y")} -{" "}
-                        {format(dateRange.to, "LLL dd, y")}
-                        </>
-                    ) : (
-                        format(dateRange.from, "LLL dd, y")
-                    )
-                    ) : (
-                    <span>Chọn khoảng ngày</span>
-                    )}
-                </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                    initialFocus
-                    mode="range"
-                    defaultMonth={dateRange?.from}
-                    selected={dateRange}
-                    onSelect={setDateRange}
-                    numberOfMonths={2}
-                />
-                </PopoverContent>
-            </Popover>
+            <div className="flex gap-2">
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="start-date"
+                            variant={"outline"}
+                            className="w-[150px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {startDate ? format(startDate, "LLL dd, y") : <span>Ngày bắt đầu</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            initialFocus
+                            mode="single"
+                            selected={startDate}
+                            onSelect={setStartDate}
+                            numberOfMonths={1}
+                        />
+                    </PopoverContent>
+                </Popover>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="end-date"
+                            variant={"outline"}
+                            className="w-[150px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {endDate ? format(endDate, "LLL dd, y") : <span>Ngày kết thúc</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            initialFocus
+                            mode="single"
+                            selected={endDate}
+                            onSelect={setEndDate}
+                            numberOfMonths={1}
+                        />
+                    </PopoverContent>
+                </Popover>
+            </div>
         </div>
 
 
