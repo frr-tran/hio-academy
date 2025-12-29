@@ -621,27 +621,20 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                         const flowSubmissionData = flowSubmissionSnap.data()!;
-                        let groupIndex = -1;
-                        let actionIndex = -1;
-
-                        flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
-                            const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'quiz' && a.config?.quizId === quizId);
-                            if (foundActionIndex > -1) {
-                                groupIndex = gi;
-                                actionIndex = foundActionIndex;
-                                return true;
-                            }
-                            return false;
+                        
+                        const updatedGroups = flowSubmissionData.triggerGroups.map((group: any) => {
+                            return {
+                                ...group,
+                                actions: group.actions.map((act: any) => {
+                                    if (act.type === 'quiz' && act.config?.quizId === quizId) {
+                                        return { ...act, status: status, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                    }
+                                    return act;
+                                })
+                            };
                         });
-
-                        if (groupIndex > -1 && actionIndex > -1) {
-                            const updatePathStatus = `triggerGroups.${groupIndex}.actions.${actionIndex}.status`;
-                            const updatePathTimestamp = `triggerGroups.${groupIndex}.actions.${actionIndex}.updatedAt`;
-                            batch.update(flowSubmissionRef, {
-                                [updatePathStatus]: status,
-                                [updatePathTimestamp]: admin.firestore.FieldValue.serverTimestamp()
-                            });
-                        }
+                        
+                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
                     }
                 }
 
@@ -658,7 +651,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
 
-                if ((status === 'auto-passed') && courseId) {
+                if (status === 'auto-passed' && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }
@@ -696,27 +689,20 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                      const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                         const flowSubmissionData = flowSubmissionSnap.data()!;
-                         let groupIndex = -1;
-                        let actionIndex = -1;
 
-                        flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
-                            const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'quiz' && a.config?.quizId === submissionData.quizId);
-                            if (foundActionIndex > -1) {
-                                groupIndex = gi;
-                                actionIndex = foundActionIndex;
-                                return true;
-                            }
-                            return false;
+                        const updatedGroups = flowSubmissionData.triggerGroups.map((group: any) => {
+                            return {
+                                ...group,
+                                actions: group.actions.map((act: any) => {
+                                    if (act.type === 'quiz' && act.config?.quizId === submissionData.quizId) {
+                                        return { ...act, status: 'approved', updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                    }
+                                    return act;
+                                })
+                            };
                         });
-
-                        if (groupIndex > -1 && actionIndex > -1) {
-                            const updatePathStatus = `triggerGroups.${groupIndex}.actions.${actionIndex}.status`;
-                            const updatePathTimestamp = `triggerGroups.${groupIndex}.actions.${actionIndex}.updatedAt`;
-                            batch.update(flowSubmissionRef, {
-                                [updatePathStatus]: 'approved',
-                                [updatePathTimestamp]: admin.firestore.FieldValue.serverTimestamp()
-                            });
-                        }
+                        
+                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
                     }
                 }
                 
@@ -941,27 +927,18 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 const flowSubmissionSnap = await flowSubmissionRef.get();
                 if (flowSubmissionSnap.exists) {
                     const flowSubmissionData = flowSubmissionSnap.data()!;
-                    let groupIndex = -1;
-                    let actionIndex = -1;
-
-                    flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
-                        const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'quiz' && a.config?.quizId === data.quizId);
-                        if (foundActionIndex > -1) {
-                            groupIndex = gi;
-                            actionIndex = foundActionIndex;
-                            return true;
-                        }
-                        return false;
+                    const updatedGroups = flowSubmissionData.triggerGroups.map((group: any) => {
+                        return {
+                            ...group,
+                            actions: group.actions.map((act: any) => {
+                                if (act.type === 'quiz' && act.config?.quizId === data.quizId) {
+                                    return { ...act, status: newStatus, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                }
+                                return act;
+                            })
+                        };
                     });
-
-                    if (groupIndex > -1 && actionIndex > -1) {
-                        const updatePathStatus = `triggerGroups.${groupIndex}.actions.${actionIndex}.status`;
-                        const updatePathTimestamp = `triggerGroups.${groupIndex}.actions.${actionIndex}.updatedAt`;
-                        batch.update(flowSubmissionRef, {
-                            [updatePathStatus]: newStatus,
-                            [updatePathTimestamp]: admin.firestore.FieldValue.serverTimestamp()
-                        });
-                    }
+                    batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
                 }
             }
             await batch.commit();
@@ -1057,29 +1034,22 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
             if (flowSubmissionSnap.exists) {
                 const flowSubmissionData = flowSubmissionSnap.data()!;
                 
-                let groupIndex = -1;
-                let actionIndex = -1;
-
-                flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
-                    if (g.triggerType === triggerType) {
-                        const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'book-appointment');
-                        if (foundActionIndex > -1) {
-                            groupIndex = gi;
-                            actionIndex = foundActionIndex;
-                            return true;
-                        }
+                const updatedGroups = flowSubmissionData.triggerGroups.map((group: any) => {
+                    if (group.triggerType === triggerType) {
+                        return {
+                            ...group,
+                            actions: group.actions.map((act: any) => {
+                                if (act.type === 'book-appointment') {
+                                    return { ...act, status: 'passed', updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                }
+                                return act;
+                            })
+                        };
                     }
-                    return false;
+                    return group;
                 });
 
-                if (groupIndex > -1 && actionIndex > -1) {
-                    const updatePathStatus = `triggerGroups.${groupIndex}.actions.${actionIndex}.status`;
-                    const updatePathTimestamp = `triggerGroups.${groupIndex}.actions.${actionIndex}.updatedAt`;
-                    batch.update(flowSubmissionRef, {
-                        [updatePathStatus]: 'passed',
-                        [updatePathTimestamp]: admin.firestore.FieldValue.serverTimestamp()
-                    });
-                }
+                batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
             }
         }
 
