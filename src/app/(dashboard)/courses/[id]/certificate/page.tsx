@@ -5,8 +5,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { getCourseById, Course, getLessonProgressForCourse, saveCertificate, getCertificate, CertificateData } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
-import { getSubmissionStatus } from '@/firebase/submissions';
-import { checkAppointmentStatus } from '@/firebase/appointments';
 import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Timestamp, doc, getDoc, setDoc } from 'firebase/firestore';
+import { Timestamp, doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { Popup, getPopupById } from '@/firebase/popups';
@@ -158,6 +156,9 @@ export default function CertificatePage() {
     const { firestore } = initializeFirebase();
     const flowSubmissionRef = doc(firestore, `courses/${currentCourse.id}/flowSubmissions/${user.uid}`);
     const flowSubmissionSnap = await getDoc(flowSubmissionRef);
+    
+    if (!flowSubmissionSnap.exists()) return;
+
     const flowData = flowSubmissionSnap.data();
 
     const afterCertTrigger = flowData?.triggerGroups.find((tg: any) => tg.triggerType === 'after-certification');
@@ -272,7 +273,6 @@ export default function CertificatePage() {
                     }
                 }
             } else {
-                // If there's a flow but no submission doc, they haven't started the requirements.
                 const flowDef = await getCourseFlowById(fetchedCourse.courseFlowId);
                 if (flowDef?.triggerGroups.some(tg => tg.triggerType === 'after-learning' && tg.actions.length > 0)) {
                     hasPassedAllRequirements = false;
@@ -326,7 +326,6 @@ export default function CertificatePage() {
     );
   }
 
-  // Case 1: Certificate exists, show it.
   if (certificateData) {
     const displayMessage = getDisplayValue(certificateData.congratulatoryMessage);
     const displayCourseTitle = getDisplayValue(certificateData.courseTitle);
@@ -361,7 +360,6 @@ export default function CertificatePage() {
           />
       </div>
       
-      {/* Dialog for After-Certification Popups */}
       <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>
         <DialogContent>
             <DialogHeader>
@@ -381,7 +379,6 @@ export default function CertificatePage() {
     );
   }
 
-  // Case 2: Not eligible yet.
   if (!isEligible) {
     return (
        <div className="text-center max-w-4xl mx-auto">
@@ -402,7 +399,6 @@ export default function CertificatePage() {
     )
   }
   
-  // Case 3: Eligible but no certificate exists yet. Show button to generate.
   return (
     <div className="text-center max-w-4xl mx-auto">
         <Card className="flex flex-col items-center justify-center p-8 text-center">
