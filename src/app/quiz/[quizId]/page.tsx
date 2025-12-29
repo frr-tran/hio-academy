@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/hooks/use-auth';
@@ -79,7 +78,8 @@ const SubmissionResult = ({
         return '';
     };
 
-    const questionsWithAnswers = quiz.questions.filter(q => q.hasCorrectAnswer !== false);
+    const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+    const questionsWithAnswers = allQuestions.filter(q => q.hasCorrectAnswer !== false);
     const totalGradable = questionsWithAnswers.length;
 
     const correctCount = submission.correctCount ?? 0;
@@ -200,7 +200,7 @@ const SubmissionResult = ({
             <CardContent>
                 <div className="space-y-4">
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
-                     {quiz.questions.map((q, qIndex) => {
+                     {allQuestions.map((q, qIndex) => {
                         const submissionAnswer = submission.answers.find(a => getBilingualValue(a.questionText) === getBilingualValue(q.text));
                         const userAnswer = submissionAnswer?.answer;
 
@@ -213,7 +213,7 @@ const SubmissionResult = ({
                         const hasCorrectAnswer = q.hasCorrectAnswer !== false;
 
                         return (
-                            <div key={qIndex} className="p-3 border rounded-md">
+                            <div key={q.id || qIndex} className="p-3 border rounded-md">
                                 <p className="font-medium text-sm">{qIndex + 1}. {getBilingualValue(q.text)}</p>
                                 <div className="mt-2 space-y-2">
                                     {q.type === 'single-choice' && q.options ? (
@@ -273,6 +273,99 @@ const SubmissionResult = ({
     )
 }
 
+function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: any, question: QuizQuestion, qIndex: number, fieldNamePrefix: string }) {
+    const { t } = useTranslation();
+    const videoInputRef = useRef<HTMLInputElement | null>(null);
+    
+    // Using a more specific state that includes the file name for display
+    const [videoFile, setVideoFile] = useState<{ file: File | null, name: string | null }>({ file: null, name: null });
+    const [uploadProgress, setUploadProgress] = useState(0);
+
+    const handleVideoFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (file) {
+            setVideoFile({ file, name: file.name });
+            // You might want to update the form state here if the file object needs to be submitted
+        }
+    };
+    
+    const fieldName = `${fieldNamePrefix}${qIndex}`;
+
+    return (
+        <FormField
+            key={question.id || qIndex}
+            control={form.control}
+            name={`answers.${fieldName}`}
+            render={({ field }) => (
+                <FormItem className="space-y-3 border p-4 rounded-lg bg-card">
+                    <FormLabel className="font-semibold text-base">{qIndex + 1}. {form.getValues('bilingualMode') === 'en' ? question.text.en : question.text.vi}</FormLabel>
+                    <FormControl>
+                        {question.type === 'single-choice' && question.options ? (
+                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
+                                {question.options.map((option, oIndex) => (
+                                    <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                                        <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
+                                        <FormLabel className="font-normal cursor-pointer w-full">{form.getValues('bilingualMode') === 'en' ? option.text.en : option.text.vi}</FormLabel>
+                                    </FormItem>
+                                ))}
+                            </RadioGroup>
+                        ) : question.type === 'multiple-choice' && question.options ? (
+                             <div className="flex flex-col space-y-2">
+                                {question.options.map((option, oIndex) => (
+                                    <FormField
+                                        key={oIndex}
+                                        control={form.control}
+                                        name={`answers.${fieldName}.${oIndex}`}
+                                        render={({ field: checkField }) => (
+                                            <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                                                <FormControl>
+                                                    <Checkbox
+                                                        checked={checkField.value}
+                                                        onCheckedChange={checkField.onChange}
+                                                    />
+                                                </FormControl>
+                                                <FormLabel className="font-normal cursor-pointer w-full">{form.getValues('bilingualMode') === 'en' ? option.text.en : option.text.vi}</FormLabel>
+                                            </FormItem>
+                                        )}
+                                    />
+                                ))}
+                            </div>
+                        ) : question.type === 'text' ? (
+                            <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                        ) : question.type === 'textarea' ? (
+                            <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                        ) : question.type === 'video' ? (
+                             <div className="space-y-2">
+                                <Input 
+                                    type="file" 
+                                    accept="video/*"
+                                    className="hidden"
+                                    ref={videoInputRef}
+                                    onChange={(e) => handleVideoFileChange(e)}
+                                />
+                                <Button type="button" variant="outline" onClick={() => videoInputRef.current?.click()}>
+                                    <Upload className="mr-2 h-4 w-4" />
+                                    {videoFile.name ? t('change_video') : t('upload_video')}
+                                </Button>
+                                {videoFile.name && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: videoFile.name })}</p>}
+                                {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full" />}
+                            </div>
+                        ) : question.type === 'date' ? (
+                            <Input type="date" {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                        ) : question.type === 'tel' ? (
+                            <Input type="tel" {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                        ) : question.type === 'email' ? (
+                            <Input type="email" {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
+                        ) : null}
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    );
+}
+
+
 export default function StandaloneQuizPage() {
   const params = useParams();
   const router = useRouter();
@@ -291,9 +384,6 @@ export default function StandaloneQuizPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [triggerType, setTriggerType] = useState<'before-enroll' | 'after-learning' | null>(null);
-  const [videoFiles, setVideoFiles] = useState<Record<string, File | null>>({});
-  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
-  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [flowResult, setFlowResult] = useState<any | null>(null);
   
   const form = useForm<QuizFormValues>({
@@ -335,7 +425,6 @@ export default function StandaloneQuizPage() {
                      } as QuizSubmission;
                      setExistingSubmission(submission);
 
-                     // When submission is passed, check flow status
                      if ((submission.status === 'approved' || submission.status === 'auto-passed') && courseId) {
                          checkAndEnrollUserAfterSubmission(user!.uid, courseId).then(flowRes => {
                             setFlowResult(flowRes);
@@ -379,33 +468,24 @@ export default function StandaloneQuizPage() {
 }, [quizId, user, authLoading, router, t, toast, courseId]);
 
 
-  const handleVideoFileChange = (qIndex: number, event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-        setVideoFiles(prev => ({...prev, [qIndex]: file}));
-    }
-  };
-
   const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
-    setUploadProgress({});
+    
+    // Flatten all questions from groups and standalone
+    const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
 
-    const finalAnswers = { ...data.answers };
+    const answersForSubmission = allQuestions.map((q, index) => {
+        const questionIdentifier = q.id || `q_${index}`;
+        return {
+            questionId: questionIdentifier,
+            questionText: getBilingualValue(q.text),
+            answer: data.answers[questionIdentifier] || null,
+        }
+    });
 
     try {
-        for (const qIndexStr in videoFiles) {
-            const qIndex = parseInt(qIndexStr);
-            const file = videoFiles[qIndex];
-            if (file) {
-                const url = await uploadFile(file, `quiz_submissions/${user.uid}`, (progress) => {
-                    setUploadProgress(prev => ({...prev, [qIndex]: progress}));
-                });
-                finalAnswers[qIndex] = url;
-            }
-        }
-
-        const result = await submitQuizViaFunction(quizId, finalAnswers, courseId);
+        const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
 
@@ -468,7 +548,6 @@ export default function StandaloneQuizPage() {
                 flowResult={flowResult}
                 onRetry={() => {
                     setExistingSubmission(null);
-                    setVideoFiles({});
                     form.reset({ answers: {} });
                 }}
             />
@@ -490,75 +569,24 @@ export default function StandaloneQuizPage() {
         <CardContent>
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                {/* Render standalone questions */}
                 {quiz.questions?.map((q, qIndex) => (
-                <FormField
-                    key={qIndex}
-                    control={form.control}
-                    name={`answers.${qIndex}`}
-                    render={({ field }) => (
-                    <FormItem className="space-y-3 border p-4 rounded-lg">
-                        <FormLabel className="font-semibold text-base">{qIndex + 1}. {getBilingualValue(q.text)}</FormLabel>
-                        <FormControl>
-                            {q.type === 'single-choice' && q.options ? (
-                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
-                                    {q.options.map((option, oIndex) => (
-                                    <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                                        <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
-                                        <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
-                                    </FormItem>
-                                    ))}
-                                </RadioGroup>
-                            ) : q.type === 'multiple-choice' && q.options ? (
-                                <div className="flex flex-col space-y-2">
-                                    {q.options.map((option, oIndex) => (
-                                        <FormField
-                                            key={oIndex}
-                                            control={form.control}
-                                            name={`answers.${qIndex}.${oIndex}`}
-                                            render={({ field: checkField }) => (
-                                                <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                                                    <FormControl>
-                                                        <Checkbox
-                                                            checked={checkField.value}
-                                                            onCheckedChange={checkField.onChange}
-                                                        />
-                                                    </FormControl>
-                                                    <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
-                                                </FormItem>
-                                            )}
-                                        />
-                                    ))}
-                                </div>
-                            ) : q.type === 'text' ? (
-                                <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                            ) : q.type === 'textarea' ? (
-                                <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                            ) : q.type === 'video' ? (
-                                <div className="space-y-2">
-                                    <Input 
-                                        type="file" 
-                                        accept="video/*"
-                                        className="hidden"
-                                        ref={el => fileInputRefs.current[qIndex] = el}
-                                        onChange={(e) => handleVideoFileChange(qIndex, e)}
-                                    />
-                                    <Button type="button" variant="outline" onClick={() => fileInputRefs.current[qIndex]?.click()}>
-                                        <Upload className="mr-2 h-4 w-4" />
-                                        {videoFiles[qIndex] ? t('change_video') : t('upload_video')}
-                                    </Button>
-                                    {videoFiles[qIndex] && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: videoFiles[qIndex]?.name })}</p>}
-                                    {uploadProgress[qIndex] > 0 && <Progress value={uploadProgress[qIndex]} className="w-full" />}
-                                </div>
-                            ) : null}
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                    )}
-                />
+                    <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} fieldNamePrefix={`q_`} />
                 ))}
+
+                {/* Render grouped questions */}
+                {quiz.groups?.map((group, groupIndex) => (
+                    <div key={group.id || `g-${groupIndex}`} className="space-y-4 rounded-lg border-2 border-dashed p-4">
+                        <h3 className="text-lg font-semibold">{getBilingualValue(group.title)}</h3>
+                        {group.questions.map((q, qIndex) => (
+                           <QuestionRenderer key={q.id || `g-${groupIndex}-q-${qIndex}`} form={form} question={q} qIndex={qIndex} fieldNamePrefix={`g${groupIndex}_q`} />
+                        ))}
+                    </div>
+                ))}
+                
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {t('submit_quiz')}
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {t('submit_quiz')}
                 </Button>
             </form>
             </Form>
