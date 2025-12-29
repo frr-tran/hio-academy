@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -29,6 +29,10 @@ export default function AppointmentsPage() {
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
   const fetchData = useCallback(async () => {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
     setLoading(true);
@@ -50,6 +54,14 @@ export default function AppointmentsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const paginatedAppointments = useMemo(() => {
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    const endIndex = startIndex + rowsPerPage;
+    return appointments.slice(startIndex, endIndex);
+  }, [appointments, currentPage, rowsPerPage]);
+
+  const totalPages = Math.ceil(appointments.length / rowsPerPage);
 
   const handleUpdateStatus = async (appointmentId: string, status: 'approved' | 'rejected') => {
     setIsUpdating(appointmentId);
@@ -149,8 +161,8 @@ export default function AppointmentsPage() {
                     <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                   </TableRow>
                 ))
-              ) : appointments.length > 0 ? (
-                appointments.map(appointment => (
+              ) : paginatedAppointments.length > 0 ? (
+                paginatedAppointments.map(appointment => (
                   <TableRow key={appointment.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -222,6 +234,34 @@ export default function AppointmentsPage() {
           </Table>
         </div>
       </CardContent>
+      <CardFooter>
+        <div className="flex items-center justify-between w-full">
+            <div className="text-xs text-muted-foreground">
+                Hiển thị từ {appointments.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, appointments.length)} trên {appointments.length} kết quả
+            </div>
+            <div className="flex items-center gap-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                >
+                    Trang trước
+                </Button>
+                 <span className="text-sm font-medium">
+                    Trang {currentPage} / {totalPages > 0 ? totalPages : 1}
+                 </span>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                >
+                    Trang sau
+                </Button>
+            </div>
+        </div>
+      </CardFooter>
     </Card>
   );
 }
