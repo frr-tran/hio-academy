@@ -54,11 +54,19 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
     const batch = writeBatch(db);
 
     const newAppointmentRef = doc(collection(db, 'appointments'));
-    const newAppointmentData = {
+    
+    const newAppointmentData: any = {
         ...data,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
     };
+    
+    // Firestore does not support `undefined` values.
+    // Ensure address is either a string or not present at all.
+    if (newAppointmentData.address === undefined) {
+        delete newAppointmentData.address;
+    }
+
     batch.set(newAppointmentRef, newAppointmentData);
     
     // Always trigger notification for appointments that need approval
