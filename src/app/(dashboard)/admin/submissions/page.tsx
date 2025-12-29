@@ -9,7 +9,7 @@ import { getSubmissions, updateSubmissionStatus, QuizSubmission } from '@/fireba
 import { getQuizByIdViaFunction, Quiz } from '@/firebase/quizzes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { format, startOfDay, endOfDay, formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
@@ -100,13 +100,18 @@ export default function SubmissionsPage() {
         const statusMatch = statusFilter === 'all' || submission.status === statusFilter;
         
         let dateMatch = true;
-        const submissionDate = submission.submittedAt.toDate();
-        if (startDate) {
-            dateMatch = submissionDate >= startOfDay(startDate);
+        if (submission.submittedAt?.toDate) {
+            const submissionDate = submission.submittedAt.toDate();
+            if (startDate) {
+                dateMatch = submissionDate >= startOfDay(startDate);
+            }
+            if (endDate) {
+                dateMatch = dateMatch && submissionDate <= endOfDay(endDate);
+            }
+        } else {
+            dateMatch = false; // Or handle as per your logic if date can be invalid
         }
-        if (endDate) {
-            dateMatch = dateMatch && submissionDate <= endOfDay(endDate);
-        }
+
 
         return quizMatch && statusMatch && dateMatch;
     });
@@ -320,7 +325,7 @@ export default function SubmissionsPage() {
                       </div>
                     </TableCell>
                     <TableCell>{getBilingualValue(submission.quizTitle)}</TableCell>
-                    <TableCell>{formatDistanceToNow(submission.submittedAt.toDate(), { addSuffix: true, locale })}</TableCell>
+                    <TableCell>{submission.submittedAt?.toDate ? formatDistanceToNow(submission.submittedAt.toDate(), { addSuffix: true, locale }) : 'N/A'}</TableCell>
                     <TableCell>
                       <Badge variant={getStatusVariant(submission.status)}>{getStatusText(submission.status)}</Badge>
                     </TableCell>
