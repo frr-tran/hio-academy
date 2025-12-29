@@ -554,24 +554,8 @@ export default function CourseViewerPage() {
         onOpenChange={setIsPopupOpen}
         popup={activePopup}
         onConfirm={handleConfirmPopup}
+        courseId={popupCourseContext}
     />
     </>
   );
 }
-
-
-
-    
-
-
-
-
-
-
-
-    
-
-
-
-    
-

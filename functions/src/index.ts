@@ -694,7 +694,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
     }
 });
 
-async function isActionCompleted(userId: string, courseId: string, action: any, triggerType: string) {
+async function isActionCompleted(userId: string, courseId: string, action: any, triggerType: string): Promise<boolean> {
     const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
     const flowSubmissionData = flowSubmissionDoc.data() || {};
   
@@ -944,7 +944,7 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in.");
     }
-    const { appointmentId, callStatus, courseId, studentId } = request.data;
+    const { appointmentId, callStatus, courseId, studentId, triggerType } = request.data;
     if (!appointmentId || !callStatus || !courseId || !studentId) {
         throw new HttpsError("invalid-argument", "Missing required parameters.");
     }
@@ -952,26 +952,6 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     const appointmentRef = db.collection('appointments').doc(appointmentId);
     
     try {
-        // Find which trigger this appointment belongs to
-        const courseDoc = await db.collection('courses').doc(courseId).get();
-        if (!courseDoc.exists) throw new Error("Course not found");
-        
-        const flowId = courseDoc.data()!.courseFlowId;
-        if (!flowId) throw new Error("Course has no flow attached");
-        
-        const flowDoc = await db.collection('courseFlows').doc(flowId).get();
-        if (!flowDoc.exists) throw new Error("Course Flow not found");
-        
-        const flowData = flowDoc.data()!;
-        const triggerGroup = flowData.triggerGroups.find((tg: any) => 
-            tg.actions.some((a: any) => a.type === 'book-appointment')
-        );
-        if (!triggerGroup) throw new Error("No appointment action found in the course flow");
-
-        const triggerType = triggerGroup.triggerType;
-        const actionIdentifier = `${triggerType}_book-appointment`;
-
-        // Start a batch write
         const batch = db.batch();
         
         // 1. Update the appointment status
@@ -981,7 +961,8 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         });
 
         // 2. If the call passed, update the trigger-specific field in flowSubmissions
-        if (callStatus === 'passed') {
+        if (callStatus === 'passed' && triggerType) {
+            const actionIdentifier = `${triggerType}_book-appointment`;
             const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
             batch.set(flowSubmissionRef, { 
                 [actionIdentifier]: 'passed',
@@ -1004,7 +985,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
-
-    
-
-    

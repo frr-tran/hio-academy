@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -151,13 +152,13 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
     }
 }
 
-export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string): Promise<any> {
+export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string, triggerType?: string | null): Promise<any> {
     ensureFirebaseInitialized();
     const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
     
     try {
         // The callable function now returns the result of _checkFlowStatusAndProceed
-        const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId });
+        const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId, triggerType });
         return result.data as any; // This will include { status, message, nextAction }
     } catch (error: any) {
         console.error("Cloud function 'updateAppointmentCallStatus' failed:", error);
