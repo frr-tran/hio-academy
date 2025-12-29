@@ -47,6 +47,7 @@ export interface Appointment {
     updatedAt?: Timestamp;
     isOffline?: boolean;
     address?: string;
+    triggerType?: 'before-enroll' | 'after-learning';
 }
 
 export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
@@ -62,9 +63,12 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
     };
     
     // Firestore does not support `undefined` values.
-    // Ensure address is either a string or not present at all.
+    // Ensure address and triggerType are either a string or not present at all.
     if (newAppointmentData.address === undefined) {
         delete newAppointmentData.address;
+    }
+     if (newAppointmentData.triggerType === undefined) {
+        delete newAppointmentData.triggerType;
     }
 
     batch.set(newAppointmentRef, newAppointmentData);
@@ -162,16 +166,30 @@ export async function updateCallStatus(appointmentId: string, callStatus: 'passe
 }
 
 
-export async function getAppointmentForCourse(userId: string, courseId: string): Promise<Appointment | null> {
+export async function getAppointmentForCourse(userId: string, courseId: string, triggerType?: string | null): Promise<Appointment | null> {
     ensureFirebaseInitialized();
     const appointmentsCol = collection(db, 'appointments');
-    const q = query(
-        appointmentsCol,
-        where('studentId', '==', userId),
-        where('courseId', '==', courseId),
-        orderBy('createdAt', 'desc'),
-        limit(1)
-    );
+    
+    let q;
+    if (triggerType) {
+         q = query(
+            appointmentsCol,
+            where('studentId', '==', userId),
+            where('courseId', '==', courseId),
+            where('triggerType', '==', triggerType),
+            orderBy('createdAt', 'desc'),
+            limit(1)
+        );
+    } else {
+        q = query(
+            appointmentsCol,
+            where('studentId', '==', userId),
+            where('courseId', '==', courseId),
+            orderBy('createdAt', 'desc'),
+            limit(1)
+        );
+    }
+
 
     try {
         const snapshot = await getDocs(q);
@@ -199,7 +217,7 @@ export async function getAppointmentForCourse(userId: string, courseId: string):
     }
 }
 
-export async function checkAppointmentStatus(userId: string, courseId: string): Promise<'passed' | null> {
+export async function checkAppointmentStatus(userId: string, courseId: string, triggerType: 'before-enroll' | 'after-learning'): Promise<'passed' | null> {
     ensureFirebaseInitialized();
     const appointmentsCol = collection(db, 'appointments');
     const q = query(
@@ -207,6 +225,7 @@ export async function checkAppointmentStatus(userId: string, courseId: string): 
         where('studentId', '==', userId),
         where('courseId', '==', courseId),
         where('callStatus', '==', 'passed'),
+        where('triggerType', '==', triggerType),
         limit(1)
     );
 

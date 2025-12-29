@@ -145,9 +145,8 @@ export default function CourseViewerPage() {
                             newCompletedActions.add(action.config.quizId);
                         }
                     } else if (action.type === 'book-appointment') {
-                        const appointmentStatus = await checkAppointmentStatus(user.uid, course.id);
-                        if (appointmentStatus === 'passed') {
-                            // Use a unique identifier for appointment actions, e.g., the action type itself
+                        const actionIdentifier = `after-learning_book-appointment`;
+                        if (flowSubmissionData?.[actionIdentifier] === 'passed') {
                             newCompletedActions.add('book-appointment');
                         }
                     } else if (action.type === 'popup-display') {
@@ -287,7 +286,7 @@ export default function CourseViewerPage() {
             } else if (nextAction.type === 'book-appointment') {
                 buttonText = "Đặt lịch hẹn";
                 buttonIcon = <CalendarDays className="mr-2 h-4 w-4" />;
-                link = `/appointment/book?courseId=${id}`;
+                link = `/appointment/book?courseId=${id}&triggerType=after-learning`;
             } else if (nextAction.type === 'popup-display') {
                  buttonText = t('req_dialog_view_popup');
                  buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
@@ -575,3 +574,4 @@ export default function CourseViewerPage() {
 
 
     
+

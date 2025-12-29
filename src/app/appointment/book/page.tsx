@@ -37,9 +37,11 @@ function AppointmentBooking() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [courseId, setCourseId] = useState<string | null>(null);
+  const [triggerType, setTriggerType] = useState<string | null>(null);
   
   useEffect(() => {
     setCourseId(searchParams.get('courseId'));
+    setTriggerType(searchParams.get('triggerType'));
   }, [searchParams]);
 
   useEffect(() => {
@@ -70,7 +72,7 @@ function AppointmentBooking() {
                 }
             }
 
-            const appointment = await getAppointmentForCourse(user.uid, courseId);
+            const appointment = await getAppointmentForCourse(user.uid, courseId, triggerType);
 
             if (appointment && appointment.id) {
                 const { firestore } = initializeFirebase();
@@ -101,7 +103,7 @@ function AppointmentBooking() {
     setupListener();
 
     return () => unsubscribe();
-  }, [user, courseId, router, toast, t]);
+  }, [user, courseId, router, toast, t, triggerType]);
 
   useEffect(() => {
     const handlePassedCall = async () => {
@@ -135,16 +137,22 @@ function AppointmentBooking() {
   const availableTimes = appointmentSetting?.availableTimes || ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
 
   const handleBookAppointment = async () => {
-    if (!user || !profile || !course || !selectedDate || !selectedTime) {
-      toast({ variant: 'destructive', title: t('error'), description: t('appointment_select_time_error') });
-      return;
+    if (!user || !profile || !course || (appointmentSetting?.type !== 'offline' && (!selectedDate || !selectedTime))) {
+        toast({ variant: 'destructive', title: t('error'), description: t('appointment_select_time_error') });
+        return;
     }
     setIsSubmitting(true);
     
-    const [hours, minutes] = selectedTime.split(':').map(Number);
-    const requestedSlot = new Date(selectedDate);
-    requestedSlot.setHours(hours, minutes, 0, 0);
-
+    let requestedSlot;
+    if (appointmentSetting?.type === 'offline') {
+        // For offline, we can use a placeholder time as the exact time is arranged later.
+        requestedSlot = new Date(); 
+    } else {
+        const [hours, minutes] = selectedTime!.split(':').map(Number);
+        requestedSlot = new Date(selectedDate!);
+        requestedSlot.setHours(hours, minutes, 0, 0);
+    }
+    
     const isOffline = appointmentSetting?.type === 'offline';
 
     try {
@@ -158,6 +166,7 @@ function AppointmentBooking() {
         status: 'pending', // ALWAYS pending now, for both online and offline
         isOffline,
         address: isOffline ? appointmentSetting?.address : undefined,
+        triggerType: triggerType as 'before-enroll' | 'after-learning' | undefined,
       });
 
       toast({
@@ -333,18 +342,7 @@ function AppointmentBooking() {
          <Button 
             className="w-full" 
             disabled={isSubmitting || (isOffline && !appointmentSetting)}
-            onClick={() => {
-                if (isOffline) {
-                    // For offline, we can just pick a default time to satisfy the logic.
-                    // The actual time will be arranged separately.
-                    setSelectedDate(new Date());
-                    setSelectedTime(availableTimes[0]);
-                    // Use a timeout to ensure state is set before submitting
-                    setTimeout(() => handleBookAppointment(), 0);
-                } else {
-                    handleBookAppointment();
-                }
-            }}
+            onClick={handleBookAppointment}
         >
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {isOffline ? "Xác nhận tham gia" : t('appointment_confirm_booking')}
