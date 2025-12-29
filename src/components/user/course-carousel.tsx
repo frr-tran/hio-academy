@@ -123,11 +123,18 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                     } else if (action.type === 'book-appointment') {
                         const appointment = await getAppointmentForCourse(user.uid, course.id);
                         if (appointment) {
-                            status = appointment.callStatus || appointment.status; 
+                            // Check the specific trigger status in flowSubmissions
+                            const actionIdentifier = `${action.triggerType}_book-appointment`;
+                            if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
+                                status = 'passed';
+                            } else {
+                                status = appointment.status; // Fallback to overall appointment status
+                            }
                         }
                         link = `/appointment/book?courseId=${course.id}`;
                     } else if (action.type === 'popup-display' && action.config?.popupId) {
-                        if (flowSubmissionData?.popupAction === 'passed') {
+                         const actionIdentifier = `${action.triggerType}_popup-display`;
+                        if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
                             status = 'passed';
                         }
                         link = `/courses/${course.id}?showPopup=${action.config.popupId}`;

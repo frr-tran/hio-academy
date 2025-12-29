@@ -727,6 +727,7 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
         return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
     }
     const flowData = flowDoc.data()!;
+    const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
     
     // Check for 'before-enroll' trigger
     const beforeEnrollTrigger = flowData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
@@ -737,7 +738,7 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
         // If user is not yet enrolled, check the 'before-enroll' actions
         if (!enrollmentDoc.exists) {
             for (const action of beforeEnrollTrigger.actions) {
-                const isActionMet = await isActionCompleted(userId, courseId, action, 'before-enroll');
+                const isActionMet = await isActionCompleted(userId, courseId, action, 'before-enroll', flowSubmissionDoc);
                 if (!isActionMet) {
                     logger.log(`'before-enroll' requirement not met for user ${userId}. Next action:`, action);
                     return { status: 'pending', message: 'Not all pre-enrollment requirements met.', nextAction: action };
@@ -746,7 +747,7 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
             // All 'before-enroll' actions met, enroll user
             logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
             await enrollUserInCourse(userId, courseId);
-             // After enrolling, immediately check the next trigger group (e.g., after-learning)
+            // After enrolling, immediately check the next trigger group (e.g., after-learning)
         }
     }
 
@@ -755,7 +756,7 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     if (afterLearningTrigger && afterLearningTrigger.actions && afterLearningTrigger.actions.length > 0) {
         // Assume lessons must be completed to check this trigger
         for (const action of afterLearningTrigger.actions) {
-            const isActionMet = await isActionCompleted(userId, courseId, action, 'after-learning');
+            const isActionMet = await isActionCompleted(userId, courseId, action, 'after-learning', flowSubmissionDoc);
             if (!isActionMet) {
                 logger.log(`'after-learning' requirement not met for user ${userId}. Next action:`, action);
                 return { status: 'pending', message: 'Not all post-learning requirements met.', nextAction: action };
@@ -768,9 +769,8 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     return { status: 'completed', message: 'All requirements met.' };
 }
 
-async function isActionCompleted(userId: string, courseId: string, action: any, triggerType: string): Promise<boolean> {
-    const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-    const flowSubmissionData = flowSubmissionDoc.data() || {};
+async function isActionCompleted(userId: string, courseId: string, action: any, triggerType: string, flowSubmissionDoc: admin.firestore.DocumentSnapshot): Promise<boolean> {
+    const flowSubmissionData = flowSubmissionDoc.exists ? flowSubmissionDoc.data()! : {};
 
     if (action.type === 'quiz') {
         const requiredQuizId = action.config?.quizId;
@@ -792,6 +792,7 @@ async function isActionCompleted(userId: string, courseId: string, action: any, 
 
     return true; // Default to true if action type is unknown or has no completion criteria
 }
+
 
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
     const { userId, courseId } = request.data;
