@@ -1,22 +1,21 @@
-
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { getSubmissions, updateSubmissionStatus, QuizSubmission } from '@/firebase/submissions';
-import { getQuizByIdViaFunction, Quiz } from '@/firebase/quizzes';
+import { getQuizByIdViaFunction, Quiz, getAllQuizzesForStaff } from '@/firebase/quizzes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Eye, Check, X, Loader2 } from 'lucide-react';
+import { Eye, Check, X, Loader2, Calendar as CalendarIcon } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -26,6 +25,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { DateRange } from 'react-day-picker';
 
 export default function SubmissionsPage() {
   const { t, language } = useTranslation();
@@ -34,11 +37,21 @@ export default function SubmissionsPage() {
   const locale = language === 'vi' ? vi : enUS;
 
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
+  const [allQuizzes, setAllQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [viewingSubmission, setViewingSubmission] = useState<QuizSubmission | null>(null);
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [isDialogLoading, setIsDialogLoading] = useState(false);
+
+  // Filter states
+  const [quizFilter, setQuizFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const getBilingualValue = (field: any) => {
     if (!field) return '';
@@ -53,10 +66,14 @@ export default function SubmissionsPage() {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
     setLoading(true);
     try {
-      const fetchedSubmissions = await getSubmissions();
+      const [fetchedSubmissions, fetchedQuizzes] = await Promise.all([
+        getSubmissions(),
+        getAllQuizzesForStaff(),
+      ]);
       setSubmissions(fetchedSubmissions);
+      setAllQuizzes(fetchedQuizzes);
     } catch (error) {
-      console.error("Failed to fetch submissions:", error);
+      console.error("Failed to fetch data:", error);
       toast({
         variant: 'destructive',
         title: t('error'),
@@ -70,6 +87,31 @@ export default function SubmissionsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+  
+  const filteredSubmissions = useMemo(() => {
+    return submissions.filter(submission => {
+        const quizMatch = quizFilter === 'all' || submission.quizId === quizFilter;
+        const statusMatch = statusFilter === 'all' || submission.status === statusFilter;
+        
+        let dateMatch = true;
+        if (dateRange?.from) {
+            dateMatch = submission.submittedAt.toDate() >= dateRange.from;
+        }
+        if (dateRange?.to) {
+            dateMatch = dateMatch && submission.submittedAt.toDate() <= dateRange.to;
+        }
+
+        return quizMatch && statusMatch && dateMatch;
+    });
+  }, [submissions, quizFilter, statusFilter, dateRange]);
+  
+  const paginatedSubmissions = useMemo(() => {
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    const endIndex = startIndex + rowsPerPage;
+    return filteredSubmissions.slice(startIndex, endIndex);
+  }, [filteredSubmissions, currentPage, rowsPerPage]);
+
+  const totalPages = Math.ceil(filteredSubmissions.length / rowsPerPage);
 
   const handleOpenDetails = async (submission: QuizSubmission) => {
     setViewingSubmission(submission);
@@ -161,6 +203,68 @@ export default function SubmissionsPage() {
         <CardDescription>{t('submissions_description')}</CardDescription>
       </CardHeader>
       <CardContent>
+         <div className="flex flex-wrap items-center gap-4 mb-6">
+            <Select value={quizFilter} onValueChange={setQuizFilter}>
+                <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectValue placeholder="Lọc theo bài quiz" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Tất cả bài quiz</SelectItem>
+                    {allQuizzes.map(quiz => (
+                        <SelectItem key={quiz.id} value={quiz.id}>{getBilingualValue(quiz.title)}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Lọc theo trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                    <SelectItem value="pending-approval">Chờ duyệt</SelectItem>
+                    <SelectItem value="approved">Đã duyệt</SelectItem>
+                    <SelectItem value="rejected">Bị từ chối</SelectItem>
+                    <SelectItem value="auto-passed">Tự động qua</SelectItem>
+                </SelectContent>
+            </Select>
+            
+             <Popover>
+                <PopoverTrigger asChild>
+                <Button
+                    id="date"
+                    variant={"outline"}
+                    className="w-[300px] justify-start text-left font-normal"
+                >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {dateRange?.from ? (
+                    dateRange.to ? (
+                        <>
+                        {format(dateRange.from, "LLL dd, y")} -{" "}
+                        {format(dateRange.to, "LLL dd, y")}
+                        </>
+                    ) : (
+                        format(dateRange.from, "LLL dd, y")
+                    )
+                    ) : (
+                    <span>Chọn khoảng ngày</span>
+                    )}
+                </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={dateRange?.from}
+                    selected={dateRange}
+                    onSelect={setDateRange}
+                    numberOfMonths={2}
+                />
+                </PopoverContent>
+            </Popover>
+        </div>
+
+
         <div className="rounded-md border">
           <Table>
             <TableHeader>
@@ -175,7 +279,7 @@ export default function SubmissionsPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                Array.from({ length: 5 }).map((_, i) => (
+                Array.from({ length: rowsPerPage }).map((_, i) => (
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-10 w-40" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-32" /></TableCell>
@@ -185,8 +289,8 @@ export default function SubmissionsPage() {
                     <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                   </TableRow>
                 ))
-              ) : submissions.length > 0 ? (
-                submissions.map(submission => (
+              ) : paginatedSubmissions.length > 0 ? (
+                paginatedSubmissions.map(submission => (
                   <TableRow key={submission.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -238,6 +342,34 @@ export default function SubmissionsPage() {
           </Table>
         </div>
       </CardContent>
+       <CardFooter>
+        <div className="flex items-center justify-between w-full">
+            <div className="text-xs text-muted-foreground">
+                Hiển thị từ {filteredSubmissions.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, filteredSubmissions.length)} trên {filteredSubmissions.length} kết quả
+            </div>
+            <div className="flex items-center gap-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                >
+                    Trang trước
+                </Button>
+                 <span className="text-sm font-medium">
+                    Trang {currentPage} / {totalPages > 0 ? totalPages : 1}
+                 </span>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                >
+                    Trang sau
+                </Button>
+            </div>
+        </div>
+      </CardFooter>
     </Card>
     
     <Dialog open={!!viewingSubmission} onOpenChange={(isOpen) => { if (!isOpen) { setViewingSubmission(null); setActiveQuiz(null); } }}>
