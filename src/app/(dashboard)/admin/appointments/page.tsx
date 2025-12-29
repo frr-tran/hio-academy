@@ -38,7 +38,8 @@ export default function AppointmentsPage() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [callStatusFilter, setCallStatusFilter] = useState('all');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -79,17 +80,16 @@ export default function AppointmentsPage() {
         const callStatusMatch = callStatusFilter === 'all' || (callStatusFilter === 'not-called' && !appointment.callStatus) || appointment.callStatus === callStatusFilter;
         
         let dateMatch = true;
-        if (dateRange?.from) {
-            const fromDate = startOfDay(dateRange.from);
-            // If only 'from' is selected, filter for that entire day.
-            // If 'to' is also selected, use it as the end of the range.
-            const toDate = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
-            dateMatch = appointment.requestedSlot >= fromDate && appointment.requestedSlot <= toDate;
+        if (startDate) {
+            dateMatch = appointment.requestedSlot >= startOfDay(startDate);
+        }
+        if (endDate) {
+            dateMatch = dateMatch && appointment.requestedSlot <= endOfDay(endDate);
         }
 
         return courseMatch && typeMatch && statusMatch && callStatusMatch && dateMatch;
     });
-  }, [appointments, courseFilter, typeFilter, statusFilter, callStatusFilter, dateRange]);
+  }, [appointments, courseFilter, typeFilter, statusFilter, callStatusFilter, startDate, endDate]);
 
   const paginatedAppointments = useMemo(() => {
     const startIndex = (currentPage - 1) * rowsPerPage;
@@ -184,39 +184,50 @@ export default function AppointmentsPage() {
                 </SelectContent>
             </Select>
 
-            <Popover>
-                <PopoverTrigger asChild>
-                    <Button
-                        id="date"
-                        variant={"outline"}
-                        className="w-full sm:w-[300px] justify-start text-left font-normal"
-                    >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {dateRange?.from ? (
-                        dateRange.to ? (
-                            <>
-                            {format(dateRange.from, "LLL dd, y")} -{" "}
-                            {format(dateRange.to, "LLL dd, y")}
-                            </>
-                        ) : (
-                            format(dateRange.from, "LLL dd, y")
-                        )
-                        ) : (
-                        <span>Chọn khoảng thời gian</span>
-                        )}
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                        initialFocus
-                        mode="range"
-                        defaultMonth={dateRange?.from}
-                        selected={dateRange}
-                        onSelect={setDateRange}
-                        numberOfMonths={2}
-                    />
-                </PopoverContent>
-            </Popover>
+            <div className="flex gap-2">
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="start-date"
+                            variant={"outline"}
+                            className="w-[150px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {startDate ? format(startDate, "LLL dd, y") : <span>Ngày bắt đầu</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            initialFocus
+                            mode="single"
+                            selected={startDate}
+                            onSelect={setStartDate}
+                            numberOfMonths={1}
+                        />
+                    </PopoverContent>
+                </Popover>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="end-date"
+                            variant={"outline"}
+                            className="w-[150px] justify-start text-left font-normal"
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {endDate ? format(endDate, "LLL dd, y") : <span>Ngày kết thúc</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            initialFocus
+                            mode="single"
+                            selected={endDate}
+                            onSelect={setEndDate}
+                            numberOfMonths={1}
+                        />
+                    </PopoverContent>
+                </Popover>
+            </div>
 
             <div className="flex flex-wrap gap-4">
                  <Select value={typeFilter} onValueChange={setTypeFilter}>
