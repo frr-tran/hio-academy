@@ -155,35 +155,18 @@ function AppointmentBooking() {
         courseTitle: typeof course.title === 'string' ? course.title : course.title.vi,
         teacherId: course.createdBy,
         requestedSlot: requestedSlot,
-        status: isOffline ? 'approved' : 'pending',
+        status: 'pending', // ALWAYS pending now, for both online and offline
         isOffline,
         address: isOffline ? appointmentSetting?.address : undefined,
       });
 
       toast({
-        title: isOffline ? 'Xác nhận thành công!' : t('appointment_request_sent_title'),
-        description: isOffline ? 'Bạn đã xác nhận tham gia buổi hẹn offline.' : t('appointment_request_sent_desc'),
+        title: t('appointment_request_sent_title'),
+        description: t('appointment_request_sent_desc'),
       });
-
-      // For offline, directly check the next step as it's auto-approved
-      if (isOffline) {
-          const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
-           if (result.status === 'enrolled') {
-                await fetchEnrolledCourses();
-                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                router.push(`/courses/${course.id}`);
-            } else if (result.status === 'pending' && result.nextAction) {
-                // Navigate to next step
-                const { type, config } = result.nextAction;
-                if (type === 'quiz' && config?.quizId) {
-                    router.push(`/quiz/${config.quizId}?courseId=${course.id}`);
-                }
-            } else {
-                 router.refresh();
-            }
-      } else {
-        router.refresh();
-      }
+      
+      // Refresh the page to show the pending status
+      router.refresh();
 
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);

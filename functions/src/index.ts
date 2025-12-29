@@ -541,16 +541,6 @@ export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (requ
         throw new HttpsError("internal", "An error occurred while fetching certificates.");
     }
 });
-
-const getBilingualValueHelper = (field: any, lang: string = 'vi') => {
-    if (!field) return '';
-    if (typeof field === 'string') return field;
-    if (typeof field === 'object' && field !== null) {
-      return field[lang] || field.vi || field.en || '';
-    }
-    return '';
-};
-
 export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
@@ -682,13 +672,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 }
                 await batch.commit();
                 
-                const studentLang = await getUserLanguage(submissionData.userId);
-                
                 await sendStudentNotification(
                     submissionData.userId,
                     'notif_quiz_approved_title',
                     'notif_quiz_approved_message',
-                    { quizTitle: getBilingualValueHelper(submissionData.quizTitle, studentLang) },
+                    { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') },
                     `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
                 );
 
@@ -756,7 +744,7 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
             const appointmentSnapshot = await db.collection('appointments')
                 .where('studentId', '==', userId)
                 .where('courseId', '==', courseId)
-                .where('callStatus', '==', 'passed')
+                .where('status', '==', 'approved') // Check for 'approved' status
                 .limit(1)
                 .get();
             if (!appointmentSnapshot.empty) {
@@ -892,7 +880,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 status: newStatus,
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             };
-            if (newStatus === 'approved') {
+            if (newStatus === 'approved' && !data.isOffline) {
                 updateData.callLink = `/call/${appointmentId}`;
             }
             await ref.update(updateData);
@@ -970,5 +958,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.");
     }
 });
-
-  

@@ -61,14 +61,13 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
     };
     batch.set(newAppointmentRef, newAppointmentData);
     
-    // Only trigger notification for online appointments that need approval
-    if (!data.isOffline) {
-        const notificationTriggerRef = doc(collection(db, 'appointmentNotifications'));
-        batch.set(notificationTriggerRef, {
-            appointmentId: newAppointmentRef.id,
-            createdAt: serverTimestamp(),
-        });
-    }
+    // Always trigger notification for appointments that need approval
+    const notificationTriggerRef = doc(collection(db, 'appointmentNotifications'));
+    batch.set(notificationTriggerRef, {
+        appointmentId: newAppointmentRef.id,
+        createdAt: serverTimestamp(),
+    });
+    
 
     try {
         await batch.commit();
@@ -119,8 +118,11 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
         updatedAt: serverTimestamp(),
     };
     
-    // Generate a call link when the appointment is approved
-    if (status === 'approved') {
+    // Generate a call link when the appointment is approved and it's not offline
+    const appointmentSnap = await getDoc(appointmentDoc);
+    const isOffline = appointmentSnap.data()?.isOffline;
+
+    if (status === 'approved' && !isOffline) {
         updateData.callLink = `/call/${appointmentId}`;
     }
 
