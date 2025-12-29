@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CourseFlow, getAllCourseFlows, deleteCourseFlow } from '@/firebase/course-flows';
+import { getAllCourses, Course } from '@/firebase/courses';
 import {
   Table,
   TableBody,
@@ -39,6 +40,12 @@ import { formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { useTranslation } from '@/hooks/use-translation';
 import { Badge } from '@/components/ui/badge';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 export default function CourseFlowsPage() {
   const { user, role } = useAuth();
@@ -47,6 +54,7 @@ export default function CourseFlowsPage() {
   const locale = language === 'vi' ? vi : enUS;
   
   const [flows, setFlows] = useState<CourseFlow[]>([]);
+  const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Pagination state
@@ -57,11 +65,15 @@ export default function CourseFlowsPage() {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
     setLoading(true);
     try {
-      const fetchedFlows = await getAllCourseFlows();
+      const [fetchedFlows, fetchedCourses] = await Promise.all([
+        getAllCourseFlows(),
+        getAllCourses(user.uid, role),
+      ]);
       setFlows(fetchedFlows);
+      setAllCourses(fetchedCourses);
     } catch(error) {
-      console.error("Failed to fetch course flows:", error);
-      toast({ variant: 'destructive', title: t('error'), description: t('cf_load_error_desc')});
+      console.error("Failed to fetch data:", error);
+      toast({ variant: 'destructive', title: t('error'), description: 'Could not load page data.'});
     } finally {
       setLoading(false);
     }
@@ -70,6 +82,22 @@ export default function CourseFlowsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const coursesByFlowId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    allCourses.forEach(course => {
+        if (course.courseFlowId) {
+            if (!map.has(course.courseFlowId)) {
+                map.set(course.courseFlowId, []);
+            }
+            const courseTitle = typeof course.title === 'object' ? (course.title.vi || course.title.en) : course.title;
+            if (courseTitle) {
+                map.get(course.courseFlowId)!.push(courseTitle);
+            }
+        }
+    });
+    return map;
+  }, [allCourses]);
 
   const handleDelete = async (flowId: string) => {
     try {
@@ -101,6 +129,7 @@ export default function CourseFlowsPage() {
 
 
   return (
+    <TooltipProvider>
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center">
@@ -122,8 +151,8 @@ export default function CourseFlowsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t('cf_table_header_name')}</TableHead>
+                <TableHead>Khóa học áp dụng</TableHead>
                 <TableHead>{t('cf_table_header_triggers')}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t('cf_table_header_created_by')}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t('last_updated_header')}</TableHead>
                 <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
@@ -133,16 +162,34 @@ export default function CourseFlowsPage() {
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-48" /></TableCell>
-                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
                     <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-32" /></TableCell>
                     <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                   </TableRow>
                 ))
               ) : paginatedFlows.length > 0 ? (
-                paginatedFlows.map(flow => (
+                paginatedFlows.map(flow => {
+                  const appliedCourses = coursesByFlowId.get(flow.id) || [];
+                  return (
                   <TableRow key={flow.id}>
                     <TableCell className="font-medium">{flow.name}</TableCell>
+                    <TableCell>
+                        {appliedCourses.length > 0 ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Badge variant="outline">{appliedCourses.length} khóa học</Badge>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <ul className="list-disc pl-4">
+                                        {appliedCourses.map((title, i) => <li key={i}>{title}</li>)}
+                                    </ul>
+                                </TooltipContent>
+                            </Tooltip>
+                        ) : (
+                            <span className="text-xs text-muted-foreground">Chưa có</span>
+                        )}
+                    </TableCell>
                     <TableCell>
                         <div className="flex flex-wrap gap-1">
                             {flow.triggerGroups.map((tg, index) => (
@@ -150,7 +197,6 @@ export default function CourseFlowsPage() {
                             ))}
                         </div>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">{flow.createdBy.slice(0,10)}...</TableCell>
                     <TableCell className="hidden sm:table-cell">{flow.updatedAt ? formatDistanceToNow(flow.updatedAt.toDate(), { addSuffix: true, locale }) : 'N/A'}</TableCell>
                     <TableCell className="text-right">
                        <AlertDialog>
@@ -168,7 +214,7 @@ export default function CourseFlowsPage() {
                               </Link>
                             </DropdownMenuItem>
                             <AlertDialogTrigger asChild>
-                              <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                              <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" disabled={appliedCourses.length > 0}>
                                 <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                               </DropdownMenuItem>
                             </AlertDialogTrigger>
@@ -194,7 +240,7 @@ export default function CourseFlowsPage() {
                       </AlertDialog>
                     </TableCell>
                   </TableRow>
-                ))
+                )})
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center">
@@ -236,5 +282,6 @@ export default function CourseFlowsPage() {
         </div>
       </CardFooter>
     </Card>
+    </TooltipProvider>
   );
 }
