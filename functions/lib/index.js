@@ -535,10 +535,10 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
-                        const flowData = flowSubmissionSnap.data();
+                        const flowSubmissionData = flowSubmissionSnap.data();
                         let groupIndex = -1;
                         let actionIndex = -1;
-                        flowData.triggerGroups.find((g, gi) => {
+                        flowSubmissionData.triggerGroups.find((g, gi) => {
                             const foundActionIndex = g.actions.findIndex((a) => a.type === 'quiz' && a.config?.quizId === quizId);
                             if (foundActionIndex > -1) {
                                 groupIndex = gi;
@@ -602,10 +602,10 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
-                        const flowData = flowSubmissionSnap.data();
+                        const flowSubmissionData = flowSubmissionSnap.data();
                         let groupIndex = -1;
                         let actionIndex = -1;
-                        flowData.triggerGroups.find((g, gi) => {
+                        flowSubmissionData.triggerGroups.find((g, gi) => {
                             const foundActionIndex = g.actions.findIndex((a) => a.type === 'quiz' && a.config?.quizId === submissionData.quizId);
                             if (foundActionIndex > -1) {
                                 groupIndex = gi;
@@ -735,7 +735,7 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
     if (!userId || !courseId) {
         throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
     }
-    return _checkFlowStatusAndProceed(userId, courseId);
+    return await _checkFlowStatusAndProceed(userId, courseId);
 });
 async function enrollUserInCourse(userId, courseId) {
     const batch = db.batch();
@@ -807,10 +807,10 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
                 const flowSubmissionSnap = await flowSubmissionRef.get();
                 if (flowSubmissionSnap.exists) {
-                    const flowData = flowSubmissionSnap.data();
+                    const flowSubmissionData = flowSubmissionSnap.data();
                     let groupIndex = -1;
                     let actionIndex = -1;
-                    flowData.triggerGroups.find((g, gi) => {
+                    flowSubmissionData.triggerGroups.find((g, gi) => {
                         const foundActionIndex = g.actions.findIndex((a) => a.type === 'quiz' && a.config?.quizId === data.quizId);
                         if (foundActionIndex > -1) {
                             groupIndex = gi;
@@ -896,10 +896,10 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
             const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
             const flowSubmissionSnap = await flowSubmissionRef.get();
             if (flowSubmissionSnap.exists) {
-                const flowData = flowSubmissionSnap.data();
+                const flowSubmissionData = flowSubmissionSnap.data();
                 let groupIndex = -1;
                 let actionIndex = -1;
-                flowData.triggerGroups.find((g, gi) => {
+                flowSubmissionData.triggerGroups.find((g, gi) => {
                     if (g.triggerType === triggerType) {
                         const foundActionIndex = g.actions.findIndex((a) => a.type === 'book-appointment');
                         if (foundActionIndex > -1) {
