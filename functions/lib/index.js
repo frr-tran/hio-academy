@@ -548,7 +548,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
-                if ((status === 'auto-passed' || status === 'approved') && courseId) {
+                if (status === 'auto-passed' && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }
@@ -664,10 +664,12 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
     return { status: 'completed', message: 'All requirements met.' };
 }
 async function isActionCompleted(userId, courseId, action, triggerType) {
+    const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+    const flowSubmissionData = flowSubmissionDoc.data() || {};
     if (action.type === 'quiz') {
         const requiredQuizId = action.config?.quizId;
         if (!requiredQuizId)
-            return true; // No quiz configured, so requirement is met
+            return true; // No quiz configured, requirement met
         const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
         if (submissionDoc.exists) {
             const submission = submissionDoc.data();
@@ -676,16 +678,14 @@ async function isActionCompleted(userId, courseId, action, triggerType) {
         return false;
     }
     else if (action.type === 'book-appointment') {
-        const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
         const actionIdentifier = `${triggerType}_book-appointment`;
-        return flowSubmissionDoc.exists && flowSubmissionDoc.data()?.[actionIdentifier] === 'passed';
+        return flowSubmissionData[actionIdentifier] === 'passed';
     }
     else if (action.type === 'popup-display') {
-        const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-        const actionIdentifier = `${triggerType}_popup-display`;
-        return flowSubmissionDoc.exists && flowSubmissionDoc.data()?.[actionIdentifier] === 'passed';
+        const actionIdentifier = `${triggerType}_popup-display`; // Assuming a similar structure
+        return flowSubmissionData[actionIdentifier] === 'passed';
     }
-    return true; // Default to true if action type is unknown
+    return true; // Default to true if action type is unknown or has no completion criteria
 }
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
     const { userId, courseId } = request.data;
