@@ -620,11 +620,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
-                        const flowData = flowSubmissionSnap.data()!;
+                        const flowSubmissionData = flowSubmissionSnap.data()!;
                         let groupIndex = -1;
                         let actionIndex = -1;
 
-                        flowData.triggerGroups.find((g: any, gi: number) => {
+                        flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
                             const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'quiz' && a.config?.quizId === quizId);
                             if (foundActionIndex > -1) {
                                 groupIndex = gi;
@@ -695,11 +695,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
                      const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
-                        const flowData = flowSubmissionSnap.data()!;
+                        const flowSubmissionData = flowSubmissionSnap.data()!;
                          let groupIndex = -1;
                         let actionIndex = -1;
 
-                        flowData.triggerGroups.find((g: any, gi: number) => {
+                        flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
                             const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'quiz' && a.config?.quizId === submissionData.quizId);
                             if (foundActionIndex > -1) {
                                 groupIndex = gi;
@@ -777,76 +777,76 @@ async function isActionCompleted(action: any, userId: string, courseId: string, 
 }
 
 async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
-    if (!userId || !courseId) {
-      logger.warn('Skipping enrollment check due to missing userId or courseId.');
-      return { status: 'error', message: 'User ID and Course ID are required.' };
-    }
+  if (!userId || !courseId) {
+    logger.warn('Skipping enrollment check due to missing userId or courseId.');
+    return { status: 'error', message: 'User ID and Course ID are required.' };
+  }
+
+  logger.log(`Checking flow status for user ${userId} in course ${courseId}`);
+  const courseDoc = await db.collection('courses').doc(courseId).get();
+  if (!courseDoc.exists) {
+    logger.warn(`Course ${courseId} not found for flow status check.`);
+    return { status: 'error', message: 'Course not found.' };
+  }
+
+  const courseData = courseDoc.data()!;
+  const flowId = courseData.courseFlowId;
   
-    logger.log(`Checking flow status for user ${userId} in course ${courseId}`);
-    const courseDoc = await db.collection('courses').doc(courseId).get();
-    if (!courseDoc.exists) {
-      logger.warn(`Course ${courseId} not found for flow status check.`);
-      return { status: 'error', message: 'Course not found.' };
-    }
-  
-    const courseData = courseDoc.data()!;
-    const flowId = courseData.courseFlowId;
-    
-    const enrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
-    const enrollmentDoc = await enrollmentRef.get();
-    const isEnrolled = enrollmentDoc.exists;
+  const enrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
+  const enrollmentDoc = await enrollmentRef.get();
+  const isEnrolled = enrollmentDoc.exists;
 
-    if (!flowId) {
-      if (!isEnrolled) {
-        logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'No flow, enrolled directly.' };
-      }
-      return { status: 'already-enrolled', message: 'No flow, already enrolled.' };
-    }
-
-    const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
-    const flowSubmissionSnap = await flowSubmissionRef.get();
-    if (!flowSubmissionSnap.exists) {
-        logger.warn(`No flow submission found for user ${userId} in course ${courseId}. Cannot proceed.`);
-        return { status: 'pending', message: 'Flow not started.'};
-    }
-    const flowSubmissionData = flowSubmissionSnap.data()!;
-
-    // --- Check Before-Enroll Triggers ---
+  if (!flowId) {
     if (!isEnrolled) {
-        const beforeEnrollTrigger = flowSubmissionData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
-        if (beforeEnrollTrigger && beforeEnrollTrigger.actions && beforeEnrollTrigger.actions.length > 0) {
-            for (const action of beforeEnrollTrigger.actions) {
-                const isMet = await isActionCompleted(action, userId, courseId, 'before-enroll');
-                if (!isMet) {
-                    logger.log(`'before-enroll' requirement not met for user ${userId}. Next action:`, action);
-                    return { status: 'pending', message: 'Not all pre-enrollment requirements met.', nextAction: action };
-                }
-            }
-        }
-        // All 'before-enroll' actions met, enroll user
-        logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
-        await enrollUserInCourse(userId, courseId);
-        return _checkFlowStatusAndProceed(userId, courseId); // Re-check status after enrolling
+      logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
+      await enrollUserInCourse(userId, courseId);
+      return { status: 'enrolled', message: 'No flow, enrolled directly.' };
     }
+    return { status: 'already-enrolled', message: 'No flow, already enrolled.' };
+  }
 
-    // --- Check After-Learning Triggers (only if enrolled) ---
-    const afterLearningTrigger = flowSubmissionData.triggerGroups.find((tg: any) => tg.triggerType === 'after-learning');
-    if (afterLearningTrigger && afterLearningTrigger.actions && afterLearningTrigger.actions.length > 0) {
-        // We'd add logic here to check if lessons are complete before checking actions
-        for (const action of afterLearningTrigger.actions) {
-            const isMet = await isActionCompleted(action, userId, courseId, 'after-learning');
-            if (!isMet) {
-                logger.log(`'after-learning' requirement not met for user ${userId}. Next action:`, action);
-                return { status: 'pending', message: 'Not all post-learning requirements met.', nextAction: action };
-            }
-        }
-    }
-  
-    // If all checks passed
-    logger.log(`All requirements checked and met for user ${userId} in course ${courseId}. Ready for cert or final step.`);
-    return { status: 'completed', message: 'All requirements met.' };
+  const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
+  const flowSubmissionSnap = await flowSubmissionRef.get();
+  if (!flowSubmissionSnap.exists) {
+      logger.warn(`No flow submission found for user ${userId} in course ${courseId}. Cannot proceed.`);
+      return { status: 'pending', message: 'Flow not started.'};
+  }
+  const flowSubmissionData = flowSubmissionSnap.data()!;
+
+  // --- Check Before-Enroll Triggers ---
+  if (!isEnrolled) {
+      const beforeEnrollTrigger = flowSubmissionData.triggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
+      if (beforeEnrollTrigger && beforeEnrollTrigger.actions && beforeEnrollTrigger.actions.length > 0) {
+          for (const action of beforeEnrollTrigger.actions) {
+              const isMet = await isActionCompleted(action, userId, courseId, 'before-enroll');
+              if (!isMet) {
+                  logger.log(`'before-enroll' requirement not met for user ${userId}. Next action:`, action);
+                  return { status: 'pending', message: 'Not all pre-enrollment requirements met.', nextAction: action };
+              }
+          }
+      }
+      // All 'before-enroll' actions met, enroll user
+      logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
+      await enrollUserInCourse(userId, courseId);
+      return _checkFlowStatusAndProceed(userId, courseId); // Re-check status after enrolling
+  }
+
+  // --- Check After-Learning Triggers (only if enrolled) ---
+  const afterLearningTrigger = flowSubmissionData.triggerGroups.find((tg: any) => tg.triggerType === 'after-learning');
+  if (afterLearningTrigger && afterLearningTrigger.actions && afterLearningTrigger.actions.length > 0) {
+      // We'd add logic here to check if lessons are complete before checking actions
+      for (const action of afterLearningTrigger.actions) {
+          const isMet = await isActionCompleted(action, userId, courseId, 'after-learning');
+          if (!isMet) {
+              logger.log(`'after-learning' requirement not met for user ${userId}. Next action:`, action);
+              return { status: 'pending', message: 'Not all post-learning requirements met.', nextAction: action };
+          }
+      }
+  }
+
+  // If all checks passed
+  logger.log(`All requirements checked and met for user ${userId} in course ${courseId}. Ready for cert or final step.`);
+  return { status: 'completed', message: 'All requirements met.' };
 }
 
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
@@ -854,7 +854,7 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
     if (!userId || !courseId) {
         throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
     }
-    return _checkFlowStatusAndProceed(userId, courseId);
+    return await _checkFlowStatusAndProceed(userId, courseId);
 });
 
 async function enrollUserInCourse(userId: string, courseId: string) {
@@ -932,11 +932,11 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
                 const flowSubmissionSnap = await flowSubmissionRef.get();
                 if (flowSubmissionSnap.exists) {
-                    const flowData = flowSubmissionSnap.data()!;
+                    const flowSubmissionData = flowSubmissionSnap.data()!;
                     let groupIndex = -1;
                     let actionIndex = -1;
 
-                    flowData.triggerGroups.find((g: any, gi: number) => {
+                    flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
                         const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'quiz' && a.config?.quizId === data.quizId);
                         if (foundActionIndex > -1) {
                             groupIndex = gi;
@@ -1047,12 +1047,12 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
             const flowSubmissionSnap = await flowSubmissionRef.get();
 
             if (flowSubmissionSnap.exists) {
-                const flowData = flowSubmissionSnap.data()!;
+                const flowSubmissionData = flowSubmissionSnap.data()!;
                 
                 let groupIndex = -1;
                 let actionIndex = -1;
 
-                flowData.triggerGroups.find((g: any, gi: number) => {
+                flowSubmissionData.triggerGroups.find((g: any, gi: number) => {
                     if (g.triggerType === triggerType) {
                         const foundActionIndex = g.actions.findIndex((a: any) => a.type === 'book-appointment');
                         if (foundActionIndex > -1) {
