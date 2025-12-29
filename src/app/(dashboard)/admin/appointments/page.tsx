@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -15,7 +14,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff } from 'lucide-react';
+import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -130,6 +129,7 @@ export default function AppointmentsPage() {
               <TableRow>
                 <TableHead>{t('student_header')}</TableHead>
                 <TableHead>{t('course_header')}</TableHead>
+                <TableHead>Loại</TableHead>
                 <TableHead>{t('requested_time_header')}</TableHead>
                 <TableHead>{t('status_header')}</TableHead>
                 <TableHead>{t('call_status_header')}</TableHead>
@@ -142,6 +142,7 @@ export default function AppointmentsPage() {
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-10 w-40" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
                     <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
@@ -161,6 +162,12 @@ export default function AppointmentsPage() {
                       </div>
                     </TableCell>
                     <TableCell>{appointment.courseTitle}</TableCell>
+                     <TableCell>
+                        <Badge variant={appointment.isOffline ? 'secondary' : 'default'} className="capitalize">
+                            {appointment.isOffline ? <MapPin className="mr-1 h-3 w-3" /> : <Video className="mr-1 h-3 w-3" />}
+                            {appointment.isOffline ? 'Offline' : 'Online'}
+                        </Badge>
+                     </TableCell>
                     <TableCell>{format(appointment.requestedSlot, 'HH:mm, dd/MM/yyyy', { locale })}</TableCell>
                     <TableCell>{getStatusBadge(appointment.status)}</TableCell>
                     <TableCell>{getCallStatusBadge(appointment.callStatus)}</TableCell>
@@ -176,11 +183,13 @@ export default function AppointmentsPage() {
                         </div>
                       ) : appointment.status === 'approved' ? (
                          <div className="flex gap-2 justify-end">
-                            <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
-                                <Link href={appointment.callLink || '#'}>
-                                    <Video className="mr-2 h-4 w-4" /> {t('start_call')}
-                                </Link>
-                            </Button>
+                            {!appointment.isOffline && (
+                                <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
+                                    <Link href={appointment.callLink || '#'}>
+                                        <Video className="mr-2 h-4 w-4" /> {t('start_call')}
+                                    </Link>
+                                </Button>
+                            )}
                             <Select
                                 value={appointment.callStatus || 'not-called'}
                                 onValueChange={(value) => handleCallStatusUpdate(appointment, value as 'passed' | 'failed')}
@@ -204,7 +213,7 @@ export default function AppointmentsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     {t('no_appointments_yet')}
                   </TableCell>
                 </TableRow>
