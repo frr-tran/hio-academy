@@ -728,6 +728,9 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
     }
     
     // Check all requirements
+    const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
+    const flowSubmissionData = flowSubmissionDoc.data() || {};
+    
     for (const action of beforeEnrollTrigger.actions) {
         let isActionMet = false;
         if (action.type === 'quiz') {
@@ -741,18 +744,13 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string) {
                 }
             }
         } else if (action.type === 'book-appointment') {
-            const appointmentSnapshot = await db.collection('appointments')
-                .where('studentId', '==', userId)
-                .where('courseId', '==', courseId)
-                .where('status', '==', 'approved') // Check for 'approved' status
-                .limit(1)
-                .get();
-            if (!appointmentSnapshot.empty) {
-                isActionMet = true;
+            // Check the trigger-specific field in flowSubmissions
+            if (flowSubmissionData['before-enroll_book-appointment'] === 'passed') {
+                 isActionMet = true;
             }
         } else if (action.type === 'popup-display') {
-            const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-            if (flowSubmissionDoc.exists && flowSubmissionDoc.data()?.popupAction === 'passed') {
+            // This relies on client-side state, but we can check if it has ever been passed.
+             if (flowSubmissionData['before-enroll_popup-display'] === 'passed') {
                 isActionMet = true;
             }
         }
@@ -880,7 +878,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 status: newStatus,
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             };
-            if (newStatus === 'approved' && !data.isOffline) {
+            if (newStatus === 'approved') {
                 updateData.callLink = `/call/${appointmentId}`;
             }
             await ref.update(updateData);
@@ -919,6 +917,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         res.status(500).send("Internal Server Error");
     }
 });
+
 export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in.");
@@ -927,34 +926,59 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     if (!appointmentId || !callStatus || !courseId || !studentId) {
         throw new HttpsError("invalid-argument", "Missing required parameters.");
     }
+    
     const appointmentRef = db.collection('appointments').doc(appointmentId);
+    
     try {
+        // Find which trigger this appointment belongs to
+        const courseDoc = await db.collection('courses').doc(courseId).get();
+        if (!courseDoc.exists) throw new Error("Course not found");
+        
+        const flowId = courseDoc.data()!.courseFlowId;
+        if (!flowId) throw new Error("Course has no flow attached");
+        
+        const flowDoc = await db.collection('courseFlows').doc(flowId).get();
+        if (!flowDoc.exists) throw new Error("Course Flow not found");
+        
+        const flowData = flowDoc.data()!;
+        const triggerGroup = flowData.triggerGroups.find((tg: any) => 
+            tg.actions.some((a: any) => a.type === 'book-appointment')
+        );
+        if (!triggerGroup) throw new Error("No appointment action found in the course flow");
+
+        const triggerType = triggerGroup.triggerType;
+        const actionIdentifier = `${triggerType}_book-appointment`;
+
+        // Start a batch write
         const batch = db.batch();
+        
+        // 1. Update the appointment status
         batch.update(appointmentRef, {
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
 
+        // 2. If the call passed, update the trigger-specific field in flowSubmissions
         if (callStatus === 'passed') {
             const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
             batch.set(flowSubmissionRef, { 
-                appointmentAction: 'passed',
+                [actionIdentifier]: 'passed',
                 userId: studentId 
             }, { merge: true });
         }
 
+        // Commit all writes
         await batch.commit();
         
+        // If the call passed, check the next steps for the user
         if (callStatus === 'passed') {
-            // IMPORTANT: Return the result of the check
             return await _checkFlowStatusAndProceed(studentId, courseId);
         }
         
-        // Return a simple success if status is not 'passed'
         return { success: true, status: 'updated' };
-    }
-    catch (error: any) {
+
+    } catch (error: any) {
         logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
-        throw new HttpsError("internal", "Failed to update call status.");
+        throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
