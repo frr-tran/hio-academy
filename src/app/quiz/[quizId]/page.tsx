@@ -201,7 +201,7 @@ const SubmissionResult = ({
                 <div className="space-y-4">
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
                      {allQuestions.map((q, qIndex) => {
-                        const submissionAnswer = submission.answers.find(a => getBilingualValue(a.questionText) === getBilingualValue(q.text));
+                        const submissionAnswer = submission.answers.find(a => a.questionId === q.id);
                         const userAnswer = submissionAnswer?.answer;
 
                         let isCorrect = false;
@@ -242,7 +242,7 @@ const SubmissionResult = ({
                                     ) : typeof userAnswer === 'object' && userAnswer !== null ? (
                                         <p>{Object.keys(userAnswer).filter(k => userAnswer[k] === true).map(k => t('option_selected', {index: parseInt(k) + 1})).join(', ')}</p>
                                     ) : (
-                                        <p className="whitespace-pre-wrap p-2 bg-muted/50 rounded">{userAnswer}</p>
+                                        <p className="whitespace-pre-wrap p-2 bg-muted/50 rounded">{userAnswer || <span className="italic text-muted-foreground">Chưa trả lời</span>}</p>
                                     )}
                                 </div>
                                 {hasCorrectAnswer && !isCorrect && q.explanation && (
@@ -295,7 +295,7 @@ function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: a
         <FormField
             key={question.id || qIndex}
             control={form.control}
-            name={`answers.${fieldName}`}
+            name={`answers.${question.id}`}
             render={({ field }) => (
                 <FormItem className="space-y-3 border p-4 rounded-lg bg-card">
                     <FormLabel className="font-semibold text-base">{qIndex + 1}. {form.getValues('bilingualMode') === 'en' ? question.text.en : question.text.vi}</FormLabel>
@@ -315,7 +315,7 @@ function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: a
                                     <FormField
                                         key={oIndex}
                                         control={form.control}
-                                        name={`answers.${fieldName}.${oIndex}`}
+                                        name={`answers.${question.id}.${oIndex}`}
                                         render={({ field: checkField }) => (
                                             <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                                 <FormControl>
@@ -475,12 +475,11 @@ export default function StandaloneQuizPage() {
     // Flatten all questions from groups and standalone
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
 
-    const answersForSubmission = allQuestions.map((q, index) => {
-        const questionIdentifier = q.id || `q_${index}`;
+    const answersForSubmission = allQuestions.map((q) => {
         return {
-            questionId: questionIdentifier,
+            questionId: q.id,
             questionText: getBilingualValue(q.text),
-            answer: data.answers[questionIdentifier] || null,
+            answer: data.answers[q.id] || null,
         }
     });
 
