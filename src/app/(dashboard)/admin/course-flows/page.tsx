@@ -178,7 +178,7 @@ export default function CourseFlowsPage() {
                         {appliedCourses.length > 0 ? (
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Badge variant="outline">{appliedCourses.length} khóa học</Badge>
+                                    <Badge variant="outline" className="cursor-pointer">{appliedCourses.length} khóa học</Badge>
                                 </TooltipTrigger>
                                 <TooltipContent>
                                     <ul className="list-disc pl-4">
