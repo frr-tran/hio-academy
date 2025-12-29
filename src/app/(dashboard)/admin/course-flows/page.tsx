@@ -1,9 +1,9 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth';
@@ -38,6 +38,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { useTranslation } from '@/hooks/use-translation';
+import { Badge } from '@/components/ui/badge';
 
 export default function CourseFlowsPage() {
   const { user, role } = useAuth();
@@ -47,6 +48,10 @@ export default function CourseFlowsPage() {
   
   const [flows, setFlows] = useState<CourseFlow[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const fetchData = useCallback(async () => {
     if (!user || (role !== 'admin' && role !== 'teacher')) return;
@@ -76,6 +81,24 @@ export default function CourseFlowsPage() {
       toast({ variant: 'destructive', title: t('error'), description: t('cf_delete_error_desc') });
     }
   };
+  
+  const paginatedFlows = useMemo(() => {
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    const endIndex = startIndex + rowsPerPage;
+    return flows.slice(startIndex, endIndex);
+  }, [flows, currentPage, rowsPerPage]);
+
+  const totalPages = Math.ceil(flows.length / rowsPerPage);
+
+  const getTriggerTypeName = (triggerType: string) => {
+    switch (triggerType) {
+        case 'before-enroll': return t('cf_form_trigger_before_enroll');
+        case 'after-learning': return t('cf_form_trigger_after_learning');
+        case 'after-certification': return t('cf_form_trigger_after_certification');
+        default: return triggerType;
+    }
+  }
+
 
   return (
     <Card>
@@ -100,29 +123,35 @@ export default function CourseFlowsPage() {
               <TableRow>
                 <TableHead>{t('cf_table_header_name')}</TableHead>
                 <TableHead>{t('cf_table_header_triggers')}</TableHead>
-                <TableHead>{t('cf_table_header_created_by')}</TableHead>
-                <TableHead>{t('last_updated_header')}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t('cf_table_header_created_by')}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t('last_updated_header')}</TableHead>
                 <TableHead className="text-right">{t('actions_header')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                Array.from({ length: 3 }).map((_, i) => (
+                Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-5 w-40" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-10" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-48" /></TableCell>
+                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-32" /></TableCell>
                     <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                   </TableRow>
                 ))
-              ) : flows.length > 0 ? (
-                flows.map(flow => (
+              ) : paginatedFlows.length > 0 ? (
+                paginatedFlows.map(flow => (
                   <TableRow key={flow.id}>
                     <TableCell className="font-medium">{flow.name}</TableCell>
-                    <TableCell>{flow.triggerGroups.length}</TableCell>
-                    <TableCell>{flow.createdBy.slice(0,10)}...</TableCell>
-                    <TableCell>{flow.updatedAt ? formatDistanceToNow(flow.updatedAt.toDate(), { addSuffix: true, locale }) : 'N/A'}</TableCell>
+                    <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                            {flow.triggerGroups.map((tg, index) => (
+                                <Badge key={index} variant="secondary">{getTriggerTypeName(tg.triggerType)}</Badge>
+                            ))}
+                        </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{flow.createdBy.slice(0,10)}...</TableCell>
+                    <TableCell className="hidden sm:table-cell">{flow.updatedAt ? formatDistanceToNow(flow.updatedAt.toDate(), { addSuffix: true, locale }) : 'N/A'}</TableCell>
                     <TableCell className="text-right">
                        <AlertDialog>
                         <DropdownMenu>
@@ -178,6 +207,34 @@ export default function CourseFlowsPage() {
           </Table>
         </div>
       </CardContent>
+      <CardFooter>
+        <div className="flex items-center justify-between w-full">
+            <div className="text-xs text-muted-foreground">
+                Hiển thị từ {flows.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, flows.length)} trên {flows.length} kết quả
+            </div>
+            <div className="flex items-center gap-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                >
+                    Trang trước
+                </Button>
+                 <span className="text-sm font-medium">
+                    Trang {currentPage} / {totalPages > 0 ? totalPages : 1}
+                 </span>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                >
+                    Trang sau
+                </Button>
+            </div>
+        </div>
+      </CardFooter>
     </Card>
   );
 }
