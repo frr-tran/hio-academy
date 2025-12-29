@@ -496,8 +496,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data();
-                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g) => g.questions)];
-                const questionsWithAnswers = allQuestions.filter((q) => q.hasCorrectAnswer !== false);
+                const questionsWithAnswers = quizData.questions.filter((q) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
                 questionsWithAnswers.forEach((question) => {
@@ -512,7 +511,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
-                const requiresApproval = quizData.requiresApproval || allQuestions.some((q) => q.hasCorrectAnswer === false);
+                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q) => q.hasCorrectAnswer === false);
                 const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
@@ -533,7 +532,20 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 batch.set(submissionRef, submissionData);
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    batch.set(flowSubmissionRef, { userId: uid, quizId: quizId, status: status, submittedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                    const flowSubmissionSnap = await flowSubmissionRef.get();
+                    if (flowSubmissionSnap.exists()) {
+                        const flowData = flowSubmissionSnap.data();
+                        const updatedGroups = flowData.triggerGroups.map((group) => ({
+                            ...group,
+                            actions: group.actions.map((act) => {
+                                if (act.type === 'quiz' && act.config?.quizId === quizId) {
+                                    return { ...act, status: status, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                }
+                                return act;
+                            })
+                        }));
+                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
+                    }
                 }
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
@@ -578,7 +590,20 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 });
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                    batch.update(flowSubmissionRef, { status: 'approved' });
+                    const flowSubmissionSnap = await flowSubmissionRef.get();
+                    if (flowSubmissionSnap.exists()) {
+                        const flowData = flowSubmissionSnap.data();
+                        const updatedGroups = flowData.triggerGroups.map((group) => ({
+                            ...group,
+                            actions: group.actions.map((act) => {
+                                if (act.type === 'quiz' && act.config?.quizId === submissionData.quizId) {
+                                    return { ...act, status: 'approved', updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                }
+                                return act;
+                            })
+                        }));
+                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
+                    }
                 }
                 await batch.commit();
                 await sendStudentNotification(submissionData.userId, 'notif_quiz_approved_title', 'notif_quiz_approved_message', { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') }, `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`);
@@ -595,36 +620,12 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             throw new HttpsError('invalid-argument', 'Invalid action specified.');
     }
 });
-async function isActionCompleted(userId, courseId, action, triggerType) {
-    const flowSubmissionDoc = await db.doc(`courses/${courseId}/flowSubmissions/${userId}`).get();
-    const flowSubmissionData = flowSubmissionDoc.data() || {};
-    if (action.type === 'quiz') {
-        const requiredQuizId = action.config?.quizId;
-        if (!requiredQuizId)
-            return true; // No quiz configured, requirement met
-        const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${requiredQuizId}`).get();
-        if (submissionDoc.exists) {
-            const submission = submissionDoc.data();
-            return submission.status === 'auto-passed' || submission.status === 'approved';
-        }
-        return false;
-    }
-    else if (action.type === 'book-appointment') {
-        const appointmentSnapshot = await db.collection('appointments')
-            .where('studentId', '==', userId)
-            .where('courseId', '==', courseId)
-            .where('triggerType', '==', triggerType) // Check for specific trigger
-            .where('callStatus', '==', 'passed')
-            .limit(1)
-            .get();
-        return !appointmentSnapshot.empty;
-    }
-    else if (action.type === 'popup-display') {
-        const actionIdentifier = `${triggerType}_popup-display`;
-        return flowSubmissionData[actionIdentifier] === 'passed';
-    }
-    // Default to true if action type is unknown or has no completion criteria
-    return true;
+async function isActionCompleted(action, flowSubmissionData, userId, courseId) {
+    const actionStatus = flowSubmissionData.triggerGroups
+        ?.flatMap((g) => g.actions)
+        .find((a) => a.type === action.type && JSON.stringify(a.config) === JSON.stringify(action.config))
+        ?.status;
+    return actionStatus === 'passed' || actionStatus === 'approved' || actionStatus === 'auto-passed';
 }
 async function _checkFlowStatusAndProceed(userId, courseId) {
     if (!userId || !courseId) {
@@ -639,57 +640,58 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
     }
     const courseData = courseDoc.data();
     const flowId = courseData.courseFlowId;
+    // Check if user is already enrolled
+    const enrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
+    const enrollmentDoc = await enrollmentRef.get();
+    const isEnrolled = enrollmentDoc.exists;
+    // No flow? Enroll if not already.
     if (!flowId) {
-        logger.log(`Course ${courseId} has no flowId, enrolling directly if not already enrolled.`);
-        const enrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
-        const enrollmentDoc = await enrollmentRef.get();
-        if (!enrollmentDoc.exists) {
+        if (!isEnrolled) {
+            logger.log(`Course ${courseId} has no flowId, enrolling directly.`);
             await enrollUserInCourse(userId, courseId);
             return { status: 'enrolled', message: 'No flow, enrolled directly.' };
         }
         return { status: 'already-enrolled', message: 'No flow, already enrolled.' };
     }
-    const flowDoc = await db.collection('courseFlows').doc(flowId).get();
-    if (!flowDoc.exists) {
-        logger.warn(`CourseFlow ${flowId} not found for course ${courseId}. Enrolling user directly.`);
-        await enrollUserInCourse(userId, courseId);
-        return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
+    const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
+    const flowSubmissionSnap = await flowSubmissionRef.get();
+    if (!flowSubmissionSnap.exists) {
+        logger.warn(`No flow submission found for user ${userId} in course ${courseId}. Cannot proceed.`);
+        return { status: 'pending', message: 'Flow not started.' };
     }
-    const flowData = flowDoc.data();
-    // Check for 'before-enroll' trigger
-    const beforeEnrollTrigger = flowData.triggerGroups.find((tg) => tg.triggerType === 'before-enroll');
-    if (beforeEnrollTrigger && beforeEnrollTrigger.actions && beforeEnrollTrigger.actions.length > 0) {
-        const enrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
-        const enrollmentDoc = await enrollmentRef.get();
-        // If user is not yet enrolled, check the 'before-enroll' actions
-        if (!enrollmentDoc.exists) {
+    const flowSubmissionData = flowSubmissionSnap.data();
+    // --- Check Before-Enroll Triggers ---
+    if (!isEnrolled) {
+        const beforeEnrollTrigger = flowSubmissionData.triggerGroups.find((tg) => tg.triggerType === 'before-enroll');
+        if (beforeEnrollTrigger && beforeEnrollTrigger.actions && beforeEnrollTrigger.actions.length > 0) {
             for (const action of beforeEnrollTrigger.actions) {
-                const isMet = await isActionCompleted(userId, courseId, action, 'before-enroll');
+                const isMet = await isActionCompleted(action, flowSubmissionData, userId, courseId);
                 if (!isMet) {
                     logger.log(`'before-enroll' requirement not met for user ${userId}. Next action:`, action);
                     return { status: 'pending', message: 'Not all pre-enrollment requirements met.', nextAction: action };
                 }
             }
-            // All 'before-enroll' actions met, enroll user
-            logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
-            await enrollUserInCourse(userId, courseId);
-            // After enrolling, immediately check the next trigger group (e.g., after-learning)
         }
+        // All 'before-enroll' actions met, enroll user
+        logger.log(`All 'before-enroll' requirements met. Enrolling user ${userId} into course ${courseId}.`);
+        await enrollUserInCourse(userId, courseId);
+        // After enrolling, immediately re-check for after-learning actions
+        return _checkFlowStatusAndProceed(userId, courseId);
     }
-    // Check for 'after-learning' trigger
-    const afterLearningTrigger = flowData.triggerGroups.find((tg) => tg.triggerType === 'after-learning');
+    // --- Check After-Learning Triggers (only if enrolled) ---
+    const afterLearningTrigger = flowSubmissionData.triggerGroups.find((tg) => tg.triggerType === 'after-learning');
     if (afterLearningTrigger && afterLearningTrigger.actions && afterLearningTrigger.actions.length > 0) {
-        // Assume lessons must be completed to check this trigger
+        // We'd add logic here to check if lessons are complete before checking actions
         for (const action of afterLearningTrigger.actions) {
-            const isMet = await isActionCompleted(userId, courseId, action, 'after-learning');
+            const isMet = await isActionCompleted(action, flowSubmissionData, userId, courseId);
             if (!isMet) {
                 logger.log(`'after-learning' requirement not met for user ${userId}. Next action:`, action);
                 return { status: 'pending', message: 'Not all post-learning requirements met.', nextAction: action };
             }
         }
     }
-    // If all checks passed, it means they are done or the next step is certification
-    logger.log(`All requirements checked and met for user ${userId} in course ${courseId}.`);
+    // If all checks passed
+    logger.log(`All requirements checked and met for user ${userId} in course ${courseId}. Ready for cert or final step.`);
     return { status: 'completed', message: 'All requirements met.' };
 }
 export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
@@ -767,7 +769,20 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             });
             if (courseId) {
                 const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${userId}`);
-                batch.update(flowSubmissionRef, { status: newStatus });
+                const flowSubmissionSnap = await flowSubmissionRef.get();
+                if (flowSubmissionSnap.exists()) {
+                    const flowData = flowSubmissionSnap.data();
+                    const updatedGroups = flowData.triggerGroups.map((group) => ({
+                        ...group,
+                        actions: group.actions.map((act) => {
+                            if (act.type === 'quiz' && act.config?.quizId === data.quizId) {
+                                return { ...act, status: newStatus, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                            }
+                            return act;
+                        })
+                    }));
+                    batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
+                }
             }
             await batch.commit();
             await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title', newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message', { quizTitle: typeof data.quizTitle === 'string' ? data.quizTitle : (data.quizTitle.vi || data.quizTitle.en || '') }, `/quiz/${data.quizId}?courseId=${courseId}`);
@@ -831,14 +846,29 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
-        // 2. If the call passed, update the trigger-specific field in flowSubmissions
+        // 2. If the call passed, update the user's flow submission
         if (callStatus === 'passed' && triggerType) {
-            const actionIdentifier = `${triggerType}_book-appointment`;
             const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${studentId}`);
-            batch.set(flowSubmissionRef, {
-                [actionIdentifier]: 'passed',
-                userId: studentId
-            }, { merge: true });
+            const flowSubmissionSnap = await flowSubmissionRef.get();
+            if (flowSubmissionSnap.exists()) {
+                const flowData = flowSubmissionSnap.data();
+                const updatedGroups = flowData.triggerGroups.map((group) => {
+                    if (group.triggerType === triggerType) {
+                        return {
+                            ...group,
+                            actions: group.actions.map((act) => {
+                                if (act.type === 'book-appointment') {
+                                    // Found the correct action to update
+                                    return { ...act, status: 'passed', updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                }
+                                return act;
+                            })
+                        };
+                    }
+                    return group;
+                });
+                batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
+            }
         }
         // Commit all writes
         await batch.commit();
