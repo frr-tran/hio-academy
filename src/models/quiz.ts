@@ -16,7 +16,7 @@ export interface QuizOption {
 export interface QuizQuestion {
     id: string; // For react-hook-form keys
     text: BilingualText;
-    type: 'single-choice' | 'multiple-choice' | 'text' | 'textarea' | 'video';
+    type: 'single-choice' | 'multiple-choice' | 'text' | 'textarea' | 'video' | 'date' | 'tel' | 'email';
     options?: QuizOption[];
     explanation?: BilingualText;
     hasCorrectAnswer: boolean;

@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor, Video, Sparkles, FolderPlus } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, CheckSquare, Baseline, TextCursor, Video, Sparkles, FolderPlus, Calendar, Phone, Mail } from 'lucide-react';
 import { Textarea } from '../ui/textarea';
 import { createQuiz, updateQuiz, Quiz } from '@/firebase/quizzes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -45,7 +45,7 @@ const optionSchema = z.object({
 const questionSchema = z.object({
   id: z.string().optional(), // For React Hook Form key
   text: bilingualRequiredSchema,
-  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video']),
+  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video', 'date', 'tel', 'email']),
   options: z.array(optionSchema).optional(),
   explanation: bilingualSchema.optional(),
   hasCorrectAnswer: z.boolean().default(true),
@@ -492,6 +492,9 @@ function QuestionEditor({ form, questionIndex, removeQuestion, isGrouped, groupI
                                     <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
                                     <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
                                     <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
+                                    <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
+                                    <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
+                                    <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
                                 </SelectContent>
                             </Select>
                         )}

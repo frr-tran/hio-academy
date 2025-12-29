@@ -72,7 +72,6 @@
                       "properties": { 
                         "quizId": { "type": "string" },
                         "appointmentTitle": { "type": "string" },
-                        "appointmentSettingId": { "type": "string" },
                         "popupId": { "type": "string" }
                       }
                     }
@@ -368,7 +367,7 @@
         "description": "Represents a single question within a Quiz.",
         "properties": {
             "text": { "type": "string" },
-            "type": { "type": "string", "enum": ["single-choice", "multiple-choice", "text", "textarea", "video"] },
+            "type": { "type": "string", "enum": ["single-choice", "multiple-choice", "text", "textarea", "video", "date", "tel", "email"] },
             "options": {
                 "type": "array",
                 "items": {
@@ -415,23 +414,6 @@
         }
       },
       "required": ["quizId", "userId", "submittedAt", "status", "answers"]
-    },
-    "AppointmentSetting": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Appointment Setting",
-      "type": "object",
-      "description": "Represents a reusable configuration for appointments.",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string", "description": "The name of this appointment configuration." },
-        "type": { "type": "string", "enum": ["online", "offline"] },
-        "availableTimes": { "type": "array", "items": { "type": "string" } },
-        "address": { "type": "string", "description": "The physical address for offline appointments." },
-        "createdBy": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["name", "type", "availableTimes", "createdBy"]
     },
      "Appointment": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -543,14 +525,6 @@
             "entityName": "QuizSubmission",
             "schema": { "$ref": "#/backend/entities/QuizSubmission" },
             "description": "Stores individual quiz submissions from students."
-        }
-      },
-      {
-        "path": "/appointmentSettings/{settingId}",
-        "definition": {
-          "entityName": "AppointmentSetting",
-          "schema": { "$ref": "#/backend/entities/AppointmentSetting" },
-          "description": "Stores reusable appointment configurations."
         }
       },
       {
