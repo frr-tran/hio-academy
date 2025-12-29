@@ -619,7 +619,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (courseId) {
                     const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
                     const flowSubmissionSnap = await flowSubmissionRef.get();
-                    if (flowSubmissionSnap.exists) {
+                    if (flowSubmissionSnap.exists()) {
                         const flowSubmissionData = flowSubmissionSnap.data()!;
                         let groupIndex = -1;
                         let actionIndex = -1;
@@ -694,7 +694,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
                      const flowSubmissionSnap = await flowSubmissionRef.get();
-                    if (flowSubmissionSnap.exists) {
+                    if (flowSubmissionSnap.exists()) {
                         const flowSubmissionData = flowSubmissionSnap.data()!;
                          let groupIndex = -1;
                         let actionIndex = -1;
@@ -1098,3 +1098,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
+
+    

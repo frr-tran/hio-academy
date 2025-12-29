@@ -568,7 +568,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 await batch.commit();
                 const submissionDoc = await submissionRef.get();
                 const resultData = submissionDoc.exists ? submissionDoc.data() : null;
-                if (status === 'auto-passed' && courseId) {
+                if ((status === 'auto-passed' || status === 'approved') && courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     return { submission: resultData, flowResult };
                 }
@@ -705,7 +705,11 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
                 const isMet = await isActionCompleted(action, userId, courseId, 'before-enroll');
                 if (!isMet) {
                     logger.log(`'before-enroll' requirement not met for user ${userId}. Next action:`, action);
-                    return { status: 'pending', message: 'Not all pre-enrollment requirements met.', nextAction: action };
+                    return {
+                        status: 'pending',
+                        message: 'Not all pre-enrollment requirements met.',
+                        nextAction: { ...action, triggerType: 'before-enroll' }
+                    };
                 }
             }
         }
@@ -722,7 +726,11 @@ async function _checkFlowStatusAndProceed(userId, courseId) {
             const isMet = await isActionCompleted(action, userId, courseId, 'after-learning');
             if (!isMet) {
                 logger.log(`'after-learning' requirement not met for user ${userId}. Next action:`, action);
-                return { status: 'pending', message: 'Not all post-learning requirements met.', nextAction: action };
+                return {
+                    status: 'pending',
+                    message: 'Not all post-learning requirements met.',
+                    nextAction: { ...action, triggerType: 'after-learning' }
+                };
             }
         }
     }
