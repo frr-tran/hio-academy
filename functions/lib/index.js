@@ -536,21 +536,18 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                         const flowSubmissionData = flowSubmissionSnap.data();
-                        let tgIndex = -1;
-                        let actionIndex = -1;
-                        flowSubmissionData.triggerGroups.find((group, groupIdx) => {
-                            const actIdx = group.actions.findIndex((act) => act.type === 'quiz' && act.config?.quizId === quizId);
-                            if (actIdx !== -1) {
-                                tgIndex = groupIdx;
-                                actionIndex = actIdx;
-                                return true;
-                            }
-                            return false;
+                        const updatedGroups = flowSubmissionData.triggerGroups.map((group) => {
+                            return {
+                                ...group,
+                                actions: group.actions.map((act) => {
+                                    if (act.type === 'quiz' && act.config?.quizId === quizId) {
+                                        return { ...act, status: status, updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                    }
+                                    return act;
+                                })
+                            };
                         });
-                        if (tgIndex !== -1 && actionIndex !== -1) {
-                            const statusUpdate = { [`triggerGroups.${tgIndex}.actions.${actionIndex}.status`]: status, [`triggerGroups.${tgIndex}.actions.${actionIndex}.updatedAt`]: admin.firestore.FieldValue.serverTimestamp() };
-                            batch.update(flowSubmissionRef, statusUpdate);
-                        }
+                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
                     }
                 }
                 if (requiresApproval) {
@@ -599,21 +596,18 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                         const flowSubmissionData = flowSubmissionSnap.data();
-                        let tgIndex = -1;
-                        let actionIndex = -1;
-                        flowSubmissionData.triggerGroups.find((group, groupIdx) => {
-                            const actIdx = group.actions.findIndex((act) => act.type === 'quiz' && act.config?.quizId === submissionData.quizId);
-                            if (actIdx !== -1) {
-                                tgIndex = groupIdx;
-                                actionIndex = actIdx;
-                                return true;
-                            }
-                            return false;
+                        const updatedGroups = flowSubmissionData.triggerGroups.map((group) => {
+                            return {
+                                ...group,
+                                actions: group.actions.map((act) => {
+                                    if (act.type === 'quiz' && act.config?.quizId === submissionData.quizId) {
+                                        return { ...act, status: 'approved', updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+                                    }
+                                    return act;
+                                })
+                            };
                         });
-                        if (tgIndex !== -1 && actionIndex !== -1) {
-                            const statusUpdate = { [`triggerGroups.${tgIndex}.actions.${actionIndex}.status`]: 'approved', [`triggerGroups.${tgIndex}.actions.${actionIndex}.updatedAt`]: admin.firestore.FieldValue.serverTimestamp() };
-                            batch.update(flowSubmissionRef, statusUpdate);
-                        }
+                        batch.update(flowSubmissionRef, { triggerGroups: updatedGroups });
                     }
                 }
                 await batch.commit();
