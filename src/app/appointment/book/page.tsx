@@ -187,7 +187,8 @@ function AppointmentBooking() {
         description: t('appointment_request_sent_desc'),
       });
       
-      // Do not navigate immediately. Let the useEffect handle the status change.
+      // Auto-refresh the page
+      router.refresh();
       
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
@@ -333,7 +334,7 @@ function AppointmentBooking() {
                 <div className="flex items-center gap-2">
                     <MapPin className="h-5 w-5 text-muted-foreground" />
                     <div>
-                        <p className="font-medium">Địa điểm:</p>
+                        <p className="font-medium">Địa chỉ:</p>
                         <p>{appointmentSetting?.address}</p>
                     </div>
                 </div>
