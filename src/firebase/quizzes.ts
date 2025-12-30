@@ -156,7 +156,7 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    answers: Record<string, any>, // This is the direct 'answers' object from the form e.g., { "q_123": "some answer" }
+    answers: { [key: string]: any }, // Form data: { "q_123": "some answer" }
     courseId: string | null,
     quizData: Quiz
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
@@ -165,14 +165,15 @@ export async function submitQuizViaFunction(
     const user = auth.currentUser;
     if (!user) throw new Error("User not authenticated.");
 
+    // Correctly gather all questions from both standalone and groups
     const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap(g => g.questions)];
 
     // Correctly transform the answers object into the required array format
     const answersForSubmission = allQuestions.map(q => {
-        const answerValue = answers[q.id]; 
+        const answerValue = answers[q.id];
         return {
             questionId: q.id,
-            questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en, // Use one language as a fallback identifier
+            questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en || '',
             answer: answerValue !== undefined ? answerValue : null,
         }
     });

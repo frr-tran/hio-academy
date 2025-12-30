@@ -779,14 +779,12 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 
                 const quizData = quizDoc.data()!;
                 const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g: any) => g.questions)];
-
                 const questionsWithAnswers = allQuestions.filter((q: any) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
                 let score: number | null = null;
                 let status: string;
                 
-                // Only calculate score if scoring is enabled
                 if (quizData.enableScoring) {
                     questionsWithAnswers.forEach((question: any) => {
                         const submitted = (submittedAnswers as any[]).find((ans: any) => ans.questionId === question.id);
@@ -802,7 +800,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     const passed = score >= 80;
                     status = quizData.requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 } else {
-                    // If scoring is disabled, it always requires approval
                     status = 'pending-approval';
                 }
 
@@ -817,15 +814,13 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: score,
                     requiresApproval: quizData.requiresApproval || !quizData.enableScoring,
                     courseId: courseId,
-                    answers: submittedAnswers,
+                    answers: submittedAnswers, // FIX: Use the submitted answers from the request
                     correctCount: quizData.enableScoring ? correctAnswers : null,
                     totalQuestions: quizData.enableScoring ? totalQuestions : null,
                 };
                 
-                // Set the submission data. If courseId is present, we'll proceed to check the flow.
                 await submissionRef.set(submissionData);
 
-                // If the submission requires approval, trigger Slack notification.
                 if (submissionData.requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
                     await notificationTriggerRef.set({
@@ -835,7 +830,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     });
                 }
                 
-                // If a course context is provided, immediately check the flow status.
                 if (courseId) {
                     const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
                     const submissionDoc = await submissionRef.get();
@@ -843,7 +837,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     return { submission: resultData, flowResult };
                 }
                 
-                // If no course context, just return the submission.
                 const submissionDoc = await submissionRef.get();
                 return { submission: submissionDoc.exists ? submissionDoc.data() : null };
 
@@ -855,7 +848,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
         case 'approveSubmission':
              if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
              
-             // Check for admin/teacher role
              const userDoc = await db.collection('users').doc(uid).get();
              const userRole = userDoc.exists ? userDoc.data()?.role : null;
              if (userRole !== 'admin' && userRole !== 'teacher') {
@@ -869,14 +861,12 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
 
                 const submissionData = submissionDoc.data()!;
                 
-                // Update submission status
                 await submissionRef.update({
                     status: 'approved',
                     reviewedBy: uid,
                     reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                 });
                 
-                // Send notification to the student
                 await sendStudentNotification(
                     submissionData.userId,
                     'notif_quiz_approved_title',
@@ -885,7 +875,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
                 );
 
-                // If there's a course context, check the flow
                 if (submissionData.courseId) {
                     return await _checkFlowStatusAndProceed(submissionData.userId, submissionData.courseId);
                 }
