@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -153,14 +151,14 @@ export default function CourseViewerPage() {
                         if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
                             isActionCompleted = true;
                         }
-                    } else if (action.type === 'book-appointment') {
-                        const appointmentStatus = await checkAppointmentStatus(user.uid, course.id, 'after-learning');
+                    } else if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+                        const appointmentStatus = await checkAppointmentStatus(user.uid, course.id, 'after-learning', action.config.appointmentSettingId);
                         if (appointmentStatus === 'passed') {
                             isActionCompleted = true;
                         }
                     }
                     if(isActionCompleted) {
-                         newCompletedActions.add(action.config.quizId || 'book-appointment');
+                         newCompletedActions.add(action.config.quizId || action.config.appointmentSettingId);
                     }
                 }
                 setCompletedActions(newCompletedActions);
@@ -272,13 +270,8 @@ export default function CourseViewerPage() {
 
     if (afterLearningActions.length > 0) {
         const allFlowActionsCompleted = afterLearningActions.every(action => {
-            if (action.type === 'quiz') {
-                return completedActions.has(action.config.quizId);
-            }
-            if (action.type === 'book-appointment') {
-                return completedActions.has('book-appointment');
-            }
-            return false;
+            const actionIdentifier = action.config.quizId || action.config.appointmentSettingId;
+            return completedActions.has(actionIdentifier);
         });
 
         if (allFlowActionsCompleted) {
@@ -309,7 +302,7 @@ export default function CourseViewerPage() {
                 <p className="text-sm text-secondary/90 mb-4">{t('must_complete_100_to_get_certificate')}</p>
                 <div className="space-y-2">
                     {afterLearningActions.map((action, index) => {
-                         const actionIdentifier = action.config.quizId || 'book-appointment';
+                         const actionIdentifier = action.config.quizId || action.config.appointmentSettingId;
                          const isActionCompleted = completedActions.has(actionIdentifier);
                          const getActionIcon = (type: string) => {
                              if (type === 'quiz') return <FileQuestion className="mr-2 h-4 w-4" />;

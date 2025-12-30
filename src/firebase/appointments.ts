@@ -152,12 +152,12 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
     }
 }
 
-export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string, triggerType?: string | null): Promise<any> {
+export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string): Promise<any> {
     ensureFirebaseInitialized();
     const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
     
     try {
-        const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId, triggerType });
+        const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId });
         return result.data as any;
     } catch (error: any) {
         console.error("Cloud function 'updateAppointmentCallStatus' failed:", error);
@@ -210,17 +210,22 @@ export async function getAppointmentForCourse(userId: string, courseId: string, 
     }
 }
 
-export async function checkAppointmentStatus(userId: string, courseId: string, triggerType: 'before-enroll' | 'after-learning'): Promise<'passed' | null> {
+export async function checkAppointmentStatus(userId: string, courseId: string, triggerType: 'before-enroll' | 'after-learning', appointmentSettingId?: string): Promise<'passed' | null> {
     ensureFirebaseInitialized();
     const appointmentsCol = collection(db, 'appointments');
-    const q = query(
-        appointmentsCol,
+    const constraints: any[] = [
         where('studentId', '==', userId),
         where('courseId', '==', courseId),
         where('callStatus', '==', 'passed'),
         where('triggerType', '==', triggerType),
         limit(1)
-    );
+    ];
+
+    if (appointmentSettingId) {
+        constraints.push(where('appointmentSettingId', '==', appointmentSettingId));
+    }
+
+    const q = query(appointmentsCol, ...constraints);
 
     try {
         const snapshot = await getDocs(q);
