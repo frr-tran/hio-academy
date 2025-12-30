@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -394,6 +395,89 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
 }
 
 
+function QuestionContentEditor({ form, questionPath, lang }: { form: any, questionPath: string, lang: 'vi' | 'en' }) {
+    const questionType = useWatch({ control: form.control, name: `${questionPath}.type` });
+    const { fields, append, remove } = useFieldArray({ control: form.control, name: `${questionPath}.options` });
+
+    const handleRadioChange = (optionIndex: number) => {
+        const currentOptions = form.getValues(`${questionPath}.options`);
+        const newOptions = currentOptions.map((opt: any, idx: number) => ({
+            ...opt,
+            isCorrect: idx === optionIndex
+        }));
+        form.setValue(`${questionPath}.options`, newOptions, { shouldValidate: true });
+    };
+    
+    return (
+        <>
+            <FormField
+                control={form.control}
+                name={`${questionPath}.text.${lang}`}
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Nội dung câu hỏi ({lang.toUpperCase()})</FormLabel>
+                        <FormControl><Textarea placeholder="Nhập nội dung câu hỏi..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)}/></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+
+            {(questionType === 'single-choice' || questionType === 'multiple-choice') && (
+                 <div className="space-y-2 pl-4 border-l-2">
+                    <FormLabel>Các lựa chọn ({lang.toUpperCase()})</FormLabel>
+                    {fields.map((item, optionIndex) => (
+                        <div key={item.id} className="flex items-center gap-2">
+                             {lang === 'vi' && (
+                                <FormControl>
+                                    {questionType === 'single-choice' ? (
+                                        <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} >
+                                            <RadioGroupItem value={String(optionIndex)} checked={form.watch(`${questionPath}.options.${optionIndex}.isCorrect`)} />
+                                        </RadioGroup>
+                                    ) : (
+                                        <Checkbox 
+                                            checked={form.watch(`${questionPath}.options.${optionIndex}.isCorrect`)}
+                                            onCheckedChange={(checked) => {
+                                                form.setValue(`${questionPath}.options.${optionIndex}.isCorrect`, !!checked, { shouldValidate: true });
+                                            }}
+                                        />
+                                    )}
+                                </FormControl>
+                            )}
+                             {lang === 'en' && <div className="w-4 h-4 mr-2 flex-shrink-0" />}
+                            <FormField
+                                control={form.control}
+                                name={`${questionPath}.options.${optionIndex}.text.${lang}`}
+                                render={({ field }) => (
+                                   <FormControl><Input {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} placeholder={`Lựa chọn ${optionIndex + 1}...`} /></FormControl>
+                                )}
+                            />
+                            {lang === 'vi' && fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
+                        </div>
+                    ))}
+                    {lang === 'vi' && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => append({ text: {vi: '', en: ''}, isCorrect: false })}>
+                            <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
+                        </Button>
+                    )}
+                </div>
+            )}
+            
+            <FormField
+                control={form.control}
+                name={`${questionPath}.explanation.${lang}`}
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Lời giải thích ({lang.toUpperCase()})</FormLabel>
+                        <FormControl><Textarea placeholder="Giải thích tại sao đáp án này đúng..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </>
+    )
+}
+
+
 export default function StandaloneQuizPage() {
   const params = useParams();
   const router = useRouter();
@@ -481,7 +565,7 @@ export default function StandaloneQuizPage() {
     return () => unsubscribe();
 }, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
 
-useEffect(() => {
+  useEffect(() => {
     if (!quiz) return;
     const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
     const defaults = allQuestions.reduce((acc, q) => {
@@ -493,35 +577,14 @@ useEffect(() => {
         return acc;
     }, {} as Record<string, any>);
     form.reset({ answers: defaults });
-}, [quiz, form]);
+  }, [quiz, form]);
 
 const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
     
     try {
-        const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
-        
-        const normalizedAnswers = Object.fromEntries(
-            Object.entries(data.answers || {}).map(([qid, val]) => {
-                const q = allQuestions.find(x => x.id === qid);
-                if (!q) return [qid, val];
-
-                if (q.type === 'multiple-choice' && val && typeof val === 'object') {
-                    const selected = Object.entries(val)
-                        .filter(([, checked]) => checked)
-                        .map(([idx]) => Number(idx));
-                    return [qid, selected];
-                }
-
-                if (q.type === 'single-choice' && (val === undefined || val === null)) {
-                    return [qid, ''];
-                }
-
-                return [qid, val];
-            })
-        );
-        
+        const normalizedAnswers = (data as any).answers;
         const result = await submitQuizViaFunction(quizId, normalizedAnswers, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
@@ -600,7 +663,7 @@ const onSubmit = async (data: QuizFormValues) => {
         <Card className="max-w-2xl mx-auto">
         <CardHeader>
             <CardTitle>{getBilingualValue(quiz.title)}</CardTitle>
-            <CardDescription>{getBilingualValue(quiz.description) || {t}('quiz_default_desc')}</CardDescription>
+            <CardDescription>{getBilingualValue(quiz.description) || t('quiz_default_desc')}</CardDescription>
         </CardHeader>
         <CardContent>
             <Form {...form}>
