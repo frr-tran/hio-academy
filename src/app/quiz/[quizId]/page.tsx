@@ -486,7 +486,7 @@ export default function StandaloneQuizPage() {
     setIsSubmitting(true);
     
     try {
-        const result = await submitQuizViaFunction(quizId, data.answers, courseId, quiz);
+        const result = await submitQuizViaFunction(quizId, data, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
