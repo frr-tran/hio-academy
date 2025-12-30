@@ -722,7 +722,7 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
 /**
  * Helper to enroll a user in a course within a transaction or a batch.
  */
-async function enrollUserInCourse(userId: string, courseId: string, transaction: admin.firestore.Transaction | admin.firestore.WriteBatch) {
+async function enrollUserInCourse(userId: string, courseId: string, transaction: admin.firestore.Transaction) {
     const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
     const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${userId}`);
     
