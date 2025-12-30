@@ -43,7 +43,7 @@ const optionSchema = z.object({
 });
 
 const questionSchema = z.object({
-  id: z.string().optional(), // For React Hook Form key
+  id: z.string().optional(), // For react-hook-form key
   text: bilingualRequiredSchema,
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video', 'date', 'tel', 'email']),
   options: z.array(optionSchema).optional(),
@@ -89,7 +89,7 @@ const getBilingualDefault = (field: any) => {
 }
 
 const defaultQuestion: z.infer<typeof questionSchema> = {
-    id: `q_${Date.now()}`,
+    id: `q_${Date.now()}_${Math.random()}`,
     text: { vi: '', en: '' },
     type: 'single-choice',
     options: [{ text: { vi: '', en: '' }, isCorrect: true }, { text: { vi: '', en: '' }, isCorrect: false }],
@@ -98,7 +98,7 @@ const defaultQuestion: z.infer<typeof questionSchema> = {
 };
 
 const defaultGroup: z.infer<typeof questionGroupSchema> = {
-    id: `g_${Date.now()}`,
+    id: `g_${Date.now()}_${Math.random()}`,
     title: { vi: 'Nhóm câu hỏi mới', en: 'New Question Group' },
     questions: [defaultQuestion]
 }
