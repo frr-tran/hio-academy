@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -27,6 +26,12 @@ import { getCourseById } from '@/firebase/courses';
 import type { Module } from '@/firebase/courses';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { translateText } from '@/ai/flows/translate-text-flow';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 
 const bilingualSchema = z.object({
@@ -114,7 +119,6 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const [isAiQuizLoading, setIsAiQuizLoading] = useState(false);
   const [creationType, setCreationType] = useState<'manually' | 'from_course'>('manually');
   const [courseIdForGen, setCourseIdForGen] = useState('');
-  const [debugLog, setDebugLog] = useState<string[]>([]);
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -415,12 +419,24 @@ export function QuizForm({ quiz }: QuizFormProps) {
         </div>
 
         <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => appendQuestion(createDefaultQuestion())}>
-                <PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_question')}
-            </Button>
-             <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}>
-                <FolderPlus className="mr-2 h-4 w-4" />Thêm Nhóm câu hỏi
-            </Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="sm">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Thêm mới
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={() => appendQuestion(createDefaultQuestion())}>
+                        <FileText className="mr-2 h-4 w-4" />
+                        {t('quiz_add_question')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => appendGroup(createDefaultGroup())}>
+                        <FolderPlus className="mr-2 h-4 w-4" />
+                        Thêm Nhóm câu hỏi
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
 
         <Separator />
@@ -629,5 +645,3 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
         </>
     )
 }
-
-    
