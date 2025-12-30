@@ -705,7 +705,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId,
-                    answers: submittedAnswers,
+                    answers: submittedAnswers, // FIX: Use the answers from the request
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
                 };
@@ -898,7 +898,7 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         }
         transaction.update(appointmentRef, {
             callStatus: callStatus,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: new Date(),
         });
         // If the call was passed, check the flow status.
         if (callStatus === 'passed') {

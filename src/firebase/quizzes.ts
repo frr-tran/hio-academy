@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -45,7 +46,7 @@ const ensureUniqueIds = (data: CreateQuizData | UpdateQuizData): CreateQuizData 
         id: g.id || `g_${Date.now()}_${Math.random()}`,
         questions: (g.questions || []).map((q: Partial<QuizQuestion>) => ({
             ...q,
-            id: q.id || `q_${Date.now()}_${Math.random()}`,
+            id: q.id || `q_grouped_${Date.now()}_${Math.random()}`,
         })),
     }));
 
@@ -156,7 +157,7 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    data: { answers: Record<string, any> }, // The answers object from the form
+    answers: Record<string, any>, // This is the direct 'answers' object from the form
     courseId: string | null,
     allQuestions: (QuizQuestion & { groupTitle?: BilingualText })[]
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
@@ -167,7 +168,7 @@ export async function submitQuizViaFunction(
 
     // Correctly transform the answers object into the required array format
     const answersForSubmission = allQuestions.map(q => {
-        const answerValue = data.answers[q.id];
+        const answerValue = answers[q.id]; // Correctly access the answer by question ID
         return {
             questionId: q.id,
             questionText: q.text.vi || q.text.en, // Use one language as a fallback identifier
