@@ -1,4 +1,3 @@
-
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import Image from 'next/image';
@@ -243,62 +242,81 @@ export function UserDashboard() {
     }
   };
   
-    const handleEnroll = async (courseId: string, nextAction?: any) => {
-        if (!user) {
-            toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
-            router.push('/login');
-            return;
-        }
-        
-        setEnrolling(courseId);
+  const handleEnroll = async (courseId: string, nextAction?: any) => {
+    if (!user) {
+        toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
+        router.push('/login');
+        return;
+    }
 
-        try {
-            const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
-            
-            if (result.status === 'enrolled') {
-                await enrollInCourse(user.uid, courseId);
-                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                await fetchEnrolledCourses();
-                router.push(`/courses/${courseId}`);
+    setEnrolling(courseId);
+
+    try {
+        if (nextAction) {
+             const { type, config, triggerType } = nextAction;
+            let path = '#';
+            if (type === 'quiz' && config?.quizId) {
+                path = `/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`;
+            } else if (type === 'book-appointment' && config?.appointmentSettingId) {
+                path = `/appointment/book?courseId=${courseId}&triggerType=${triggerType}&appointmentSettingId=${config.appointmentSettingId}`;
+            } else if (type === 'popup-display' && config?.popupId) {
+                const popupData = await getPopupById(config.popupId);
+                setActivePopup(popupData || null);
+                setPopupCourseContext(courseId);
+                setIsPopupOpen(true);
+                setEnrolling(null); // Stop loading as popup is shown
                 return;
             }
+            router.push(path);
+            return;
+        }
 
-            if (result.status === 'pending' && result.nextAction) {
-                const { type, config } = result.nextAction;
-
-                if (type === 'popup-display' && config?.popupId) {
-                    const popupData = await getPopupById(config.popupId);
-                    setActivePopup(popupData || null);
-                    setPopupCourseContext(courseId); // Set context for the popup
-                    setIsPopupOpen(true);
-                } else if (type === 'quiz' && config?.quizId) {
-                    router.push(`/quiz/${config.quizId}?courseId=${courseId}`);
-                } else if (type === 'book-appointment') {
-                    router.push(`/appointment/book?courseId=${courseId}`);
-                }
+        const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+        
+        if (result.status === 'enrolled') {
+            await fetchEnrolledCourses();
+            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+            router.push(`/courses/${courseId}`);
+        } else if (result.status === 'pending' && result.nextAction) {
+            const { type, config, triggerType } = result.nextAction;
+            
+            if (type === 'popup-display' && config?.popupId) {
+                const popupData = await getPopupById(config.popupId);
+                setActivePopup(popupData || null);
+                setPopupCourseContext(courseId); // Set context for the popup
+                setIsPopupOpen(true);
+            } else if (type === 'quiz' && config?.quizId) {
+                router.push(`/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`);
+            } else if (type === 'book-appointment') {
+                router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}&appointmentSettingId=${config.appointmentSettingId}`);
             } else {
-                // Fallback for direct enrollment if no flow or no pending actions
-                await enrollInCourse(user.uid, courseId);
-                await fetchEnrolledCourses();
-                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                router.push(`/courses/${courseId}`);
+                 throw new Error("Next action is defined but has no valid navigation target.");
             }
-        } catch (error) {
-            console.error("Đăng ký không thành công:", error);
-            toast({ variant: "destructive", title: t('enroll_failed'), description: t('enroll_failed_desc') });
-        } finally {
+        } else {
+             // This case might happen if all actions are done but enrollment somehow failed.
+            await enrollInCourse(user.uid, courseId);
+            await fetchEnrolledCourses();
+            router.push(`/courses/${courseId}`);
+        }
+
+    } catch (error: any) {
+        console.error("Enrollment process failed:", error);
+        toast({ variant: "destructive", title: t('enroll_failed'), description: error.message || t('enroll_failed_desc') });
+    } finally {
+        if (!activePopup) { // Don't stop enrolling if a popup is about to open
             setEnrolling(null);
         }
     }
+  }
 
-    const handleConfirmPopup = async () => {
-        if (!user || !popupCourseContext) return;
-        setIsPopupOpen(false);
-        setActivePopup(null);
-        // After confirming, re-trigger the enroll/next-action check for the correct course
-        await handleEnroll(popupCourseContext);
-        setPopupCourseContext(null);
-    };
+  const handleConfirmPopup = async () => {
+    if (!user || !popupCourseContext) return;
+    setIsPopupOpen(false);
+    setActivePopup(null);
+    // After confirming, re-trigger the enroll/next-action check for the correct course
+    await handleEnroll(popupCourseContext);
+    setPopupCourseContext(null);
+  };
 
   const recentCourses = useMemo(() => {
     return [...enrolledCourses]
@@ -457,6 +475,7 @@ export function UserDashboard() {
         onOpenChange={setIsPopupOpen}
         popup={activePopup}
         onConfirm={handleConfirmPopup}
+        courseId={popupCourseContext}
     />
     </>
   );
