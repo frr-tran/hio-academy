@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -88,20 +89,20 @@ const getBilingualDefault = (field: any) => {
     return { vi: '', en: '' };
 }
 
-const defaultQuestion: z.infer<typeof questionSchema> = {
+const createDefaultQuestion = (): z.infer<typeof questionSchema> => ({
     id: `q_${Date.now()}_${Math.random()}`,
     text: { vi: '', en: '' },
     type: 'single-choice',
     options: [{ text: { vi: '', en: '' }, isCorrect: true }, { text: { vi: '', en: '' }, isCorrect: false }],
     explanation: { vi: '', en: '' },
     hasCorrectAnswer: true,
-};
+});
 
-const defaultGroup: z.infer<typeof questionGroupSchema> = {
+const createDefaultGroup = (): z.infer<typeof questionGroupSchema> => ({
     id: `g_${Date.now()}_${Math.random()}`,
     title: { vi: 'Nhóm câu hỏi mới', en: 'New Question Group' },
-    questions: [defaultQuestion]
-}
+    questions: [createDefaultQuestion()]
+});
 
 export function QuizForm({ quiz }: QuizFormProps) {
   const { toast } = useToast();
@@ -174,7 +175,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
             description: { vi: '', en: '' },
             isPublic: false,
             requiresApproval: false,
-            questions: [defaultQuestion],
+            questions: [createDefaultQuestion()],
             groups: [],
         });
     }
@@ -390,10 +391,10 @@ export function QuizForm({ quiz }: QuizFormProps) {
         </div>
 
         <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => appendQuestion({...defaultQuestion, id: `q_${Date.now()}_${Math.random()}`})}>
+            <Button type="button" variant="outline" size="sm" onClick={() => appendQuestion(createDefaultQuestion())}>
                 <PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_question')}
             </Button>
-             <Button type="button" variant="outline" size="sm" onClick={() => appendGroup({...defaultGroup, id: `g_${Date.now()}_${Math.random()}`})}>
+             <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}>
                 <FolderPlus className="mr-2 h-4 w-4" />Thêm Nhóm câu hỏi
             </Button>
         </div>
@@ -450,7 +451,7 @@ function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, gro
                     {fields.map((question, questionIndex) => (
                         <QuestionEditor key={question.id} form={form} questionIndex={questionIndex} removeQuestion={remove} isGrouped groupIndex={groupIndex}/>
                     ))}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => append({...defaultQuestion, id: `q_grouped_${Date.now()}_${Math.random()}`})}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => append(createDefaultQuestion())}>
                         <PlusCircle className="mr-2 h-4 w-4" />Thêm câu hỏi vào nhóm
                     </Button>
                 </div>
@@ -600,3 +601,5 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
         </>
     )
 }
+
+    
