@@ -34,13 +34,13 @@ import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
-import { checkAndEnrollUserAfterSubmission } from "@/firebase/quizzes";
+import { checkAndEnrollUserAfterSubmission, getQuizByIdViaFunction } from "@/firebase/quizzes";
 import { Popup, getPopupById } from "@/firebase/popups";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
 import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
-import { Quiz, getAllQuizzesForStaff } from "@/firebase/quizzes";
+import { Quiz } from "@/models/quiz";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -95,13 +95,14 @@ type ActionWithStatus = {
 };
 
 function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOpenChange: (open: boolean) => void, course: CourseWithRequirements }) {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const { user } = useAuth();
     const router = useRouter();
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
-    const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
+    const [quizzesData, setQuizzesData] = useState<Record<string, Quiz>>({});
+
 
     useEffect(() => {
         if (!open) return;
@@ -113,29 +114,40 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             const flowSubmissionSnap = flowSubmissionRef ? await getDoc(flowSubmissionRef) : null;
             const flowSubmissionData = flowSubmissionSnap?.data();
 
-            // Fetch appointment settings and quizzes
-            const [settings, quizzes] = await Promise.all([
-                getAllAppointmentSettings(),
-                getAllQuizzesForStaff()
-            ]);
+            // Fetch appointment settings
+            const settings = await getAllAppointmentSettings();
             setAvailableAppointmentSettings(settings);
-            setAvailableQuizzes(quizzes);
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
             
+            // Fetch quiz data individually and securely
+            const quizIdsToFetch = allActions.filter(a => a.type === 'quiz' && a.config?.quizId).map(a => a.config.quizId);
+            const fetchedQuizzes: Record<string, Quiz> = {};
+            for (const quizId of quizIdsToFetch) {
+                try {
+                    const { quiz } = await getQuizByIdViaFunction(quizId);
+                    if (quiz) {
+                        fetchedQuizzes[quizId] = quiz;
+                    }
+                } catch (error) {
+                    console.error(`Failed to fetch quiz ${quizId}`, error);
+                }
+            }
+            setQuizzesData(fetchedQuizzes);
+
+
             const statuses = await Promise.all(allActions.map(async (action): Promise<ActionWithStatus> => {
                 let status: ActionWithStatus['status'] = 'not-started';
                 let link = '#';
 
                 if (user) {
-                     if (action.type === 'book-appointment') {
-                        // Pass triggerType AND appointmentSettingId to get the correct appointment
+                     if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
                         const appointment = await getAppointmentForCourse(user.uid, course.id, action.triggerType, action.config.appointmentSettingId);
                         if (appointment) {
                             if (appointment.callStatus === 'passed') {
                                 status = 'passed';
                             } else {
-                                status = appointment.status; // 'pending', 'approved', 'rejected'
+                                status = appointment.status;
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}&appointmentSettingId=${action.config.appointmentSettingId}`;
@@ -169,8 +181,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
             case 'quiz':
-                const quiz = availableQuizzes.find(q => q.id === action.config?.quizId);
-                return quiz ? `${t('req_dialog_complete_quiz')}: ${getTranslation(quiz.title, 'vi')}` : t('req_dialog_complete_quiz');
+                const quiz = quizzesData[action.config?.quizId];
+                return quiz ? `${t('req_dialog_complete_quiz')}: ${getTranslation(quiz.title, language)}` : t('req_dialog_complete_quiz');
             case 'book-appointment':
                 const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
                 return setting ? `${t('req_dialog_complete_consultation')}: ${setting.name}` : t('req_dialog_complete_consultation');
@@ -360,33 +372,6 @@ export function PopupDisplayDialog({
         </Dialog>
     );
 }
-
-const findNextPendingAction = async (userId: string | null, courseId: string, requirements: CourseWithRequirements['enrollmentRequirements']): Promise<any> => {
-    if (!userId || !requirements) return null;
-
-    for (const group of requirements) {
-        for (const action of group.actions) {
-            let isActionCompleted = false;
-            if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
-                const appointment = await getAppointmentForCourse(userId, courseId, group.triggerType, action.config.appointmentSettingId);
-                if (appointment && (appointment.status === 'approved' || appointment.callStatus === 'passed')) {
-                    isActionCompleted = true;
-                }
-            } else if (action.type === 'quiz' && action.config?.quizId) {
-                const submissionStatus = await getSubmissionStatus(userId, action.config.quizId);
-                if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
-                    isActionCompleted = true;
-                }
-            }
-            // Add other action type checks here if necessary
-
-            if (!isActionCompleted) {
-                return {...action, triggerType: group.triggerType}; // This is the next pending action
-            }
-        }
-    }
-    return null; // All actions are completed
-};
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
