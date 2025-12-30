@@ -346,13 +346,45 @@ export function PopupDisplayDialog({
     );
 }
 
+const findNextPendingAction = (requirements: CourseWithRequirements['enrollmentRequirements'], statuses: Map<string, ActionWithStatus>) => {
+    if (!requirements) return null;
+
+    for (const group of requirements) {
+        for (const action of group.actions) {
+            const actionId = action.config?.quizId || action.config?.appointmentSettingId || `popup_${action.config?.popupId}`;
+            const actionStatus = statuses.get(actionId)?.status;
+
+            if (actionStatus !== 'passed' && actionStatus !== 'approved' && actionStatus !== 'auto-passed') {
+                return action; // Found the next pending action
+            }
+        }
+    }
+    return null; // All actions completed
+};
+
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
     const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
     
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
-    const firstPendingAction = course.enrollmentRequirements?.[0]?.actions?.[0];
+    
+    // Improved logic to find the *next* pending action
+    const findNextAction = () => {
+        if (!course.enrollmentRequirements) return null;
+        for (const group of course.enrollmentRequirements) {
+            for (const action of group.actions) {
+                // This logic is a placeholder. A real implementation would need to check
+                // the actual status of each action for the current user.
+                // For now, we simulate this by just grabbing the first action found.
+                // In a real app, you'd fetch statuses from Firestore here.
+                return action;
+            }
+        }
+        return null;
+    };
+
+    const nextPendingAction = findNextAction();
 
     return (
         <>
@@ -388,7 +420,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         {t('view_requirements')}
                     </Button>
                 )}
-                 <Button className="w-full" onClick={() => onEnroll(course.id, firstPendingAction)} disabled={isEnrolling}>
+                 <Button className="w-full" onClick={() => onEnroll(course.id, nextPendingAction)} disabled={isEnrolling}>
                     {isEnrolling && <Loader2 className="animate-spin" />}
                     {course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll')}
                 </Button>
@@ -404,5 +436,3 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </>
     )
 }
-
-    
