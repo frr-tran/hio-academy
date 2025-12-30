@@ -323,7 +323,7 @@ export function PopupDisplayDialog({
     onOpenChange: (open: boolean) => void;
     popup: Popup | null;
     onConfirm: () => void;
-    courseId: string | null;
+    courseId?: string | null;
 }) {
     const { t, language } = useTranslation();
     
@@ -346,38 +346,10 @@ export function PopupDisplayDialog({
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
-    const router = useRouter();
-    const { user, fetchEnrolledCourses } = useAuth();
-    const { toast } = useToast();
     const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
     
-    // State for handling popup display
-    const [isPopupOpen, setIsPopupOpen] = useState(false);
-    const [activePopup, setActivePopup] = useState<Popup | null>(null);
-    const [popupCourseContext, setPopupCourseContext] = useState<string | null>(null);
-
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
-    
-    const handleEnrollClick = async () => {
-        if (!user) {
-            router.push('/login');
-            return;
-        }
-
-        // Always call the central function
-        onEnroll(course.id);
-    };
-
-    const handleConfirmPopup = async () => {
-        if (!user || !popupCourseContext) return;
-        setIsPopupOpen(false);
-        setActivePopup(null);
-        // After confirming, re-trigger the enroll/next-action check
-        await onEnroll(popupCourseContext);
-        setPopupCourseContext(null);
-    };
-
 
     return (
         <>
@@ -413,7 +385,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         {t('view_requirements')}
                     </Button>
                 )}
-                 <Button className="w-full" onClick={handleEnrollClick} disabled={isEnrolling}>
+                 <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
                     {isEnrolling && <Loader2 className="animate-spin" />}
                     {course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll')}
                 </Button>
@@ -426,14 +398,6 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                 course={course}
             />
         )}
-        <PopupDisplayDialog
-            open={isPopupOpen}
-            onOpenChange={setIsPopupOpen}
-            popup={activePopup}
-            onConfirm={handleConfirmPopup}
-            courseId={popupCourseContext}
-        />
         </>
     )
 }
-
