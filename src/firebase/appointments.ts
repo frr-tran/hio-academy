@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -167,11 +166,11 @@ export async function updateCallStatus(appointmentId: string, callStatus: 'passe
 }
 
 
-export async function getAppointmentForCourse(userId: string, courseId: string, triggerType?: string | null): Promise<Appointment | null> {
+export async function getAppointmentForCourse(userId: string, courseId: string, triggerType?: string | null, appointmentSettingId?: string): Promise<Appointment | null> {
     ensureFirebaseInitialized();
     const appointmentsCol = collection(db, 'appointments');
     
-    const constraints = [
+    const constraints: any[] = [
         where('studentId', '==', userId),
         where('courseId', '==', courseId),
         orderBy('createdAt', 'desc'),
@@ -180,6 +179,9 @@ export async function getAppointmentForCourse(userId: string, courseId: string, 
 
     if (triggerType) {
         constraints.push(where('triggerType', '==', triggerType));
+    }
+    if (appointmentSettingId) {
+        constraints.push(where('appointmentSettingId', '==', appointmentSettingId));
     }
 
     const q = query(appointmentsCol, ...constraints);
