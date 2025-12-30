@@ -1,4 +1,3 @@
-
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -1029,29 +1028,32 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
 
     const appointmentRef = db.collection('appointments').doc(appointmentId);
 
-    return db.runTransaction(async (transaction) => {
-        const appointmentDoc = await transaction.get(appointmentRef);
+    try {
+        const appointmentDoc = await appointmentRef.get();
         if (!appointmentDoc.exists) {
             throw new HttpsError('not-found', "Appointment not found.");
         }
 
-        transaction.update(appointmentRef, {
+        // Step 1: Update the appointment status outside of a transaction.
+        await appointmentRef.update({
             callStatus: callStatus,
-            updatedAt: new Date(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         
-        // If the call was passed, check the flow status.
+        // Step 2: If the call was passed, then check the flow status.
         if (callStatus === 'passed') {
-            return await _checkFlowStatusAndProceed(studentId, courseId, transaction);
+            // This function now runs its own transaction safely.
+            const flowResult = await _checkFlowStatusAndProceed(studentId, courseId);
+            return { success: true, status: 'updated', flowResult };
         }
         
         return { success: true, status: 'updated' };
 
-    }).catch((error) => {
+    } catch (error) {
         logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
         if (error instanceof HttpsError) {
             throw error;
         }
-        throw new HttpsError("internal", "Failed to update call status in transaction.", { details: error.message });
-    });
+        throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
+    }
 });
