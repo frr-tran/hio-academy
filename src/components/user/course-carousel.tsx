@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -31,7 +32,7 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog";
 import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
-import { getAppointmentForCourse, Appointment } from "@/firebase/appointments";
+import { getAppointmentForCourse, Appointment, checkAppointmentStatus } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
 import { checkAndEnrollUserAfterSubmission, getQuizByIdViaFunction } from "@/firebase/quizzes";
@@ -176,7 +177,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
 
         fetchStatuses();
 
-    }, [open, user, course]);
+    }, [open, user, course, language]);
 
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
@@ -373,6 +374,30 @@ export function PopupDisplayDialog({
     );
 }
 
+// Helper function to check for the next pending action
+const findNextPendingAction = async (userId: string | null, courseId: string, requirements?: { triggerType: string, actions: { type: string; config?: any }[] }[]) => {
+    if (!userId || !requirements || requirements.length === 0) {
+        return null;
+    }
+    const allActions = requirements.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
+    
+    for (const action of allActions) {
+        let isCompleted = false;
+        if (action.type === 'quiz' && action.config?.quizId) {
+            const status = await getSubmissionStatus(userId, action.config.quizId);
+            isCompleted = status === 'approved' || status === 'auto-passed';
+        } else if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+            const status = await checkAppointmentStatus(userId, courseId, action.triggerType as any, action.config.appointmentSettingId);
+            isCompleted = status === 'passed';
+        }
+        if (!isCompleted) {
+            return action; // This is the next pending action
+        }
+    }
+    return null; // All actions are completed
+};
+
+
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
     const { user } = useAuth();
@@ -382,7 +407,13 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const description = getTranslation(course.description, language);
     
     const handleEnrollWithRequirements = async () => {
-        const nextAction = await findNextPendingAction(user?.uid || null, course.id, course.enrollmentRequirements);
+        if (!user) {
+            // This case is already handled by the main onEnroll, but as a safeguard.
+            onEnroll(course.id);
+            return;
+        }
+
+        const nextAction = await findNextPendingAction(user.uid, course.id, course.enrollmentRequirements);
         onEnroll(course.id, nextAction);
     };
 
