@@ -111,7 +111,7 @@ export default function CoursesPage() {
   }, [searchTerm, allCourses, language]);
 
 
-  const handleEnroll = async (courseId: string) => {
+  const handleEnroll = async (courseId: string, nextAction?: any) => {
     if (!user) {
         toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
         router.push('/login');
@@ -119,7 +119,20 @@ export default function CoursesPage() {
     }
 
     setEnrolling(courseId);
+
     try {
+        if (nextAction) {
+             const { type, config } = nextAction;
+            let path = '#';
+            if (type === 'quiz' && config?.quizId) {
+                path = `/quiz/${config.quizId}?courseId=${courseId}`;
+            } else if (type === 'book-appointment' && config?.appointmentSettingId) {
+                path = `/appointment/book?courseId=${courseId}&triggerType=before-enroll&appointmentSettingId=${config.appointmentSettingId}`;
+            }
+            router.push(path);
+            return;
+        }
+
         const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
         
         if (result.status === 'enrolled') {
@@ -137,7 +150,7 @@ export default function CoursesPage() {
             } else if (type === 'quiz' && config?.quizId) {
                 router.push(`/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`);
             } else if (type === 'book-appointment') {
-                router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}`);
+                router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}&appointmentSettingId=${config.appointmentSettingId}`);
             } else {
                  throw new Error("Next action is defined but has no valid navigation target.");
             }
@@ -266,6 +279,3 @@ export default function CoursesPage() {
 }
 
     
-
-    
-

@@ -346,12 +346,13 @@ export function PopupDisplayDialog({
     );
 }
 
-export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string) => void, isEnrolling: boolean }) {
+export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
     const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
     
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
+    const firstPendingAction = course.enrollmentRequirements?.[0]?.actions?.[0];
 
     return (
         <>
@@ -387,7 +388,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         {t('view_requirements')}
                     </Button>
                 )}
-                 <Button className="w-full" onClick={() => onEnroll(course.id)} disabled={isEnrolling}>
+                 <Button className="w-full" onClick={() => onEnroll(course.id, firstPendingAction)} disabled={isEnrolling}>
                     {isEnrolling && <Loader2 className="animate-spin" />}
                     {course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll')}
                 </Button>
