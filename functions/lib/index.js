@@ -680,20 +680,28 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const questionsWithAnswers = allQuestions.filter((q) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
                 let correctAnswers = 0;
-                questionsWithAnswers.forEach((question) => {
-                    const submitted = submittedAnswers.find((ans) => ans.questionId === question.id);
-                    if (submitted && question.type === 'single-choice' && question.options) {
-                        const userAnswerIndex = parseInt(submitted.answer, 10);
-                        const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect);
-                        if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
-                            correctAnswers++;
+                let score = null;
+                let status;
+                // Only calculate score if scoring is enabled
+                if (quizData.enableScoring) {
+                    questionsWithAnswers.forEach((question) => {
+                        const submitted = submittedAnswers.find((ans) => ans.questionId === question.id);
+                        if (submitted && question.type === 'single-choice' && question.options) {
+                            const userAnswerIndex = parseInt(submitted.answer, 10);
+                            const correctOptionIndex = question.options.findIndex((opt) => opt.isCorrect);
+                            if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
+                                correctAnswers++;
+                            }
                         }
-                    }
-                });
-                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
-                const passed = score >= 80;
-                const requiresApproval = quizData.requiresApproval || allQuestions.some((q) => q.hasCorrectAnswer === false);
-                const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                    });
+                    score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
+                    const passed = score >= 80;
+                    status = quizData.requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                }
+                else {
+                    // If scoring is disabled, it always requires approval
+                    status = 'pending-approval';
+                }
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
                 const submissionData = {
                     quizId: quizId,
@@ -702,17 +710,17 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     userName: token.name || 'Anonymous',
                     submittedAt: admin.firestore.FieldValue.serverTimestamp(),
                     status: status,
-                    score: requiresApproval ? null : score,
-                    requiresApproval: requiresApproval,
+                    score: score,
+                    requiresApproval: quizData.requiresApproval || !quizData.enableScoring,
                     courseId: courseId,
-                    answers: submittedAnswers, // FIX: Use the answers from the request
-                    correctCount: requiresApproval ? null : correctAnswers,
-                    totalQuestions: totalQuestions,
+                    answers: submittedAnswers,
+                    correctCount: quizData.enableScoring ? correctAnswers : null,
+                    totalQuestions: quizData.enableScoring ? totalQuestions : null,
                 };
                 // Set the submission data. If courseId is present, we'll proceed to check the flow.
                 await submissionRef.set(submissionData);
                 // If the submission requires approval, trigger Slack notification.
-                if (requiresApproval) {
+                if (submissionData.requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
                     await notificationTriggerRef.set({
                         submissionId: submissionRef.id,
