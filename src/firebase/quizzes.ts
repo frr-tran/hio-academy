@@ -156,7 +156,7 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    answers: { [key: string]: any }, // Accept the raw form data object
+    answers: { [key: string]: any }, // This is the raw form data
     courseId: string | null,
     quizData: Quiz
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
@@ -168,7 +168,8 @@ export async function submitQuizViaFunction(
     const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap(g => g.questions)];
 
     const answersForSubmission = allQuestions.map(q => {
-        // The form data is nested under an 'answers' property. Access it correctly.
+        // The raw form data is `{ answers: { q_id_1: 'value', q_id_2: 'value' } }`
+        // So we need to access the inner `answers` object.
         const answerValue = (answers as any).answers[q.id];
         return {
             questionId: q.id,
