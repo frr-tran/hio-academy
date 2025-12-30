@@ -25,7 +25,7 @@ export function UserDashboard() {
   const [allCourses, setAllCourses] = useState<CourseWithRequirements[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAiLoading, setIsAiLoading] = useState(true);
-  const [suggestedLearningPath, setSuggestedLearningPath = useState<LearningPath | null>(null);
+  const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<CourseWithRequirements[]>([]);
   const [learningPathDeclined, setLearningPathDeclined] = useState(false);
   const [enrolling, setEnrolling] = useState<string | null>(null);
