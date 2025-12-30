@@ -749,7 +749,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
         throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
     }
     const { uid, token } = request.auth;
-    const { action, quizId, submissionId, answers, courseId } = request.data;
+    const { action, quizId, submissionId, courseId, answers: submittedAnswers } = request.data;
 
     switch (action) {
         case 'getQuiz':
@@ -772,7 +772,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
             }
 
         case 'submitQuiz':
-            if (!quizId || !answers) throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
+            if (!quizId || !submittedAnswers) throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
             try {
                 const quizDoc = await db.collection('quizzes').doc(quizId).get();
                 if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
@@ -785,7 +785,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 let correctAnswers = 0;
                 
                 questionsWithAnswers.forEach((question: any) => {
-                    const submitted = (answers as any[]).find((ans: any) => ans.questionId === question.id);
+                    const submitted = (submittedAnswers as any[]).find((ans: any) => ans.questionId === question.id);
                     if (submitted && question.type === 'single-choice' && question.options) {
                         const userAnswerIndex = parseInt(submitted.answer, 10);
                         const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
@@ -811,7 +811,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
                     courseId: courseId,
-                    answers: answers,
+                    answers: submittedAnswers,
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
                 };

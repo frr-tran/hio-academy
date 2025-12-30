@@ -17,7 +17,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
-import { Quiz, QuizSubmission, CreateQuizData, UpdateQuizData, QuizQuestion, QuestionGroup } from '@/models/quiz';
+import { Quiz, QuizSubmission, CreateQuizData, UpdateQuizData, QuizQuestion, QuestionGroup, BilingualText } from '@/models/quiz';
 
 let db: Firestore;
 let functions: any;
