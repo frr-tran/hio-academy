@@ -36,6 +36,7 @@ export interface Quiz {
     description?: BilingualText;
     isPublic: boolean;
     requiresApproval: boolean;
+    enableScoring: boolean;
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -65,9 +66,9 @@ export interface QuizSubmission {
     userName: string;
     submittedAt: Timestamp;
     status: 'pending-approval' | 'approved' | 'rejected' | 'auto-passed';
-    score?: number; 
-    correctCount?: number;
-    totalQuestions?: number;
+    score?: number | null; 
+    correctCount?: number | null;
+    totalQuestions?: number | null;
     requiresApproval: boolean;
     reviewedBy?: string;
     reviewedAt?: Timestamp;

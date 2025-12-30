@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -44,7 +43,7 @@ const optionSchema = z.object({
 });
 
 const questionSchema = z.object({
-  id: z.string(), // For react-hook-form key
+  id: z.string(), // For react-hook-form keys, NOW MANDATORY
   text: bilingualRequiredSchema,
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video', 'date', 'tel', 'email']),
   options: z.array(optionSchema).optional(),
@@ -65,6 +64,7 @@ const quizFormSchema = z.object({
   description: bilingualSchema.optional(),
   isPublic: z.boolean().default(false),
   requiresApproval: z.boolean().default(false),
+  enableScoring: z.boolean().default(true),
   questions: z.array(questionSchema),
   groups: z.array(questionGroupSchema),
 }).refine(data => data.questions.length > 0 || data.groups.length > 0, {
@@ -122,6 +122,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
       description: { vi: '', en: '' },
       isPublic: false,
       requiresApproval: false,
+      enableScoring: true,
       questions: [],
       groups: [],
     }
@@ -144,6 +145,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
             description: getBilingualDefault(quiz.description),
             isPublic: quiz.isPublic,
             requiresApproval: quiz.requiresApproval || false,
+            enableScoring: quiz.enableScoring === undefined ? true : quiz.enableScoring,
             questions: (quiz.questions || []).map(q => ({
                 id: q.id || `q_${Date.now()}_${Math.random()}`, // Ensure ID exists
                 ...q,
@@ -158,7 +160,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 id: g.id || `g_${Date.now()}_${Math.random()}`, // Ensure ID exists
                 title: getBilingualDefault(g.title),
                 questions: g.questions.map(q => ({
-                    id: q.id || `q_${Date.now()}_${Math.random()}`, // Ensure ID exists
+                    id: q.id || `q_grouped_${Date.now()}_${Math.random()}`, // Ensure ID exists
                      ...q,
                     text: getBilingualDefault(q.text),
                     explanation: getBilingualDefault(q.explanation),
@@ -175,6 +177,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
             description: { vi: '', en: '' },
             isPublic: false,
             requiresApproval: false,
+            enableScoring: true,
             questions: [createDefaultQuestion()],
             groups: [],
         });
@@ -329,6 +332,26 @@ export function QuizForm({ quiz }: QuizFormProps) {
         </Tabs>
         
         <div className="space-y-4">
+            <FormField
+                control={form.control}
+                name="enableScoring"
+                render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                    <div className="space-y-0.5">
+                    <FormLabel>Chấm điểm tự động</FormLabel>
+                    <FormDescription>
+                        Nếu bật, hệ thống sẽ tự động chấm điểm dựa trên đáp án đúng.
+                    </FormDescription>
+                    </div>
+                    <FormControl>
+                    <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                    />
+                    </FormControl>
+                </FormItem>
+                )}
+            />
              <FormField
                 control={form.control}
                 name="requiresApproval"
@@ -416,6 +439,10 @@ function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, gro
         name: `groups.${groupIndex}.questions`
     });
 
+    const handleAppendQuestion = () => {
+        append(createDefaultQuestion());
+    };
+
     return (
         <Card className="p-4 bg-muted/30">
             <CardContent className="p-0 space-y-4">
@@ -451,7 +478,7 @@ function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, gro
                     {fields.map((question, questionIndex) => (
                         <QuestionEditor key={question.id} form={form} questionIndex={questionIndex} removeQuestion={remove} isGrouped groupIndex={groupIndex}/>
                     ))}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => append(createDefaultQuestion())}>
+                    <Button type="button" variant="ghost" size="sm" onClick={handleAppendQuestion}>
                         <PlusCircle className="mr-2 h-4 w-4" />Thêm câu hỏi vào nhóm
                     </Button>
                 </div>
@@ -601,5 +628,3 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
         </>
     )
 }
-
-    
