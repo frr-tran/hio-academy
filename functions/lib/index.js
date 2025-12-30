@@ -540,6 +540,7 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
         // --- Logic for courses WITH a flow ---
         const flowSubmissionRef = db.collection('courses').doc(courseId).collection('flowSubmissions').doc(userId);
         let flowSubmissionSnap = await trans.get(flowSubmissionRef);
+        let flowSubmissionData;
         // 1. Initialize the flow submission document if it doesn't exist
         if (!flowSubmissionSnap.exists) {
             const flowDefDoc = await db.collection('courseFlows').doc(flowId).get();
@@ -560,8 +561,7 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
                     })),
                 };
                 trans.set(flowSubmissionRef, initialSubmissionData);
-                // Re-read the snap after setting it to get the data back for processing
-                flowSubmissionSnap = await trans.get(flowSubmissionRef);
+                flowSubmissionData = initialSubmissionData; // Use the newly created data
             }
             else {
                 logger.warn(`Flow definition ${flowId} not found. Enrolling directly.`);
@@ -570,7 +570,9 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
                 return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
             }
         }
-        const flowSubmissionData = flowSubmissionSnap.data();
+        else {
+            flowSubmissionData = flowSubmissionSnap.data();
+        }
         const updatedTriggerGroups = JSON.parse(JSON.stringify(flowSubmissionData.triggerGroups)); // Deep copy
         // 2. Check the 'before-enroll' trigger group
         let allBeforeEnrollActionsMet = true;
