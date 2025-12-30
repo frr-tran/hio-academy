@@ -594,7 +594,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
                 const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
-                const status: 'pending-approval' | 'auto-passed' | 'rejected' | 'approved' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const status: 'pending-approval' | 'auto-passed' | 'rejected' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
@@ -613,27 +613,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
-                
-                if (courseId) {
-                    const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    const flowSubmissionSnap = await flowSubmissionRef.get();
-                    if (flowSubmissionSnap.exists) {
-                        const flowSubmissionData = flowSubmissionSnap.data()!;
-                        const tgIndex = flowSubmissionData.triggerGroups.findIndex((group: any) => 
-                            group.actions.some((act: any) => act.type === 'quiz' && act.config?.quizId === quizId)
-                        );
-                        if (tgIndex !== -1) {
-                            const actionIndex = flowSubmissionData.triggerGroups[tgIndex].actions.findIndex((act: any) => act.type === 'quiz' && act.config?.quizId === quizId);
-                            if (actionIndex !== -1) {
-                                // Use dot notation for nested updates
-                                batch.update(flowSubmissionRef, {
-                                    [`triggerGroups.${tgIndex}.actions.${actionIndex}.status`]: status,
-                                    [`triggerGroups.${tgIndex}.actions.${actionIndex}.updatedAt`]: admin.firestore.FieldValue.serverTimestamp(),
-                                });
-                            }
-                        }
-                    }
-                }
 
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
@@ -683,7 +662,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 
                 if (submissionData.courseId) {
                     const flowSubmissionRef = db.doc(`courses/${submissionData.courseId}/flowSubmissions/${submissionData.userId}`);
-                     const flowSubmissionSnap = await flowSubmissionRef.get();
+                    const flowSubmissionSnap = await flowSubmissionRef.get();
                     if (flowSubmissionSnap.exists) {
                          const flowSubmissionData = flowSubmissionSnap.data()!;
                         const tgIndex = flowSubmissionData.triggerGroups.findIndex((group: any) => 
