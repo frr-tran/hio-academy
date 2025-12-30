@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, use } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,32 @@ function AppointmentBooking() {
     setCourseId(searchParams.get('courseId'));
     setTriggerType(searchParams.get('triggerType'));
   }, [searchParams]);
+
+  const handleBookingResult = useCallback(async (userId: string, courseId: string) => {
+    try {
+        const result = await checkAndEnrollUserAfterSubmission(userId, courseId);
+        if (result.status === 'enrolled') {
+            await fetchEnrolledCourses();
+            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+            router.push(`/courses/${courseId}`);
+        } else if (result.status === 'pending' && result.nextAction) {
+            const { type, config } = result.nextAction;
+            let nextPath = '#';
+            if (type === 'quiz' && config?.quizId) {
+                nextPath = `/quiz/${config.quizId}?courseId=${courseId}`;
+            } else if (type === 'book-appointment') {
+                nextPath = `/appointment/book?courseId=${courseId}`;
+            }
+             toast({ title: t('req_dialog_step_complete'), description: 'Vui lòng hoàn thành bước tiếp theo.' });
+            router.push(nextPath);
+        } else {
+            // Stay on the page to show the pending/approved status
+        }
+    } catch(error) {
+        console.error("Error processing booking result:", error);
+    }
+  }, [fetchEnrolledCourses, toast, t, router]);
+
 
   useEffect(() => {
     if (!user || !courseId) {
@@ -109,26 +135,12 @@ function AppointmentBooking() {
   useEffect(() => {
     const handlePassedCall = async () => {
         if (existingAppointment?.callStatus === 'passed' && user && courseId) {
-            try {
-                const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
-                if (result.status === 'enrolled') {
-                    await fetchEnrolledCourses();
-                    toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                    router.push(`/courses/${courseId}`);
-                } else if (result.status === 'pending' && result.nextAction) {
-                    const { type, config } = result.nextAction;
-                    if (type === 'quiz' && config?.quizId) {
-                        router.push(`/quiz/${config.quizId}?courseId=${courseId}`);
-                    }
-                }
-            } catch (error) {
-                console.error("Error checking next step after call:", error);
-            }
+            await handleBookingResult(user.uid, courseId);
         }
     };
 
     handlePassedCall();
-  }, [existingAppointment?.callStatus, user, courseId, router, toast, fetchEnrolledCourses]);
+  }, [existingAppointment?.callStatus, user, courseId, handleBookingResult]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -175,9 +187,8 @@ function AppointmentBooking() {
         description: t('appointment_request_sent_desc'),
       });
       
-      // Refresh the page to show the pending status
-      router.refresh();
-
+      // Do not navigate immediately. Let the useEffect handle the status change.
+      
     } catch (error) {
       console.error(t('appointment_booking_error_log'), error);
       toast({ variant: 'destructive', title: t('error'), description: t('appointment_booking_error_toast') });

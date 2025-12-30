@@ -68,6 +68,7 @@ export default function CourseViewerPage() {
   // New state for handling URL-triggered popups
   const [activePopup, setActivePopup] = useState<Popup | null>(null);
   const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const [popupCourseContext, setPopupCourseContext] = useState<string | null>(null);
 
   // This effect handles the popup logic triggered by URL query parameters
   useEffect(() => {
@@ -77,6 +78,7 @@ export default function CourseViewerPage() {
             const popupData = await getPopupById(popupIdToShow);
             if (popupData) {
                 setActivePopup(popupData);
+                setPopupCourseContext(course.id);
                 setIsPopupOpen(true);
             } else {
                 toast({ variant: 'destructive', title: "Popup not found" });
@@ -93,17 +95,23 @@ export default function CourseViewerPage() {
       const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
       
       try {
-          // Mark the popup as 'passed' in the user's flow submission
-          await setDoc(flowSubmissionRef, { popupAction: 'passed' }, { merge: true });
-          
+          const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
           setIsPopupOpen(false);
           setActivePopup(null);
           
-          // CRITICAL FIX: Instead of trying complex logic, just reload the page without the query param.
-          // The useEffect that checks the flow status will re-run and handle the next step correctly.
-          router.replace(`/courses/${course.id}`, { scroll: false });
-          router.refresh(); // Forces a server-side re-render to re-evaluate access.
-
+          if (result.status === 'enrolled') {
+              await fetchEnrolledCourses();
+              router.push(`/courses/${course.id}`);
+          } else if (result.status === 'pending' && result.nextAction) {
+              const { type, config } = result.nextAction;
+              let nextPath = '#';
+              if (type === 'quiz' && config?.quizId) {
+                  nextPath = `/quiz/${config.quizId}?courseId=${course.id}`;
+              } else if (type === 'book-appointment') {
+                  nextPath = `/appointment/book?courseId=${course.id}`;
+              }
+              router.push(nextPath);
+          }
       } catch (error) {
           console.error("Error marking popup as passed:", error);
           toast({ variant: 'destructive', title: "Error", description: "Could not save your action."});
@@ -139,20 +147,20 @@ export default function CourseViewerPage() {
                 const flowSubmissionData = flowSubmissionSnap.data();
 
                 for (const action of afterLearningTrigger.actions) {
+                    let isActionCompleted = false;
                     if (action.type === 'quiz' && action.config?.quizId) {
                         const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
                         if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
-                            newCompletedActions.add(action.config.quizId);
+                            isActionCompleted = true;
                         }
                     } else if (action.type === 'book-appointment') {
-                        const actionIdentifier = `after-learning_book-appointment`;
-                        if (flowSubmissionData?.[actionIdentifier] === 'passed') {
-                            newCompletedActions.add('book-appointment');
+                        const appointmentStatus = await checkAppointmentStatus(user.uid, course.id, 'after-learning');
+                        if (appointmentStatus === 'passed') {
+                            isActionCompleted = true;
                         }
-                    } else if (action.type === 'popup-display') {
-                        if (flowSubmissionData?.popupAction === 'passed') {
-                           newCompletedActions.add(action.config.popupId);
-                        }
+                    }
+                    if(isActionCompleted) {
+                         newCompletedActions.add(action.config.quizId || 'book-appointment');
                     }
                 }
                 setCompletedActions(newCompletedActions);
@@ -263,54 +271,88 @@ export default function CourseViewerPage() {
     }
 
     if (afterLearningActions.length > 0) {
-        const nextAction = afterLearningActions.find(action => {
-            if (action.type === 'quiz' && action.config?.quizId) {
-                return !completedActions.has(action.config.quizId);
+        const allFlowActionsCompleted = afterLearningActions.every(action => {
+            if (action.type === 'quiz') {
+                return completedActions.has(action.config.quizId);
             }
             if (action.type === 'book-appointment') {
-                return !completedActions.has('book-appointment');
-            }
-            if (action.type === 'popup-display' && action.config?.popupId) {
-                return !completedActions.has(action.config.popupId);
+                return completedActions.has('book-appointment');
             }
             return false;
         });
 
-        if (nextAction) {
-            let buttonText = t('start_final_quiz');
-            let buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
-            let link = '#';
-
-            if (nextAction.type === 'quiz') {
-                link = `/quiz/${nextAction.config.quizId}?courseId=${id}`;
-            } else if (nextAction.type === 'book-appointment') {
-                buttonText = "Đặt lịch hẹn";
-                buttonIcon = <CalendarDays className="mr-2 h-4 w-4" />;
-                link = `/appointment/book?courseId=${id}&triggerType=after-learning`;
-            } else if (nextAction.type === 'popup-display') {
-                 buttonText = t('req_dialog_view_popup');
-                 buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
-                 link = `/courses/${id}?showPopup=${nextAction.config.popupId}`;
-            }
-
-             return (
-                <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                     <div className="flex items-center">
-                        {buttonIcon}
+        if (allFlowActionsCompleted) {
+            // All after-learning actions are done, show certificate button
+            return (
+                 <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center">
+                        <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
                         <div>
-                            <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
-                            <p className="text-sm text-secondary/90">Bạn đã hoàn thành tất cả bài học. Hoàn thành yêu cầu cuối để nhận chứng chỉ.</p>
+                            <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
+                            <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
                         </div>
                     </div>
-                    <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
-                        <Link href={link}>
-                            {buttonIcon}
-                            {buttonText}
+                    <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                        <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
+                            <Award className="mr-2 h-4 w-4" />
+                            {t('get_your_certificate')}
                         </Link>
                     </Button>
                 </div>
             );
         }
+
+        // Not all actions are done, show the list of actions
+        return (
+            <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
+                <h4 className="font-bold text-secondary">{t('req_dialog_step_complete')}</h4>
+                <p className="text-sm text-secondary/90 mb-4">{t('must_complete_100_to_get_certificate')}</p>
+                <div className="space-y-2">
+                    {afterLearningActions.map((action, index) => {
+                         const actionIdentifier = action.config.quizId || 'book-appointment';
+                         const isActionCompleted = completedActions.has(actionIdentifier);
+                         const getActionIcon = (type: string) => {
+                             if (type === 'quiz') return <FileQuestion className="mr-2 h-4 w-4" />;
+                             if (type === 'book-appointment') return <CalendarDays className="mr-2 h-4 w-4" />;
+                             return <ChevronRight className="mr-2 h-4 w-4" />;
+                         }
+                         const getActionText = (action: any) => {
+                             if (action.type === 'quiz') return t('start_final_quiz');
+                             if (action.type === 'book-appointment') return t('appointment_book_title');
+                             return 'Complete Action';
+                         }
+                         const getActionLink = (action: any) => {
+                             if (action.type === 'quiz') return `/quiz/${action.config.quizId}?courseId=${id}`;
+                             if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=after-learning`;
+                             return '#';
+                         }
+                         
+                        return (
+                            <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
+                                <div className="flex items-center gap-2">
+                                     {isActionCompleted ? (
+                                        <CheckCircle className="h-5 w-5 text-green-500" />
+                                     ) : (
+                                        <Circle className="h-5 w-5 text-muted-foreground" />
+                                     )}
+                                    <span className={cn("font-medium", isActionCompleted && "line-through text-muted-foreground")}>
+                                        {getActionText(action)}
+                                    </span>
+                                </div>
+                                {!isActionCompleted && (
+                                    <Button asChild size="sm" variant="secondary">
+                                        <Link href={getActionLink(action)}>
+                                            {getActionIcon(action.type)}
+                                            {getActionText(action)}
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
     }
     
     // Case 2: Course has a legacy quiz that is not yet passed

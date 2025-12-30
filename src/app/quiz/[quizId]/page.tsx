@@ -134,9 +134,9 @@ const SubmissionResult = ({
 
         let path = '#';
         if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
-            path = `/quiz/${nextAction.config.quizId}?courseId=${courseId}`;
+            path = `/quiz/${nextAction.config.quizId}?courseId=${courseId}&triggerType=${nextAction.triggerType}`;
         } else if (nextAction.type === 'book-appointment') {
-            path = `/appointment/book?courseId=${courseId}`;
+            path = `/appointment/book?courseId=${courseId}&triggerType=${nextAction.triggerType}`;
         } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
             path = `/courses/${courseId}?showPopup=${nextAction.config.popupId}`;
         }
@@ -426,6 +426,11 @@ export default function StandaloneQuizPage() {
         return;
     }
 
+    const type = searchParams.get('triggerType');
+    if (type === 'before-enroll' || type === 'after-learning') {
+        setTriggerType(type);
+    }
+
     let unsubscribe: () => void = () => {};
 
     async function fetchAndListen() {
@@ -444,14 +449,6 @@ export default function StandaloneQuizPage() {
                         submittedAt: (updatedData.submittedAt as Timestamp)?.toDate ? (updatedData.submittedAt as Timestamp).toDate() : new Date(),
                      } as QuizSubmission;
                      setExistingSubmission(submission);
-
-                     if ((submission.status === 'approved' || submission.status === 'auto-passed') && courseId) {
-                         checkAndEnrollUserAfterSubmission(user!.uid, courseId).then(flowRes => {
-                            setFlowResult(flowRes);
-                         });
-                     }
-                } else {
-                    setExistingSubmission(null);
                 }
             }, (error) => {
                 console.error("Error listening to submission:", error);
@@ -461,17 +458,11 @@ export default function StandaloneQuizPage() {
             if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
             
             setQuiz(result.quiz);
-
-            if (courseId) {
-                const courseData = await getCourseById(courseId);
-                if (courseData?.courseFlowId) {
-                    const flowData = await getCourseFlowById(courseData.courseFlowId);
-                    const relevantTrigger = flowData?.triggerGroups.find(tg => tg.actions.some(a => a.type === 'quiz' && a.config?.quizId === quizId));
-                    if (relevantTrigger) {
-                        setTriggerType(relevantTrigger.triggerType as 'before-enroll' | 'after-learning');
-                    }
-                }
+            
+            if (result.submission) {
+                setExistingSubmission(result.submission);
             }
+
         } catch (error: any) {
             console.error(t('quiz_load_error_log'), error);
             const errorMessage = error.message || t('quiz_load_error_toast');
@@ -485,7 +476,7 @@ export default function StandaloneQuizPage() {
     fetchAndListen();
 
     return () => unsubscribe();
-}, [quizId, user, authLoading, router, t, toast, courseId]);
+}, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
 
 
   const onSubmit = async (data: QuizFormValues) => {
@@ -511,7 +502,6 @@ export default function StandaloneQuizPage() {
         if (result.flowResult) {
             setFlowResult(result.flowResult);
         }
-        router.refresh();
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
