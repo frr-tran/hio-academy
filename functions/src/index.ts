@@ -814,7 +814,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     score: score,
                     requiresApproval: quizData.requiresApproval || !quizData.enableScoring,
                     courseId: courseId,
-                    answers: submittedAnswers, // FIX: Use the submitted answers from the request
+                    answers: submittedAnswers,
                     correctCount: quizData.enableScoring ? correctAnswers : null,
                     totalQuestions: quizData.enableScoring ? totalQuestions : null,
                 };

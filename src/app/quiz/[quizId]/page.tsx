@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useForm, useWatch, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/hooks/use-auth';
@@ -302,13 +302,14 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
     
     const fieldName = `answers.${question.id}`;
 
-    // Effect to set initial form value if undefined
     useEffect(() => {
-        if (question.type === 'single-choice') {
-            const currentValue = form.getValues(fieldName);
-            if (typeof currentValue === 'undefined') {
-                form.setValue(fieldName, '', { shouldDirty: false });
+        const currentValue = form.getValues(fieldName);
+        if (typeof currentValue === 'undefined') {
+            let defaultValue: any = '';
+            if (question.type === 'multiple-choice') {
+                defaultValue = {};
             }
+            form.setValue(fieldName, defaultValue, { shouldDirty: false });
         }
     }, [form, question, fieldName]);
 
@@ -324,7 +325,11 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                     </FormLabel>
                     <FormControl>
                         {question.type === 'single-choice' && question.options ? (
-                            <RadioGroup value={field.value ?? ''} onValueChange={(val) => field.onChange(val)} className="flex flex-col space-y-2">
+                            <RadioGroup
+                                value={field.value ?? ''} // controlled
+                                onValueChange={(val) => field.onChange(val)}
+                                className="flex flex-col space-y-2"
+                            >
                                 {question.options.map((option, oIndex) => (
                                     <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                         <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
@@ -343,8 +348,8 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                                             <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                                 <FormControl>
                                                     <Checkbox
-                                                        checked={checkField.value}
-                                                        onCheckedChange={checkField.onChange}
+                                                        checked={Boolean(checkField.value)} // ensure controlled boolean
+                                                        onCheckedChange={(val) => checkField.onChange(Boolean(val))}
                                                     />
                                                 </FormControl>
                                                 <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
@@ -456,7 +461,7 @@ export default function StandaloneQuizPage() {
             if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
             
             setQuiz(result.quiz);
-            
+
             if (result.submission) {
                 setExistingSubmission(result.submission);
             }
@@ -476,16 +481,29 @@ export default function StandaloneQuizPage() {
     return () => unsubscribe();
 }, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
 
+useEffect(() => {
+    if (!quiz) return;
+    const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
+    const defaults = allQuestions.reduce((acc, q) => {
+        if (q.type === 'multiple-choice') {
+            acc[q.id] = {};
+        } else {
+            acc[q.id] = '';
+        }
+        return acc;
+    }, {} as Record<string, any>);
+    form.reset({ answers: defaults });
+}, [quiz, form]);
 
-  const onSubmit = async (data: QuizFormValues) => {
+const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
     
     try {
-        // Normalize multiple-choice answers
+        const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
+        
         const normalizedAnswers = Object.fromEntries(
             Object.entries(data.answers || {}).map(([qid, val]) => {
-                const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
                 const q = allQuestions.find(x => x.id === qid);
                 if (!q) return [qid, val];
 
@@ -504,8 +522,7 @@ export default function StandaloneQuizPage() {
             })
         );
         
-        const payload = { answers: normalizedAnswers };
-        const result = await submitQuizViaFunction(quizId, payload, courseId, quiz);
+        const result = await submitQuizViaFunction(quizId, normalizedAnswers, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
@@ -583,7 +600,7 @@ export default function StandaloneQuizPage() {
         <Card className="max-w-2xl mx-auto">
         <CardHeader>
             <CardTitle>{getBilingualValue(quiz.title)}</CardTitle>
-            <CardDescription>{getBilingualValue(quiz.description) || t('quiz_default_desc')}</CardDescription>
+            <CardDescription>{getBilingualValue(quiz.description) || {t}('quiz_default_desc')}</CardDescription>
         </CardHeader>
         <CardContent>
             <Form {...form}>
