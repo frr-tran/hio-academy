@@ -485,10 +485,8 @@ export default function StandaloneQuizPage() {
     if (!quiz || !user) return;
     setIsSubmitting(true);
     
-    const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
-
     try {
-        const result = await submitQuizViaFunction(quizId, data.answers, courseId, allQuestions);
+        const result = await submitQuizViaFunction(quizId, data.answers, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         

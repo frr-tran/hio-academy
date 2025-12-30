@@ -170,7 +170,7 @@ export async function submitQuizViaFunction(
 
     // Correctly transform the answers object into the required array format
     const answersForSubmission = allQuestions.map(q => {
-        const answerValue = answers[q.id];
+        const answerValue = answers[q.id]; // The key in the form object is the question ID
         return {
             questionId: q.id,
             questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en || '',
