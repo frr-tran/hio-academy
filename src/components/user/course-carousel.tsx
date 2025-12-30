@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from "react";
@@ -29,6 +28,7 @@ import {
     DialogHeader,
     DialogTitle,
     DialogDescription,
+    DialogFooter,
 } from "@/components/ui/dialog";
 import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment } from "@/firebase/appointments";
@@ -170,10 +170,10 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         switch (action.type) {
             case 'quiz':
                 const quiz = availableQuizzes.find(q => q.id === action.config?.quizId);
-                return quiz ? `Hoàn thành: ${getTranslation(quiz.title, 'vi')}` : t('req_dialog_complete_quiz');
+                return quiz ? `${t('req_dialog_complete_quiz')}: ${getTranslation(quiz.title, 'vi')}` : t('req_dialog_complete_quiz');
             case 'book-appointment':
                 const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
-                return setting ? `Hoàn thành: ${setting.name}` : t('req_dialog_complete_consultation');
+                return setting ? `${t('req_dialog_complete_consultation')}: ${setting.name}` : t('req_dialog_complete_consultation');
             case 'popup-display':
                 return t('req_dialog_view_popup');
             default:
