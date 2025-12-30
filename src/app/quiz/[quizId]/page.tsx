@@ -454,6 +454,15 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
+    const { fields: questionFields, append: appendQuestion, remove: removeQuestion } = useFieldArray({
+        control: form.control,
+        name: "questions"
+    });
+    const { fields: groupFields, append: appendGroup, remove: removeGroup } = useFieldArray({
+        control: form.control,
+        name: "groups"
+    });
+
   const getBilingualValue = (field: any) => {
     return getBilingualValueStatic(field, language);
   };
@@ -651,11 +660,11 @@ const onSubmit = async (data: QuizFormValues) => {
         <CardContent>
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                {quiz.questions?.map((q, qIndex) => (
+                {questionFields.map((q, qIndex) => (
                     <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} addLog={addLog} />
                 ))}
 
-                {quiz.groups?.map((group, groupIndex) => (
+                {groupFields?.map((group, groupIndex) => (
                     <QuestionGroupEditor key={group.id} form={form} groupIndex={groupIndex} removeGroup={removeGroup} />
                 ))}
                 
