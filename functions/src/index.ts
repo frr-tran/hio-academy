@@ -284,7 +284,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             return;
         }
 
-        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Chi_Minh" });
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
 
         const getBilingualValue = (field: any) => {
@@ -434,7 +434,7 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
         return;
       }
   
-      const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+      const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Chi_Minh" });
       const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
   
       const slackMessage = {
@@ -1062,6 +1062,8 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
+
+    
 
     
 
