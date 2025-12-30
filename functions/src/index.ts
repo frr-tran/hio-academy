@@ -284,7 +284,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             return;
         }
 
-        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Chi_Minh" });
+        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
 
         const getBilingualValue = (field: any) => {
@@ -434,7 +434,7 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
         return;
       }
   
-      const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Chi_Minh" });
+      const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
       const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
   
       const slackMessage = {
@@ -541,7 +541,6 @@ export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (requ
         throw new HttpsError("internal", "An error occurred while fetching certificates.");
     }
 });
-
 export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
@@ -574,9 +573,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 if (!quizDoc.exists)
                     throw new HttpsError('not-found', 'Quiz not found.');
                 const quizData = quizDoc.data()!;
-                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g: any) => g.questions)];
-
-                const questionsWithAnswers = allQuestions.filter((q: any) => q.hasCorrectAnswer !== false);
+                const questionsWithAnswers = quizData.questions.filter((q: any) => q.hasCorrectAnswer !== false);
                 const totalQuestions = questionsWithAnswers.length;
 
                 let correctAnswers = 0;
@@ -593,10 +590,11 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     }
                 });
 
-                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
+
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
                 const passed = score >= 80;
-                const requiresApproval = quizData.requiresApproval || allQuestions.some((q: any) => q.hasCorrectAnswer === false);
-                const status: 'pending-approval' | 'auto-passed' | 'rejected' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                const requiresApproval = quizData.requiresApproval || quizData.questions.some((q: any) => q.hasCorrectAnswer === false);
+                const status: 'pending-approval' | 'auto-passed' | 'rejected' | 'approved' = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
                 
                 const batch = db.batch();
                 const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
@@ -1062,6 +1060,8 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
+
+    
 
     
 

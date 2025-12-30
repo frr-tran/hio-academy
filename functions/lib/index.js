@@ -226,7 +226,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         logger.error("SLACK_WEBHOOK_URL is not configured.");
         return;
     }
-    const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+    const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Chi_Minh" });
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
     const getBilingualValue = (field) => {
         if (!field)
@@ -365,7 +365,7 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated({
         logger.error("APPOINTMENT_SLACK_WEBHOOK_URL is not configured for appointments.");
         return;
     }
-    const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+    const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Chi_Minh" });
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
     const slackMessage = {
         blocks: [
