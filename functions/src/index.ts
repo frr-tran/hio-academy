@@ -250,6 +250,160 @@ export const sendNotificationOnCreate = onDocumentCreated(
   }
 );
 
+export const sendSubmissionNotificationToSlack = onDocumentCreated(
+    {
+      document: "submissionNotifications/{notificationId}",
+      secrets: [SLACK_WEBHOOK_URL],
+    },
+    async (event) => {
+        const snapshot = event.data;
+        if (!snapshot) {
+            logger.log("No data associated with the event for Slack notification.");
+            return;
+        }
+
+        const notificationData = snapshot.data();
+        const { submissionId, requiresApproval } = notificationData;
+
+        if (!requiresApproval) {
+            logger.log(`Submission ${submissionId} does not require approval. No Slack notification sent.`);
+            return;
+        }
+
+        const submissionSnapshot = await db.collection('quizSubmissions').doc(submissionId).get();
+        if (!submissionSnapshot.exists) {
+            logger.error(`Submission document ${submissionId} not found.`);
+            return;
+        }
+        const submission = submissionSnapshot.data()!;
+
+        const slackWebhookUrl = SLACK_WEBHOOK_URL.value();
+        if (!slackWebhookUrl) {
+            logger.error("SLACK_WEBHOOK_URL is not configured.");
+            return;
+        }
+
+        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+
+        const getBilingualValue = (field: any): string => {
+            if (!field) return '';
+            if (typeof field === 'string') return field;
+            if (typeof field === 'object' && field !== null) {
+                return field.vi || field.en || '';
+            }
+            return '';
+        };
+
+        const answerBlocks: any[] = [];
+        if (Array.isArray(submission.answers)) {
+            submission.answers.forEach((ans, index) => {
+                let answerText = "N/A";
+                if (typeof ans.answer === 'string') {
+                    answerText = ans.answer;
+                } else if (typeof ans.answer === 'object' && ans.answer !== null) {
+                    answerText = Object.entries(ans.answer)
+                        .filter(([, value]) => value === true)
+                        .map(([key]) => `• Lựa chọn ${parseInt(key) + 1}`)
+                        .join("\\n");
+                }
+                const questionText = getBilingualValue(ans.questionText);
+                
+                answerBlocks.push({
+                    type: "divider"
+                });
+                answerBlocks.push({
+                    type: "section",
+                    text: {
+                        type: "mrkdwn",
+                        text: `*Question ${index + 1}:* ${questionText}`
+                    }
+                });
+                answerBlocks.push({
+                    type: "context",
+                    elements: [
+                        {
+                            type: "mrkdwn",
+                            text: `*Answer:* ${answerText}`
+                        }
+                    ]
+                });
+            });
+        }
+        
+
+        const slackMessage = {
+            blocks: [
+                {
+                    type: "header",
+                    text: {
+                        type: "plain_text",
+                        text: ":pencil2: New Quiz Submission for Approval",
+                        emoji: true,
+                    },
+                },
+                {
+                    type: "section",
+                    fields: [
+                        { type: "mrkdwn", text: `*Student:*\n${submission.userName}` },
+                        { type: "mrkdwn", text: `*Quiz:*\n${getBilingualValue(submission.quizTitle)}` },
+                        { type: "mrkdwn", text: `*Submitted:*\n${submittedDate}` },
+                    ],
+                },
+                ...answerBlocks,
+                { type: "divider" },
+                {
+                    type: "actions",
+                    elements: [
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Approve", emoji: true },
+                            style: "primary",
+                            value: submissionId,
+                            action_id: "approve_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Reject", emoji: true },
+                            style: "danger",
+                            value: submissionId,
+                            action_id: "reject_submission_action",
+                        },
+                         {
+                            type: "button",
+                            text: { type: "plain_text", text: "View in App", emoji: true },
+                            url: `${appUrl}/admin/submissions`,
+                        },
+                    ],
+                },
+            ],
+        };
+
+        try {
+            const response = await fetch(slackWebhookUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(slackMessage),
+            });
+
+            if (!response.ok) {
+                const responseText = await response.text();
+                logger.error("Error sending Slack notification for quiz submission:", response.status, responseText);
+            } else {
+                 const responseData = await response.json();
+                 if (responseData.ok && responseData.channel && responseData.ts) {
+                    await submissionSnapshot.ref.update({ 
+                        slackChannelId: responseData.channel, 
+                        slackMessageTs: responseData.ts,
+                    });
+                 }
+            }
+        } catch (error) {
+            logger.error("Exception when sending quiz submission to Slack:", error);
+        }
+    }
+);
+
 export const sendAppointmentNotificationToSlack = onDocumentCreated(
     {
       document: "appointmentNotifications/{notificationId}",
@@ -581,6 +735,152 @@ async function enrollUserInCourse(userId: string, courseId: string, transaction:
 }
 
 /**
+ * Main callable function for handling all quiz-related actions within a course flow.
+ */
+export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
+    }
+    const { uid, token } = request.auth;
+    const { action, quizId, submissionId, courseId, answers: submittedAnswers } = request.data;
+
+    switch (action) {
+        case 'getQuiz':
+            if (!quizId) throw new HttpsError('invalid-argument', 'Quiz ID is required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
+
+                const submissionDoc = await db.collection('quizSubmissions').doc(`${uid}_${quizId}`).get();
+
+                return {
+                    quiz: { id: quizDoc.id, ...quizDoc.data() },
+                    submission: submissionDoc.exists ? submissionDoc.data() : null,
+                };
+            } catch (error: any) {
+                logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+
+        case 'submitQuiz':
+            if (!quizId || !submittedAnswers) throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
+                const quizData = quizDoc.data()!;
+
+                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g: any) => g.questions)];
+                
+                const questionsWithAnswers = allQuestions.filter((q: any) => q.hasCorrectAnswer !== false);
+                const totalQuestions = questionsWithAnswers.length;
+                let correctAnswers = 0;
+                let score: number | null = null;
+                let status: string;
+                
+                if (quizData.enableScoring) {
+                    questionsWithAnswers.forEach((question: any) => {
+                        const submitted = submittedAnswers.find((ans: any) => ans.questionId === question.id);
+                        if (submitted && question.type === 'single-choice' && question.options) {
+                            const userAnswerIndex = parseInt(submitted.answer, 10);
+                            const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
+                            if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
+                                correctAnswers++;
+                            }
+                        }
+                    });
+                    score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
+                    const passed = score >= 80;
+                    status = quizData.requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+                } else {
+                    status = 'pending-approval';
+                }
+
+                const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
+                const submissionData = {
+                    quizId: quizId,
+                    quizTitle: quizData.title,
+                    userId: uid,
+                    userName: token.name || 'Anonymous',
+                    submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    status: status,
+                    score: score,
+                    requiresApproval: quizData.requiresApproval || !quizData.enableScoring,
+                    courseId: courseId,
+                    answers: submittedAnswers,
+                    correctCount: quizData.enableScoring ? correctAnswers : null,
+                    totalQuestions: quizData.enableScoring ? totalQuestions : null,
+                };
+                await submissionRef.set(submissionData);
+
+                if (submissionData.requiresApproval) {
+                    const notificationTriggerRef = db.collection('submissionNotifications').doc();
+                    await notificationTriggerRef.set({ 
+                        submissionId: submissionRef.id,
+                        requiresApproval: true,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                }
+                
+                if (courseId) {
+                    const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
+                    const submissionDoc = await submissionRef.get();
+                    const resultData = submissionDoc.exists ? submissionDoc.data() : null;
+                    return { submission: resultData, flowResult };
+                }
+
+                const submissionDoc = await submissionRef.get();
+                return { submission: submissionDoc.exists ? submissionDoc.data() : null };
+
+            } catch (error: any) {
+                logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+        
+        case 'approveSubmission':
+            if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
+            const userDoc = await db.collection('users').doc(uid).get();
+            const userRole = userDoc.exists ? userDoc.data()?.role : null;
+            if (userRole !== 'admin' && userRole !== 'teacher') {
+                throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
+            }
+            try {
+                const submissionRef = db.collection('quizSubmissions').doc(submissionId);
+                const submissionDoc = await submissionRef.get();
+                if (!submissionDoc.exists) throw new HttpsError('not-found', 'Submission not found.');
+                const submissionData = submissionDoc.data()!;
+
+                await submissionRef.update({
+                    status: 'approved',
+                    reviewedBy: uid,
+                    reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+
+                await sendStudentNotification(
+                    submissionData.userId,
+                    'notif_quiz_approved_title',
+                    'notif_quiz_approved_message',
+                    { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') },
+                    `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
+                );
+
+                if (submissionData.courseId) {
+                    return await _checkFlowStatusAndProceed(submissionData.userId, submissionData.courseId);
+                }
+                
+                return { success: true, message: "Submission approved." };
+
+            } catch (error: any) {
+                logger.error(`Error approving submission ${submissionId}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+
+        default:
+            throw new HttpsError('invalid-argument', 'Invalid action specified.');
+    }
+});
+
+
+/**
  * Handles interactions from Slack (e.g., button clicks for approvals).
  */
 export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET] }, async (req, res) => {
@@ -632,8 +932,34 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         let data: admin.firestore.DocumentData;
         let courseId;
         let userId;
+        let quizId;
 
-        if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
+        if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
+            const submissionId = action.value;
+            ref = db.collection("quizSubmissions").doc(submissionId);
+            const doc = await ref.get();
+            if (!doc.exists) throw new Error(`Submission ${submissionId} not found.`);
+            data = doc.data()!;
+            courseId = data.courseId;
+            userId = data.userId;
+            quizId = data.quizId;
+            newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            
+            await ref.update({
+                status: newStatus,
+                reviewedBy: userWhoClicked.id,
+                reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            await sendStudentNotification(
+                userId,
+                newStatus === 'approved' ? 'notif_quiz_approved_title' : 'notif_quiz_rejected_title',
+                newStatus === 'approved' ? 'notif_quiz_approved_message' : 'notif_quiz_rejected_message',
+                { quizTitle: typeof data.quizTitle === 'string' ? data.quizTitle : (data.quizTitle.vi || data.quizTitle.en || '') },
+                `/quiz/${quizId}?courseId=${courseId}`
+            );
+
+        } else if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
             const appointmentId = action.value;
             ref = db.collection("appointments").doc(appointmentId);
             const doc = await ref.get();
