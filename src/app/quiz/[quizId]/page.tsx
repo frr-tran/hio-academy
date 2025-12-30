@@ -485,27 +485,19 @@ export default function StandaloneQuizPage() {
     if (!quiz || !user) return;
     setIsSubmitting(true);
     
-    // Flatten all questions from groups and standalone
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
 
-    const answersForSubmission = allQuestions.map((q) => {
-        return {
-            questionId: q.id,
-            questionText: getBilingualValue(q.text),
-            answer: data.answers[q.id] || null,
-        }
-    });
-
     try {
-        const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId);
+        const result = await submitQuizViaFunction(quizId, data.answers, courseId, allQuestions);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
-        router.refresh(); // Refresh the page to show the result.
-
         if (result.flowResult) {
             setFlowResult(result.flowResult);
         }
+
+        // We don't need to manually refresh, the onSnapshot listener will update the state.
+        // router.refresh();
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);

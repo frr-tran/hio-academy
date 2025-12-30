@@ -37,15 +37,15 @@ const ensureUniqueIds = (data: CreateQuizData | UpdateQuizData): CreateQuizData 
     ensureFirebaseInitialized();
     const questionsWithIds = (data.questions || []).map((q: Partial<QuizQuestion>) => ({
         ...q,
-        id: q.id || doc(collection(db, 'temp')).id,
+        id: q.id || `q_${Date.now()}_${Math.random()}`,
     }));
 
     const groupsWithIds = (data.groups || []).map((g: Partial<QuestionGroup>) => ({
         ...g,
-        id: g.id || doc(collection(db, 'temp')).id,
+        id: g.id || `g_${Date.now()}_${Math.random()}`,
         questions: (g.questions || []).map((q: Partial<QuizQuestion>) => ({
             ...q,
-            id: q.id || doc(collection(db, 'temp')).id,
+            id: q.id || `q_${Date.now()}_${Math.random()}`,
         })),
     }));
 
@@ -61,6 +61,7 @@ export async function createQuiz(data: CreateQuizData): Promise<string> {
     
     const newQuizData = {
         ...dataWithIds,
+        createdBy: data.createdBy,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
     };
@@ -155,21 +156,30 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    answers: any, // This is the array of { questionId, questionText, answer }
-    courseId: string | null
+    answers: Record<string, any>, // The answers object from the form
+    courseId: string | null,
+    allQuestions: (QuizQuestion & { groupTitle?: BilingualText })[]
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
     ensureFirebaseInitialized();
     const { auth } = initializeFirebase();
     const user = auth.currentUser;
     if (!user) throw new Error("User not authenticated.");
 
+    // Correctly transform the answers object into the required array format
+    const answersForSubmission = allQuestions.map(q => {
+        return {
+            questionId: q.id,
+            questionText: q.text.vi || q.text.en, // Use one language as a fallback identifier
+            answer: answers[q.id] !== undefined ? answers[q.id] : null,
+        }
+    });
+
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
-        // The answers are already prepared in the correct format, so we pass them directly.
         const result = await submitQuiz({ 
             action: 'submitQuiz', 
             quizId, 
-            answers, // Pass the already formatted array here
+            answers: answersForSubmission, // Pass the correctly formatted array
             courseId 
         });
         
