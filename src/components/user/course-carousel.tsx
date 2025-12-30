@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from "react";
@@ -40,6 +39,7 @@ import { Popup, getPopupById } from "@/firebase/popups";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
+import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -99,6 +99,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const router = useRouter();
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
 
     useEffect(() => {
         if (!open) return;
@@ -110,6 +111,10 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             const flowSubmissionSnap = flowSubmissionRef ? await getDoc(flowSubmissionRef) : null;
             const flowSubmissionData = flowSubmissionSnap?.data();
 
+            // Fetch appointment settings
+            const settings = await getAllAppointmentSettings();
+            setAvailableAppointmentSettings(settings);
+
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
             
             const statuses = await Promise.all(allActions.map(async (action): Promise<ActionWithStatus> => {
@@ -117,10 +122,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 let link = '#';
 
                 if (user) {
-                    if (action.type === 'quiz' && action.config?.quizId) {
-                        status = await getSubmissionStatus(user.uid, action.config.quizId);
-                        link = `/quiz/${action.config.quizId}?courseId=${course.id}&triggerType=${action.triggerType}`;
-                    } else if (action.type === 'book-appointment') {
+                    if (action.type === 'book-appointment') {
                         // Pass triggerType AND appointmentSettingId to get the correct appointment
                         const appointment = await getAppointmentForCourse(user.uid, course.id, action.triggerType, action.config.appointmentSettingId);
                         if (appointment) {
@@ -153,10 +155,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
 
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
-            case 'quiz':
-                return t('req_dialog_complete_quiz');
             case 'book-appointment':
-                return action.config?.appointmentTitle || t('req_dialog_complete_consultation');
+                const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
+                return setting ? `Hoàn thành: ${setting.name}` : t('req_dialog_complete_consultation');
             case 'popup-display':
                 return t('req_dialog_view_popup');
             default:
