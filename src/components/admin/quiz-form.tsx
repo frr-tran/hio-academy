@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -453,7 +454,7 @@ function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, gro
                         render={({ field }) => (
                             <FormItem className="flex-1">
                                 <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
-                                <FormControl><Input {...field} placeholder="Ví dụ: Kiến thức cơ bản" /></FormControl>
+                                <FormControl><Input {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -468,7 +469,7 @@ function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, gro
                     render={({ field }) => (
                         <FormItem className="flex-1">
                             <FormLabel>Group Title (EN)</FormLabel>
-                            <FormControl><Input {...field} placeholder="e.g., Basic Knowledge" /></FormControl>
+                            <FormControl><Input {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )}
@@ -568,7 +569,7 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
                 render={({ field }) => (
                     <FormItem>
                         <FormLabel>Nội dung câu hỏi ({lang.toUpperCase()})</FormLabel>
-                        <FormControl><Textarea placeholder="Nhập nội dung câu hỏi..." {...field} /></FormControl>
+                        <FormControl><Textarea placeholder="Nhập nội dung câu hỏi..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}
@@ -600,7 +601,7 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
                                 control={form.control}
                                 name={`${questionPath}.options.${optionIndex}.text.${lang}`}
                                 render={({ field }) => (
-                                   <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}...`} /></FormControl>
+                                   <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}...`} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
                                 )}
                             />
                             {lang === 'vi' && fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
@@ -620,7 +621,7 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
                 render={({ field }) => (
                     <FormItem>
                         <FormLabel>Lời giải thích ({lang.toUpperCase()})</FormLabel>
-                        <FormControl><Textarea placeholder="Giải thích tại sao đáp án này đúng..." {...field} /></FormControl>
+                        <FormControl><Textarea placeholder="Giải thích tại sao đáp án này đúng..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}
@@ -628,3 +629,5 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
         </>
     )
 }
+
+    

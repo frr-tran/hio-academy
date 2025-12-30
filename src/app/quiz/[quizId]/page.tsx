@@ -49,6 +49,35 @@ const getBilingualValueStatic = (field: any, lang: 'vi' | 'en') => {
     return '';
 };
 
+// --- DEBUG COMPONENT ---
+const FormDebugPanel = ({ form, debugLog }: { form: any, debugLog: string[] }) => {
+    const watchedAnswers = form.watch('answers');
+
+    return (
+        <Card className="mt-8 bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800">
+            <CardHeader>
+                <CardTitle className="text-red-700 dark:text-red-300">Debug Panel</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div>
+                    <h4 className="font-semibold">Live Form Values (`answers` object):</h4>
+                    <pre className="mt-2 p-2 bg-white dark:bg-black/50 rounded-md text-xs whitespace-pre-wrap">
+                        {JSON.stringify(watchedAnswers, null, 2)}
+                    </pre>
+                </div>
+                <div>
+                    <h4 className="font-semibold">Event Log:</h4>
+                    <div className="mt-2 p-2 bg-white dark:bg-black/50 rounded-md max-h-48 overflow-y-auto">
+                        {debugLog.map((log, index) => (
+                            <p key={index} className="text-xs font-mono border-b py-1">{log}</p>
+                        ))}
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
 
 const SubmissionResult = ({ 
     quiz, 
@@ -282,7 +311,7 @@ const SubmissionResult = ({
     )
 }
 
-function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, question: QuizQuestion, qIndex: number, groupIndex?: number }) {
+function QuestionRenderer({ form, question, qIndex, groupIndex, addLog }: { form: any, question: QuizQuestion, qIndex: number, groupIndex?: number, addLog: (log: string) => void }) {
     const { t } = useTranslation();
     const videoInputRef = useRef<HTMLInputElement | null>(null);
     const { language } = useTranslation();
@@ -306,13 +335,14 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
     useEffect(() => {
         const currentValue = form.getValues(fieldName);
         if (typeof currentValue === 'undefined') {
+            addLog(`Initializing field: ${fieldName}`);
             let defaultValue: any = '';
             if (question.type === 'multiple-choice') {
                 defaultValue = {};
             }
             form.setValue(fieldName, defaultValue, { shouldDirty: false });
         }
-    }, [form, question, fieldName]);
+    }, [form, question, fieldName, addLog]);
 
     return (
         <FormField
@@ -327,7 +357,7 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                     <FormControl>
                         {question.type === 'single-choice' && question.options ? (
                             <RadioGroup
-                                value={field.value ?? ''} // controlled
+                                value={field.value ?? ''} // CONTROLLED
                                 onValueChange={(val) => field.onChange(val)}
                                 className="flex flex-col space-y-2"
                             >
@@ -349,7 +379,7 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                                             <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                                 <FormControl>
                                                     <Checkbox
-                                                        checked={Boolean(checkField.value)} // ensure controlled boolean
+                                                        checked={Boolean(checkField.value)}
                                                         onCheckedChange={(val) => checkField.onChange(Boolean(val))}
                                                     />
                                                 </FormControl>
@@ -394,90 +424,6 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
     );
 }
 
-
-function QuestionContentEditor({ form, questionPath, lang }: { form: any, questionPath: string, lang: 'vi' | 'en' }) {
-    const questionType = useWatch({ control: form.control, name: `${questionPath}.type` });
-    const { fields, append, remove } = useFieldArray({ control: form.control, name: `${questionPath}.options` });
-
-    const handleRadioChange = (optionIndex: number) => {
-        const currentOptions = form.getValues(`${questionPath}.options`);
-        const newOptions = currentOptions.map((opt: any, idx: number) => ({
-            ...opt,
-            isCorrect: idx === optionIndex
-        }));
-        form.setValue(`${questionPath}.options`, newOptions, { shouldValidate: true });
-    };
-    
-    return (
-        <>
-            <FormField
-                control={form.control}
-                name={`${questionPath}.text.${lang}`}
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Nội dung câu hỏi ({lang.toUpperCase()})</FormLabel>
-                        <FormControl><Textarea placeholder="Nhập nội dung câu hỏi..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)}/></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-
-            {(questionType === 'single-choice' || questionType === 'multiple-choice') && (
-                 <div className="space-y-2 pl-4 border-l-2">
-                    <FormLabel>Các lựa chọn ({lang.toUpperCase()})</FormLabel>
-                    {fields.map((item, optionIndex) => (
-                        <div key={item.id} className="flex items-center gap-2">
-                             {lang === 'vi' && (
-                                <FormControl>
-                                    {questionType === 'single-choice' ? (
-                                        <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} >
-                                            <RadioGroupItem value={String(optionIndex)} checked={form.watch(`${questionPath}.options.${optionIndex}.isCorrect`)} />
-                                        </RadioGroup>
-                                    ) : (
-                                        <Checkbox 
-                                            checked={form.watch(`${questionPath}.options.${optionIndex}.isCorrect`)}
-                                            onCheckedChange={(checked) => {
-                                                form.setValue(`${questionPath}.options.${optionIndex}.isCorrect`, !!checked, { shouldValidate: true });
-                                            }}
-                                        />
-                                    )}
-                                </FormControl>
-                            )}
-                             {lang === 'en' && <div className="w-4 h-4 mr-2 flex-shrink-0" />}
-                            <FormField
-                                control={form.control}
-                                name={`${questionPath}.options.${optionIndex}.text.${lang}`}
-                                render={({ field }) => (
-                                   <FormControl><Input {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} placeholder={`Lựa chọn ${optionIndex + 1}...`} /></FormControl>
-                                )}
-                            />
-                            {lang === 'vi' && fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
-                        </div>
-                    ))}
-                    {lang === 'vi' && (
-                        <Button type="button" variant="outline" size="sm" onClick={() => append({ text: {vi: '', en: ''}, isCorrect: false })}>
-                            <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
-                        </Button>
-                    )}
-                </div>
-            )}
-            
-            <FormField
-                control={form.control}
-                name={`${questionPath}.explanation.${lang}`}
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Lời giải thích ({lang.toUpperCase()})</FormLabel>
-                        <FormControl><Textarea placeholder="Giải thích tại sao đáp án này đúng..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-        </>
-    )
-}
-
-
 export default function StandaloneQuizPage() {
   const params = useParams();
   const router = useRouter();
@@ -498,6 +444,12 @@ export default function StandaloneQuizPage() {
   const [triggerType, setTriggerType] = useState<'before-enroll' | 'after-learning' | null>(null);
   const [flowResult, setFlowResult] = useState<any | null>(null);
   
+  // --- DEBUG STATE ---
+  const [debugLog, setDebugLog] = useState<string[]>([]);
+  const addLog = (log: string) => {
+    setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${log}`, ...prev]);
+  };
+
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
     defaultValues: { answers: {} },
@@ -508,6 +460,7 @@ export default function StandaloneQuizPage() {
   };
 
   useEffect(() => {
+    addLog("Component mounted.");
     if (!quizId || !user) {
         if (!authLoading) router.push('/login');
         return;
@@ -522,6 +475,7 @@ export default function StandaloneQuizPage() {
 
     async function fetchAndListen() {
         setLoading(true);
+        addLog("Fetching quiz and submission data...");
         setLoadError(null);
         try {
             const { firestore } = initializeFirebase();
@@ -529,6 +483,7 @@ export default function StandaloneQuizPage() {
             
             unsubscribe = onSnapshot(submissionRef, (docSnap) => {
                 if (docSnap.exists()) {
+                    addLog("Submission snapshot received from Firestore listener.");
                     const updatedData = docSnap.data();
                     const submission = { 
                         id: docSnap.id, 
@@ -538,19 +493,23 @@ export default function StandaloneQuizPage() {
                      setExistingSubmission(submission);
                 }
             }, (error) => {
+                addLog(`Firestore listener error: ${error.message}`);
                 console.error("Error listening to submission:", error);
             });
 
             const result = await getQuizByIdViaFunction(quizId);
             if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
             
+            addLog(`Quiz data received for quizId: ${result.quiz.id}`);
             setQuiz(result.quiz);
 
             if (result.submission) {
+                addLog(`Existing submission found for quizId: ${result.quiz.id}`);
                 setExistingSubmission(result.submission);
             }
 
         } catch (error: any) {
+            addLog(`CRITICAL ERROR during fetch: ${error.message}`);
             console.error(t('quiz_load_error_log'), error);
             const errorMessage = error.message || t('quiz_load_error_toast');
             setLoadError(errorMessage);
@@ -562,11 +521,15 @@ export default function StandaloneQuizPage() {
 
     fetchAndListen();
 
-    return () => unsubscribe();
+    return () => {
+      addLog("Component unmounting, unsubscribing listener.");
+      unsubscribe();
+    };
 }, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
 
   useEffect(() => {
     if (!quiz) return;
+    addLog("Quiz data loaded, resetting form with default values.");
     const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
     const defaults = allQuestions.reduce((acc, q) => {
         if (q.type === 'multiple-choice') {
@@ -577,15 +540,21 @@ export default function StandaloneQuizPage() {
         return acc;
     }, {} as Record<string, any>);
     form.reset({ answers: defaults });
+    addLog(`Form reset with defaults: ${JSON.stringify(defaults).substring(0, 100)}...`);
   }, [quiz, form]);
 
 const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
-    
+    addLog('--- SUBMIT START ---');
+    addLog(`Form data on submit: ${JSON.stringify(data, null, 2)}`);
+
     try {
         const normalizedAnswers = (data as any).answers;
+        addLog(`Normalized answers for payload: ${JSON.stringify(normalizedAnswers, null, 2)}`);
+
         const result = await submitQuizViaFunction(quizId, normalizedAnswers, courseId, quiz);
+        addLog(`Submit function returned. Result: ${JSON.stringify(result, null, 2)}`);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
@@ -594,10 +563,12 @@ const onSubmit = async (data: QuizFormValues) => {
         }
 
     } catch(error: any) {
+        addLog(`SUBMIT FAILED: ${error.message}`);
         console.error(t('submission_error_log'), error);
         toast({ variant: 'destructive', title: t('submission_failed_title'), description: error.message || t('submission_error_generic') });
     }
     
+    addLog('--- SUBMIT END ---');
     setIsSubmitting(false);
   };
   
@@ -646,6 +617,7 @@ const onSubmit = async (data: QuizFormValues) => {
                 triggerType={triggerType}
                 flowResult={flowResult}
                 onRetry={() => {
+                    addLog("Retrying quiz, resetting submission state.");
                     setExistingSubmission(null);
                     form.reset({ answers: {} });
                 }}
@@ -669,7 +641,7 @@ const onSubmit = async (data: QuizFormValues) => {
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
                 {quiz.questions?.map((q, qIndex) => (
-                    <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} />
+                    <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} addLog={addLog} />
                 ))}
 
                 {quiz.groups?.map((group, groupIndex) => (
@@ -679,7 +651,7 @@ const onSubmit = async (data: QuizFormValues) => {
                         </CardHeader>
                         <CardContent className="p-0 space-y-4">
                             {group.questions.map((q, qIndex) => (
-                                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} groupIndex={groupIndex}/>
+                                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} groupIndex={groupIndex} addLog={addLog}/>
                             ))}
                         </CardContent>
                     </Card>
@@ -693,6 +665,9 @@ const onSubmit = async (data: QuizFormValues) => {
             </Form>
         </CardContent>
         </Card>
+        <FormDebugPanel form={form} debugLog={debugLog} />
     </div>
   );
 }
+
+    
