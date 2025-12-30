@@ -530,24 +530,6 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     totalQuestions: totalQuestions,
                 };
                 batch.set(submissionRef, submissionData);
-                if (courseId) {
-                    const flowSubmissionRef = db.doc(`courses/${courseId}/flowSubmissions/${uid}`);
-                    const flowSubmissionSnap = await flowSubmissionRef.get();
-                    if (flowSubmissionSnap.exists) {
-                        const flowSubmissionData = flowSubmissionSnap.data();
-                        const tgIndex = flowSubmissionData.triggerGroups.findIndex((group) => group.actions.some((act) => act.type === 'quiz' && act.config?.quizId === quizId));
-                        if (tgIndex !== -1) {
-                            const actionIndex = flowSubmissionData.triggerGroups[tgIndex].actions.findIndex((act) => act.type === 'quiz' && act.config?.quizId === quizId);
-                            if (actionIndex !== -1) {
-                                // Use dot notation for nested updates
-                                batch.update(flowSubmissionRef, {
-                                    [`triggerGroups.${tgIndex}.actions.${actionIndex}.status`]: status,
-                                    [`triggerGroups.${tgIndex}.actions.${actionIndex}.updatedAt`]: admin.firestore.FieldValue.serverTimestamp(),
-                                });
-                            }
-                        }
-                    }
-                }
                 if (requiresApproval) {
                     const notificationTriggerRef = db.collection('submissionNotifications').doc();
                     batch.set(notificationTriggerRef, {
