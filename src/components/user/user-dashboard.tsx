@@ -1,8 +1,9 @@
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '../ui/button';
 import Link from 'next/link';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, BookCheck, Sparkles } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -24,7 +25,7 @@ export function UserDashboard() {
   const [allCourses, setAllCourses] = useState<CourseWithRequirements[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAiLoading, setIsAiLoading] = useState(true);
-  const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
+  const [suggestedLearningPath, setSuggestedLearningPath = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<CourseWithRequirements[]>([]);
   const [learningPathDeclined, setLearningPathDeclined] = useState(false);
   const [enrolling, setEnrolling] = useState<string | null>(null);
