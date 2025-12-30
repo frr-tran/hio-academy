@@ -210,7 +210,7 @@ const SubmissionResult = ({
                 <div className="space-y-4">
                     <h4 className="font-semibold">{t('your_answers')}:</h4>
                      {allQuestions.map((q, qIndex) => {
-                        const submissionAnswer = submission.answers[qIndex];
+                        const submissionAnswer = submission.answers.find(a => a.questionId === q.id);
                         const userAnswer = submissionAnswer?.answer;
 
                         let isCorrect = false;
@@ -282,7 +282,7 @@ const SubmissionResult = ({
     )
 }
 
-function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: any, question: QuizQuestion, qIndex: number, fieldNamePrefix: string }) {
+function QuestionRenderer({ form, question, qIndex }: { form: any, question: QuizQuestion, qIndex: number }) {
     const { t } = useTranslation();
     const videoInputRef = useRef<HTMLInputElement | null>(null);
     const { language } = useTranslation();
@@ -303,8 +303,6 @@ function QuestionRenderer({ form, question, qIndex, fieldNamePrefix }: { form: a
         }
     };
     
-    const fieldName = `${fieldNamePrefix}${qIndex}`;
-
     return (
         <FormField
             key={question.id || qIndex}
@@ -582,7 +580,7 @@ export default function StandaloneQuizPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
                 {/* Render standalone questions */}
                 {quiz.questions?.map((q, qIndex) => (
-                    <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} fieldNamePrefix={`q_`} />
+                    <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} />
                 ))}
 
                 {/* Render grouped questions */}
@@ -593,7 +591,7 @@ export default function StandaloneQuizPage() {
                         </CardHeader>
                         <CardContent className="p-0 space-y-4">
                             {group.questions.map((q, qIndex) => (
-                                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} fieldNamePrefix={`g_${groupIndex}_q_`} />
+                                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} />
                             ))}
                         </CardContent>
                     </Card>
