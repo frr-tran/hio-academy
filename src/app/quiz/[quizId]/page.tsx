@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -282,7 +281,7 @@ const SubmissionResult = ({
     )
 }
 
-function QuestionRenderer({ form, question, qIndex }: { form: any, question: QuizQuestion, qIndex: number }) {
+function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, question: QuizQuestion, qIndex: number, groupIndex?: number }) {
     const { t } = useTranslation();
     const videoInputRef = useRef<HTMLInputElement | null>(null);
     const { language } = useTranslation();
@@ -303,14 +302,19 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
         }
     };
     
+    // This is the crucial fix: the `name` for react-hook-form must be unique. We use the question ID.
+    const fieldName = `answers.${question.id}`;
+
     return (
         <FormField
-            key={question.id || qIndex}
+            key={question.id} // The React key is also important for reconciliation.
             control={form.control}
-            name={`answers.${question.id}`}
+            name={fieldName}
             render={({ field }) => (
                 <FormItem className="space-y-3 border p-4 rounded-lg bg-card">
-                    <FormLabel className="font-semibold text-base">{qIndex + 1}. {getBilingualValue(question.text)}</FormLabel>
+                    <FormLabel className="font-semibold text-base">
+                        {groupIndex !== undefined ? `${groupIndex + 1}.` : ''}{qIndex + 1}. {getBilingualValue(question.text)}
+                    </FormLabel>
                     <FormControl>
                         {question.type === 'single-choice' && question.options ? (
                             <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
@@ -327,7 +331,7 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
                                     <FormField
                                         key={oIndex}
                                         control={form.control}
-                                        name={`answers.${question.id}.${oIndex}`}
+                                        name={`${fieldName}.${oIndex}`}
                                         render={({ field: checkField }) => (
                                             <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                                 <FormControl>
@@ -591,7 +595,7 @@ export default function StandaloneQuizPage() {
                         </CardHeader>
                         <CardContent className="p-0 space-y-4">
                             {group.questions.map((q, qIndex) => (
-                                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} />
+                                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} groupIndex={groupIndex}/>
                             ))}
                         </CardContent>
                     </Card>

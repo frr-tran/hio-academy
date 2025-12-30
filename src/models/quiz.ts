@@ -14,7 +14,7 @@ export interface QuizOption {
 
 // Represents a single question in a quiz
 export interface QuizQuestion {
-    id: string; // For react-hook-form keys
+    id: string; // For react-hook-form keys, NOW MANDATORY
     text: BilingualText;
     type: 'single-choice' | 'multiple-choice' | 'text' | 'textarea' | 'video' | 'date' | 'tel' | 'email';
     options?: QuizOption[];
@@ -24,7 +24,7 @@ export interface QuizQuestion {
 
 // Represents a group of questions
 export interface QuestionGroup {
-    id: string; // For react-hook-form keys
+    id: string; // For react-hook-form keys, NOW MANDATORY
     title: BilingualText;
     questions: QuizQuestion[];
 }

@@ -43,7 +43,7 @@ const optionSchema = z.object({
 });
 
 const questionSchema = z.object({
-  id: z.string().optional(), // For react-hook-form key
+  id: z.string(), // For react-hook-form key
   text: bilingualRequiredSchema,
   type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video', 'date', 'tel', 'email']),
   options: z.array(optionSchema).optional(),
@@ -52,7 +52,7 @@ const questionSchema = z.object({
 });
 
 const questionGroupSchema = z.object({
-  id: z.string().optional(),
+  id: z.string(),
   title: bilingualRequiredSchema,
   questions: z.array(questionSchema).min(1, "Question group must have at least one question."),
 });
@@ -144,7 +144,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
             isPublic: quiz.isPublic,
             requiresApproval: quiz.requiresApproval || false,
             questions: (quiz.questions || []).map(q => ({
-                id: q.id || `q_${Math.random()}`,
+                id: q.id || `q_${Date.now()}_${Math.random()}`, // Ensure ID exists
                 ...q,
                 text: getBilingualDefault(q.text),
                 explanation: getBilingualDefault(q.explanation),
@@ -154,10 +154,10 @@ export function QuizForm({ quiz }: QuizFormProps) {
                 }))
             })),
             groups: (quiz.groups || []).map(g => ({
-                id: g.id || `g_${Math.random()}`,
+                id: g.id || `g_${Date.now()}_${Math.random()}`, // Ensure ID exists
                 title: getBilingualDefault(g.title),
                 questions: g.questions.map(q => ({
-                    id: q.id || `q_${Math.random()}`,
+                    id: q.id || `q_${Date.now()}_${Math.random()}`, // Ensure ID exists
                      ...q,
                     text: getBilingualDefault(q.text),
                     explanation: getBilingualDefault(q.explanation),
@@ -390,10 +390,10 @@ export function QuizForm({ quiz }: QuizFormProps) {
         </div>
 
         <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => appendQuestion({...defaultQuestion, id: `q_${Date.now()}`})}>
+            <Button type="button" variant="outline" size="sm" onClick={() => appendQuestion({...defaultQuestion, id: `q_${Date.now()}_${Math.random()}`})}>
                 <PlusCircle className="mr-2 h-4 w-4" />{t('quiz_add_question')}
             </Button>
-             <Button type="button" variant="outline" size="sm" onClick={() => appendGroup({...defaultGroup, id: `g_${Date.now()}`})}>
+             <Button type="button" variant="outline" size="sm" onClick={() => appendGroup({...defaultGroup, id: `g_${Date.now()}_${Math.random()}`})}>
                 <FolderPlus className="mr-2 h-4 w-4" />Thêm Nhóm câu hỏi
             </Button>
         </div>
@@ -450,7 +450,7 @@ function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, gro
                     {fields.map((question, questionIndex) => (
                         <QuestionEditor key={question.id} form={form} questionIndex={questionIndex} removeQuestion={remove} isGrouped groupIndex={groupIndex}/>
                     ))}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => append({...defaultQuestion, id: `q_grouped_${Date.now()}`})}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => append({...defaultQuestion, id: `q_grouped_${Date.now()}_${Math.random()}`})}>
                         <PlusCircle className="mr-2 h-4 w-4" />Thêm câu hỏi vào nhóm
                     </Button>
                 </div>

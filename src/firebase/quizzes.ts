@@ -17,7 +17,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
-import { Quiz, QuizSubmission, CreateQuizData, UpdateQuizData } from '@/models/quiz';
+import { Quiz, QuizSubmission, CreateQuizData, UpdateQuizData, QuizQuestion, QuestionGroup } from '@/models/quiz';
 
 let db: Firestore;
 let functions: any;
@@ -32,19 +32,41 @@ function ensureFirebaseInitialized() {
 
 export { type Quiz, type QuizSubmission, type CreateQuizData, type UpdateQuizData };
 
+// Helper to ensure questions and groups have unique IDs before saving
+const ensureUniqueIds = (data: CreateQuizData | UpdateQuizData): CreateQuizData | UpdateQuizData => {
+    ensureFirebaseInitialized();
+    const questionsWithIds = (data.questions || []).map((q: Partial<QuizQuestion>) => ({
+        ...q,
+        id: q.id || doc(collection(db, 'temp')).id,
+    }));
+
+    const groupsWithIds = (data.groups || []).map((g: Partial<QuestionGroup>) => ({
+        ...g,
+        id: g.id || doc(collection(db, 'temp')).id,
+        questions: (g.questions || []).map((q: Partial<QuizQuestion>) => ({
+            ...q,
+            id: q.id || doc(collection(db, 'temp')).id,
+        })),
+    }));
+
+    return { ...data, questions: questionsWithIds, groups: groupsWithIds };
+};
+
 
 export async function createQuiz(data: CreateQuizData): Promise<string> {
     ensureFirebaseInitialized();
     const quizzesCol = collection(db, 'quizzes');
     
+    const dataWithIds = ensureUniqueIds(data);
+    
     const newQuizData = {
-        ...data,
+        ...dataWithIds,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
     };
 
     try {
-        const docRef = await addDoc(quizzesCol, newQuizData);
+        const docRef = await addDoc(quizzesCol, newQuizData as any);
         return docRef.id;
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
@@ -61,13 +83,15 @@ export async function updateQuiz(quizId: string, data: UpdateQuizData): Promise<
     ensureFirebaseInitialized();
     const quizDoc = doc(db, 'quizzes', quizId);
 
+    const dataWithIds = ensureUniqueIds(data);
+
     const updateData = {
-        ...data,
+        ...dataWithIds,
         updatedAt: serverTimestamp(),
     };
 
     try {
-        await updateDoc(quizDoc, updateData);
+        await updateDoc(quizDoc, updateData as any);
     } catch (serverError: any) {
         const permissionError = new FirestorePermissionError({
             path: quizDoc.path,
