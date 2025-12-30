@@ -286,7 +286,6 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
     const videoInputRef = useRef<HTMLInputElement | null>(null);
     const { language } = useTranslation();
     
-    // Using a more specific state that includes the file name for display
     const [videoFile, setVideoFile] = useState<{ file: File | null, name: string | null }>({ file: null, name: null });
     const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -298,16 +297,24 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
         const file = event.target.files?.[0];
         if (file) {
             setVideoFile({ file, name: file.name });
-            // You might want to update the form state here if the file object needs to be submitted
         }
     };
     
-    // This is the crucial fix: the `name` for react-hook-form must be unique. We use the question ID.
     const fieldName = `answers.${question.id}`;
+
+    // Effect to set initial form value if undefined
+    useEffect(() => {
+        if (question.type === 'single-choice') {
+            const currentValue = form.getValues(fieldName);
+            if (typeof currentValue === 'undefined') {
+                form.setValue(fieldName, '', { shouldDirty: false });
+            }
+        }
+    }, [form, question, fieldName]);
 
     return (
         <FormField
-            key={question.id} // The React key is also important for reconciliation.
+            key={question.id}
             control={form.control}
             name={fieldName}
             render={({ field }) => (
@@ -317,7 +324,7 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                     </FormLabel>
                     <FormControl>
                         {question.type === 'single-choice' && question.options ? (
-                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col space-y-2">
+                            <RadioGroup value={field.value ?? ''} onValueChange={(val) => field.onChange(val)} className="flex flex-col space-y-2">
                                 {question.options.map((option, oIndex) => (
                                     <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                                         <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
@@ -410,17 +417,6 @@ export default function StandaloneQuizPage() {
   const getBilingualValue = (field: any) => {
     return getBilingualValueStatic(field, language);
   };
-  
-  const { remove: removeQuestion } = useFieldArray({
-    control: form.control,
-    name: "questions"
-  });
-
-  const { remove: removeGroup } = useFieldArray({
-    control: form.control,
-    name: "groups"
-  });
-
 
   useEffect(() => {
     if (!quizId || !user) {
@@ -486,16 +482,36 @@ export default function StandaloneQuizPage() {
     setIsSubmitting(true);
     
     try {
-        const result = await submitQuizViaFunction(quizId, data, courseId, quiz);
+        // Normalize multiple-choice answers
+        const normalizedAnswers = Object.fromEntries(
+            Object.entries(data.answers || {}).map(([qid, val]) => {
+                const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
+                const q = allQuestions.find(x => x.id === qid);
+                if (!q) return [qid, val];
+
+                if (q.type === 'multiple-choice' && val && typeof val === 'object') {
+                    const selected = Object.entries(val)
+                        .filter(([, checked]) => checked)
+                        .map(([idx]) => Number(idx));
+                    return [qid, selected];
+                }
+
+                if (q.type === 'single-choice' && (val === undefined || val === null)) {
+                    return [qid, ''];
+                }
+
+                return [qid, val];
+            })
+        );
+        
+        const payload = { answers: normalizedAnswers };
+        const result = await submitQuizViaFunction(quizId, payload, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
         if (result.flowResult) {
             setFlowResult(result.flowResult);
         }
-
-        // We don't need to manually refresh, the onSnapshot listener will update the state.
-        // router.refresh();
 
     } catch(error: any) {
         console.error(t('submission_error_log'), error);
@@ -572,12 +588,10 @@ export default function StandaloneQuizPage() {
         <CardContent>
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                {/* Render standalone questions */}
                 {quiz.questions?.map((q, qIndex) => (
                     <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} />
                 ))}
 
-                {/* Render grouped questions */}
                 {quiz.groups?.map((group, groupIndex) => (
                     <Card key={group.id} className="p-4 bg-muted/30">
                         <CardHeader className="p-0 pb-4">
