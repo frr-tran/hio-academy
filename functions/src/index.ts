@@ -627,6 +627,7 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string, tran
 
         const flowSubmissionRef = db.collection('courses').doc(courseId).collection('flowSubmissions').doc(userId);
         let flowSubmissionSnap = await trans.get(flowSubmissionRef);
+        let flowSubmissionData: admin.firestore.DocumentData | undefined;
 
         // 1. Initialize the flow submission document if it doesn't exist
         if (!flowSubmissionSnap.exists) {
@@ -648,16 +649,16 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string, tran
                     })),
                 };
                 trans.set(flowSubmissionRef, initialSubmissionData);
-                // Re-read the snap after setting it to get the data back for processing
-                flowSubmissionSnap = await trans.get(flowSubmissionRef);
+                flowSubmissionData = initialSubmissionData; // Use the newly created data
             } else {
                 logger.warn(`Flow definition ${flowId} not found. Enrolling directly.`);
                 if (!isEnrolled) await enrollUserInCourse(userId, courseId, trans);
                 return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
             }
+        } else {
+            flowSubmissionData = flowSubmissionSnap.data()!;
         }
         
-        const flowSubmissionData = flowSubmissionSnap.data()!;
         const updatedTriggerGroups = JSON.parse(JSON.stringify(flowSubmissionData.triggerGroups)); // Deep copy
 
         // 2. Check the 'before-enroll' trigger group

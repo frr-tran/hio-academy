@@ -479,7 +479,9 @@ async function isActionCompleted(action, userId, courseId, triggerType) {
     if (action.status === 'passed' || action.status === 'approved' || action.status === 'auto-passed') {
         return true;
     }
-    if (action.status === 'pending-approval' || action.status === 'not-started' || !action.status) {
+    // Any other definitive status means we don't need to re-check the source.
+    // Only 'not-started' or undefined status requires a re-check.
+    if (action.status && action.status !== 'not-started') {
         return false;
     }
     // If status is not definitively completed, re-check from the source of truth.
@@ -542,6 +544,7 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
         if (!flowSubmissionSnap.exists) {
             const flowDefDoc = await db.collection('courseFlows').doc(flowId).get();
             if (flowDefDoc.exists) {
+                logger.log(`Initializing flow submission for user ${userId} in course ${courseId}.`);
                 const flowDefData = flowDefDoc.data();
                 const initialSubmissionData = {
                     userId: userId,
@@ -557,16 +560,18 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
                     })),
                 };
                 trans.set(flowSubmissionRef, initialSubmissionData);
-                flowSubmissionSnap = await trans.get(flowSubmissionRef); // Re-read after setting
+                // Re-read the snap after setting it to get the data back for processing
+                flowSubmissionSnap = await trans.get(flowSubmissionRef);
             }
             else {
                 logger.warn(`Flow definition ${flowId} not found. Enrolling directly.`);
-                await enrollUserInCourse(userId, courseId, trans);
+                if (!isEnrolled)
+                    await enrollUserInCourse(userId, courseId, trans);
                 return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
             }
         }
         const flowSubmissionData = flowSubmissionSnap.data();
-        const updatedTriggerGroups = [...flowSubmissionData.triggerGroups];
+        const updatedTriggerGroups = JSON.parse(JSON.stringify(flowSubmissionData.triggerGroups)); // Deep copy
         // 2. Check the 'before-enroll' trigger group
         let allBeforeEnrollActionsMet = true;
         const beforeEnrollTriggerIndex = updatedTriggerGroups.findIndex((tg) => tg.triggerType === 'before-enroll');
@@ -574,7 +579,6 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
             const beforeEnrollTrigger = updatedTriggerGroups[beforeEnrollTriggerIndex];
             for (let i = 0; i < beforeEnrollTrigger.actions.length; i++) {
                 const action = beforeEnrollTrigger.actions[i];
-                // Only re-check if not already marked as completed in the submission doc
                 if (action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed') {
                     const isNowCompleted = await isActionCompleted(action, userId, courseId, 'before-enroll');
                     if (isNowCompleted) {
@@ -591,6 +595,7 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
         trans.update(flowSubmissionRef, { triggerGroups: updatedTriggerGroups });
         // 4. If all 'before-enroll' actions are met, enroll the user
         if (!isEnrolled && allBeforeEnrollActionsMet) {
+            logger.log(`All pre-enrollment actions for user ${userId} in course ${courseId} met. Enrolling.`);
             await enrollUserInCourse(userId, courseId, trans);
             return { status: 'enrolled', message: 'All pre-enrollment requirements met, user enrolled.' };
         }
@@ -601,6 +606,7 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
         }
         // Handle after-learning logic and return completion status
         // (This part can be expanded in the future)
+        logger.log(`Flow check completed for user ${userId}. All requirements met.`);
         return { status: 'completed', message: 'All requirements met.' };
     };
     // Run the main logic within a transaction if one wasn't provided.
@@ -622,7 +628,7 @@ export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" 
     return await _checkFlowStatusAndProceed(userId, courseId);
 });
 /**
- * Helper to enroll a user in a course within a transaction or a batch.
+ * Helper to enroll a user in a course within a transaction.
  */
 async function enrollUserInCourse(userId, courseId, transaction) {
     const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
