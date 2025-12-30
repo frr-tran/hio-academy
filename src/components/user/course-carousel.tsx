@@ -344,13 +344,18 @@ export function PopupDisplayDialog({
     );
 }
 
-export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
+export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
     const router = useRouter();
     const { user, fetchEnrolledCourses } = useAuth();
     const { toast } = useToast();
     const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
     
+    // State for handling popup display
+    const [isPopupOpen, setIsPopupOpen] = useState(false);
+    const [activePopup, setActivePopup] = useState<Popup | null>(null);
+    const [popupCourseContext, setPopupCourseContext] = useState<string | null>(null);
+
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
     
@@ -360,30 +365,19 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
             return;
         }
 
-        try {
-            const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
-            if (result.status === 'enrolled') {
-                await fetchEnrolledCourses();
-                toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-                router.push(`/courses/${course.id}`);
-            } else if (result.status === 'pending' && result.nextAction) {
-                const { type, config, triggerType } = result.nextAction;
-                if (type === 'quiz' && config?.quizId) {
-                    router.push(`/quiz/${config.quizId}?courseId=${course.id}&triggerType=${triggerType}`);
-                } else if (type === 'book-appointment') {
-                    router.push(`/appointment/book?courseId=${course.id}&triggerType=${triggerType}`);
-                } else {
-                    toast({ variant: 'default', title: 'Tiếp tục', description: 'Hoàn thành hành động tiếp theo trong lộ trình của bạn.' });
-                    router.push(`/courses/${course.id}`);
-                }
-            } else {
-                router.push(`/courses/${course.id}`);
-            }
-        } catch (error: any) {
-            console.error("Enrollment process failed:", error);
-            toast({ variant: "destructive", title: t('enroll_failed'), description: error.message || t('enroll_failed_desc') });
-        }
+        // Always call the central function
+        onEnroll(course.id);
     };
+
+    const handleConfirmPopup = async () => {
+        if (!user || !popupCourseContext) return;
+        setIsPopupOpen(false);
+        setActivePopup(null);
+        // After confirming, re-trigger the enroll/next-action check
+        await onEnroll(popupCourseContext);
+        setPopupCourseContext(null);
+    };
+
 
     return (
         <>
@@ -432,6 +426,14 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                 course={course}
             />
         )}
+        <PopupDisplayDialog
+            open={isPopupOpen}
+            onOpenChange={setIsPopupOpen}
+            popup={activePopup}
+            onConfirm={handleConfirmPopup}
+            courseId={popupCourseContext}
+        />
         </>
     )
 }
+

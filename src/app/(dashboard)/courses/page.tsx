@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -14,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/hooks/use-translation';
-import { DiscoveryCourseCard, EnrolledCourseCard } from '@/components/user/course-carousel';
+import { DiscoveryCourseCard, EnrolledCourseCard, PopupDisplayDialog } from '@/components/user/course-carousel';
 import { CourseWithProgress } from '@/firebase/courses';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeFirebase } from '@/firebase';
@@ -22,8 +21,7 @@ import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import { getSubmissionStatus } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
-import { PopupDisplayDialog } from '@/components/user/course-carousel';
-import { getPopupById, Popup } from '@/firebase/popups';
+import { Popup, getPopupById } from '@/firebase/popups';
 
 
 export type CourseWithRequirements = Course & {
@@ -122,47 +120,6 @@ export default function CoursesPage() {
 
     setEnrolling(courseId);
     try {
-        const courseToEnroll = allCourses.find(c => c.id === courseId);
-        if (!courseToEnroll) throw new Error("Course not found");
-
-        const { firestore } = initializeFirebase();
-
-        // If the course has no pre-enrollment requirements, enroll directly.
-        if (!courseToEnroll.hasEnrollmentRequirements) {
-            await enrollInCourse(user.uid, courseId);
-            await fetchEnrolledCourses();
-            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-            router.push(`/courses/${courseId}`);
-            return;
-        }
-
-        // --- Logic for courses WITH requirements ---
-        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
-        let flowSubmissionSnap = await getDoc(flowSubmissionRef);
-
-        // 1. Create the user's flow submission document if it doesn't exist
-        if (!flowSubmissionSnap.exists()) {
-            const courseFlow = await getCourseFlowById(courseToEnroll.courseFlowId!);
-            if (!courseFlow) throw new Error("Course flow definition not found.");
-
-            const submissionData = {
-                userId: user.uid,
-                courseId: courseId,
-                flowId: courseToEnroll.courseFlowId,
-                triggerGroups: courseFlow.triggerGroups.map(group => ({
-                    ...group,
-                    actions: group.actions.map(action => ({
-                        ...action,
-                        status: 'not-started',
-                        updatedAt: null,
-                    })),
-                })),
-            };
-            await setDoc(flowSubmissionRef, submissionData);
-            flowSubmissionSnap = await getDoc(flowSubmissionRef); // Re-fetch the newly created doc
-        }
-        
-        // 2. Check the flow status to find the next action
         const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
         
         if (result.status === 'enrolled') {
@@ -171,16 +128,16 @@ export default function CoursesPage() {
             router.push(`/courses/${courseId}`);
         } else if (result.status === 'pending' && result.nextAction) {
             const { type, config, triggerType } = result.nextAction;
-            // 3. Navigate to the next required action
-            if (type === 'quiz' && config?.quizId) {
+            
+            if (type === 'popup-display' && config?.popupId) {
+                const popupData = await getPopupById(config.popupId);
+                setActivePopup(popupData || null);
+                setPopupCourseContext(courseId); // Set context for the popup
+                setIsPopupOpen(true);
+            } else if (type === 'quiz' && config?.quizId) {
                 router.push(`/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`);
             } else if (type === 'book-appointment') {
                 router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}`);
-            } else if (type === 'popup-display' && config?.popupId) {
-                 const popupData = await getPopupById(config.popupId);
-                 setActivePopup(popupData || null);
-                 setPopupCourseContext(courseId);
-                 setIsPopupOpen(true);
             } else {
                  throw new Error("Next action is defined but has no valid navigation target.");
             }
@@ -311,3 +268,4 @@ export default function CoursesPage() {
     
 
     
+
