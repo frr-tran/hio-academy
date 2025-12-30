@@ -156,7 +156,7 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    answers: { answers: { [key: string]: any } }, // This now reflects the nested structure from the form
+    answers: { [key: string]: any }, // Accept the raw form data object
     courseId: string | null,
     quizData: Quiz
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
@@ -168,8 +168,8 @@ export async function submitQuizViaFunction(
     const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap(g => g.questions)];
 
     const answersForSubmission = allQuestions.map(q => {
-        // Correctly access the nested answers object
-        const answerValue = answers.answers[q.id];
+        // The form data is nested under an 'answers' property. Access it correctly.
+        const answerValue = (answers as any).answers[q.id];
         return {
             questionId: q.id,
             questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en || '',
