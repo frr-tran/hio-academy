@@ -44,9 +44,12 @@ export function CourseGrid({ courses: initialCourses, isLoading, type }: CourseG
     setEnrolling(courseId);
 
     try {
+        // **NEW LOGIC START**
+        // If a next action is determined from the client, navigate to it.
         if (nextAction) {
-             const { type, config, triggerType } = nextAction;
+            const { type, config, triggerType } = nextAction;
             let path = '#';
+
             if (type === 'quiz' && config?.quizId) {
                 path = `/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`;
             } else if (type === 'book-appointment' && config?.appointmentSettingId) {
@@ -56,38 +59,19 @@ export function CourseGrid({ courses: initialCourses, isLoading, type }: CourseG
                 setActivePopup(popupData || null);
                 setPopupCourseContext(courseId);
                 setIsPopupOpen(true);
-                setEnrolling(null);
+                setEnrolling(null); // Stop loading as we wait for user interaction
                 return;
             }
             router.push(path);
             return;
         }
 
-        const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
-        
-        if (result.status === 'enrolled') {
-            await fetchEnrolledCourses();
-            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-            router.push(`/courses/${courseId}`);
-        } else if (result.status === 'pending' && result.nextAction) {
-            const { type, config, triggerType } = result.nextAction;
-            if (type === 'popup-display' && config?.popupId) {
-                const popupData = await getPopupById(config.popupId);
-                setActivePopup(popupData || null);
-                setPopupCourseContext(courseId);
-                setIsPopupOpen(true);
-            } else if (type === 'quiz' && config?.quizId) {
-                router.push(`/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`);
-            } else if (type === 'book-appointment') {
-                router.push(`/appointment/book?courseId=${courseId}&triggerType=${triggerType}&appointmentSettingId=${config.appointmentSettingId}`);
-            } else {
-                 throw new Error("Next action is defined but has no valid navigation target.");
-            }
-        } else {
-            await enrollInCourse(user.uid, courseId);
-            await fetchEnrolledCourses();
-            router.push(`/courses/${courseId}`);
-        }
+        // If nextAction is null, it means client-side check found all requirements are met. Enroll directly.
+        await enrollInCourse(user.uid, courseId);
+        await fetchEnrolledCourses();
+        toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
+        router.push(`/courses/${courseId}`);
+        // **NEW LOGIC END**
 
     } catch (error: any) {
         console.error("Enrollment process failed:", error);
@@ -98,6 +82,7 @@ export function CourseGrid({ courses: initialCourses, isLoading, type }: CourseG
         }
     }
   };
+
 
   const handleConfirmPopup = async () => {
     if (!user || !popupCourseContext) return;
