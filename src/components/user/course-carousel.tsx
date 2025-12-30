@@ -22,14 +22,13 @@ import { useRouter } from "next/navigation";
 import Image from 'next/image';
 import { StarIcon } from "../icons/star-icon";
 import { useTranslation } from "@/hooks/use-translation";
-import { CourseWithRequirements } from "@/app/(dashboard)/courses/page";
+import { CourseWithRequirements } from "@/models/course";
 import {
     Dialog,
     DialogContent,
     DialogHeader,
     DialogTitle,
     DialogDescription,
-    DialogFooter,
 } from "@/components/ui/dialog";
 import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment } from "@/firebase/appointments";
@@ -41,6 +40,7 @@ import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
 import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
+import { Quiz, getAllQuizzesForStaff } from "@/firebase/quizzes";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -101,6 +101,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
+    const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
 
     useEffect(() => {
         if (!open) return;
@@ -112,9 +113,13 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             const flowSubmissionSnap = flowSubmissionRef ? await getDoc(flowSubmissionRef) : null;
             const flowSubmissionData = flowSubmissionSnap?.data();
 
-            // Fetch appointment settings
-            const settings = await getAllAppointmentSettings();
+            // Fetch appointment settings and quizzes
+            const [settings, quizzes] = await Promise.all([
+                getAllAppointmentSettings(),
+                getAllQuizzesForStaff()
+            ]);
             setAvailableAppointmentSettings(settings);
+            setAvailableQuizzes(quizzes);
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
             
@@ -134,7 +139,14 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}&appointmentSettingId=${action.config.appointmentSettingId}`;
-                    } else if (action.type === 'popup-display' && action.config?.popupId) {
+                    } else if (action.type === 'quiz' && action.config?.quizId) {
+                        const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
+                         if (submissionStatus) {
+                            status = submissionStatus;
+                        }
+                        link = `/quiz/${action.config.quizId}?courseId=${course.id}&triggerType=${action.triggerType}`;
+                    }
+                    else if (action.type === 'popup-display' && action.config?.popupId) {
                          const actionIdentifier = `${action.triggerType}_popup-display_${action.config.popupId}`;
                         if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
                             status = 'passed';
@@ -156,6 +168,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
 
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
+            case 'quiz':
+                const quiz = availableQuizzes.find(q => q.id === action.config?.quizId);
+                return quiz ? `Hoàn thành: ${getTranslation(quiz.title, 'vi')}` : t('req_dialog_complete_quiz');
             case 'book-appointment':
                 const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
                 return setting ? `Hoàn thành: ${setting.name}` : t('req_dialog_complete_consultation');
@@ -357,11 +372,16 @@ const findNextPendingAction = async (userId: string | null, courseId: string, re
                 if (appointment && (appointment.status === 'approved' || appointment.callStatus === 'passed')) {
                     isActionCompleted = true;
                 }
+            } else if (action.type === 'quiz' && action.config?.quizId) {
+                const submissionStatus = await getSubmissionStatus(userId, action.config.quizId);
+                if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
+                    isActionCompleted = true;
+                }
             }
-            // Add other action type checks here if necessary (e.g., quiz)
+            // Add other action type checks here if necessary
 
             if (!isActionCompleted) {
-                return action; // This is the next pending action
+                return {...action, triggerType: group.triggerType}; // This is the next pending action
             }
         }
     }
