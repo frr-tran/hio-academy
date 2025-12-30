@@ -38,10 +38,12 @@ function AppointmentBooking() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [courseId, setCourseId] = useState<string | null>(null);
   const [triggerType, setTriggerType] = useState<string | null>(null);
+  const [appointmentSettingId, setAppointmentSettingId] = useState<string | null>(null);
   
   useEffect(() => {
     setCourseId(searchParams.get('courseId'));
     setTriggerType(searchParams.get('triggerType'));
+    setAppointmentSettingId(searchParams.get('appointmentSettingId'));
   }, [searchParams]);
 
   useEffect(() => {
@@ -63,22 +65,7 @@ function AppointmentBooking() {
             }
             setCourse(courseData);
 
-            let specificAppointmentSettingId;
-            if (courseData.courseFlowId && triggerType) {
-                const flow = await getCourseFlowById(courseData.courseFlowId);
-                const currentTrigger = flow?.triggerGroups.find(tg => tg.triggerType === triggerType);
-                if(currentTrigger) {
-                    for(const action of currentTrigger.actions) {
-                        if(action.type === 'book-appointment') {
-                            const appointmentForThisAction = await getAppointmentForCourse(user.uid, courseId, triggerType, action.config.appointmentSettingId);
-                            if(!appointmentForThisAction || appointmentForThisAction.callStatus !== 'passed'){
-                                specificAppointmentSettingId = action.config.appointmentSettingId;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
+            let specificAppointmentSettingId = appointmentSettingId;
 
             if (specificAppointmentSettingId) {
                 const setting = await getAppointmentSettingById(specificAppointmentSettingId);
@@ -126,7 +113,7 @@ function AppointmentBooking() {
     setupListener();
 
     return () => unsubscribe();
-  }, [user, courseId, router, toast, t, triggerType]);
+  }, [user, courseId, router, toast, t, triggerType, appointmentSettingId]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -387,3 +374,5 @@ export default function BookAppointmentPage() {
         </Suspense>
     )
 }
+
+    

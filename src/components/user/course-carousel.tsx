@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -132,7 +133,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 status = appointment.status; // 'pending', 'approved', 'rejected'
                             }
                         }
-                        link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}`;
+                        link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}&appointmentSettingId=${action.config.appointmentSettingId}`;
                     } else if (action.type === 'popup-display' && action.config?.popupId) {
                          const actionIdentifier = `${action.triggerType}_popup-display_${action.config.popupId}`;
                         if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
@@ -402,3 +403,5 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </>
     )
 }
+
+    
