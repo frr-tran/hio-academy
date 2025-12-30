@@ -498,6 +498,8 @@ export default function StandaloneQuizPage() {
         const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
+        
+        router.refresh(); // Refresh the page to show the result.
 
         if (result.flowResult) {
             setFlowResult(result.flowResult);

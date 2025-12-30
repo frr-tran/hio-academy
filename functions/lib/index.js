@@ -585,7 +585,7 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
                     const isNowCompleted = await isActionCompleted(action, userId, courseId, 'before-enroll');
                     if (isNowCompleted) {
                         updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].status = 'passed'; // Use a generic 'passed' status
-                        updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].updatedAt = admin.firestore.FieldValue.serverTimestamp();
+                        updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].updatedAt = new Date();
                     }
                     else {
                         allBeforeEnrollActionsMet = false;
