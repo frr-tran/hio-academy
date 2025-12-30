@@ -785,7 +785,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                 let correctAnswers = 0;
                 
                 questionsWithAnswers.forEach((question: any) => {
-                    const submitted = answers.find((ans: any) => ans.questionId === question.id);
+                    const submitted = (answers as any[]).find((ans: any) => ans.questionId === question.id);
                     if (submitted && question.type === 'single-choice' && question.options) {
                         const userAnswerIndex = parseInt(submitted.answer, 10);
                         const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
