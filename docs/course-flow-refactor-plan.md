@@ -75,3 +75,32 @@ Chúng ta sẽ tạo một hàm trung tâm, có thể gọi lại (`callable fun
 -   **An toàn dữ liệu:** Loại bỏ hoàn toàn lỗi ghi đè và race condition.
 -   **Dễ bảo trì và mở rộng:** Việc thêm loại hành động mới trở nên đơn giản hơn rất nhiều.
 -   **Hiệu quả:** Client không cần xử lý logic phức tạp, chỉ cần gọi và chờ kết quả.
+
+## 4. Các Cập nhật cần thiết ở Giao diện người dùng (Frontend)
+
+Việc tái cấu trúc backend sẽ yêu cầu các thay đổi tương ứng ở frontend để đảm bảo tính năng hoạt động trơn tru.
+
+1.  **Nút "Đăng ký" / "Xem yêu cầu" trên Card Khóa học (`src/components/user/course-carousel.tsx`)**
+    -   **Logic hiện tại:** Có thể đang xử lý việc đăng ký trực tiếp hoặc điều hướng đơn giản.
+    -   **Logic mới:** Khi người dùng nhấp vào nút, component sẽ **luôn gọi đến hàm `checkAndEnrollUserAfterSubmission`** ở Cloud Function.
+    -   Hàm này sẽ trả về trạng thái (`enrolled`, `pending`, `error`) và hành động tiếp theo (`nextAction`).
+    -   Frontend sẽ dựa vào `nextAction` để **tự động điều hướng** người dùng đến trang phù hợp (trang quiz, trang đặt lịch hẹn) hoặc hiển thị popup (nếu là hành động `popup-display`).
+    -   Nếu trạng thái là `enrolled`, frontend sẽ hiển thị thông báo thành công và cập nhật lại giao diện.
+
+2.  **Trang chi tiết Khóa học (`src/app/(dashboard)/courses/[id]/page.tsx`)**
+    -   **Logic mới:** Trang này cần hiển thị một khu vực đặc biệt khi người dùng đã học xong 100% các bài học nhưng vẫn còn các yêu cầu trong trigger `after-learning`.
+    -   Khu vực này sẽ đọc từ tài liệu `flowSubmissions` của người dùng để liệt kê các hành động còn lại (ví dụ: "Làm bài kiểm tra cuối kỳ", "Đặt lịch tư vấn hướng nghiệp") và cung cấp nút để điều hướng đến trang thực hiện hành động đó.
+
+3.  **Trang nhận Chứng chỉ (`src/app/(dashboard)/courses/[id]/certificate/page.tsx`)**
+    -   **Logic mới:** Trước khi hiển thị chứng chỉ, trang cần kiểm tra xem `courseFlow` có trigger `after-certification` không.
+    -   Nếu có, và hành động là `popup-display`, trang sẽ tự động kích hoạt và hiển thị popup tương ứng ngay sau khi người dùng vào trang.
+
+4.  **Các trang thực hiện hành động (Quiz, Appointment)**
+    -   **Trang Quiz (`src/app/quiz/[quizId]/page.tsx`):** Sau khi người dùng nộp bài, logic xử lý sẽ được đơn giản hóa. Nó chỉ cần gọi đến hàm `handleQuizFlow` với action là `submitQuiz`. Backend sẽ lo phần còn lại.
+    -   **Trang Appointment (`src/app/appointment/book/page.tsx`):** Tương tự, sau khi người dùng đặt lịch, nó chỉ cần tạo tài liệu `appointments`.
+
+5.  **Các trang quản trị (Admin/Teacher)**
+    -   **Trang duyệt bài nộp (`src/app/(dashboard)/admin/submissions/page.tsx`):** Khi admin/teacher duyệt một bài nộp, logic sẽ gọi hàm `handleQuizFlow` với action là `approveSubmission`. Hàm này sau đó sẽ gọi `_checkFlowStatusAndProceed` ở backend.
+    -   **Trang quản lý lịch hẹn (`src/app/(dashboard)/admin/appointments/page.tsx`):** Khi admin/teacher đánh dấu một cuộc hẹn là `passed`, logic sẽ gọi `updateAppointmentCallStatus`, và hàm này sẽ tiếp tục gọi `_checkFlowStatusAndProceed`.
+
+Bằng cách này, logic ở frontend sẽ trở nên gọn nhẹ hơn rất nhiều, chỉ tập trung vào việc hiển thị giao diện và gọi đến một điểm cuối duy nhất ở backend để xử lý luồng nghiệp vụ.
