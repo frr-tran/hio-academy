@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -207,5 +206,3 @@ export async function checkAndEnrollUserAfterSubmission(userId: string, courseId
         throw error;
     }
 }
-
-    
