@@ -454,15 +454,6 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
-    const { fields: questionFields, append: appendQuestion, remove: removeQuestion } = useFieldArray({
-        control: form.control,
-        name: "questions"
-    });
-    const { fields: groupFields, append: appendGroup, remove: removeGroup } = useFieldArray({
-        control: form.control,
-        name: "groups"
-    });
-
   const getBilingualValue = (field: any) => {
     return getBilingualValueStatic(field, language);
   };
@@ -646,6 +637,8 @@ const onSubmit = async (data: QuizFormValues) => {
      );
   }
 
+  const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+
   return (
     <div>
         <Button variant="ghost" onClick={() => router.back()} className="mb-2">
@@ -660,12 +653,17 @@ const onSubmit = async (data: QuizFormValues) => {
         <CardContent>
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                {questionFields.map((q, qIndex) => (
+                {(quiz.questions || []).map((q, qIndex) => (
                     <QuestionRenderer key={q.id || `q-${qIndex}`} form={form} question={q} qIndex={qIndex} addLog={addLog} />
                 ))}
 
-                {groupFields?.map((group, groupIndex) => (
-                    <QuestionGroupEditor key={group.id} form={form} groupIndex={groupIndex} removeGroup={removeGroup} />
+                {(quiz.groups || []).map((group, groupIndex) => (
+                    <div key={group.id} className="p-4 bg-muted/30 rounded-lg space-y-4">
+                        <h3 className="font-bold text-lg">{getBilingualValue(group.title)}</h3>
+                        {group.questions.map((q, qIndex) => (
+                             <QuestionRenderer key={q.id || `gq-${qIndex}`} form={form} question={q} qIndex={qIndex} groupIndex={groupIndex} addLog={addLog} />
+                        ))}
+                    </div>
                 ))}
                 
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
@@ -676,203 +674,6 @@ const onSubmit = async (data: QuizFormValues) => {
             </Form>
         </CardContent>
         </Card>
-        <FormDebugPanel form={form} debugLog={debugLog} />
     </div>
   );
-}
-
-function QuestionGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupIndex: number, removeGroup: (index: number) => void }) {
-    const { fields, append, remove } = useFieldArray({
-        control: form.control,
-        name: `groups.${groupIndex}.questions`
-    });
-
-    const handleAppendQuestion = () => {
-        append(createDefaultQuestion());
-    };
-
-    return (
-        <Card className="p-4 bg-muted/30">
-            <CardContent className="p-0 space-y-4">
-                <div className="flex items-center justify-between">
-                    <FormField
-                        control={form.control}
-                        name={`groups.${groupIndex}.title.vi`}
-                        render={({ field }) => (
-                            <FormItem className="flex-1">
-                                <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
-                                <FormControl><Input {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                </div>
-                 <FormField
-                    control={form.control}
-                    name={`groups.${groupIndex}.title.en`}
-                    render={({ field }) => (
-                        <FormItem className="flex-1">
-                            <FormLabel>Group Title (EN)</FormLabel>
-                            <FormControl><Input {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-
-                <div className="pl-4 border-l-4 border-primary/20 space-y-4">
-                    {fields.map((question, questionIndex) => (
-                        <QuestionEditor key={question.id} form={form} questionIndex={questionIndex} removeQuestion={remove} isGrouped groupIndex={groupIndex}/>
-                    ))}
-                    <Button type="button" variant="ghost" size="sm" onClick={handleAppendQuestion}>
-                        <PlusCircle className="mr-2 h-4 w-4" />Thêm câu hỏi vào nhóm
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
-    );
-}
-
-
-function QuestionEditor({ form, questionIndex, removeQuestion, isGrouped, groupIndex }: { form: any, questionIndex: number, removeQuestion: (index: number) => void, isGrouped?: boolean, groupIndex?: number }) {
-    const questionPath = isGrouped ? `groups.${groupIndex}.questions.${questionIndex}` : `questions.${questionIndex}`;
-
-    return (
-        <div className="rounded-lg border p-4 space-y-4 relative bg-background">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <GripVertical className="h-5 w-5 text-muted-foreground cursor-grab" />
-                    <span className="font-semibold">Câu hỏi {questionIndex + 1}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <FormField
-                        control={form.control}
-                        name={`${questionPath}.type`}
-                        render={({ field }) => (
-                            <Select onValueChange={(value) => {
-                                field.onChange(value);
-                                const currentQuestion = form.getValues(questionPath);
-                                const newOptions = (value === 'single-choice' || value === 'multiple-choice') ? [{ text: {vi: '', en: ''}, isCorrect: false}] : [];
-                                form.setValue(`${questionPath}.options`, newOptions);
-                            }} defaultValue={field.value}>
-                                <FormControl>
-                                    <SelectTrigger className="w-[180px]">
-                                        <SelectValue placeholder="Chọn loại câu hỏi..." />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    <SelectItem value="single-choice"><Baseline className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
-                                    <SelectItem value="multiple-choice"><CheckSquare className="inline-block mr-2 h-4 w-4" />Nhiều lựa chọn</SelectItem>
-                                    <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
-                                    <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
-                                    <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
-                                    <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
-                                    <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
-                                    <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        )}
-                        />
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeQuestion(questionIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                </div>
-            </div>
-
-            <Tabs defaultValue="vi" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
-                    <TabsTrigger value="en">English</TabsTrigger>
-                </TabsList>
-                <TabsContent value="vi" className="mt-4 space-y-4">
-                    <QuestionContentEditor form={form} questionPath={questionPath} lang="vi" />
-                </TabsContent>
-                <TabsContent value="en" className="mt-4 space-y-4">
-                    <QuestionContentEditor form={form} questionPath={questionPath} lang="en" />
-                </TabsContent>
-            </Tabs>
-        </div>
-    );
-}
-
-function QuestionContentEditor({ form, questionPath, lang }: { form: any, questionPath: string, lang: 'vi' | 'en' }) {
-    const questionType = useWatch({ control: form.control, name: `${questionPath}.type` });
-    const { fields, append, remove } = useFieldArray({ control: form.control, name: `${questionPath}.options` });
-
-    const handleRadioChange = (optionIndex: number) => {
-        const currentOptions = form.getValues(`${questionPath}.options`);
-        const newOptions = currentOptions.map((opt: any, idx: number) => ({
-            ...opt,
-            isCorrect: idx === optionIndex
-        }));
-        form.setValue(`${questionPath}.options`, newOptions, { shouldValidate: true });
-    };
-    
-    return (
-        <>
-            <FormField
-                control={form.control}
-                name={`${questionPath}.text.${lang}`}
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Nội dung câu hỏi ({lang.toUpperCase()})</FormLabel>
-                        <FormControl><Textarea placeholder="Nhập nội dung câu hỏi..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-
-            {(questionType === 'single-choice' || questionType === 'multiple-choice') && (
-                 <div className="space-y-2 pl-4 border-l-2">
-                    <FormLabel>Các lựa chọn ({lang.toUpperCase()})</FormLabel>
-                    {fields.map((item, optionIndex) => (
-                        <div key={item.id} className="flex items-center gap-2">
-                             {lang === 'vi' && (
-                                <FormControl>
-                                    {questionType === 'single-choice' ? (
-                                        <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} >
-                                            <RadioGroupItem value={String(optionIndex)} checked={form.watch(`${questionPath}.options.${optionIndex}.isCorrect`)} />
-                                        </RadioGroup>
-                                    ) : (
-                                        <Checkbox 
-                                            checked={form.watch(`${questionPath}.options.${optionIndex}.isCorrect`)}
-                                            onCheckedChange={(checked) => {
-                                                form.setValue(`${questionPath}.options.${optionIndex}.isCorrect`, !!checked, { shouldValidate: true });
-                                            }}
-                                        />
-                                    )}
-                                </FormControl>
-                            )}
-                             {lang === 'en' && <div className="w-4 h-4 mr-2 flex-shrink-0" />}
-                            <FormField
-                                control={form.control}
-                                name={`${questionPath}.options.${optionIndex}.text.${lang}`}
-                                render={({ field }) => (
-                                   <FormControl><Input {...field} placeholder={`Lựa chọn ${optionIndex + 1}...`} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
-                                )}
-                            />
-                            {lang === 'vi' && fields.length > 1 && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => remove(optionIndex)}><Trash2 className="h-4 w-4" /></Button>}
-                        </div>
-                    ))}
-                    {lang === 'vi' && (
-                        <Button type="button" variant="outline" size="sm" onClick={() => append({ text: {vi: '', en: ''}, isCorrect: false })}>
-                            <PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn
-                        </Button>
-                    )}
-                </div>
-            )}
-            
-            <FormField
-                control={form.control}
-                name={`${questionPath}.explanation.${lang}`}
-                render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Lời giải thích ({lang.toUpperCase()})</FormLabel>
-                        <FormControl><Textarea placeholder="Giải thích tại sao đáp án này đúng..." {...field} value={field.value || ''} onChange={(e) => field.onChange(e.target.value)} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-        </>
-    )
 }
