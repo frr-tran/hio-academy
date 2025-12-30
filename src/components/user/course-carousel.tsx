@@ -123,7 +123,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 let link = '#';
 
                 if (user) {
-                    if (action.type === 'book-appointment') {
+                     if (action.type === 'book-appointment') {
                         // Pass triggerType AND appointmentSettingId to get the correct appointment
                         const appointment = await getAppointmentForCourse(user.uid, course.id, action.triggerType, action.config.appointmentSettingId);
                         if (appointment) {
@@ -346,45 +346,40 @@ export function PopupDisplayDialog({
     );
 }
 
-const findNextPendingAction = (requirements: CourseWithRequirements['enrollmentRequirements'], statuses: Map<string, ActionWithStatus>) => {
-    if (!requirements) return null;
+const findNextPendingAction = async (userId: string | null, courseId: string, requirements: CourseWithRequirements['enrollmentRequirements']): Promise<any> => {
+    if (!userId || !requirements) return null;
 
     for (const group of requirements) {
         for (const action of group.actions) {
-            const actionId = action.config?.quizId || action.config?.appointmentSettingId || `popup_${action.config?.popupId}`;
-            const actionStatus = statuses.get(actionId)?.status;
+            let isActionCompleted = false;
+            if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+                const appointment = await getAppointmentForCourse(userId, courseId, group.triggerType, action.config.appointmentSettingId);
+                if (appointment && (appointment.status === 'approved' || appointment.callStatus === 'passed')) {
+                    isActionCompleted = true;
+                }
+            }
+            // Add other action type checks here if necessary (e.g., quiz)
 
-            if (actionStatus !== 'passed' && actionStatus !== 'approved' && actionStatus !== 'auto-passed') {
-                return action; // Found the next pending action
+            if (!isActionCompleted) {
+                return action; // This is the next pending action
             }
         }
     }
-    return null; // All actions completed
+    return null; // All actions are completed
 };
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();
+    const { user } = useAuth();
     const [isRequirementDialogOpen, setRequirementDialogOpen] = useState(false);
     
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
     
-    // Improved logic to find the *next* pending action
-    const findNextAction = () => {
-        if (!course.enrollmentRequirements) return null;
-        for (const group of course.enrollmentRequirements) {
-            for (const action of group.actions) {
-                // This logic is a placeholder. A real implementation would need to check
-                // the actual status of each action for the current user.
-                // For now, we simulate this by just grabbing the first action found.
-                // In a real app, you'd fetch statuses from Firestore here.
-                return action;
-            }
-        }
-        return null;
+    const handleEnrollWithRequirements = async () => {
+        const nextAction = await findNextPendingAction(user?.uid || null, course.id, course.enrollmentRequirements);
+        onEnroll(course.id, nextAction);
     };
-
-    const nextPendingAction = findNextAction();
 
     return (
         <>
@@ -420,7 +415,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         {t('view_requirements')}
                     </Button>
                 )}
-                 <Button className="w-full" onClick={() => onEnroll(course.id, nextPendingAction)} disabled={isEnrolling}>
+                 <Button className="w-full" onClick={handleEnrollWithRequirements} disabled={isEnrolling}>
                     {isEnrolling && <Loader2 className="animate-spin" />}
                     {course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll')}
                 </Button>
