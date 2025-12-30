@@ -155,7 +155,7 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    answers: Record<string, any>,
+    answers: any, // This is the array of { questionId, questionText, answer }
     courseId: string | null
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
     ensureFirebaseInitialized();
@@ -165,22 +165,13 @@ export async function submitQuizViaFunction(
 
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
-        const { quiz } = await getQuizByIdViaFunction(quizId);
-        if (!quiz) throw new Error("Quiz not found during submission process.");
-        
-        const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
-
-        const serializableAnswers = Object.entries(answers).map(([qId, answer]) => {
-            const question = allQuestions.find(q => q.id === qId);
-            const questionText = (typeof question?.text === 'string') ? question.text : (question?.text?.vi || question?.text?.en || '');
-            return {
-                questionId: qId,
-                questionText: questionText,
-                answer: answer,
-            };
+        // The answers are already prepared in the correct format, so we pass them directly.
+        const result = await submitQuiz({ 
+            action: 'submitQuiz', 
+            quizId, 
+            answers, // Pass the already formatted array here
+            courseId 
         });
-
-        const result = await submitQuiz({ action: 'submitQuiz', quizId, answers: serializableAnswers, courseId });
         
         return result.data as { submission: QuizSubmission | null, flowResult?: any };
 
