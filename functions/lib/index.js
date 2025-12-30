@@ -485,18 +485,12 @@ async function isActionCompleted(action, userId, courseId, triggerType) {
         return false;
     }
     // If status is not definitively completed, re-check from the source of truth.
-    if (action.type === 'quiz' && action.config?.quizId) {
-        const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${action.config.quizId}`).get();
-        if (submissionDoc.exists) {
-            const submissionStatus = submissionDoc.data().status;
-            return submissionStatus === 'approved' || submissionStatus === 'auto-passed';
-        }
-    }
-    else if (action.type === 'book-appointment') {
+    if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
         const q = db.collection('appointments')
             .where('studentId', '==', userId)
             .where('courseId', '==', courseId)
             .where('triggerType', '==', triggerType)
+            .where('appointmentSettingId', '==', action.config.appointmentSettingId) // Specific check
             .where('callStatus', '==', 'passed')
             .limit(1);
         const appointmentSnapshot = await q.get();

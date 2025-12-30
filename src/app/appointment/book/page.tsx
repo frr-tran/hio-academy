@@ -20,7 +20,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { getCourseFlowById } from '@/firebase/course-flows';
-import { getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointment-settings';
+import { getAppointmentSettingById, getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
 
 function AppointmentBooking() {
   const router = useRouter();
@@ -64,10 +64,9 @@ function AppointmentBooking() {
             setCourse(courseData);
 
             let specificAppointmentSettingId;
-            if (courseData.courseFlowId) {
+            if (courseData.courseFlowId && triggerType) {
                 const flow = await getCourseFlowById(courseData.courseFlowId);
                 const currentTrigger = flow?.triggerGroups.find(tg => tg.triggerType === triggerType);
-                // Find first non-passed appointment action
                 if(currentTrigger) {
                     for(const action of currentTrigger.actions) {
                         if(action.type === 'book-appointment') {
@@ -84,8 +83,18 @@ function AppointmentBooking() {
             if (specificAppointmentSettingId) {
                 const setting = await getAppointmentSettingById(specificAppointmentSettingId);
                 setAppointmentSetting(setting || null);
-                const appointment = await getAppointmentForCourse(user.uid, courseId, triggerType, specificAppointmentSettingId);
-                if (appointment && appointment.id) {
+            } else {
+                // Fallback: If no specific setting is found via flow, get all and pick the first one.
+                const allSettings = await getAllAppointmentSettings();
+                if (allSettings.length > 0) {
+                    setAppointmentSetting(allSettings[0]);
+                    specificAppointmentSettingId = allSettings[0].id; // Use this ID for querying existing appointments
+                }
+            }
+
+            if (specificAppointmentSettingId) {
+                 const appointment = await getAppointmentForCourse(user.uid, courseId, triggerType, specificAppointmentSettingId);
+                 if (appointment && appointment.id) {
                      const { firestore } = initializeFirebase();
                     const appointmentRef = doc(firestore, 'appointments', appointment.id);
                     unsubscribe = onSnapshot(appointmentRef, (docSnap) => {
