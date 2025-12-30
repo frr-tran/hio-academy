@@ -1,4 +1,3 @@
-
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -811,7 +810,7 @@ export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) 
                     status: status,
                     score: requiresApproval ? null : score,
                     requiresApproval: requiresApproval,
-                    courseId: courseId, // Always include courseId if provided
+                    courseId: courseId,
                     answers: answers,
                     correctCount: requiresApproval ? null : correctAnswers,
                     totalQuestions: totalQuestions,
