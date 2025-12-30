@@ -19,7 +19,6 @@ import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
-import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointment-settings';
 
@@ -45,32 +44,6 @@ function AppointmentBooking() {
     setTriggerType(searchParams.get('triggerType'));
   }, [searchParams]);
 
-  const handleBookingResult = useCallback(async (userId: string, courseId: string) => {
-    try {
-        const result = await checkAndEnrollUserAfterSubmission(userId, courseId);
-        if (result.status === 'enrolled') {
-            await fetchEnrolledCourses();
-            toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
-            router.push(`/courses/${courseId}`);
-        } else if (result.status === 'pending' && result.nextAction) {
-            const { type, config } = result.nextAction;
-            let nextPath = '#';
-            if (type === 'quiz' && config?.quizId) {
-                nextPath = `/quiz/${config.quizId}?courseId=${courseId}`;
-            } else if (type === 'book-appointment') {
-                nextPath = `/appointment/book?courseId=${courseId}`;
-            }
-             toast({ title: t('req_dialog_step_complete'), description: 'Vui lòng hoàn thành bước tiếp theo.' });
-            router.push(nextPath);
-        } else {
-            // Stay on the page to show the pending/approved status
-        }
-    } catch(error) {
-        console.error("Error processing booking result:", error);
-    }
-  }, [fetchEnrolledCourses, toast, t, router]);
-
-
   useEffect(() => {
     if (!user || !courseId) {
         setIsLoading(false);
@@ -90,35 +63,49 @@ function AppointmentBooking() {
             }
             setCourse(courseData);
 
+            let specificAppointmentSettingId;
             if (courseData.courseFlowId) {
                 const flow = await getCourseFlowById(courseData.courseFlowId);
-                const appointmentAction = flow?.triggerGroups.flatMap(tg => tg.actions).find(a => a.type === 'book-appointment');
-                if (appointmentAction?.config?.appointmentSettingId) {
-                    const setting = await getAppointmentSettingById(appointmentAction.config.appointmentSettingId);
-                    setAppointmentSetting(setting || null);
+                const currentTrigger = flow?.triggerGroups.find(tg => tg.triggerType === triggerType);
+                // Find first non-passed appointment action
+                if(currentTrigger) {
+                    for(const action of currentTrigger.actions) {
+                        if(action.type === 'book-appointment') {
+                            const appointmentForThisAction = await getAppointmentForCourse(user.uid, courseId, triggerType, action.config.appointmentSettingId);
+                            if(!appointmentForThisAction || appointmentForThisAction.callStatus !== 'passed'){
+                                specificAppointmentSettingId = action.config.appointmentSettingId;
+                                break;
+                            }
+                        }
+                    }
                 }
             }
 
-            const appointment = await getAppointmentForCourse(user.uid, courseId, triggerType);
-
-            if (appointment && appointment.id) {
-                const { firestore } = initializeFirebase();
-                const appointmentRef = doc(firestore, 'appointments', appointment.id);
-                unsubscribe = onSnapshot(appointmentRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                         const data = docSnap.data();
-                         setExistingAppointment({
-                            id: docSnap.id,
-                            ...data,
-                            requestedSlot: (data.requestedSlot as any).toDate(),
-                         } as Appointment);
-                    } else {
-                        setExistingAppointment(null);
-                    }
-                });
-            } else {
-                 setExistingAppointment(null);
+            if (specificAppointmentSettingId) {
+                const setting = await getAppointmentSettingById(specificAppointmentSettingId);
+                setAppointmentSetting(setting || null);
+                const appointment = await getAppointmentForCourse(user.uid, courseId, triggerType, specificAppointmentSettingId);
+                if (appointment && appointment.id) {
+                     const { firestore } = initializeFirebase();
+                    const appointmentRef = doc(firestore, 'appointments', appointment.id);
+                    unsubscribe = onSnapshot(appointmentRef, (docSnap) => {
+                        if (docSnap.exists()) {
+                             const data = docSnap.data();
+                             setExistingAppointment({
+                                id: docSnap.id,
+                                ...data,
+                                requestedSlot: (data.requestedSlot as any).toDate(),
+                             } as Appointment);
+                        } else {
+                            setExistingAppointment(null);
+                        }
+                    });
+                } else {
+                    setExistingAppointment(null);
+                }
             }
+
+
         } catch (error) {
             console.error(t('appointment_check_error'), error);
             toast({ variant: 'destructive', title: t('error'), description: t('appointment_load_error') });
@@ -131,16 +118,6 @@ function AppointmentBooking() {
 
     return () => unsubscribe();
   }, [user, courseId, router, toast, t, triggerType]);
-
-  useEffect(() => {
-    const handlePassedCall = async () => {
-        if (existingAppointment?.callStatus === 'passed' && user && courseId) {
-            await handleBookingResult(user.uid, courseId);
-        }
-    };
-
-    handlePassedCall();
-  }, [existingAppointment?.callStatus, user, courseId, handleBookingResult]);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -150,7 +127,7 @@ function AppointmentBooking() {
   const availableTimes = appointmentSetting?.availableTimes || ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"];
 
   const handleBookAppointment = async () => {
-    if (!user || !profile || !course || (appointmentSetting?.type !== 'offline' && (!selectedDate || !selectedTime))) {
+    if (!user || !profile || !course || !appointmentSetting || (appointmentSetting?.type !== 'offline' && (!selectedDate || !selectedTime))) {
         toast({ variant: 'destructive', title: t('error'), description: t('appointment_select_time_error') });
         return;
     }
@@ -180,6 +157,7 @@ function AppointmentBooking() {
         isOffline,
         address: isOffline ? appointmentSetting?.address : undefined,
         triggerType: triggerType as 'before-enroll' | 'after-learning' | undefined,
+        appointmentSettingId: appointmentSetting.id,
       });
 
       toast({
@@ -187,7 +165,6 @@ function AppointmentBooking() {
         description: t('appointment_request_sent_desc'),
       });
       
-      // Auto-refresh the page
       router.refresh();
       
     } catch (error) {
@@ -285,7 +262,7 @@ function AppointmentBooking() {
                 {t('back_to_course')}
             </Link>
         </Button>
-        <CardTitle className="text-center pt-12">{t('appointment_book_title')}</CardTitle>
+        <CardTitle className="text-center pt-12">{appointmentSetting?.name || t('appointment_book_title')}</CardTitle>
         <CardDescription className="text-center">
           {existingAppointment?.status === 'rejected' && <span className="text-destructive font-semibold">{t('appointment_rejected_prompt')}</span>}
           <br/>
@@ -354,7 +331,7 @@ function AppointmentBooking() {
       <CardContent className="flex flex-col gap-2">
          <Button 
             className="w-full" 
-            disabled={isSubmitting || (isOffline && !appointmentSetting)}
+            disabled={isSubmitting || !appointmentSetting || (appointmentSetting.type === 'online' && !selectedTime)}
             onClick={handleBookAppointment}
         >
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

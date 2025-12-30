@@ -49,6 +49,7 @@ export interface Appointment {
     isOffline?: boolean;
     address?: string;
     triggerType?: 'before-enroll' | 'after-learning';
+    appointmentSettingId?: string; // Add this field
 }
 
 export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
@@ -69,6 +70,10 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
      if (newAppointmentData.triggerType === undefined) {
         delete newAppointmentData.triggerType;
     }
+    if (newAppointmentData.appointmentSettingId === undefined) {
+        delete newAppointmentData.appointmentSettingId;
+    }
+
 
     batch.set(newAppointmentRef, newAppointmentData);
     
