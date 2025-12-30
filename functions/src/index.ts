@@ -542,6 +542,357 @@ export const getMyCertificatesV2 = onCall({ region: "us-central1" }, async (requ
     }
 });
 
+// START: NEW COURSE FLOW LOGIC
+
+/**
+ * Checks if a specific action in a flow is completed by looking at the source of truth.
+ * @param action The action object from the flow definition.
+ * @param userId The user's ID.
+ * @param courseId The course's ID.
+ * @param triggerType The type of trigger this action belongs to.
+ * @returns {Promise<boolean>} True if the action is completed.
+ */
+async function isActionCompleted(action: any, userId: string, courseId: string, triggerType: string): Promise<boolean> {
+    // First, check the status in the flow submission document itself.
+    // This is an optimization to avoid re-querying if we already know the status.
+    if (action.status === 'passed' || action.status === 'approved' || action.status === 'auto-passed') {
+        return true;
+    }
+    if (action.status === 'pending-approval' || action.status === 'not-started' || !action.status) {
+        return false;
+    }
+
+    // If status is not definitively completed, re-check from the source of truth.
+    if (action.type === 'quiz' && action.config?.quizId) {
+        const submissionDoc = await db.collection('quizSubmissions').doc(`${userId}_${action.config.quizId}`).get();
+        if (submissionDoc.exists) {
+            const submissionStatus = submissionDoc.data()!.status;
+            return submissionStatus === 'approved' || submissionStatus === 'auto-passed';
+        }
+    } else if (action.type === 'book-appointment') {
+        const q = db.collection('appointments')
+            .where('studentId', '==', userId)
+            .where('courseId', '==', courseId)
+            .where('triggerType', '==', triggerType)
+            .where('callStatus', '==', 'passed')
+            .limit(1);
+        const appointmentSnapshot = await q.get();
+        return !appointmentSnapshot.empty;
+    }
+    
+    return false;
+}
+
+/**
+ * Centralized logic to check and proceed with a course flow.
+ * Can be called with or without an existing transaction.
+ * @param userId The user's ID.
+ * @param courseId The course's ID.
+ * @param transaction An optional Firestore transaction.
+ */
+async function _checkFlowStatusAndProceed(userId: string, courseId: string, transaction?: admin.firestore.Transaction) {
+    if (!userId || !courseId) {
+        logger.warn('Skipping flow check due to missing userId or courseId.');
+        return { status: 'error', message: 'User ID and Course ID are required.' };
+    }
+
+    logger.log(`Running flow check for user ${userId} in course ${courseId}.`);
+
+    const mainLogic = async (trans: admin.firestore.Transaction) => {
+        const courseRef = db.collection('courses').doc(courseId);
+        const courseDoc = await trans.get(courseRef);
+        if (!courseDoc.exists) {
+            logger.warn(`Course ${courseId} not found.`);
+            return { status: 'error', message: 'Course not found.' };
+        }
+
+        const courseData = courseDoc.data()!;
+        const flowId = courseData.courseFlowId;
+        const enrollmentRef = db.collection('users').doc(userId).collection('enrollments').doc(courseId);
+        const enrollmentDoc = await trans.get(enrollmentRef);
+        const isEnrolled = enrollmentDoc.exists;
+
+        // If there's no flow, enroll directly if not already enrolled.
+        if (!flowId) {
+            if (!isEnrolled) {
+                await enrollUserInCourse(userId, courseId, trans);
+                return { status: 'enrolled', message: 'No flow, enrolled directly.' };
+            }
+            return { status: 'already-enrolled', message: 'No flow, already enrolled.' };
+        }
+
+        // --- Logic for courses WITH a flow ---
+
+        const flowSubmissionRef = db.collection('courses').doc(courseId).collection('flowSubmissions').doc(userId);
+        let flowSubmissionSnap = await trans.get(flowSubmissionRef);
+
+        // 1. Initialize the flow submission document if it doesn't exist
+        if (!flowSubmissionSnap.exists) {
+            const flowDefDoc = await db.collection('courseFlows').doc(flowId).get();
+            if (flowDefDoc.exists) {
+                const flowDefData = flowDefDoc.data()!;
+                const initialSubmissionData = {
+                    userId: userId,
+                    courseId: courseId,
+                    flowId: flowId,
+                    triggerGroups: flowDefData.triggerGroups.map((group: any) => ({
+                        ...group,
+                        actions: group.actions.map((action: any) => ({
+                            ...action,
+                            status: 'not-started',
+                            updatedAt: null,
+                        })),
+                    })),
+                };
+                trans.set(flowSubmissionRef, initialSubmissionData);
+                flowSubmissionSnap = await trans.get(flowSubmissionRef); // Re-read after setting
+            } else {
+                logger.warn(`Flow definition ${flowId} not found. Enrolling directly.`);
+                await enrollUserInCourse(userId, courseId, trans);
+                return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
+            }
+        }
+        
+        const flowSubmissionData = flowSubmissionSnap.data()!;
+        const updatedTriggerGroups = [...flowSubmissionData.triggerGroups];
+
+        // 2. Check the 'before-enroll' trigger group
+        let allBeforeEnrollActionsMet = true;
+        const beforeEnrollTriggerIndex = updatedTriggerGroups.findIndex((tg) => tg.triggerType === 'before-enroll');
+
+        if (beforeEnrollTriggerIndex > -1) {
+            const beforeEnrollTrigger = updatedTriggerGroups[beforeEnrollTriggerIndex];
+            for (let i = 0; i < beforeEnrollTrigger.actions.length; i++) {
+                const action = beforeEnrollTrigger.actions[i];
+                // Only re-check if not already marked as completed in the submission doc
+                if (action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed') {
+                    const isNowCompleted = await isActionCompleted(action, userId, courseId, 'before-enroll');
+                    if (isNowCompleted) {
+                        updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].status = 'passed'; // Use a generic 'passed' status
+                        updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].updatedAt = admin.firestore.FieldValue.serverTimestamp();
+                    } else {
+                        allBeforeEnrollActionsMet = false;
+                    }
+                }
+            }
+        }
+        
+        // 3. Commit the updated statuses to the submission document
+        trans.update(flowSubmissionRef, { triggerGroups: updatedTriggerGroups });
+
+        // 4. If all 'before-enroll' actions are met, enroll the user
+        if (!isEnrolled && allBeforeEnrollActionsMet) {
+            await enrollUserInCourse(userId, courseId, trans);
+            return { status: 'enrolled', message: 'All pre-enrollment requirements met, user enrolled.' };
+        }
+        
+        // 5. If not all met, find and return the next pending action
+        if (!allBeforeEnrollActionsMet) {
+            const nextAction = updatedTriggerGroups[beforeEnrollTriggerIndex]?.actions.find(
+                (act: any) => act.status !== 'passed' && act.status !== 'approved' && act.status !== 'auto-passed'
+            );
+            return { status: 'pending', message: 'Not all requirements met.', nextAction: nextAction ? { ...nextAction, triggerType: 'before-enroll' } : null };
+        }
+        
+        // Handle after-learning logic and return completion status
+        // (This part can be expanded in the future)
+        return { status: 'completed', message: 'All requirements met.' };
+    };
+
+    // Run the main logic within a transaction if one wasn't provided.
+    if (transaction) {
+        return mainLogic(transaction);
+    } else {
+        return db.runTransaction(mainLogic);
+    }
+}
+
+/**
+ * Callable function for the client to check the flow status and proceed.
+ */
+export const checkAndEnrollUserAfterSubmission = onCall({ region: "us-central1" }, async (request) => {
+    const { userId, courseId } = request.data;
+    if (!userId || !courseId) {
+        throw new HttpsError('invalid-argument', 'User ID and Course ID are required.');
+    }
+    return await _checkFlowStatusAndProceed(userId, courseId);
+});
+
+
+/**
+ * Helper to enroll a user in a course within a transaction or a batch.
+ */
+async function enrollUserInCourse(userId: string, courseId: string, transaction: admin.firestore.Transaction | admin.firestore.WriteBatch) {
+    const userEnrollmentRef = db.doc(`users/${userId}/enrollments/${courseId}`);
+    const courseEnrollmentRef = db.doc(`courses/${courseId}/enrollments/${userId}`);
+    
+    const enrollmentData = { courseId: courseId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() };
+    const courseData = { userId: userId, enrolledAt: admin.firestore.FieldValue.serverTimestamp() };
+    
+    transaction.set(userEnrollmentRef, enrollmentData);
+    transaction.set(courseEnrollmentRef, courseData);
+
+    logger.log(`Successfully enrolled user ${userId} into course ${courseId}.`);
+}
+
+
+/**
+ * Main callable function for handling all quiz-related actions within a course flow.
+ */
+export const handleQuizFlow = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in to access quizzes.");
+    }
+    const { uid, token } = request.auth;
+    const { action, quizId, submissionId, answers, courseId } = request.data;
+
+    switch (action) {
+        case 'getQuiz':
+            if (!quizId) throw new HttpsError('invalid-argument', 'Quiz ID is required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
+                
+                const submissionDoc = await db.collection('quizSubmissions').doc(`${uid}_${quizId}`).get();
+                
+                return {
+                    quiz: { id: quizDoc.id, ...quizDoc.data() },
+                    submission: submissionDoc.exists ? submissionDoc.data() : null,
+                };
+            } catch (error: any) {
+                logger.error(`Error getting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+
+        case 'submitQuiz':
+            if (!quizId || !answers) throw new HttpsError('invalid-argument', 'Quiz ID and answers are required.');
+            try {
+                const quizDoc = await db.collection('quizzes').doc(quizId).get();
+                if (!quizDoc.exists) throw new HttpsError('not-found', 'Quiz not found.');
+                
+                const quizData = quizDoc.data()!;
+                const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap((g: any) => g.questions)];
+
+                const questionsWithAnswers = allQuestions.filter((q: any) => q.hasCorrectAnswer !== false);
+                const totalQuestions = questionsWithAnswers.length;
+                let correctAnswers = 0;
+                
+                questionsWithAnswers.forEach((question: any) => {
+                    const submitted = answers.find((ans: any) => ans.questionId === question.id);
+                    if (submitted && question.type === 'single-choice' && question.options) {
+                        const userAnswerIndex = parseInt(submitted.answer, 10);
+                        const correctOptionIndex = question.options.findIndex((opt: any) => opt.isCorrect);
+                        if (!isNaN(userAnswerIndex) && userAnswerIndex === correctOptionIndex) {
+                            correctAnswers++;
+                        }
+                    }
+                });
+
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 100;
+                const passed = score >= 80;
+                const requiresApproval = quizData.requiresApproval || allQuestions.some((q: any) => q.hasCorrectAnswer === false);
+                const status = requiresApproval ? 'pending-approval' : (passed ? 'auto-passed' : 'rejected');
+
+                const submissionRef = db.collection('quizSubmissions').doc(`${uid}_${quizId}`);
+                const submissionData = {
+                    quizId: quizId,
+                    quizTitle: quizData.title,
+                    userId: uid,
+                    userName: token.name || 'Anonymous',
+                    submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    status: status,
+                    score: requiresApproval ? null : score,
+                    requiresApproval: requiresApproval,
+                    courseId: courseId, // Always include courseId if provided
+                    answers: answers,
+                    correctCount: requiresApproval ? null : correctAnswers,
+                    totalQuestions: totalQuestions,
+                };
+                
+                // Set the submission data. If courseId is present, we'll proceed to check the flow.
+                await submissionRef.set(submissionData);
+
+                // If the submission requires approval, trigger Slack notification.
+                if (requiresApproval) {
+                    const notificationTriggerRef = db.collection('submissionNotifications').doc();
+                    await notificationTriggerRef.set({
+                        submissionId: submissionRef.id,
+                        requiresApproval: true,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                }
+                
+                // If a course context is provided, immediately check the flow status.
+                if (courseId) {
+                    const flowResult = await _checkFlowStatusAndProceed(uid, courseId);
+                    const submissionDoc = await submissionRef.get();
+                    const resultData = submissionDoc.exists ? submissionDoc.data() : null;
+                    return { submission: resultData, flowResult };
+                }
+                
+                // If no course context, just return the submission.
+                const submissionDoc = await submissionRef.get();
+                return { submission: submissionDoc.exists ? submissionDoc.data() : null };
+
+            } catch (error: any) {
+                logger.error(`Error submitting quiz ${quizId} for user ${uid}:`, error);
+                throw new HttpsError('internal', error.message);
+            }
+
+        case 'approveSubmission':
+             if (!submissionId) throw new HttpsError('invalid-argument', 'Submission ID is required.');
+             
+             // Check for admin/teacher role
+             const userDoc = await db.collection('users').doc(uid).get();
+             const userRole = userDoc.exists ? userDoc.data()?.role : null;
+             if (userRole !== 'admin' && userRole !== 'teacher') {
+                 throw new HttpsError('permission-denied', 'You do not have permission to approve submissions.');
+             }
+
+             try {
+                const submissionRef = db.collection('quizSubmissions').doc(submissionId);
+                const submissionDoc = await submissionRef.get();
+                if (!submissionDoc.exists) throw new HttpsError('not-found', 'Submission not found.');
+
+                const submissionData = submissionDoc.data()!;
+                
+                // Update submission status
+                await submissionRef.update({
+                    status: 'approved',
+                    reviewedBy: uid,
+                    reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+                
+                // Send notification to the student
+                await sendStudentNotification(
+                    submissionData.userId,
+                    'notif_quiz_approved_title',
+                    'notif_quiz_approved_message',
+                    { quizTitle: typeof submissionData.quizTitle === 'string' ? submissionData.quizTitle : (submissionData.quizTitle.vi || submissionData.quizTitle.en || '') },
+                    `/quiz/${submissionData.quizId}?courseId=${submissionData.courseId}`
+                );
+
+                // If there's a course context, check the flow
+                if (submissionData.courseId) {
+                    return await _checkFlowStatusAndProceed(submissionData.userId, submissionData.courseId);
+                }
+                
+                return { success: true, message: "Submission approved." };
+
+             } catch (error: any) {
+                logger.error(`Error approving submission ${submissionId}:`, error);
+                throw new HttpsError('internal', error.message);
+             }
+
+        default:
+            throw new HttpsError('invalid-argument', 'Invalid action specified.');
+    }
+});
+
+
+/**
+ * Handles interactions from Slack (e.g., button clicks for approvals).
+ */
 export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET] }, async (req, res) => {
     const signingSecret = SLACK_SIGNING_SECRET.value();
     if (!signingSecret) {
@@ -549,28 +900,34 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         res.status(500).send("Internal Server Error: Missing secret");
         return;
     }
+
     const slackSignature = req.headers["x-slack-signature"] as string;
     const requestTimestamp = Number(req.headers["x-slack-request-timestamp"]);
     const body = req.rawBody.toString();
+
     const hmac = crypto.createHmac("sha256", signingSecret);
     const sigBasestring = `v0:${requestTimestamp}:${body}`;
     hmac.update(sigBasestring);
     const mySignature = `v0=${hmac.digest("hex")}`;
+
     if (!crypto.timingSafeEqual(Buffer.from(mySignature, "utf8"), Buffer.from(slackSignature, "utf8"))) {
         logger.warn("Slack signature verification failed.");
         res.status(403).send("Forbidden");
         return;
     }
+
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
     }
+
     try {
         const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
         if (payload.type !== "block_actions") {
             res.status(200).send();
             return;
         }
+        
         const action = payload.actions[0];
         const actionId = action.action_id;
         const responseUrl = payload.response_url;
@@ -591,8 +948,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             const submissionId = action.value;
             ref = db.collection("quizSubmissions").doc(submissionId);
             const doc = await ref.get();
-            if (!doc.exists)
-                throw new Error(`Submission ${submissionId} not found.`);
+            if (!doc.exists) throw new Error(`Submission ${submissionId} not found.`);
             data = doc.data()!;
             courseId = data.courseId;
             userId = data.userId;
@@ -617,8 +973,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             const appointmentId = action.value;
             ref = db.collection("appointments").doc(appointmentId);
             const doc = await ref.get();
-            if (!doc.exists)
-                throw new Error(`Appointment ${appointmentId} not found.`);
+            if (!doc.exists) throw new Error(`Appointment ${appointmentId} not found.`);
             data = doc.data()!;
             courseId = data.courseId;
             userId = data.studentId;
@@ -642,8 +997,10 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             );
         }
 
-        // Logic to check flow status will be re-implemented here later.
-        // For now, we focus on cleaning up the old logic.
+        // After updating the status, call the central flow checker
+        if (newStatus && courseId && userId && newStatus === 'approved') {
+            await _checkFlowStatusAndProceed(userId, courseId);
+        }
 
         if (newStatus) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
@@ -665,4 +1022,46 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         logger.error("Error handling Slack interaction:", error);
         res.status(500).send("Internal Server Error");
     }
+});
+
+
+/**
+ * Updates the call status of an appointment and checks the flow.
+ */
+export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in.");
+    }
+    const { appointmentId, callStatus, courseId, studentId } = request.data;
+    if (!appointmentId || !callStatus || !courseId || !studentId) {
+        throw new HttpsError("invalid-argument", "Missing required parameters.");
+    }
+
+    const appointmentRef = db.collection('appointments').doc(appointmentId);
+
+    return db.runTransaction(async (transaction) => {
+        const appointmentDoc = await transaction.get(appointmentRef);
+        if (!appointmentDoc.exists) {
+            throw new HttpsError('not-found', "Appointment not found.");
+        }
+
+        transaction.update(appointmentRef, {
+            callStatus: callStatus,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        
+        // If the call was passed, check the flow status.
+        if (callStatus === 'passed') {
+            return await _checkFlowStatusAndProceed(studentId, courseId, transaction);
+        }
+        
+        return { success: true, status: 'updated' };
+
+    }).catch((error) => {
+        logger.error(`Error updating call status for appointment ${appointmentId}:`, error);
+        if (error instanceof HttpsError) {
+            throw error;
+        }
+        throw new HttpsError("internal", "Failed to update call status in transaction.", { details: error.message });
+    });
 });
