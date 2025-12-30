@@ -121,8 +121,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         status = await getSubmissionStatus(user.uid, action.config.quizId);
                         link = `/quiz/${action.config.quizId}?courseId=${course.id}&triggerType=${action.triggerType}`;
                     } else if (action.type === 'book-appointment') {
-                        // Pass triggerType to get the correct appointment
-                        const appointment = await getAppointmentForCourse(user.uid, course.id, action.triggerType);
+                        // Pass triggerType AND appointmentSettingId to get the correct appointment
+                        const appointment = await getAppointmentForCourse(user.uid, course.id, action.triggerType, action.config.appointmentSettingId);
                         if (appointment) {
                             if (appointment.callStatus === 'passed') {
                                 status = 'passed';
@@ -132,7 +132,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}`;
                     } else if (action.type === 'popup-display' && action.config?.popupId) {
-                         const actionIdentifier = `${action.triggerType}_popup-display`;
+                         const actionIdentifier = `${action.triggerType}_popup-display_${action.config.popupId}`;
                         if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
                             status = 'passed';
                         }
@@ -401,4 +401,3 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
         </>
     )
 }
-
