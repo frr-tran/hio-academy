@@ -373,27 +373,29 @@ export function PopupDisplayDialog({
 }
 
 // Helper function to check for the next pending action
-const findNextPendingAction = async (userId: string | null, courseId: string, requirements?: { triggerType: string, actions: { type: string; config?: any }[] }[]) => {
-    if (!userId || !requirements || requirements.length === 0) {
+const findNextPendingAction = async (userId: string | null, course: CourseWithRequirements) => {
+    if (!userId || !course.enrollmentRequirements || course.enrollmentRequirements.length === 0) {
         return null;
     }
-    const allActions = requirements.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
-    
-    for (const action of allActions) {
+
+    const beforeEnrollActions = course.enrollmentRequirements.find(req => req.triggerType === 'before-enroll')?.actions || [];
+
+    for (const action of beforeEnrollActions) {
         let isCompleted = false;
         if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
-            const status = await checkAppointmentStatus(userId, courseId, action.triggerType as any, action.config.appointmentSettingId);
+            const status = await checkAppointmentStatus(userId, course.id, 'before-enroll', action.config.appointmentSettingId);
             isCompleted = status === 'passed';
         }
         if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-            const status = await getSubmissionStatus(userId, courseId, action.config.submissionTemplateId);
-            isCompleted = status === 'approved' || status === 'pending'; // Treat pending as "in progress"
+            const status = await getSubmissionStatus(userId, course.id, action.config.submissionTemplateId);
+            isCompleted = status === 'approved';
         }
+        
         if (!isCompleted) {
             return action; // This is the next pending action
         }
     }
-    return null; // All actions are completed
+    return null; // All before-enroll actions are completed
 };
 
 
@@ -405,14 +407,8 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
     const title = getTranslation(course.title, language);
     const description = getTranslation(course.description, language);
     
-    const handleEnrollWithRequirements = async () => {
-        if (!user) {
-            // This case is already handled by the main onEnroll, but as a safeguard.
-            onEnroll(course.id);
-            return;
-        }
-
-        const nextAction = await findNextPendingAction(user.uid, course.id, course.enrollmentRequirements);
+    const handleEnrollClick = async () => {
+        const nextAction = await findNextPendingAction(user?.uid || null, course);
         onEnroll(course.id, nextAction);
     };
 
@@ -450,7 +446,7 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                         {t('view_requirements')}
                     </Button>
                 )}
-                 <Button className="w-full" onClick={handleEnrollWithRequirements} disabled={isEnrolling}>
+                 <Button className="w-full" onClick={handleEnrollClick} disabled={isEnrolling}>
                     {isEnrolling && <Loader2 className="animate-spin" />}
                     {course.hasEnrollmentRequirements ? t('complete_requirements') : t('enroll')}
                 </Button>
