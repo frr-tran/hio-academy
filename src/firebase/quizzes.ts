@@ -163,28 +163,14 @@ export async function submitQuizViaFunction(
     quizData: Quiz
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
     ensureFirebaseInitialized();
-    const { auth } = initializeFirebase();
-    const user = auth.currentUser;
-    if (!user) throw new Error("User not authenticated.");
-
-    const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap(g => g.questions)];
-
-    const answersForSubmission = allQuestions.map(q => {
-        const answer = answers.find(a => a.questionId === q.id);
-        return {
-            questionId: q.id,
-            questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en || '',
-            answer: answer ? answer.answer : null,
-        }
-    });
-
     const submitQuiz = httpsCallable(functions, 'handleQuizFlow');
     try {
+        // Pass the full quiz data along with the answers
         const result = await submitQuiz({ 
             action: 'submitQuiz', 
             quizId, 
-            answers: answersForSubmission, 
-            courseId 
+            answers, 
+            courseId
         });
         
         return result.data as { submission: QuizSubmission | null, flowResult?: any };
