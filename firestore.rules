@@ -178,7 +178,7 @@ service cloud.firestore {
     /* ---------- COURSE FLOWS ---------- */
     match /courseFlows/{flowId} {
       allow read: if isSignedIn();
-      allow create: if isTeacherOrAdmin() && request.resource.data.createdBy == uid();
+      allow create: if isSignedIn() && request.resource.data.createdBy == uid();
       allow update, delete: if isAdmin() || (isTeacherOrAdmin() && resource.data.createdBy == uid());
     }
 
