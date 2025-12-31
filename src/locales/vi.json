@@ -1,3 +1,4 @@
+
 {
     "welcome_back": "Chào mừng trở lại!",
     "login_to_your_account": "Đăng nhập vào tài khoản HioAcademy của bạn.",
@@ -780,5 +781,6 @@
     "appointment_settings_update_success_desc": "Cài đặt lịch hẹn đã được cập nhật.",
     "quiz_type_date": "Ngày sinh",
     "quiz_type_tel": "Số điện thoại",
-    "quiz_type_email": "Email"
+    "quiz_type_email": "Email",
+    "submission_templates": "Mẫu bài nộp"
 }

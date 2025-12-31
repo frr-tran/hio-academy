@@ -1,3 +1,4 @@
+
 {
     "welcome_back": "Welcome Back!",
     "login_to_your_account": "Login to your HioAcademy account.",
@@ -780,5 +781,6 @@
     "appointment_settings_update_success_desc": "The appointment setting has been updated.",
     "quiz_type_date": "Date of Birth",
     "quiz_type_tel": "Phone Number",
-    "quiz_type_email": "Email"
+    "quiz_type_email": "Email",
+    "submission_templates": "Submission Templates"
 }
