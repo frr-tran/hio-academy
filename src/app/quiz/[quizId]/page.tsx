@@ -141,8 +141,8 @@ const SubmissionResult = ({
         let path = '#';
         if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
             path = `/quiz/${nextAction.config.quizId}?courseId=${courseId}&triggerType=${nextAction.triggerType}`;
-        } else if (nextAction.type === 'book-appointment') {
-            path = `/appointment/book?courseId=${courseId}&triggerType=${nextAction.triggerType}`;
+        } else if (nextAction.type === 'book-appointment' && nextAction.config?.appointmentSettingId) {
+            path = `/appointment/book?courseId=${courseId}&triggerType=${nextAction.triggerType}&appointmentSettingId=${nextAction.config.appointmentSettingId}`;
         } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
             path = `/courses/${courseId}?showPopup=${nextAction.config.popupId}`;
         }
@@ -288,10 +288,9 @@ const SubmissionResult = ({
     )
 }
 
-function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, question: QuizQuestion, qIndex: number, groupIndex?: number }) {
-    const { t } = useTranslation();
+function QuestionRenderer({ form, question, qIndex }: { form: any, question: QuizQuestion, qIndex: number }) {
+    const { t, language } = useTranslation();
     const videoInputRef = useRef<HTMLInputElement | null>(null);
-    const { language } = useTranslation();
     
     const [videoFile, setVideoFile] = useState<{ file: File | null, name: string | null }>({ file: null, name: null });
     const [uploadProgress, setUploadProgress] = useState(0);
@@ -319,6 +318,8 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
             form.setValue(fieldName, defaultValue, { shouldDirty: false });
         }
     }, [form, question, fieldName]);
+    
+    const questionType = question.type;
 
     return (
         <FormField
@@ -328,12 +329,12 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
             render={({ field }) => (
                 <FormItem className="space-y-3 border p-4 rounded-lg bg-card">
                     <FormLabel className="font-semibold text-base">
-                        {groupIndex !== undefined ? `${groupIndex + 1}.` : ''}{qIndex + 1}. {getBilingualValue(question.text)}
+                        {qIndex + 1}. {getBilingualValue(question.text)}
                     </FormLabel>
                     <FormControl>
-                        {question.type === 'single-choice' && question.options ? (
+                        {questionType === 'single-choice' && question.options ? (
                             <RadioGroup
-                                value={field.value ?? ''} // CONTROLLED
+                                value={field.value ?? ''}
                                 onValueChange={(val) => field.onChange(val)}
                                 className="flex flex-col space-y-2"
                             >
@@ -344,7 +345,7 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                                     </FormItem>
                                 ))}
                             </RadioGroup>
-                        ) : question.type === 'multiple-choice' && question.options ? (
+                        ) : questionType === 'multiple-choice' && question.options ? (
                              <div className="flex flex-col space-y-2">
                                 {question.options.map((option, oIndex) => (
                                     <FormField
@@ -365,11 +366,11 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                                     />
                                 ))}
                             </div>
-                        ) : question.type === 'text' ? (
+                        ) : questionType === 'text' ? (
                             <Input {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                        ) : question.type === 'textarea' ? (
+                        ) : questionType === 'textarea' ? (
                             <Textarea {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                        ) : question.type === 'video' ? (
+                        ) : questionType === 'video' ? (
                              <div className="space-y-2">
                                 <Input 
                                     type="file" 
@@ -385,11 +386,11 @@ function QuestionRenderer({ form, question, qIndex, groupIndex }: { form: any, q
                                 {videoFile.name && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: videoFile.name })}</p>}
                                 {uploadProgress > 0 && <Progress value={uploadProgress} className="w-full" />}
                             </div>
-                        ) : question.type === 'date' ? (
+                        ) : questionType === 'date' ? (
                             <Input type="date" {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                        ) : question.type === 'tel' ? (
+                        ) : questionType === 'tel' ? (
                             <Input type="tel" {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
-                        ) : question.type === 'email' ? (
+                        ) : questionType === 'email' ? (
                             <Input type="email" {...field} onChange={(e) => field.onChange(e.target.value)} value={field.value || ''} />
                         ) : null}
                     </FormControl>
@@ -425,7 +426,6 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
-  // Add this useEffect to monitor form state changes for debugging
   useEffect(() => {
     const subscription = form.watch((value, { name, type }) => {
       console.log("RHF Form State Changed:", value);
@@ -626,14 +626,14 @@ const onSubmit = async (data: QuizFormValues) => {
                             <h4 className="font-bold">{getBilingualValue(group.title)}</h4>
                             <div className="pl-4 border-l-2 space-y-4">
                                 {group.questions.map((question, questionIndex) => (
-                                    <QuestionRenderer key={question.id} form={form} question={question as QuizQuestion} qIndex={questionIndex} groupIndex={groupIndex}/>
+                                    <QuestionRenderer key={question.id} form={form} question={question as QuizQuestion} qIndex={questionIndex}/>
                                 ))}
                             </div>
                         </CardContent>
                     </Card>
                 ))}
                 
-                <FormMessage>{form.formState.errors.questions?.root?.message && t(form.formState.errors.questions.root.message as any)}</FormMessage>
+                <FormMessage>{(form.formState.errors.questions as any)?.root?.message && t((form.formState.errors.questions as any).root.message as any)}</FormMessage>
                 
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -645,60 +645,4 @@ const onSubmit = async (data: QuizFormValues) => {
         </Card>
     </div>
   );
-}
-
-
-function QuestionGroupEditor({ form, groupIndex }: { form: any, groupIndex: number }) {
-    const { fields, append, remove } = useFieldArray({
-        control: form.control,
-        name: `groups.${groupIndex}.questions`
-    });
-
-    const handleAppendQuestion = () => {
-        append(createDefaultQuestion());
-    };
-
-    return (
-        <Card className="p-4 bg-muted/30">
-            <CardContent className="p-0 space-y-4">
-                 <FormField
-                    control={form.control}
-                    name={`groups.${groupIndex}.title.vi`}
-                    render={({ field }) => (
-                        <FormItem className="flex-1">
-                            <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
-                            <FormControl><Input {...field} disabled /></FormControl>
-                        </FormItem>
-                    )}
-                />
-                 <FormField
-                    control={form.control}
-                    name={`groups.${groupIndex}.title.en`}
-                    render={({ field }) => (
-                        <FormItem className="flex-1">
-                            <FormLabel>Group Title (EN)</FormLabel>
-                            <FormControl><Input {...field} disabled /></FormControl>
-                        </FormItem>
-                    )}
-                />
-
-                <div className="pl-4 border-l-4 border-primary/20 space-y-4">
-                    {fields.map((question, questionIndex) => (
-                        <QuestionRenderer key={question.id} form={form} question={question as QuizQuestion} qIndex={questionIndex} groupIndex={groupIndex} />
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
-    );
-}
-
-function createDefaultQuestion(): QuizQuestion {
-  return {
-    id: `q_${Date.now()}_${Math.random()}`,
-    text: { vi: '', en: '' },
-    type: 'single-choice',
-    options: [{ text: { vi: '', en: '' }, isCorrect: true }, { text: { vi: '', en: '' }, isCorrect: false }],
-    explanation: { vi: '', en: '' },
-    hasCorrectAnswer: true,
-  };
 }
