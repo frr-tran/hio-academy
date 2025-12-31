@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -13,6 +14,8 @@ import {
     updateDoc,
     Timestamp,
     getDoc,
+    collectionGroup,
+    where
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -152,15 +155,15 @@ export interface Submission {
   reviewerId?: string;
 }
 
-export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission['status'] | null> {
+export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission | null> {
     ensureFirebaseInitialized();
-    const submissionId = `${userId}_${templateId}`; // The ID should be predictable
+    const submissionId = `${userId}_${templateId}`;
     const submissionRef = doc(db, 'courses', courseId, 'submissions', submissionId);
 
     try {
         const docSnap = await getDoc(submissionRef);
         if (docSnap.exists()) {
-            return (docSnap.data() as Submission).status;
+            return { id: docSnap.id, ...docSnap.data() } as Submission;
         }
         return null;
     } catch (error) {
@@ -168,3 +171,44 @@ export async function getSubmissionStatus(userId: string, courseId: string, temp
         return null;
     }
 }
+
+
+export async function getAllSubmissions(): Promise<Submission[]> {
+    ensureFirebaseInitialized();
+    const submissionsGroup = collectionGroup(db, 'submissions');
+    const q = query(submissionsGroup, orderBy('submittedAt', 'desc'));
+    try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Submission));
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: 'submissions', // collection group query
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+export async function updateSubmissionStatus(courseId: string, submissionId: string, status: 'approved' | 'rejected', reviewerId: string): Promise<void> {
+    ensureFirebaseInitialized();
+    const submissionDoc = doc(db, 'courses', courseId, 'submissions', submissionId);
+    const updateData = {
+        status,
+        reviewerId,
+        reviewedAt: serverTimestamp(),
+    };
+    try {
+        await updateDoc(submissionDoc, updateData);
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: submissionDoc.path,
+            operation: 'update',
+            requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+    
