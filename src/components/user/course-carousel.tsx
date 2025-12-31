@@ -139,8 +139,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         }
                         link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
                     } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                        status = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
-                        link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType}`;
+                        const submission = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
+                        status = submission?.status || 'not-started';
+                        link = `/submission?courseId=${course.id}&templateId=${config.submissionTemplateId}&triggerType=${action.triggerType}`;
                     }
                 }
                 
@@ -387,8 +388,8 @@ const findNextPendingAction = async (userId: string | null, course: CourseWithRe
             isCompleted = status === 'passed';
         }
         if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-            const status = await getSubmissionStatus(userId, course.id, action.config.submissionTemplateId);
-            isCompleted = status === 'approved';
+            const submission = await getSubmissionStatus(userId, course.id, action.config.submissionTemplateId);
+            isCompleted = submission?.status === 'approved';
         }
         
         if (!isCompleted) {
