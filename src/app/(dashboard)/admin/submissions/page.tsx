@@ -155,7 +155,7 @@ export default function SubmissionsPage() {
                     <TableCell>{format(submission.submittedAt.toDate(), 'HH:mm, dd/MM/yyyy', { locale })}</TableCell>
                     <TableCell>{getStatusBadge(submission.status)}</TableCell>
                     <TableCell className="text-right">
-                       <Dialog>
+                       <Dialog onOpenChange={(isOpen) => !isOpen && setSelectedSubmission(null)}>
                         <DialogTrigger asChild>
                            <Button variant="ghost" size="sm" onClick={() => setSelectedSubmission(submission)}>
                                 <FileText className="mr-2 h-4 w-4" />
@@ -172,6 +172,31 @@ export default function SubmissionsPage() {
                                 </Button>
                             </div>
                         )}
+                         {selectedSubmission?.id === submission.id && (
+                            <DialogContent className="max-w-2xl">
+                                 <DialogHeader>
+                                    <DialogTitle>{t('submission_details_title')}</DialogTitle>
+                                    <DialogDescription>{t('submission_details_description', {userName: users.get(selectedSubmission.userId)?.name, quizTitle: getDisplayValue(courses.get(selectedSubmission.courseId)?.title)})}</DialogDescription>
+                                 </DialogHeader>
+                                 <div className="py-4 space-y-4 max-h-[60vh] overflow-y-auto">
+                                    <h4 className="font-semibold">{t('your_answers')}</h4>
+                                    {Object.entries(selectedSubmission.answers).map(([fieldId, answer]) => {
+                                         const fieldLabel = "Answer";
+                                         const isLink = typeof answer === 'string' && (answer.startsWith('http') || answer.startsWith('https://'));
+                                        return (
+                                            <div key={fieldId} className="space-y-1">
+                                                <p className="text-sm font-medium">{fieldLabel}</p>
+                                                {isLink ? (
+                                                    <a href={answer} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline break-all">{answer}</a>
+                                                ) : (
+                                                    <p className="text-sm text-muted-foreground p-2 bg-muted rounded-md">{answer}</p>
+                                                )}
+                                            </div>
+                                        )
+                                    })}
+                                 </div>
+                            </DialogContent>
+                        )}
                        </Dialog>
                     </TableCell>
                   </TableRow>
@@ -186,34 +211,7 @@ export default function SubmissionsPage() {
             </TableBody>
           </Table>
         </div>
-        {selectedSubmission && (
-            <DialogContent className="max-w-2xl">
-                 <DialogHeader>
-                    <DialogTitle>{t('submission_details_title')}</DialogTitle>
-                    <DialogDescription>{t('submission_details_description', {userName: users.get(selectedSubmission.userId)?.name, quizTitle: getDisplayValue(courses.get(selectedSubmission.courseId)?.title)})}</DialogDescription>
-                 </DialogHeader>
-                 <div className="py-4 space-y-4 max-h-[60vh] overflow-y-auto">
-                    <h4 className="font-semibold">{t('your_answers')}</h4>
-                    {Object.entries(selectedSubmission.answers).map(([fieldId, answer]) => {
-                         const fieldLabel = "Answer";
-                         const isLink = typeof answer === 'string' && (answer.startsWith('http') || answer.startsWith('https://'));
-                        return (
-                            <div key={fieldId} className="space-y-1">
-                                <p className="text-sm font-medium">{fieldLabel}</p>
-                                {isLink ? (
-                                    <a href={answer} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline break-all">{answer}</a>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground p-2 bg-muted rounded-md">{answer}</p>
-                                )}
-                            </div>
-                        )
-                    })}
-                 </div>
-            </DialogContent>
-        )}
       </CardContent>
     </Card>
   );
 }
-
-    
