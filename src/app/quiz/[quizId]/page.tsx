@@ -22,7 +22,7 @@ import { getCourseFlowById } from '@/firebase/course-flows';
 import { Timestamp, doc, onSnapshot } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Checkbox } from '../ui/checkbox';
 import { uploadFile } from '@/firebase/storage';
 import { Progress } from '@/components/ui/progress';
 import { initializeFirebase } from '@/firebase';
@@ -423,13 +423,6 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
-  useEffect(() => {
-    const subscription = form.watch((value, { name, type }) => {
-      console.log("RHF Form State Changed:", JSON.stringify(value, null, 2));
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
-
   const getBilingualValue = (field: any) => {
     return getBilingualValueStatic(field, language);
   };
@@ -510,7 +503,6 @@ export default function StandaloneQuizPage() {
 
 
 const onSubmit = async (data: QuizFormValues) => {
-    console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2)); 
     if (!quiz || !user) return;
     setIsSubmitting(true);
 
@@ -525,8 +517,6 @@ const onSubmit = async (data: QuizFormValues) => {
         };
     });
     
-    console.log("[onSubmit] Processed Payload to be Sent:", JSON.stringify(answersForSubmission, null, 2));
-
     try {
         const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
         
@@ -616,7 +606,16 @@ const onSubmit = async (data: QuizFormValues) => {
                 ))}
 
                 {(quiz.groups || []).map((group, groupIndex) => (
-                    <QuestionGroupEditor key={group.id} form={form} groupIndex={groupIndex} />
+                     <Card key={group.id} className="p-4 bg-muted/30">
+                        <CardContent className="p-0 space-y-4">
+                            <h4 className="font-bold">{getBilingualValue(group.title)}</h4>
+                            <div className="pl-4 border-l-2 space-y-4">
+                                {group.questions.map((question, questionIndex) => (
+                                    <QuestionRenderer key={question.id} form={form} question={question as QuizQuestion} qIndex={questionIndex} groupIndex={groupIndex}/>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
                 ))}
                 
                 <FormMessage>{form.formState.errors.questions?.root?.message && t(form.formState.errors.questions.root.message as any)}</FormMessage>
