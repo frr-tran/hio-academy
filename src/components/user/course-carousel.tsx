@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from "react";
@@ -31,7 +30,7 @@ import {
     DialogDescription,
     DialogFooter,
 } from "@/components/ui/dialog";
-import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
+import { getSubmissionStatus } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment, checkAppointmentStatus } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
@@ -139,6 +138,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             status = 'passed';
                         }
                         link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
+                    } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+                        status = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
+                        link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType}`;
                     }
                 }
                 
@@ -160,6 +162,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 return setting ? `${t('req_dialog_complete_consultation')}: ${setting.name}` : t('req_dialog_complete_consultation');
             case 'popup-display':
                 return t('req_dialog_view_popup');
+            case 'submit-work':
+                 return "Hoàn thành bài nộp";
             default:
                 return t('req_dialog_complete_requirement');
         }
@@ -171,6 +175,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 return <Calendar className="h-5 w-5 text-primary" />;
             case 'popup-display':
                 return <PanelTopOpen className="h-5 w-5 text-primary" />;
+            case 'submit-work':
+                return <FileQuestion className="h-5 w-5 text-primary" />;
             default:
                 return <Check className="h-5 w-5 text-primary" />;
         }
@@ -378,6 +384,10 @@ const findNextPendingAction = async (userId: string | null, courseId: string, re
         if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
             const status = await checkAppointmentStatus(userId, courseId, action.triggerType as any, action.config.appointmentSettingId);
             isCompleted = status === 'passed';
+        }
+        if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+            const status = await getSubmissionStatus(userId, courseId, action.config.submissionTemplateId);
+            isCompleted = status === 'approved' || status === 'pending'; // Treat pending as "in progress"
         }
         if (!isCompleted) {
             return action; // This is the next pending action
