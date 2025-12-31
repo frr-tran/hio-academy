@@ -29,6 +29,14 @@ import { initializeFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { BilingualText } from '@/models/quiz';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { FolderPlus, GripVertical, Baseline, TextCursor, Video, Mail, Phone, FileText } from 'lucide-react';
+
 
 const quizFormSchema = z.object({
   answers: z.record(z.any()),
@@ -415,11 +423,9 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
-  // DEBUGGING: Watch form values and log them to the console
   useEffect(() => {
     const subscription = form.watch((value, { name, type }) => {
-      console.log("RHF Form State Changed:", value);
-      console.log("Change Details:", { name, type });
+      console.log("RHF Form State Changed:", JSON.stringify(value, null, 2));
     });
     return () => subscription.unsubscribe();
   }, [form]);
@@ -504,13 +510,12 @@ export default function StandaloneQuizPage() {
 
 
 const onSubmit = async (data: QuizFormValues) => {
-    console.log("[onSubmit] Form data received:", JSON.stringify(data)); // Log raw form data
+    console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2)); 
     if (!quiz || !user) return;
     setIsSubmitting(true);
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
     
-    // Corrected payload creation logic
     const answersForSubmission = allQuestions.map(q => {
         const answerValue = data.answers[q.id];
         return {
@@ -520,7 +525,7 @@ const onSubmit = async (data: QuizFormValues) => {
         };
     });
     
-    console.log("[onSubmit] Processed Payload to be sent:", JSON.stringify(answersForSubmission)); // Log processed payload
+    console.log("[onSubmit] Processed Payload to be Sent:", JSON.stringify(answersForSubmission, null, 2));
 
     try {
         const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
@@ -611,15 +616,10 @@ const onSubmit = async (data: QuizFormValues) => {
                 ))}
 
                 {(quiz.groups || []).map((group, groupIndex) => (
-                    <div key={group.id} className="p-4 rounded-lg border bg-muted/30 space-y-4">
-                        <h3 className="font-semibold text-lg">{getBilingualValue(group.title)}</h3>
-                        {group.questions.map((q, qIndex) => (
-                             <QuestionRenderer key={q.id || `gq-${qIndex}`} form={form} question={q} qIndex={qIndex} groupIndex={groupIndex} />
-                        ))}
-                    </div>
+                    <QuestionGroupEditor key={group.id} form={form} groupIndex={groupIndex} />
                 ))}
                 
-                <FormMessage>{form.formState.errors.root?.message && t(form.formState.errors.root.message as any)}</FormMessage>
+                <FormMessage>{form.formState.errors.questions?.root?.message && t(form.formState.errors.questions.root.message as any)}</FormMessage>
                 
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -631,4 +631,60 @@ const onSubmit = async (data: QuizFormValues) => {
         </Card>
     </div>
   );
+}
+
+
+function QuestionGroupEditor({ form, groupIndex }: { form: any, groupIndex: number }) {
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: `groups.${groupIndex}.questions`
+    });
+
+    const handleAppendQuestion = () => {
+        append(createDefaultQuestion());
+    };
+
+    return (
+        <Card className="p-4 bg-muted/30">
+            <CardContent className="p-0 space-y-4">
+                 <FormField
+                    control={form.control}
+                    name={`groups.${groupIndex}.title.vi`}
+                    render={({ field }) => (
+                        <FormItem className="flex-1">
+                            <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
+                            <FormControl><Input {...field} disabled /></FormControl>
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name={`groups.${groupIndex}.title.en`}
+                    render={({ field }) => (
+                        <FormItem className="flex-1">
+                            <FormLabel>Group Title (EN)</FormLabel>
+                            <FormControl><Input {...field} disabled /></FormControl>
+                        </FormItem>
+                    )}
+                />
+
+                <div className="pl-4 border-l-4 border-primary/20 space-y-4">
+                    {fields.map((question, questionIndex) => (
+                        <QuestionRenderer key={question.id} form={form} question={question as QuizQuestion} qIndex={questionIndex} groupIndex={groupIndex} />
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function createDefaultQuestion(): QuizQuestion {
+  return {
+    id: `q_${Date.now()}_${Math.random()}`,
+    text: { vi: '', en: '' },
+    type: 'single-choice',
+    options: [{ text: { vi: '', en: '' }, isCorrect: true }, { text: { vi: '', en: '' }, isCorrect: false }],
+    explanation: { vi: '', en: '' },
+    hasCorrectAnswer: true,
+  };
 }
