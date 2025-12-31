@@ -158,7 +158,7 @@ export async function getQuizByIdViaFunction(quizId: string): Promise<{ quiz: Qu
 // Client-side function to submit quiz answers via Cloud Function
 export async function submitQuizViaFunction(
     quizId: string,
-    answers: Record<string, any>, 
+    answers: any[], 
     courseId: string | null,
     quizData: Quiz
 ): Promise<{ submission: QuizSubmission | null, flowResult?: any }> {
@@ -170,11 +170,11 @@ export async function submitQuizViaFunction(
     const allQuestions = [...(quizData.questions || []), ...(quizData.groups || []).flatMap(g => g.questions)];
 
     const answersForSubmission = allQuestions.map(q => {
-        const answerValue = answers[q.id];
+        const answer = answers.find(a => a.questionId === q.id);
         return {
             questionId: q.id,
             questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en || '',
-            answer: answerValue !== undefined ? answerValue : null,
+            answer: answer ? answer.answer : null,
         }
     });
 
