@@ -155,7 +155,7 @@ export interface Submission {
   reviewerId?: string;
 }
 
-export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission | null> {
+export async function getSubmission(userId: string, courseId: string, templateId: string): Promise<Submission | null> {
     ensureFirebaseInitialized();
     const submissionId = `${userId}_${templateId}`;
     const submissionRef = doc(db, 'courses', courseId, 'submissions', submissionId);

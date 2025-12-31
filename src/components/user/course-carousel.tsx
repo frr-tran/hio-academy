@@ -30,7 +30,7 @@ import {
     DialogDescription,
     DialogFooter,
 } from "@/components/ui/dialog";
-import { getSubmissionStatus } from "@/firebase/submissions";
+import { getSubmission } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment, checkAppointmentStatus } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
@@ -139,7 +139,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                         }
                         link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
                     } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                        const submission = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
+                        const submission = await getSubmission(user.uid, course.id, action.config.submissionTemplateId);
                         status = submission?.status || 'not-started';
                         link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType}`;
                     }
@@ -388,12 +388,12 @@ const findNextPendingAction = async (userId: string | null, course: CourseWithRe
             isCompleted = status === 'passed';
         }
         if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-            const submission = await getSubmissionStatus(userId, course.id, action.config.submissionTemplateId);
+            const submission = await getSubmission(userId, course.id, action.config.submissionTemplateId);
             isCompleted = submission?.status === 'approved';
         }
         
         if (!isCompleted) {
-            return action; // This is the next pending action
+            return { ...action, triggerType: 'before-enroll' }; // This is the next pending action
         }
     }
     return null; // All before-enroll actions are completed

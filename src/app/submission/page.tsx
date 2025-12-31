@@ -209,7 +209,7 @@ function SubmissionPageInternal() {
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi đi." });
 
             // Trigger the cloud function to check flow status
-            const { functions } = initializeFirebase();
+            const functions = getFunctions();
             const checkAndEnroll = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
             const result = await checkAndEnroll({ userId: user.uid, courseId });
             const resultData = result.data as any;
