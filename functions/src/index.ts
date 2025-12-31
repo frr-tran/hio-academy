@@ -1,4 +1,3 @@
-
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -410,6 +409,15 @@ async function isActionCompleted(action: any, userId: string, courseId: string, 
             .limit(1);
         const appointmentSnapshot = await q.get();
         return !appointmentSnapshot.empty;
+    }
+    
+    if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+        const submissionId = `${userId}_${action.config.submissionTemplateId}`;
+        const submissionRef = db.collection('courses').doc(courseId).collection('submissions').doc(submissionId);
+        const submissionSnap = await submissionRef.get();
+        if (submissionSnap.exists) {
+            return submissionSnap.data()?.status === 'approved';
+        }
     }
     
     return false;
