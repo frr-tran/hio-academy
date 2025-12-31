@@ -66,12 +66,13 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "enum": ["book-appointment", "popup-display"] },
+                    "type": { "type": "string", "enum": ["book-appointment", "popup-display", "submit-work"] },
                     "config": {
                       "type": "object",
                       "properties": { 
                         "appointmentTitle": { "type": "string" },
-                        "popupId": { "type": "string" }
+                        "popupId": { "type": "string" },
+                        "submissionTemplateId": { "type": "string" }
                       }
                     }
                   }
@@ -377,6 +378,56 @@
             "sdpMid": { "type": "string" },
             "sdpMLineIndex": { "type": "number" }
         }
+    },
+    "SubmissionTemplate": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Submission Template",
+      "type": "object",
+      "description": "Defines the structure for a student submission, like a homework or project upload.",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+        "description": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+              "type": { "type": "string", "enum": ["text", "textarea", "file"] },
+              "required": { "type": "boolean" }
+            },
+            "required": ["id", "label", "type"]
+          }
+        },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "fields", "createdBy"]
+    },
+    "Submission": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Submission",
+      "type": "object",
+      "description": "A user's submission for a given template.",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "templateId": { "type": "string" },
+        "answers": {
+          "type": "object",
+          "description": "Key-value pairs where the key is the field ID from the template and value is the user's answer (string or file URL).",
+          "additionalProperties": { "type": "string" }
+        },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "reviewerId": { "type": "string" }
+      },
+      "required": ["userId", "courseId", "templateId", "answers", "status", "submittedAt"]
     }
   },
   "auth": {
@@ -549,8 +600,26 @@
             "schema": { "$ref": "#/backend/entities/ICECandidate" },
             "description": "Stores ICE candidates for the callee."
         }
+      },
+      {
+        "path": "/submissionTemplates/{templateId}",
+        "definition": {
+          "entityName": "SubmissionTemplate",
+          "schema": { "$ref": "#/backend/entities/SubmissionTemplate" },
+          "description": "Stores reusable submission templates created by admins/teachers."
+        }
+      },
+      {
+        "path": "/courses/{courseId}/submissions/{submissionId}",
+        "definition": {
+          "entityName": "Submission",
+          "schema": { "$ref": "#/backend/entities/Submission" },
+          "description": "Stores a user's submission for a specific course."
+        }
       }
     ],
     "reasoning": "Given the requirements for user authentication, role-based access control, and admin user search, the following structure is recommended. We will leverage path-based ownership for user profiles and a dedicated collection for admin roles, emphasizing authorization independence. The user collection stores user profile information. The admin roles collection facilitates quick role checks without needing to read user documents.  This design avoids hierarchical authorization dependencies, allowing atomic operations and easier debugging. To resolve the initial Firestore connection error, this design does not impact the network connectivity problems, which are related to the NextJS configuration and not the data model. QAPs are supported via structural segregation, as user documents are stored in a dedicated collection with uniform security requirements.  Role based filtering for admin user search is supported as the admin role is independent of the users document."
   }
 }
+
+    
