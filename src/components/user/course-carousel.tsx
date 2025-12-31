@@ -141,7 +141,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                     } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
                         const submission = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
                         status = submission?.status || 'not-started';
-                        link = `/submission?courseId=${course.id}&templateId=${config.submissionTemplateId}&triggerType=${action.triggerType}`;
+                        link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType}`;
                     }
                 }
                 
