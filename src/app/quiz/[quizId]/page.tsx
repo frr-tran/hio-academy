@@ -415,6 +415,15 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
+  // DEBUGGING: Watch form values and log them to the console
+  useEffect(() => {
+    const subscription = form.watch((value, { name, type }) => {
+      console.log("RHF Form State Changed:", value);
+      console.log("Change Details:", { name, type });
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
+
   const getBilingualValue = (field: any) => {
     return getBilingualValueStatic(field, language);
   };
@@ -495,22 +504,23 @@ export default function StandaloneQuizPage() {
 
 
 const onSubmit = async (data: QuizFormValues) => {
+    console.log("[onSubmit] Form data received:", JSON.stringify(data)); // Log raw form data
     if (!quiz || !user) return;
     setIsSubmitting(true);
 
-    // This is the corrected logic to prepare the payload
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+    
+    // Corrected payload creation logic
     const answersForSubmission = allQuestions.map(q => {
         const answerValue = data.answers[q.id];
         return {
             questionId: q.id,
-            questionText: (q.text as BilingualText).vi || (q.text as BilingualText).en || '', // Fallback to ensure text exists
+            questionText: getBilingualValue(q.text),
             answer: answerValue !== undefined ? answerValue : null,
         };
     });
     
-    // DEBUGGING LINE - YOU CAN REMOVE THIS LATER
-    console.log('[CLIENT] Submitting Payload:', { rawData: data, processedPayload: answersForSubmission });
+    console.log("[onSubmit] Processed Payload to be sent:", JSON.stringify(answersForSubmission)); // Log processed payload
 
     try {
         const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
