@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -510,9 +511,13 @@ const onSubmit = async (data: QuizFormValues) => {
     console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2));
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+    console.log("[onSubmit] All questions for processing:", allQuestions.map(q => ({id: q.id, text: q.text})));
     
     const answersForSubmission = allQuestions.map(q => {
+        console.log(`[onSubmit Loop] Processing question ID: ${q.id}`);
         const answerValue = data.answers[q.id];
+        console.log(`[onSubmit Loop] Raw answer value for ${q.id}:`, answerValue);
+        
         return {
             questionId: q.id,
             questionText: getBilingualValue(q.text),
@@ -692,3 +697,4 @@ function createDefaultQuestion(): QuizQuestion {
     hasCorrectAnswer: true,
   };
 }
+
