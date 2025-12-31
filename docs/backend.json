@@ -66,11 +66,10 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "type": { "type": "string", "enum": ["quiz", "book-appointment", "popup-display"] },
+                    "type": { "type": "string", "enum": ["book-appointment", "popup-display"] },
                     "config": {
                       "type": "object",
                       "properties": { 
-                        "quizId": { "type": "string" },
                         "appointmentTitle": { "type": "string" },
                         "popupId": { "type": "string" }
                       }
@@ -323,97 +322,7 @@
       "title": "Course",
       "type": "object",
       "properties": {
-        "quiz": {
-          "type": "array",
-          "description": "An optional final quiz for the course.",
-          "items": {
-            "type": "object",
-            "properties": {
-              "question": { "type": "string" },
-              "options": { "type": "array", "items": { "type": "string" } },
-              "correctAnswer": { "type": "number" },
-              "explanation": { "type": "string" }
-            },
-            "required": ["question", "options", "correctAnswer"]
-          }
-        }
       }
-    },
-    "Quiz": {
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "title": "Quiz",
-        "type": "object",
-        "description": "Represents a standalone, reusable quiz.",
-        "properties": {
-            "id": { "type": "string" },
-            "title": { "type": "string" },
-            "description": { "type": "string" },
-            "isPublic": { "type": "boolean", "default": false },
-            "requiresApproval": { "type": "boolean", "default": false, "description": "If true, quiz submissions need manual approval." },
-            "createdBy": { "type": "string" },
-            "createdAt": { "type": "string", "format": "date-time" },
-            "updatedAt": { "type": "string", "format": "date-time" },
-            "questions": {
-                "type": "array",
-                "items": { "$ref": "#/backend/entities/QuizQuestion" }
-            }
-        },
-        "required": ["title", "createdBy", "questions", "createdAt", "updatedAt"]
-    },
-    "QuizQuestion": {
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "title": "Quiz Question",
-        "type": "object",
-        "description": "Represents a single question within a Quiz.",
-        "properties": {
-            "text": { "type": "string" },
-            "type": { "type": "string", "enum": ["single-choice", "multiple-choice", "text", "textarea", "video"] },
-            "options": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "text": { "type": "string" },
-                        "isCorrect": { "type": "boolean" }
-                    },
-                    "required": ["text"]
-                }
-            },
-            "explanation": { "type": "string" },
-            "hasCorrectAnswer": { "type": "boolean", "default": true }
-        },
-        "required": ["text", "type"]
-    },
-    "QuizSubmission": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Quiz Submission",
-      "type": "object",
-      "description": "Represents a student's submission for a specific quiz.",
-      "properties": {
-        "quizId": { "type": "string" },
-        "quizTitle": { "type": "string" },
-        "userId": { "type": "string" },
-        "userName": { "type": "string" },
-        "submittedAt": { "type": "string", "format": "date-time" },
-        "status": { "type": "string", "enum": ["pending-approval", "approved", "rejected", "auto-passed"] },
-        "score": { "type": "number", "description": "Score in percentage if auto-graded." },
-        "correctCount": { "type": "number", "description": "Number of correctly answered questions." },
-        "totalQuestions": { "type": "number", "description": "Total number of gradable questions in the quiz." },
-        "requiresApproval": { "type": "boolean" },
-        "reviewedBy": { "type": "string", "description": "UID of the reviewer." },
-        "reviewedAt": { "type": "string", "format": "date-time" },
-        "answers": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "questionText": { "type": "string" },
-              "answer": { "type": "any" }
-            }
-          }
-        }
-      },
-      "required": ["quizId", "userId", "submittedAt", "status", "answers"]
     },
      "Appointment": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -509,22 +418,6 @@
             "entityName": "Popup",
             "schema": { "$ref": "#/backend/entities/Popup" },
             "description": "Stores reusable popup modals."
-        }
-      },
-      {
-        "path": "/quizzes/{quizId}",
-        "definition": {
-            "entityName": "Quiz",
-            "schema": { "$ref": "#/backend/entities/Quiz" },
-            "description": "Stores standalone, reusable quizzes created by teachers/admins."
-        }
-      },
-       {
-        "path": "/quizSubmissions/{submissionId}",
-        "definition": {
-            "entityName": "QuizSubmission",
-            "schema": { "$ref": "#/backend/entities/QuizSubmission" },
-            "description": "Stores individual quiz submissions from students."
         }
       },
       {

@@ -4,8 +4,8 @@
 
 Kiến trúc hiện tại gặp phải một số vấn đề nghiêm trọng:
 
-1.  **Logic phân tán:** Logic kiểm tra và cập nhật trạng thái bị nằm rải rác ở nhiều Cloud Function khác nhau (`handleQuizFlow`, `updateAppointmentCallStatus`), dẫn đến khó theo dõi, phức tạp và dễ gây ra lỗi đồng bộ (race condition).
-2.  **Ghi đè dữ liệu:** Việc cập nhật trạng thái một hành động có thể vô tình ghi đè và làm mất thông tin của các hành động khác trong cùng một luồng, như đã được xác định qua các lần gỡ lỗi.
+1.  **Logic phân tán:** Logic kiểm tra và cập nhật trạng thái bị nằm rải rác ở nhiều Cloud Function khác nhau (ví dụ: `updateAppointmentCallStatus`), dẫn đến khó theo dõi, phức tạp và dễ gây ra lỗi đồng bộ (race condition).
+2.  **Ghi đè dữ liệu:** Việc cập nhật trạng thái một hành động có thể vô tình ghi đè và làm mất thông tin của các hành động khác trong cùng một luồng.
 3.  **Khó mở rộng:** Việc thêm một loại hành động mới (ví dụ: "Nộp bài tập") sẽ rất phức tạp vì phải sửa đổi logic ở nhiều nơi.
 
 ## 2. Brainstorm Kiến trúc mới: "Nguồn sự thật" tập trung
@@ -28,14 +28,13 @@ Kiến trúc hiện tại gặp phải một số vấn đề nghiêm trọng:
             {
                 "triggerType": "before-enroll",
                 "actions": [
-                    { "type": "quiz", "config": { "quizId": "..." }, "status": "approved", "updatedAt": "..." },
                     { "type": "book-appointment", "config": { ... }, "status": "passed", "updatedAt": "..." }
                 ]
             },
             {
                 "triggerType": "after-learning",
                 "actions": [
-                    { "type": "quiz", "config": { "quizId": "..." }, "status": "not-started", "updatedAt": null }
+                    { "type": "popup-display", "config": { ... }, "status": "not-started", "updatedAt": null }
                 ]
             }
         ]
@@ -53,8 +52,8 @@ Chúng ta sẽ tạo một hàm trung tâm, có thể gọi lại (`callable fun
 -   **Chức năng của `_checkFlowStatusAndProceed(userId, courseId)`:**
     1.  **Sử dụng Transaction:** Toàn bộ hàm sẽ được bọc trong một **Firestore Transaction** để đảm bảo tính toàn vẹn dữ liệu, chống lại mọi race condition.
     2.  **Khởi tạo `flowSubmission` (nếu cần):** Bên trong transaction, hàm sẽ kiểm tra xem tài liệu `flowSubmissions` đã tồn tại chưa. Nếu chưa, nó sẽ tạo mới bằng cách sao chép cấu trúc từ `courseFlows` gốc.
-    3.  **Kiểm tra trạng thái thực tế:** Duyệt qua từng `action` trong tài liệu `flowSubmissions` (đã đọc trong transaction). Đối với mỗi hành động chưa hoàn thành, nó sẽ kiểm tra "nguồn sự thật" của hành động đó (ví dụ: đọc tài liệu `quizSubmissions/{submissionId}` hoặc `appointments/{appointmentId}`).
-    4.  **Cập nhật trạng thái trong bộ nhớ:** Nếu trạng thái thực tế đã thay đổi (ví dụ: bài quiz đã được duyệt), nó sẽ cập nhật trường `status` của `action` tương ứng trong đối tượng `flowSubmission` đang xử lý.
+    3.  **Kiểm tra trạng thái thực tế:** Duyệt qua từng `action` trong tài liệu `flowSubmissions`. Đối với mỗi hành động chưa hoàn thành, nó sẽ kiểm tra "nguồn sự thật" của hành động đó (ví dụ: đọc tài liệu `appointments/{appointmentId}`).
+    4.  **Cập nhật trạng thái trong bộ nhớ:** Nếu trạng thái thực tế đã thay đổi, nó sẽ cập nhật trường `status` của `action` tương ứng.
     5.  **Kiểm tra điều kiện Trigger Group:** Sau khi cập nhật, nó sẽ kiểm tra xem tất cả các `action` trong một `triggerGroup` (ví dụ: `before-enroll`) đã hoàn thành chưa.
     6.  **Thực hiện hành động hệ thống và trả về kết quả:**
         -   **`before-enroll`:**
@@ -67,47 +66,19 @@ Chúng ta sẽ tạo một hàm trung tâm, có thể gọi lại (`callable fun
 
 ### 2.3. Sửa đổi các hàm hiện có
 
--   **`handleQuizFlow`:**
-    -   Khi `submitQuiz`: Chỉ tạo tài liệu `quizSubmissions`.
-    -   Khi `approveSubmission`: Chỉ cập nhật `quizSubmissions`.
-    -   **Quan trọng:** Sau khi thực hiện xong, cả hai sẽ **luôn gọi hàm điều phối `_checkFlowStatusAndProceed`** để xử lý logic tiếp theo.
--   **`updateAppointmentCallStatus`:** Khi một cuộc hẹn được đánh dấu là `passed`, nó cũng sẽ gọi `_checkFlowStatusAndProceed`.
+-   **`updateAppointmentCallStatus`:** Khi một cuộc hẹn được đánh dấu là `passed`, nó sẽ gọi `_checkFlowStatusAndProceed`.
 
 ### 3. Tóm tắt lợi ích
 
 -   **Rõ ràng và tập trung:** Một tài liệu duy nhất là nguồn sự thật, một hàm duy nhất xử lý logic.
--   **An toàn dữ liệu:** Loại bỏ hoàn toàn lỗi ghi đè và race condition.
--   **Dễ bảo trì và mở rộng:** Việc thêm loại hành động mới trở nên đơn giản hơn rất nhiều.
+-   **An toàn dữ liệu:** Loại bỏ lỗi ghi đè và race condition.
+-   **Dễ bảo trì và mở rộng:** Việc thêm loại hành động mới trở nên đơn giản hơn.
 -   **Hiệu quả:** Client không cần xử lý logic phức tạp, chỉ cần gọi và chờ kết quả.
 
 ## 4. Các Cập nhật cần thiết ở Giao diện người dùng (Frontend)
 
-Việc tái cấu trúc backend sẽ yêu cầu các thay đổi tương ứng ở frontend để đảm bảo tính năng hoạt động trơn tru.
-
-1.  **Nút "Đăng ký" / "Xem yêu cầu" trên Card Khóa học (`src/components/user/course-carousel.tsx`)**
-    -   **Logic hiện tại:** Có thể đang xử lý việc đăng ký trực tiếp hoặc điều hướng đơn giản.
-    -   **Logic mới:** Khi người dùng nhấp vào nút, component sẽ **luôn gọi đến hàm điều phối `_checkFlowStatusAndProceed`** ở Cloud Function.
-    -   Hàm này sẽ trả về trạng thái (`enrolled`, `pending`) và hành động tiếp theo (`nextAction`).
-    -   Frontend sẽ dựa vào `nextAction` để **tự động điều hướng** người dùng đến trang phù hợp (trang quiz, trang đặt lịch hẹn).
-    -   Nếu trạng thái trả về là `enrolled`, frontend sẽ hiển thị thông báo thành công và cập nhật lại giao diện.
-
-2.  **Trang chi tiết Khóa học (`src/app/(dashboard)/courses/[id]/page.tsx`)**
-    -   **Logic mới:** Trang này cần hiển thị một khu vực đặc biệt khi người dùng đã học xong 100% các bài học nhưng vẫn còn các yêu cầu trong trigger `after-learning`.
-    -   Khu vực này sẽ đọc từ tài liệu `flowSubmissions` của người dùng để liệt kê các hành động còn lại và cung cấp nút để điều hướng.
-
-3.  **Trang nhận Chứng chỉ (`src/app/(dashboard)/courses/[id]/certificate/page.tsx`)**
-    -   **Logic mới:** Trước khi hiển thị chứng chỉ, trang cần kiểm tra xem `courseFlow` có trigger `after-certification` không. Nếu có, nó sẽ tự động kích hoạt hành động tương ứng (ví dụ: hiển thị popup).
-
-4.  **Các trang thực hiện hành động (Quiz, Đặt lịch)**
-    -   **Logic mới:** Sau khi người dùng hoàn thành một hành động (ví dụ: nộp bài quiz), trang này sẽ gọi hàm điều phối `_checkFlowStatusAndProceed`.
-    -   Backend sẽ trả về kết quả cho biết luồng xử lý tiếp theo:
-        -   **Còn hành động tiếp theo:** `{ status: 'pending', nextAction: { type: '...', ... } }`. Frontend sẽ đọc `nextAction` và **tự động điều hướng** người dùng đến trang thực hiện hành động đó.
-        -   **Hoàn thành trigger `before-enroll`:** `{ status: 'enrolled' }`. Frontend sẽ hiển thị thông báo "Bạn đã được ghi danh thành công" và có thể điều hướng người dùng về trang khóa học.
-        -   **Hoàn thành trigger `after-learning`:** `{ status: 'completed' }`. Frontend sẽ hiển thị thông báo "Chúc mừng, bạn đã hoàn thành tất cả yêu cầu" và có thể hiển thị nút để điều hướng đến trang nhận chứng chỉ.
-    -   Cách tiếp cận này đảm bảo luồng điều hướng luôn linh hoạt và chính xác, không còn bị hard-code.
-
-5.  **Các trang quản trị (Admin/Teacher)**
-    -   **Trang duyệt bài nộp (`src/app/(dashboard)/admin/submissions/page.tsx`):** Khi admin/teacher duyệt một bài nộp, logic sẽ gọi hàm cập nhật trạng thái `quizSubmission`, sau đó gọi hàm điều phối `_checkFlowStatusAndProceed`.
-    -   **Trang quản lý lịch hẹn (`src/app/(dashboard)/admin/appointments/page.tsx`):** Tương tự, khi admin/teacher đánh dấu một cuộc hẹn là `passed`, logic sẽ gọi `updateAppointmentCallStatus`, và hàm này sẽ tiếp tục gọi `_checkFlowStatusAndProceed`.
-
-Bằng cách này, logic ở frontend sẽ trở nên gọn nhẹ hơn, chỉ tập trung vào việc hiển thị giao diện và gọi đến một điểm cuối duy nhất ở backend để xử lý luồng nghiệp vụ.
+1.  **Nút "Đăng ký" / "Xem yêu cầu":** Khi người dùng nhấp vào, component sẽ **luôn gọi đến hàm điều phối `_checkFlowStatusAndProceed`**. Frontend sẽ dựa vào `nextAction` để **tự động điều hướng** người dùng đến trang phù hợp.
+2.  **Trang chi tiết Khóa học:** Hiển thị khu vực đặc biệt khi người dùng học xong 100% nhưng còn yêu cầu `after-learning`.
+3.  **Trang nhận Chứng chỉ:** Kích hoạt trigger `after-certification`.
+4.  **Trang Đặt lịch hẹn:** Sau khi hoàn thành, gọi `_checkFlowStatusAndProceed` và điều hướng tự động dựa trên kết quả trả về.
+5.  **Trang quản lý lịch hẹn (Admin/Teacher):** Khi đánh dấu `passed`, gọi `updateAppointmentCallStatus`, và hàm này sẽ tiếp tục gọi `_checkFlowStatusAndProceed`.

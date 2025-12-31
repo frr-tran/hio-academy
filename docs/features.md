@@ -53,12 +53,6 @@ This is a powerful suite of tools for **Admins** and **Teachers**, allowing them
     - **File Attachments**: Allows uploading documents (PDF, Word, etc.) for students to download.
   - Each lesson can have a multilingual transcript, which helps the AI generate more accurate summaries.
 
-- **Bilingual Final Quiz Management**:
-  - Teachers can create a comprehensive final quiz for each course to assess overall understanding.
-  - The quiz builder is integrated directly into the course editing page and supports bilingual content for questions, options, and explanations.
-  - **AI-Assisted Creation**: Teachers can use an AI assistant to automatically generate a set of draft questions based on the course's lesson content. The AI first creates the quiz in Vietnamese and then automatically translates it into English, saving significant time.
-  - **Full Control**: After AI generation, teachers have full control to manually edit, add, or remove questions in both languages to ensure the quiz meets their quality standards.
-
 - **Learning Path Creation**:
   - Allows for the creation of curated sequences of courses in a logical order.
   - Targets these paths to specific user groups based on their profiles (age, experience, profession), helping to provide relevant and guided learning suggestions.
@@ -85,16 +79,10 @@ This feature focuses on providing an intuitive, engaging, and effective learning
   - The lesson viewing interface is designed to be focused and distraction-free.
   - The system automatically tracks and saves learning progress, including marking completed lessons and remembering video timestamps.
   - The overall progress for the entire course is clearly displayed.
-  - Upon completing the final lesson, users are guided to take the final quiz if the course requires it.
-
-- **Final Quiz Assessment**:
-  - After completing all lessons, the user is prompted to take the final quiz if one exists.
-  - A dedicated page is provided for the quiz, allowing users to submit their answers.
-  - A minimum score (e.g., 80%) is required to pass and officially complete the course.
-  - The system provides instant feedback, showing the score and whether the user has passed. Users who have passed will not need to retake the quiz.
+  - Upon completing the final lesson, users are guided to take any final steps if the course requires it.
 
 - **Certificate of Completion**:
-  - Upon completing 100% of the lessons **and passing the final quiz (if applicable)**, the user becomes eligible to receive a certificate.
+  - Upon completing 100% of the lessons and any other requirements, the user becomes eligible to receive a certificate.
   - The system uses AI to automatically generate a unique and inspiring congratulatory message on the certificate.
   - Users can view and download their certificate as a high-quality image.
 
@@ -129,7 +117,6 @@ HioAcademy leverages the power of AI to enhance both the management and learning
 - **HioTutor Virtual Assistant**:
   - An intelligent learning assistant is always available to support users, capable of:
     - **Summarizing Lessons**: Quickly generating a summary of the key points of the current lesson.
-    - **Creating Quizzes**: Automatically creating multiple-choice questions based on the lesson content for self-assessment.
     - **Answering Questions**: Responding to user questions related to the lesson content.
     - **Suggesting Courses**: Analyzing a user's profile and learning progress to recommend the most suitable next courses.
 

@@ -1,23 +1,18 @@
-
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { QuizForm } from '@/components/admin/quiz-form';
-import { useTranslation } from '@/hooks/use-translation';
 
 export default function NewQuizPage() {
-  const { t } = useTranslation();
-
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('quiz_form_create_title')}</CardTitle>
+        <CardTitle>Tính năng đã bị xóa</CardTitle>
         <CardDescription>
-            {t('quiz_form_create_desc')}
+          Tính năng quản lý quiz đã được xóa khỏi hệ thống.
         </CardDescription>
       </CardHeader>
       <CardContent>
-          <QuizForm />
+        <p>Vui lòng điều hướng đến các phần khác của trang quản trị.</p>
       </CardContent>
     </Card>
   );

@@ -25,7 +25,7 @@ This document provides a detailed overview of the Genkit AI flows used in the Hi
 - **Output:** An object containing the assistant's response, which can be a text answer, a quiz, or course suggestions.
 - **How it works:**
   1. It first calls `classifyIntent` to understand what the user wants.
-  2. Based on the intent (e.g., 'summary', 'quiz', 'suggestion'), it constructs a detailed prompt for the AI model.
+  2. Based on the intent (e.g., 'summary', 'suggestion'), it constructs a detailed prompt for the AI model.
   3. **For Course Suggestions:**
       - It uses a Genkit `Tool` (`getCourseSuggestions`) to fetch real-time course data, user enrollment history, **and all available Learning Paths** from Firestore.
       - The prompt instructs the AI to analyze the user's profile (age, experience, profession), their current courses, and the target criteria of the learning paths.
@@ -40,7 +40,7 @@ This document provides a detailed overview of the Genkit AI flows used in the Hi
 - **File Path:** `src/ai/flows/assistant-intent.ts`
 - **Purpose:** A preliminary helper flow for the main `assistantFlow`. Its sole job is to determine the user's primary goal.
 - **Input:** The user's query (`query`), conversation history, and language.
-- **Output:** A single string representing the user's intent, one of: `'summary'`, `'clarification'`, `'suggestion'`, or `'quiz'`.
+- **Output:** A single string representing the user's intent, one of: `'summary'`, `'clarification'`, or `'suggestion'`.
 - **How it works:** It uses a highly focused prompt to ask the AI model to categorize the user's request into one of the predefined intents. This simplifies the logic in the main `assistantFlow`.
 
 ## `createUserFlow`
