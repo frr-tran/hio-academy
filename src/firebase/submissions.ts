@@ -152,7 +152,7 @@ export interface Submission {
   reviewerId?: string;
 }
 
-export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission | null> {
+export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission['status'] | null> {
     ensureFirebaseInitialized();
     const submissionId = `${userId}_${templateId}`; // The ID should be predictable
     const submissionRef = doc(db, 'courses', courseId, 'submissions', submissionId);
@@ -160,7 +160,7 @@ export async function getSubmissionStatus(userId: string, courseId: string, temp
     try {
         const docSnap = await getDoc(submissionRef);
         if (docSnap.exists()) {
-            return docSnap.data() as Submission;
+            return (docSnap.data() as Submission).status;
         }
         return null;
     } catch (error) {
