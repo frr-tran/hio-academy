@@ -1,10 +1,9 @@
 
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useForm, useFieldArray, useWatch } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/hooks/use-auth';
@@ -307,17 +306,6 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
     };
     
     const fieldName = `answers.${question.id}`;
-
-    useEffect(() => {
-        const currentValue = form.getValues(fieldName);
-        if (typeof currentValue === 'undefined') {
-            let defaultValue: any = '';
-            if (question.type === 'multiple-choice') {
-                defaultValue = {};
-            }
-            form.setValue(fieldName, defaultValue, { shouldDirty: false });
-        }
-    }, [form, question, fieldName]);
     
     const questionType = question.type;
 
@@ -428,10 +416,10 @@ export default function StandaloneQuizPage() {
 
   useEffect(() => {
     const subscription = form.watch((value, { name, type }) => {
-      console.log("RHF Form State Changed:", value);
+      console.log("RHF Form State Changed:", JSON.stringify(value, null, 2));
     });
     return () => subscription.unsubscribe();
-  }, [form]);
+  }, [form.watch]);
 
 
   const getBilingualValue = (field: any) => {
@@ -533,7 +521,7 @@ const onSubmit = async (data: QuizFormValues) => {
     console.log("[onSubmit] Processed Payload to be Sent:", JSON.stringify(answersForSubmission, null, 2));
     
     try {
-        const result = await submitQuizViaFunction(quizId, data.answers, courseId, quiz);
+        const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
@@ -633,7 +621,7 @@ const onSubmit = async (data: QuizFormValues) => {
                     </Card>
                 ))}
                 
-                <FormMessage>{(form.formState.errors.questions as any)?.root?.message && t((form.formState.errors.questions as any).root.message as any)}</FormMessage>
+                <FormMessage>{(form.formState.errors as any)?.root?.message && t((form.formState.errors as any).root.message as any)}</FormMessage>
                 
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
