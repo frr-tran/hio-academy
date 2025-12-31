@@ -112,7 +112,6 @@ const SubmissionResult = ({
   };
 
   const info = getStatusInfo(submission.status);
-  const isRejected = submission.status === 'rejected';
 
   const handleNextActionClick = () => {
     if (!nextAction || !courseId) return;
@@ -186,7 +185,7 @@ const SubmissionResult = ({
       <CardContent>
         <div className="space-y-4">
           <h4 className="font-semibold">{t('your_answers')}:</h4>
-          {[...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)].map((q, qIndex) => {
+          {allQuestions.map((q, qIndex) => {
             const submissionAnswer = submission.answers.find(a => a.questionId === q.id);
             const userAnswer = submissionAnswer?.answer;
             let isCorrect = false;
@@ -261,7 +260,6 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
   const fieldName = `answers.${question.id}`;
   const questionType = question.type;
 
-  // IMPORTANT: Do NOT wrap Controller with another FormField using the same name.
   return (
     <FormItem key={question.id} className="space-y-3 border p-4 rounded-lg bg-card">
       <FormLabel className="font-semibold text-base">
@@ -271,21 +269,22 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
       <Controller
         control={form.control}
         name={fieldName}
+        defaultValue={question.type === 'multiple-choice' ? {} : ''} // Set default for controlled inputs
         render={({ field }) => {
           switch (questionType) {
             case 'single-choice':
               return (
                 <RadioGroup
-                  value={field.value ?? ''} // keep controlled
-                  onValueChange={(v) => field.onChange(v)} // v is string index
+                  value={field.value ?? ''}
+                  onValueChange={field.onChange}
                   className="flex flex-col space-y-2"
                 >
                   {question.options?.map((option, oIndex) => (
                     <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                       <FormControl>
-                        <RadioGroupItem value={String(oIndex)} />
+                        <RadioGroupItem value={String(oIndex)} id={`${fieldName}-${oIndex}`} />
                       </FormControl>
-                      <FormLabel className="font-normal cursor-pointer w-full">
+                      <FormLabel htmlFor={`${fieldName}-${oIndex}`} className="font-normal cursor-pointer w-full">
                         {getBilingualValue(option.text)}
                       </FormLabel>
                     </FormItem>
@@ -294,52 +293,39 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
               );
 
             case 'multiple-choice':
-              // For multiple-choice, we manage nested booleans via Controller to keep a stable object.
-              const options = question.options ?? [];
               return (
                 <div className="flex flex-col space-y-2">
-                  {options.map((option, oIndex) => {
-                    const path = `${fieldName}.${oIndex}`;
-                    return (
-                      <Controller
+                  {question.options?.map((option, oIndex) => (
+                     <Controller
                         key={oIndex}
                         control={form.control}
-                        name={path}
+                        name={`${fieldName}.${oIndex}`}
+                        defaultValue={false}
                         render={({ field: checkField }) => (
                           <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
                             <FormControl>
                               <Checkbox
                                 checked={Boolean(checkField.value)}
                                 onCheckedChange={(val) => checkField.onChange(Boolean(val))}
+                                id={`${fieldName}-${oIndex}`}
                               />
                             </FormControl>
-                            <FormLabel className="font-normal cursor-pointer w-full">
-                              {getBilingualValue(option.text)}
+                            <FormLabel htmlFor={`${fieldName}-${oIndex}`} className="font-normal cursor-pointer w-full">
+                                {getBilingualValue(option.text)}
                             </FormLabel>
                           </FormItem>
                         )}
                       />
-                    );
-                  })}
+                  ))}
                 </div>
               );
 
-            case 'text':
-              return (
-                <Input
-                  value={field.value ?? ''} // avoid uncontrolled warning
-                  onChange={(e) => field.onChange(e.target.value)}
-                />
-              );
-
-            case 'textarea':
-              return (
-                <Textarea
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value)}
-                />
-              );
-
+            case 'text': return <Input {...field} value={field.value || ''} />;
+            case 'textarea': return <Textarea {...field} value={field.value || ''} />;
+            case 'date': return <Input type="date" {...field} value={field.value || ''} />;
+            case 'tel': return <Input type="tel" {...field} value={field.value || ''} />;
+            case 'email': return <Input type="email" {...field} value={field.value || ''} />;
+            
             case 'video':
               return (
                 <div className="space-y-2">
@@ -348,10 +334,7 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
                     accept="video/*"
                     className="hidden"
                     ref={videoInputRef}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      field.onChange(file ?? null);
-                    }}
+                    onChange={(e) => field.onChange(e.target.files?.[0] ?? null)}
                   />
                   <Button type="button" variant="outline" onClick={() => videoInputRef.current?.click()}>
                     <Upload className="mr-2 h-4 w-4" />
@@ -365,39 +348,11 @@ function QuestionRenderer({ form, question, qIndex }: { form: any, question: Qui
                 </div>
               );
 
-            case 'date':
-              return (
-                <Input
-                  type="date"
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value)}
-                />
-              );
-
-            case 'tel':
-              return (
-                <Input
-                  type="tel"
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value)}
-                />
-              );
-
-            case 'email':
-              return (
-                <Input
-                  type="email"
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value)}
-                />
-              );
-
             default:
               return null;
           }
         }}
       />
-
       <FormMessage />
     </FormItem>
   );
@@ -426,16 +381,20 @@ export default function StandaloneQuizPage() {
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
     defaultValues: { answers: {} },
+    // Keep values in the form state even if the input is unmounted (important for complex UIs)
     shouldUnregister: false,
   });
 
+  // Console log to see form state changes
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const sub = form.watch((value) => {
-      console.log('RHF Form State Changed:', JSON.stringify(value, null, 2));
+    const subscription = form.watch((value, { name, type }) => {
+      console.log("RHF Form State Changed:", value);
+      console.log(`Field changed: ${name}, Type: ${type}`);
     });
-    return () => sub.unsubscribe();
+    return () => subscription.unsubscribe();
   }, [form]);
+
 
   const getBilingualValue = (field: any) => getBilingualValueStatic(field, language);
 
@@ -491,31 +450,17 @@ export default function StandaloneQuizPage() {
     return () => unsubscribe();
   }, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
 
-  useEffect(() => {
-    if (quiz) {
-      const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
-      const defaultAnswers: Record<string, any> = {};
-      allQuestions.forEach(q => {
-        if (q.type === 'multiple-choice') {
-          const obj: Record<string, boolean> = {};
-          (q.options ?? []).forEach((_, idx) => { obj[idx] = false; });
-          defaultAnswers[q.id] = obj;
-        } else {
-          defaultAnswers[q.id] = ''; // controlled inputs
-        }
-      });
-      form.reset({ answers: defaultAnswers });
-    }
-  }, [quiz, form]);
-
   const onSubmit = async (data: QuizFormValues) => {
     console.log('[onSubmit] RHF Raw Form Data on Submit:', JSON.stringify(data, null, 2));
     if (!quiz || !user) return;
     setIsSubmitting(true);
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+    console.log('[onSubmit] All questions being processed:', allQuestions.map(q => ({id: q.id, text: q.text})));
+    
     const answersForSubmission = allQuestions.map(q => {
       const answerValue = data.answers[q.id];
+      console.log(`[onSubmit] Processing Q_ID: ${q.id}, Raw Answer Value:`, answerValue);
       return {
         questionId: q.id,
         questionText: getBilingualValue(q.text),
@@ -523,10 +468,10 @@ export default function StandaloneQuizPage() {
       };
     });
 
-    console.log('[onSubmit] Processed Payload to be Sent:', JSON.stringify(answersForSubmission, null, 2));
+    console.log('[onSubmit] Processed Payload to be sent:', JSON.stringify(answersForSubmission, null, 2));
 
     try {
-      const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
+      const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId);
       toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
       if (result.flowResult) setFlowResult(result.flowResult);
     } catch (error: any) {
@@ -588,7 +533,7 @@ export default function StandaloneQuizPage() {
       </div>
     );
   }
-
+  
   const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
 
   return (
@@ -608,11 +553,7 @@ export default function StandaloneQuizPage() {
               {allQuestions.map((q, qIndex) => (
                 <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} />
               ))}
-
-              <FormMessage>
-                {form.formState.errors.answers?.root?.message && t(form.formState.errors.answers.root.message as any)}
-              </FormMessage>
-
+              <FormMessage>{form.formState.errors.answers?.root?.message && t(form.formState.errors.answers.root.message as any)}</FormMessage>
               <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {t('submit_quiz')}
