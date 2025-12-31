@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useForm, useFieldArray, useWatch, Controller } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/hooks/use-auth';
@@ -11,32 +11,18 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar, ArrowRight, ExternalLink, PanelTopOpen } from 'lucide-react';
+import { ArrowLeft, Loader2, Award, FileQuestion, Clock, CheckCircle, XCircle, RefreshCw, BookOpen, Upload, Check, X, Calendar, ArrowRight, PanelTopOpen } from 'lucide-react';
 import Link from 'next/link';
-import { getQuizByIdViaFunction, submitQuizViaFunction, checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
+import { getQuizByIdViaFunction, submitQuizViaFunction } from '@/firebase/quizzes';
 import type { Quiz, QuizSubmission, QuizQuestion } from '@/models/quiz';
-import { getCourseById } from '@/firebase/courses';
-import { getCourseFlowById } from '@/firebase/course-flows';
 import { Timestamp, doc, onSnapshot } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { uploadFile } from '@/firebase/storage';
-import { Progress } from '@/components/ui/progress';
 import { initializeFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { BilingualText } from '@/models/quiz';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { FolderPlus, GripVertical, Baseline, TextCursor, Video, Mail, Phone, FileText } from 'lucide-react';
-
 
 const quizFormSchema = z.object({
   answers: z.record(z.any()),
@@ -45,362 +31,376 @@ const quizFormSchema = z.object({
 type QuizFormValues = z.infer<typeof quizFormSchema>;
 
 const getBilingualValueStatic = (field: any, lang: 'vi' | 'en') => {
-    if (!field) return '';
-    if (typeof field === 'string') return field;
-    if (typeof field === 'object' && field !== null) {
-      return field[lang] || field.vi;
-    }
-    return '';
+  if (!field) return '';
+  if (typeof field === 'string') return field;
+  if (typeof field === 'object' && field !== null) {
+    return field[lang] || field.vi;
+  }
+  return '';
 };
 
-
-const SubmissionResult = ({ 
-    quiz, 
-    submission, 
-    courseId, 
-    onRetry,
-    triggerType,
-    flowResult
-}: { 
-    quiz: Quiz, 
-    submission: QuizSubmission, 
-    courseId: string | null, 
-    onRetry: () => void,
-    triggerType: 'before-enroll' | 'after-learning' | null,
-    flowResult?: { status: string, message: string, nextAction?: any } | null;
+const SubmissionResult = ({
+  quiz,
+  submission,
+  courseId,
+  onRetry,
+  triggerType,
+  flowResult
+}: {
+  quiz: Quiz,
+  submission: QuizSubmission,
+  courseId: string | null,
+  onRetry: () => void,
+  triggerType: 'before-enroll' | 'after-learning' | null,
+  flowResult?: { status: string, message: string, nextAction?: any } | null;
 }) => {
-    const { t, language } = useTranslation();
-    const { user, fetchEnrolledCourses } = useAuth();
-    const router = useRouter();
+  const { t, language } = useTranslation();
+  const { fetchEnrolledCourses } = useAuth();
+  const router = useRouter();
 
-    const [isCheckingNextStep, setIsCheckingNextStep] = useState(false);
+  const [isCheckingNextStep] = useState(false);
 
-    // Derivations from props
-    const isPassed = submission.status === 'approved' || submission.status === 'auto-passed';
-    const isEnrolled = flowResult?.status === 'enrolled';
-    const nextAction = isPassed ? flowResult?.nextAction : null;
+  const isPassed = submission.status === 'approved' || submission.status === 'auto-passed';
+  const isEnrolled = flowResult?.status === 'enrolled';
+  const nextAction = isPassed ? flowResult?.nextAction : null;
 
-    useEffect(() => {
-        if (isEnrolled && triggerType === 'before-enroll') {
-             fetchEnrolledCourses();
-        }
-    }, [isEnrolled, triggerType, fetchEnrolledCourses]);
-
-
-    const getBilingualValue = (field: any) => {
-        return getBilingualValueStatic(field, language);
-    };
-
-    const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
-    const questionsWithAnswers = allQuestions.filter(q => q.hasCorrectAnswer !== false);
-    const totalGradable = questionsWithAnswers.length;
-
-    const correctCount = submission.correctCount ?? 0;
-    const score = submission.score ?? (totalGradable > 0 ? (correctCount / totalGradable) * 100 : 100);
-
-    const getStatusInfo = (status: QuizSubmission['status']) => {
-        switch (status) {
-            case 'approved':
-            case 'auto-passed':
-                return { 
-                    icon: <CheckCircle className="h-12 w-12 text-green-500"/>, 
-                    title: t('quiz_passed_title'),
-                    desc: `${t('you_scored_count', { correct: correctCount, total: totalGradable })} (${score.toFixed(0)}%)`,
-                    variant: 'default'
-                };
-            case 'rejected':
-                return { 
-                    icon: <XCircle className="h-12 w-12 text-destructive"/>, 
-                    title: t('submission_failed'),
-                    desc: `${t('you_scored_count', { correct: correctCount, total: totalGradable })} (${score.toFixed(0)}%)`,
-                    variant: 'destructive'
-                };
-            case 'pending-approval':
-            default:
-                return { 
-                    icon: <Clock className="h-12 w-12 text-yellow-500"/>, 
-                    title: t('submission_pending'),
-                    desc: t('submission_pending_desc'),
-                    variant: 'secondary'
-                };
-        }
-    };
-    
-    const isVideoUrl = (text: any): text is string => {
-        return typeof text === 'string' && text.includes('firebasestorage.googleapis.com');
-    };
-
-    const info = getStatusInfo(submission.status);
-    const isRejected = submission.status === 'rejected';
-
-    const handleNextActionClick = () => {
-        if (!nextAction || !courseId) return;
-
-        let path = '#';
-        if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
-            path = `/quiz/${nextAction.config.quizId}?courseId=${courseId}&triggerType=${nextAction.triggerType}`;
-        } else if (nextAction.type === 'book-appointment' && nextAction.config?.appointmentSettingId) {
-            path = `/appointment/book?courseId=${courseId}&triggerType=${nextAction.triggerType}&appointmentSettingId=${nextAction.config.appointmentSettingId}`;
-        } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
-            path = `/courses/${courseId}?showPopup=${nextAction.config.popupId}`;
-        }
-        router.push(path);
-    };
-
-    const renderPrimaryButton = () => {
-        if (isCheckingNextStep) {
-            return <Button className="w-full" disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking next step...</Button>
-        }
-        
-        if (isEnrolled && triggerType === 'before-enroll') {
-             return (
-                 <Button asChild className="w-full">
-                    <Link href={`/courses/${courseId}`}>
-                       <BookOpen className="mr-2 h-4 w-4" />
-                       {t('go_to_course')}
-                    </Link>
-                </Button>
-            );
-        }
-
-        if (isPassed && nextAction?.type) {
-             let buttonText = t('go_to_next_step');
-             let buttonIcon: React.ReactNode = <ArrowRight className="mr-2 h-4 w-4" />;
-             
-             if (nextAction.type === 'book-appointment') {
-                buttonText = t('appointment_book_title');
-                buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
-             } else if (nextAction.type === 'quiz') {
-                buttonText = t('start_final_quiz');
-                buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
-             } else if (nextAction.type === 'popup-display') {
-                 buttonText = t('req_dialog_view_popup');
-                 buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
-             }
-             
-             return (
-                <Button className="w-full" onClick={handleNextActionClick}>
-                    {buttonIcon}
-                    {buttonText}
-                </Button>
-             )
-        }
-        
-        if (isPassed && !nextAction) {
-            return (
-                <Button asChild className="w-full">
-                    <Link href={`/courses/${courseId}/certificate`}>
-                        <Award className="mr-2 h-4 w-4" />
-                        {t('get_your_certificate')}
-                    </Link>
-                </Button>
-            );
-        }
-        
-        return null;
+  useEffect(() => {
+    if (isEnrolled && triggerType === 'before-enroll') {
+      fetchEnrolledCourses();
     }
+  }, [isEnrolled, triggerType, fetchEnrolledCourses]);
 
+  const getBilingualValue = (field: any) => getBilingualValueStatic(field, language);
 
-    return (
-        <Card className="max-w-2xl mx-auto">
-            <CardHeader className="text-center">
-                <div className="mx-auto w-fit p-4 rounded-full bg-muted mb-4">
-                    {info.icon}
+  const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
+  const questionsWithAnswers = allQuestions.filter(q => q.hasCorrectAnswer !== false);
+  const totalGradable = questionsWithAnswers.length;
+
+  const correctCount = submission.correctCount ?? 0;
+  const score = submission.score ?? (totalGradable > 0 ? (correctCount / totalGradable) * 100 : 100);
+
+  const getStatusInfo = (status: QuizSubmission['status']) => {
+    switch (status) {
+      case 'approved':
+      case 'auto-passed':
+        return {
+          icon: <CheckCircle className="h-12 w-12 text-green-500" />,
+          title: t('quiz_passed_title'),
+          desc: `${t('you_scored_count', { correct: correctCount, total: totalGradable })} (${score.toFixed(0)}%)`,
+          variant: 'default'
+        };
+      case 'rejected':
+        return {
+          icon: <XCircle className="h-12 w-12 text-destructive" />,
+          title: t('submission_failed'),
+          desc: `${t('you_scored_count', { correct: correctCount, total: totalGradable })} (${score.toFixed(0)}%)`,
+          variant: 'destructive'
+        };
+      case 'pending-approval':
+      default:
+        return {
+          icon: <Clock className="h-12 w-12 text-yellow-500" />,
+          title: t('submission_pending'),
+          desc: t('submission_pending_desc'),
+          variant: 'secondary'
+        };
+    }
+  };
+
+  const isVideoUrl = (text: any): text is string => {
+    return typeof text === 'string' && text.includes('firebasestorage.googleapis.com');
+  };
+
+  const info = getStatusInfo(submission.status);
+  const isRejected = submission.status === 'rejected';
+
+  const handleNextActionClick = () => {
+    if (!nextAction || !courseId) return;
+    let path = '#';
+    if (nextAction.type === 'quiz' && nextAction.config?.quizId) {
+      path = `/quiz/${nextAction.config.quizId}?courseId=${courseId}&triggerType=${nextAction.triggerType}`;
+    } else if (nextAction.type === 'book-appointment' && nextAction.config?.appointmentSettingId) {
+      path = `/appointment/book?courseId=${courseId}&triggerType=${nextAction.triggerType}&appointmentSettingId=${nextAction.config.appointmentSettingId}`;
+    } else if (nextAction.type === 'popup-display' && nextAction.config?.popupId) {
+      path = `/courses/${courseId}?showPopup=${nextAction.config.popupId}`;
+    }
+    router.push(path);
+  };
+
+  const renderPrimaryButton = () => {
+    if (isCheckingNextStep) {
+      return <Button className="w-full" disabled><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Checking next step...</Button>;
+    }
+    if (isEnrolled && triggerType === 'before-enroll') {
+      return (
+        <Button asChild className="w-full">
+          <Link href={`/courses/${courseId}`}>
+            <BookOpen className="mr-2 h-4 w-4" />
+            {t('go_to_course')}
+          </Link>
+        </Button>
+      );
+    }
+    if (isPassed && nextAction?.type) {
+      let buttonText = t('go_to_next_step');
+      let buttonIcon: React.ReactNode = <ArrowRight className="mr-2 h-4 w-4" />;
+      if (nextAction.type === 'book-appointment') {
+        buttonText = t('appointment_book_title');
+        buttonIcon = <Calendar className="mr-2 h-4 w-4" />;
+      } else if (nextAction.type === 'quiz') {
+        buttonText = t('start_final_quiz');
+        buttonIcon = <FileQuestion className="mr-2 h-4 w-4" />;
+      } else if (nextAction.type === 'popup-display') {
+        buttonText = t('req_dialog_view_popup');
+        buttonIcon = <PanelTopOpen className="mr-2 h-4 w-4" />;
+      }
+      return (
+        <Button className="w-full" onClick={handleNextActionClick}>
+          {buttonIcon}
+          {buttonText}
+        </Button>
+      );
+    }
+    if (isPassed && !nextAction) {
+      return (
+        <Button asChild className="w-full">
+          <Link href={`/courses/${courseId}/certificate`}>
+            <Award className="mr-2 h-4 w-4" />
+            {t('get_your_certificate')}
+          </Link>
+        </Button>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <Card className="max-w-2xl mx-auto">
+      <CardHeader className="text-center">
+        <div className="mx-auto w-fit p-4 rounded-full bg-muted mb-4">
+          {info.icon}
+        </div>
+        <CardTitle className="text-2xl">{info.title}</CardTitle>
+        <CardDescription>{info.desc}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <h4 className="font-semibold">{t('your_answers')}:</h4>
+          {[...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)].map((q, qIndex) => {
+            const submissionAnswer = submission.answers.find(a => a.questionId === q.id);
+            const userAnswer = submissionAnswer?.answer;
+            let isCorrect = false;
+            if (q.type === 'single-choice' && q.options) {
+              const userAnswerIndex = parseInt(userAnswer, 10);
+              isCorrect = userAnswerIndex === q.options.findIndex(opt => opt.isCorrect);
+            }
+            const hasCorrectAnswer = q.hasCorrectAnswer !== false;
+            return (
+              <div key={q.id || qIndex} className="p-3 border rounded-md">
+                <p className="font-medium text-sm">{qIndex + 1}. {getBilingualValue(q.text)}</p>
+                <div className="mt-2 space-y-2">
+                  {q.type === 'single-choice' && q.options ? (
+                    q.options.map((option, oIndex) => {
+                      const isUserAnswer = oIndex === parseInt(userAnswer, 10);
+                      const isCorrectAnswer = option.isCorrect;
+                      return (
+                        <div key={oIndex} className={cn(
+                          "flex items-center gap-3 p-2 rounded-md border",
+                          isUserAnswer && !isCorrect && "bg-red-100 border-red-300 dark:bg-red-900/30 dark:border-red-700",
+                          isCorrectAnswer && "bg-green-100 border-green-300 dark:bg-green-900/30 dark:border-green-700"
+                        )}>
+                          {isUserAnswer && !isCorrect && <X className="h-5 w-5 text-red-600 flex-shrink-0" />}
+                          {isCorrectAnswer && <Check className="h-5 w-5 text-green-600 flex-shrink-0" />}
+                          {!isUserAnswer && !isCorrectAnswer && <div className="h-5 w-5 flex-shrink-0" />}
+                          <span className="text-sm">{getBilingualValue(option.text)}</span>
+                        </div>
+                      )
+                    })
+                  ) : isVideoUrl(userAnswer) ? (
+                    <div className="aspect-video w-full rounded-md overflow-hidden bg-black">
+                      <video controls src={userAnswer} className="w-full h-full" />
+                    </div>
+                  ) : typeof userAnswer === 'object' && userAnswer !== null ? (
+                    <p>{Object.keys(userAnswer).filter(k => userAnswer[k] === true).map(k => t('option_selected', { index: parseInt(k) + 1 })).join(', ')}</p>
+                  ) : (
+                    <p className="whitespace-pre-wrap p-2 bg-muted/50 rounded">{userAnswer || <span className="italic text-muted-foreground">Chưa trả lời</span>}</p>
+                  )}
                 </div>
-                <CardTitle className="text-2xl">{info.title}</CardTitle>
-                <CardDescription>{info.desc}</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="space-y-4">
-                    <h4 className="font-semibold">{t('your_answers')}:</h4>
-                     {allQuestions.map((q, qIndex) => {
-                        const submissionAnswer = submission.answers.find(a => a.questionId === q.id);
-                        const userAnswer = submissionAnswer?.answer;
-
-                        let isCorrect = false;
-                        if (q.type === 'single-choice' && q.options) {
-                            const userAnswerIndex = parseInt(userAnswer, 10);
-                            isCorrect = userAnswerIndex === q.options.findIndex(opt => opt.isCorrect);
-                        }
-                        
-                        const hasCorrectAnswer = q.hasCorrectAnswer !== false;
-
-                        return (
-                            <div key={q.id || qIndex} className="p-3 border rounded-md">
-                                <p className="font-medium text-sm">{qIndex + 1}. {getBilingualValue(q.text)}</p>
-                                <div className="mt-2 space-y-2">
-                                    {q.type === 'single-choice' && q.options ? (
-                                        q.options.map((option, oIndex) => {
-                                            const isUserAnswer = oIndex === parseInt(userAnswer, 10);
-                                            const isCorrectAnswer = option.isCorrect;
-                                            return (
-                                                 <div key={oIndex} className={cn(
-                                                    "flex items-center gap-3 p-2 rounded-md border",
-                                                    isUserAnswer && !isCorrect && "bg-red-100 border-red-300 dark:bg-red-900/30 dark:border-red-700",
-                                                    isCorrectAnswer && "bg-green-100 border-green-300 dark:bg-green-900/30 dark:border-green-700"
-                                                )}>
-                                                    {isUserAnswer && !isCorrect && <X className="h-5 w-5 text-red-600 flex-shrink-0" />}
-                                                    {isCorrectAnswer && <Check className="h-5 w-5 text-green-600 flex-shrink-0" />}
-                                                    {!isUserAnswer && !isCorrectAnswer && <div className="h-5 w-5 flex-shrink-0" />}
-                                                    <span className="text-sm">{getBilingualValue(option.text)}</span>
-                                                </div>
-                                            )
-                                        })
-                                    ) : isVideoUrl(userAnswer) ? (
-                                         <div className="aspect-video w-full rounded-md overflow-hidden bg-black">
-                                            <video controls src={userAnswer} className="w-full h-full">
-                                                Your browser does not support the video tag.
-                                            </video>
-                                        </div>
-                                    ) : typeof userAnswer === 'object' && userAnswer !== null ? (
-                                        <p>{Object.keys(userAnswer).filter(k => userAnswer[k] === true).map(k => t('option_selected', {index: parseInt(k) + 1})).join(', ')}</p>
-                                    ) : (
-                                        <p className="whitespace-pre-wrap p-2 bg-muted/50 rounded">{userAnswer || <span className="italic text-muted-foreground">Chưa trả lời</span>}</p>
-                                    )}
-                                </div>
-                                {hasCorrectAnswer && !isCorrect && q.explanation && (
-                                     <div className="mt-3 text-xs p-2 bg-muted rounded-md">
-                                        <strong>{t('quiz_explanation_label')}:</strong> {getBilingualValue(q.explanation)}
-                                    </div>
-                                )}
-                            </div>
-                        )
-                    })}
-                </div>
-            </CardContent>
-            <CardFooter className="flex-col gap-4">
-                {renderPrimaryButton()}
-
-                {isRejected && (
-                    <Button onClick={onRetry} className="w-full">
-                         <RefreshCw className="mr-2 h-4 w-4" />
-                         {t('retry')}
-                    </Button>
+                {hasCorrectAnswer && !isCorrect && q.explanation && (
+                  <div className="mt-3 text-xs p-2 bg-muted rounded-md">
+                    <strong>{t('quiz_explanation_label')}:</strong> {getBilingualValue(q.explanation)}
+                  </div>
                 )}
-
-                 <Button asChild variant="outline" className="w-full">
-                    <Link href={`/courses/${courseId}`}>{t('back_to_course')}</Link>
-                </Button>
-            </CardFooter>
-      </Card>
-    )
+              </div>
+            )
+          })}
+        </div>
+      </CardContent>
+      <CardFooter className="flex-col gap-4">
+        {renderPrimaryButton()}
+        {submission.status === 'rejected' && (
+          <Button onClick={onRetry} className="w-full">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {t('retry')}
+          </Button>
+        )}
+        <Button asChild variant="outline" className="w-full">
+          <Link href={`/courses/${courseId}`}>{t('back_to_course')}</Link>
+        </Button>
+      </CardFooter>
+    </Card>
+  );
 }
 
 function QuestionRenderer({ form, question, qIndex }: { form: any, question: QuizQuestion, qIndex: number }) {
-    const { t, language } = useTranslation();
-    const videoInputRef = useRef<HTMLInputElement | null>(null);
-    
-    const [videoFile, setVideoFile] = useState<{ file: File | null, name: string | null }>({ file: null, name: null });
-    const [uploadProgress, setUploadProgress] = useState(0);
+  const { t, language } = useTranslation();
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
 
-    const getBilingualValue = (field: any) => {
-        return getBilingualValueStatic(field, language);
-    };
+  const getBilingualValue = (field: any) => getBilingualValueStatic(field, language);
 
-    const handleVideoFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (file) {
-            setVideoFile({ file, name: file.name });
-        }
-    };
-    
-    const fieldName = `answers.${question.id}`;
-    
-    const questionType = question.type;
+  const fieldName = `answers.${question.id}`;
+  const questionType = question.type;
 
-    return (
-        <FormField
-            key={question.id}
-            control={form.control}
-            name={fieldName}
-            render={() => (
-                <FormItem className="space-y-3 border p-4 rounded-lg bg-card">
-                    <FormLabel className="font-semibold text-base">
-                        {qIndex + 1}. {getBilingualValue(question.text)}
-                    </FormLabel>
-                    <Controller
+  // IMPORTANT: Do NOT wrap Controller with another FormField using the same name.
+  return (
+    <FormItem key={question.id} className="space-y-3 border p-4 rounded-lg bg-card">
+      <FormLabel className="font-semibold text-base">
+        {qIndex + 1}. {getBilingualValue(question.text)}
+      </FormLabel>
+
+      <Controller
+        control={form.control}
+        name={fieldName}
+        render={({ field }) => {
+          switch (questionType) {
+            case 'single-choice':
+              return (
+                <RadioGroup
+                  value={field.value ?? ''} // keep controlled
+                  onValueChange={(v) => field.onChange(v)} // v is string index
+                  className="flex flex-col space-y-2"
+                >
+                  {question.options?.map((option, oIndex) => (
+                    <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                      <FormControl>
+                        <RadioGroupItem value={String(oIndex)} />
+                      </FormControl>
+                      <FormLabel className="font-normal cursor-pointer w-full">
+                        {getBilingualValue(option.text)}
+                      </FormLabel>
+                    </FormItem>
+                  ))}
+                </RadioGroup>
+              );
+
+            case 'multiple-choice':
+              // For multiple-choice, we manage nested booleans via Controller to keep a stable object.
+              const options = question.options ?? [];
+              return (
+                <div className="flex flex-col space-y-2">
+                  {options.map((option, oIndex) => {
+                    const path = `${fieldName}.${oIndex}`;
+                    return (
+                      <Controller
+                        key={oIndex}
                         control={form.control}
-                        name={fieldName}
-                        render={({ field }) => {
-                            switch (questionType) {
-                                case 'single-choice':
-                                    return (
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            className="flex flex-col space-y-2"
-                                        >
-                                            {question.options?.map((option, oIndex) => (
-                                                <FormItem key={oIndex} className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                                                    <FormControl><RadioGroupItem value={String(oIndex)} /></FormControl>
-                                                    <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
-                                                </FormItem>
-                                            ))}
-                                        </RadioGroup>
-                                    );
-                                case 'multiple-choice':
-                                    return (
-                                        <div className="flex flex-col space-y-2">
-                                            {question.options?.map((option, oIndex) => (
-                                                <FormField
-                                                    key={oIndex}
-                                                    control={form.control}
-                                                    name={`${fieldName}.${oIndex}`}
-                                                    render={({ field: checkField }) => (
-                                                        <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
-                                                            <FormControl>
-                                                                <Checkbox
-                                                                    checked={Boolean(checkField.value)}
-                                                                    onCheckedChange={(val) => checkField.onChange(Boolean(val))}
-                                                                />
-                                                            </FormControl>
-                                                            <FormLabel className="font-normal cursor-pointer w-full">{getBilingualValue(option.text)}</FormLabel>
-                                                        </FormItem>
-                                                    )}
-                                                />
-                                            ))}
-                                        </div>
-                                    );
-                                case 'text':
-                                    return <Input {...field} />;
-                                case 'textarea':
-                                    return <Textarea {...field} />;
-                                case 'video':
-                                     return (
-                                        <div className="space-y-2">
-                                            <Input 
-                                                type="file" 
-                                                accept="video/*"
-                                                className="hidden"
-                                                ref={videoInputRef}
-                                                onChange={(e) => {
-                                                    const file = e.target.files?.[0];
-                                                    if(file) field.onChange(file);
-                                                }}
-                                            />
-                                            <Button type="button" variant="outline" onClick={() => videoInputRef.current?.click()}>
-                                                <Upload className="mr-2 h-4 w-4" />
-                                                {field.value?.name ? t('change_video') : t('upload_video')}
-                                            </Button>
-                                            {field.value?.name && <p className="text-sm text-muted-foreground">{t('selected_file', { fileName: field.value.name })}</p>}
-                                        </div>
-                                    );
-                                case 'date':
-                                    return <Input type="date" {...field} />;
-                                case 'tel':
-                                    return <Input type="tel" {...field} />;
-                                case 'email':
-                                    return <Input type="email" {...field} />;
-                                default:
-                                    return null;
-                            }
-                        }}
-                    />
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
-    );
+                        name={path}
+                        render={({ field: checkField }) => (
+                          <FormItem className="flex items-center space-x-3 space-y-0 p-3 rounded-md border border-transparent has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-all">
+                            <FormControl>
+                              <Checkbox
+                                checked={Boolean(checkField.value)}
+                                onCheckedChange={(val) => checkField.onChange(Boolean(val))}
+                              />
+                            </FormControl>
+                            <FormLabel className="font-normal cursor-pointer w-full">
+                              {getBilingualValue(option.text)}
+                            </FormLabel>
+                          </FormItem>
+                        )}
+                      />
+                    );
+                  })}
+                </div>
+              );
+
+            case 'text':
+              return (
+                <Input
+                  value={field.value ?? ''} // avoid uncontrolled warning
+                  onChange={(e) => field.onChange(e.target.value)}
+                />
+              );
+
+            case 'textarea':
+              return (
+                <Textarea
+                  value={field.value ?? ''}
+                  onChange={(e) => field.onChange(e.target.value)}
+                />
+              );
+
+            case 'video':
+              return (
+                <div className="space-y-2">
+                  <Input
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    ref={videoInputRef}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      field.onChange(file ?? null);
+                    }}
+                  />
+                  <Button type="button" variant="outline" onClick={() => videoInputRef.current?.click()}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    {field.value?.name ? t('change_video') : t('upload_video')}
+                  </Button>
+                  {field.value?.name && (
+                    <p className="text-sm text-muted-foreground">
+                      {t('selected_file', { fileName: field.value.name })}
+                    </p>
+                  )}
+                </div>
+              );
+
+            case 'date':
+              return (
+                <Input
+                  type="date"
+                  value={field.value ?? ''}
+                  onChange={(e) => field.onChange(e.target.value)}
+                />
+              );
+
+            case 'tel':
+              return (
+                <Input
+                  type="tel"
+                  value={field.value ?? ''}
+                  onChange={(e) => field.onChange(e.target.value)}
+                />
+              );
+
+            case 'email':
+              return (
+                <Input
+                  type="email"
+                  value={field.value ?? ''}
+                  onChange={(e) => field.onChange(e.target.value)}
+                />
+              );
+
+            default:
+              return null;
+          }
+        }}
+      />
+
+      <FormMessage />
+    </FormItem>
+  );
 }
 
 export default function StandaloneQuizPage() {
@@ -408,10 +408,10 @@ export default function StandaloneQuizPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const { user, loading: authLoading, fetchEnrolledCourses } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { t, language } = useTranslation();
   const { toast } = useToast();
-  
+
   const quizId = params.quizId as string;
   const courseId = searchParams.get('courseId');
 
@@ -422,225 +422,205 @@ export default function StandaloneQuizPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [triggerType, setTriggerType] = useState<'before-enroll' | 'after-learning' | null>(null);
   const [flowResult, setFlowResult] = useState<any | null>(null);
-  
+
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
     defaultValues: { answers: {} },
-    shouldUnregister: false, // keep values even if inputs unmount
+    shouldUnregister: false,
   });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const subscription = form.watch((value, { name, type }) => {
-      console.log("RHF Form State Changed:", JSON.stringify(value, null, 2));
+    const sub = form.watch((value) => {
+      console.log('RHF Form State Changed:', JSON.stringify(value, null, 2));
     });
-    return () => subscription.unsubscribe();
-  }, [form.watch]);
+    return () => sub.unsubscribe();
+  }, [form]);
 
-
-  const getBilingualValue = (field: any) => {
-    return getBilingualValueStatic(field, language);
-  };
+  const getBilingualValue = (field: any) => getBilingualValueStatic(field, language);
 
   useEffect(() => {
     if (!quizId || !user) {
-        if (!authLoading) router.push('/login');
-        return;
+      if (!authLoading) router.push('/login');
+      return;
     }
 
     const type = searchParams.get('triggerType');
     if (type === 'before-enroll' || type === 'after-learning') {
-        setTriggerType(type);
+      setTriggerType(type);
     }
 
     let unsubscribe: () => void = () => {};
-
     async function fetchAndListen() {
-        setLoading(true);
-        setLoadError(null);
-        try {
-            const { firestore } = initializeFirebase();
-            const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
-            
-            unsubscribe = onSnapshot(submissionRef, (docSnap) => {
-                if (docSnap.exists()) {
-                    const updatedData = docSnap.data();
-                    const submission = { 
-                        id: docSnap.id, 
-                        ...updatedData,
-                        submittedAt: (updatedData.submittedAt as Timestamp)?.toDate ? (updatedData.submittedAt as Timestamp).toDate() : new Date(),
-                     } as QuizSubmission;
-                     setExistingSubmission(submission);
-                }
-            }, (error) => {
-                console.error("Error listening to submission:", error);
-            });
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const { firestore } = initializeFirebase();
+        const submissionRef = doc(firestore, 'quizSubmissions', `${user!.uid}_${quizId}`);
+        unsubscribe = onSnapshot(submissionRef, (docSnap) => {
+          if (docSnap.exists()) {
+            const updatedData = docSnap.data();
+            const submission = {
+              id: docSnap.id,
+              ...updatedData,
+              submittedAt: (updatedData.submittedAt as Timestamp)?.toDate ? (updatedData.submittedAt as Timestamp).toDate() : new Date(),
+            } as QuizSubmission;
+            setExistingSubmission(submission);
+          }
+        }, (error) => {
+          console.error('Error listening to submission:', error);
+        });
 
-            const result = await getQuizByIdViaFunction(quizId);
-            if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
-            
-            setQuiz(result.quiz);
-
-            if (result.submission) {
-                setExistingSubmission(result.submission);
-            }
-
-        } catch (error: any) {
-            console.error(t('quiz_load_error_log'), error);
-            const errorMessage = error.message || t('quiz_load_error_toast');
-            setLoadError(errorMessage);
-            toast({ variant: 'destructive', title: t('error'), description: errorMessage });
-        } finally {
-            setLoading(false);
+        const result = await getQuizByIdViaFunction(quizId);
+        if (!result || !result.quiz) throw new Error(t('quiz_not_found_or_no_access'));
+        setQuiz(result.quiz);
+        if (result.submission) {
+          setExistingSubmission(result.submission);
         }
+      } catch (error: any) {
+        console.error(t('quiz_load_error_log'), error);
+        const errorMessage = error.message || t('quiz_load_error_toast');
+        setLoadError(errorMessage);
+        toast({ variant: 'destructive', title: t('error'), description: errorMessage });
+      } finally {
+        setLoading(false);
+      }
     }
 
     fetchAndListen();
+    return () => unsubscribe();
+  }, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
 
-    return () => {
-      unsubscribe();
-    };
-}, [quizId, user, authLoading, router, t, toast, courseId, searchParams]);
-  
   useEffect(() => {
     if (quiz) {
-        const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
-        const defaultAnswers: { [key: string]: any } = {};
-        allQuestions.forEach(q => {
-            // initialize types consistently with rendered fields
-            if (q.type === 'multiple-choice') {
-              defaultAnswers[q.id] = {}; // object keyed by option index -> boolean
-            } else {
-              defaultAnswers[q.id] = '';
-            }
-        });
-        form.reset({ answers: defaultAnswers });
+      const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
+      const defaultAnswers: Record<string, any> = {};
+      allQuestions.forEach(q => {
+        if (q.type === 'multiple-choice') {
+          const obj: Record<string, boolean> = {};
+          (q.options ?? []).forEach((_, idx) => { obj[idx] = false; });
+          defaultAnswers[q.id] = obj;
+        } else {
+          defaultAnswers[q.id] = ''; // controlled inputs
+        }
+      });
+      form.reset({ answers: defaultAnswers });
     }
   }, [quiz, form]);
 
-
-const onSubmit = async (data: QuizFormValues) => {
-    console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2));
+  const onSubmit = async (data: QuizFormValues) => {
+    console.log('[onSubmit] RHF Raw Form Data on Submit:', JSON.stringify(data, null, 2));
     if (!quiz || !user) return;
     setIsSubmitting(true);
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
-    console.log("[onSubmit] All questions for processing:", allQuestions.map(q => ({id: q.id, text: q.text})));
-
     const answersForSubmission = allQuestions.map(q => {
-        console.log(`[onSubmit Loop] Processing question ID: ${q.id}`);
-        const answerValue = data.answers[q.id];
-        console.log(`[onSubmit Loop] Raw answer value for ${q.id}:`, answerValue);
-        
-        return {
-            questionId: q.id,
-            questionText: getBilingualValue(q.text),
-            answer: answerValue !== undefined ? answerValue : null,
-        };
+      const answerValue = data.answers[q.id];
+      return {
+        questionId: q.id,
+        questionText: getBilingualValue(q.text),
+        answer: answerValue !== undefined ? answerValue : null,
+      };
     });
 
-    console.log("[onSubmit] Processed Payload to be Sent:", JSON.stringify(answersForSubmission, null, 2));
-    
-    try {
-        const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
-        
-        toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
-        
-        if (result.flowResult) {
-            setFlowResult(result.flowResult);
-        }
+    console.log('[onSubmit] Processed Payload to be Sent:', JSON.stringify(answersForSubmission, null, 2));
 
-    } catch(error: any) {
-        console.error(t('submission_error_log'), error);
-        toast({ variant: 'destructive', title: t('submission_failed_title'), description: error.message || t('submission_error_generic') });
+    try {
+      const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
+      toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
+      if (result.flowResult) setFlowResult(result.flowResult);
+    } catch (error: any) {
+      console.error(t('submission_error_log'), error);
+      toast({ variant: 'destructive', title: t('submission_failed_title'), description: error.message || t('submission_error_generic') });
     }
-    
     setIsSubmitting(false);
   };
-  
+
   if (loading || authLoading) {
     return (
-        <Card className="max-w-2xl mx-auto">
-            <CardHeader><Skeleton className="h-8 w-3/4" /></CardHeader>
-            <CardContent className="space-y-4">
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-10 w-full" />
-            </CardContent>
-        </Card>
+      <Card className="max-w-2xl mx-auto">
+        <CardHeader><Skeleton className="h-8 w-3/4" /></CardHeader>
+        <CardContent className="space-y-4">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </CardContent>
+      </Card>
     );
   }
 
   if (loadError) {
     return (
-        <Card className="max-w-2xl mx-auto">
-            <CardHeader>
-                <CardTitle className="text-destructive">{t('error')}</CardTitle>
-                <CardDescription>{loadError}</CardDescription>
-            </CardHeader>
-             <CardFooter>
-                 <Button asChild variant="outline" className="w-full">
-                    <Link href="/courses">{t('back_to_courses')}</Link>
-                </Button>
-            </CardFooter>
-        </Card>
-    )
+      <Card className="max-w-2xl mx-auto">
+        <CardHeader>
+          <CardTitle className="text-destructive">{t('error')}</CardTitle>
+          <CardDescription>{loadError}</CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/courses">{t('back_to_courses')}</Link>
+          </Button>
+        </CardFooter>
+      </Card>
+    );
   }
 
   if (!quiz) return null;
 
   if (existingSubmission) {
-     return (
-        <div>
-            <Button variant="ghost" onClick={() => router.back()} className="mb-2">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                {t('go_back')}
-            </Button>
-            <SubmissionResult 
-                quiz={quiz} 
-                submission={existingSubmission} 
-                courseId={courseId} 
-                triggerType={triggerType}
-                flowResult={flowResult}
-                onRetry={() => {
-                    setExistingSubmission(null);
-                    form.reset({ answers: {} });
-                }}
-            />
-        </div>
-     );
+    return (
+      <div>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          {t('go_back')}
+        </Button>
+        <SubmissionResult
+          quiz={quiz}
+          submission={existingSubmission}
+          courseId={courseId}
+          triggerType={triggerType}
+          flowResult={flowResult}
+          onRetry={() => {
+            setExistingSubmission(null);
+            form.reset({ answers: {} });
+          }}
+        />
+      </div>
+    );
   }
 
   const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
 
   return (
     <div>
-        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('go_back')}
-        </Button>
-        <Card className="max-w-2xl mx-auto">
+      <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        {t('go_back')}
+      </Button>
+      <Card className="max-w-2xl mx-auto">
         <CardHeader>
-            <CardTitle>{getBilingualValue(quiz.title)}</CardTitle>
-            <CardDescription>{getBilingualValue(quiz.description) || t('quiz_default_desc')}</CardDescription>
+          <CardTitle>{getBilingualValue(quiz.title)}</CardTitle>
+          <CardDescription>{getBilingualValue(quiz.description) || t('quiz_default_desc')}</CardDescription>
         </CardHeader>
         <CardContent>
-            <Form {...form}>
+          <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                {allQuestions.map((q, qIndex) => (
-                    <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} />
-                ))}
-                
-                <FormMessage>{form.formState.errors.answers?.root?.message && t(form.formState.errors.answers.root.message as any)}</FormMessage>
-                
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {t('submit_quiz')}
-                </Button>
+              {allQuestions.map((q, qIndex) => (
+                <QuestionRenderer key={q.id} form={form} question={q} qIndex={qIndex} />
+              ))}
+
+              <FormMessage>
+                {form.formState.errors.answers?.root?.message && t(form.formState.errors.answers.root.message as any)}
+              </FormMessage>
+
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t('submit_quiz')}
+              </Button>
             </form>
-            </Form>
+          </Form>
         </CardContent>
-        </Card>
+      </Card>
     </div>
   );
 }
