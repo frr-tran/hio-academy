@@ -22,7 +22,7 @@ import { getCourseFlowById } from '@/firebase/course-flows';
 import { Timestamp, doc, onSnapshot } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '../ui/checkbox';
+import { Checkbox } from '@/components/ui/checkbox';
 import { uploadFile } from '@/firebase/storage';
 import { Progress } from '@/components/ui/progress';
 import { initializeFirebase } from '@/firebase';
