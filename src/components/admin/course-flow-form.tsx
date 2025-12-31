@@ -12,19 +12,21 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, PlusCircle, Trash2, GripVertical, Calendar, PanelTopOpen } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, Calendar, PanelTopOpen, FileArchive } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { Popup, getAllPopups } from '@/firebase/popups';
 import { createCourseFlow, updateCourseFlow, CourseFlow } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
 import { AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointment-settings';
+import { SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
 
 const actionSchema = z.object({
-  type: z.enum(['book-appointment', 'popup-display'], { required_error: 'cf_form_error_action_type' }),
+  type: z.enum(['book-appointment', 'popup-display', 'submit-work'], { required_error: 'cf_form_error_action_type' }),
   config: z.object({
     appointmentTitle: z.string().optional(),
     appointmentSettingId: z.string().optional(),
     popupId: z.string().optional(),
+    submissionTemplateId: z.string().optional(),
   }).default({}),
 });
 
@@ -55,16 +57,19 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [availablePopups, setAvailablePopups] = useState<Popup[]>([]);
   const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
+  const [availableSubmissionTemplates, setAvailableSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
 
   useEffect(() => {
     async function fetchData() {
         try {
-            const [popups, appointmentSettings] = await Promise.all([
+            const [popups, appointmentSettings, submissionTemplates] = await Promise.all([
               getAllPopups(),
-              getAllAppointmentSettings()
+              getAllAppointmentSettings(),
+              getAllSubmissionTemplates(),
             ]);
             setAvailablePopups(popups);
             setAvailableAppointmentSettings(appointmentSettings);
+            setAvailableSubmissionTemplates(submissionTemplates);
         } catch (error) {
             console.error("Failed to fetch form data:", error);
             toast({
@@ -187,7 +192,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
                     <div className="pl-4 border-l-2 space-y-4">
                         <h4 className="font-semibold text-sm">{t('cf_form_actions_title')}</h4>
-                        <ActionsArray form={form} tgIndex={tgIndex} availablePopups={availablePopups} availableAppointmentSettings={availableAppointmentSettings} />
+                        <ActionsArray form={form} tgIndex={tgIndex} availablePopups={availablePopups} availableAppointmentSettings={availableAppointmentSettings} availableSubmissionTemplates={availableSubmissionTemplates} />
                     </div>
                 </div>
             ))}
@@ -216,7 +221,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 }
 
 
-function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSettings }: { form: any, tgIndex: number, availablePopups: Popup[], availableAppointmentSettings: AppointmentSetting[] }) {
+function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSettings, availableSubmissionTemplates }: { form: any, tgIndex: number, availablePopups: Popup[], availableAppointmentSettings: AppointmentSetting[], availableSubmissionTemplates: SubmissionTemplate[] }) {
     const { t, language } = useTranslation();
     const { fields, append, remove } = useFieldArray({
         control: form.control,
@@ -285,6 +290,32 @@ function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSett
             />
           );
         }
+        if (actionType === 'submit-work') {
+          return (
+            <FormField
+              control={form.control}
+              name={`triggerGroups.${tgIndex}.actions.${actionIndex}.config.submissionTemplateId`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mẫu Bài Nộp</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Chọn một mẫu bài nộp..." />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {availableSubmissionTemplates.map(template => (
+                        <SelectItem key={template.id} value={template.id}>{getDisplayTitle(template.title)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          );
+        }
         return null;
     };
 
@@ -319,6 +350,7 @@ function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSett
                                     <SelectContent>
                                         <SelectItem value="book-appointment"><Calendar className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_appointment')}</SelectItem>
                                         <SelectItem value="popup-display"><PanelTopOpen className="inline-block mr-2 h-4 w-4" />{t('cf_form_action_type_popup')}</SelectItem>
+                                        <SelectItem value="submit-work"><FileArchive className="inline-block mr-2 h-4 w-4" />Nộp bài</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FormMessage>{(form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.[actionIndex]?.type?.message && t((form.formState.errors.triggerGroups as any)?.[tgIndex]?.actions?.[actionIndex]?.type?.message)}</FormMessage>

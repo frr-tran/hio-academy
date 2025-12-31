@@ -40,3 +40,7 @@ Một Course Flow được cấu thành từ các "Nhóm Kích hoạt" (Trigger 
 2.  **`popup-display` (Hiển thị Popup):**
     -   **Chức năng:** Hiển thị một cửa sổ thông báo (popup) đã được tạo sẵn trong hệ thống.
     -   **Cấu hình:** Cần chỉ định `popupId` của popup cần hiển thị.
+
+3.  **`submit-work` (Nộp bài):**
+    -   **Chức năng:** Yêu cầu học viên điền và nộp một form bài tập được thiết kế sẵn (Submission Template).
+    -   **Cấu hình:** Cần chỉ định `submissionTemplateId` của mẫu bài nộp cần sử dụng.
