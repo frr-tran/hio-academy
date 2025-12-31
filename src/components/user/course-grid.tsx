@@ -7,12 +7,12 @@ import { useToast } from '@/hooks/use-toast';
 import { CourseWithRequirements } from '@/models/course';
 import { CourseWithProgress } from '@/firebase/courses';
 import { enrollInCourse } from '@/firebase/courses';
-import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import { getPopupById, Popup } from '@/firebase/popups';
 import { Skeleton } from '../ui/skeleton';
 import { Card, CardContent } from '../ui/card';
 import { DiscoveryCourseCard, EnrolledCourseCard, PopupDisplayDialog } from './course-carousel';
 import { useTranslation } from '@/hooks/use-translation';
+import { findNextPendingAction } from '@/lib/course-flow-utils';
 
 
 interface CourseGridProps {
@@ -34,7 +34,7 @@ export function CourseGrid({ courses: initialCourses, isLoading, type }: CourseG
 
   const coursesToDisplay = type === 'enrolled' ? enrolledCourses : initialCourses;
 
-  const handleEnroll = async (courseId: string, nextAction?: any) => {
+  const handleEnroll = async (courseId: string) => {
     if (!user) {
         toast({ variant: "destructive", title: t('not_logged_in_error'), description: t('must_log_in_to_enroll') });
         router.push('/login');
@@ -43,15 +43,22 @@ export function CourseGrid({ courses: initialCourses, isLoading, type }: CourseG
 
     setEnrolling(courseId);
 
+    const course = initialCourses?.find(c => c.id === courseId) as CourseWithRequirements;
+    if (!course) {
+        toast({ variant: "destructive", title: t('error'), description: "Course not found." });
+        setEnrolling(null);
+        return;
+    }
+    
     try {
-        // **NEW LOGIC START**
-        // If a next action is determined from the client, navigate to it.
+        const nextAction = await findNextPendingAction(user.uid, course);
+
         if (nextAction) {
             const { type, config, triggerType } = nextAction;
             let path = '#';
 
-            if (type === 'quiz' && config?.quizId) {
-                path = `/quiz/${config.quizId}?courseId=${courseId}&triggerType=${triggerType}`;
+            if (type === 'submit-work' && config?.submissionTemplateId) {
+                path = `/submission?courseId=${courseId}&templateId=${config.submissionTemplateId}&triggerType=${triggerType}`;
             } else if (type === 'book-appointment' && config?.appointmentSettingId) {
                 path = `/appointment/book?courseId=${courseId}&triggerType=${triggerType}&appointmentSettingId=${config.appointmentSettingId}`;
             } else if (type === 'popup-display' && config?.popupId) {
@@ -59,19 +66,18 @@ export function CourseGrid({ courses: initialCourses, isLoading, type }: CourseG
                 setActivePopup(popupData || null);
                 setPopupCourseContext(courseId);
                 setIsPopupOpen(true);
-                setEnrolling(null); // Stop loading as we wait for user interaction
+                setEnrolling(null);
                 return;
             }
             router.push(path);
             return;
         }
 
-        // If nextAction is null, it means client-side check found all requirements are met. Enroll directly.
+        // If no pending actions, enroll directly
         await enrollInCourse(user.uid, courseId);
         await fetchEnrolledCourses();
         toast({ title: t('enrolled_success'), description: t('enrolled_success_desc') });
         router.push(`/courses/${courseId}`);
-        // **NEW LOGIC END**
 
     } catch (error: any) {
         console.error("Enrollment process failed:", error);

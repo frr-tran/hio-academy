@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -155,7 +154,7 @@ export interface Submission {
 
 export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission['status'] | null> {
     ensureFirebaseInitialized();
-    const submissionId = `${userId}_${courseId}_${templateId}`; // Example of a predictable ID
+    const submissionId = `${userId}_${templateId}`; // The ID should be predictable
     const submissionRef = doc(db, 'courses', courseId, 'submissions', submissionId);
 
     try {
