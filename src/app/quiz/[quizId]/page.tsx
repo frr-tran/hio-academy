@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -505,6 +506,8 @@ export default function StandaloneQuizPage() {
 const onSubmit = async (data: QuizFormValues) => {
     if (!quiz || !user) return;
     setIsSubmitting(true);
+    
+    console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2));
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
     
@@ -516,6 +519,8 @@ const onSubmit = async (data: QuizFormValues) => {
             answer: answerValue !== undefined ? answerValue : null,
         };
     });
+
+    console.log("[onSubmit] Processed Payload to be Sent:", JSON.stringify(answersForSubmission, null, 2));
     
     try {
         const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
@@ -606,7 +611,7 @@ const onSubmit = async (data: QuizFormValues) => {
                 ))}
 
                 {(quiz.groups || []).map((group, groupIndex) => (
-                     <Card key={group.id} className="p-4 bg-muted/30">
+                    <Card key={group.id} className="p-4 bg-muted/30">
                         <CardContent className="p-0 space-y-4">
                             <h4 className="font-bold">{getBilingualValue(group.title)}</h4>
                             <div className="pl-4 border-l-2 space-y-4">
