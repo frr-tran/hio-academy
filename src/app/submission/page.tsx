@@ -24,7 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
-function SubmissionStatusDisplay({ submission, courseId }: { submission: Submission, courseId: string }) {
+function SubmissionStatusDisplay({ submission, courseId, onRetry }: { submission: Submission, courseId: string, onRetry: () => void }) {
     const { t } = useTranslation();
 
     const getStatusInfo = () => {
@@ -69,13 +69,18 @@ function SubmissionStatusDisplay({ submission, courseId }: { submission: Submiss
                 <h2 className="text-xl font-semibold">{title}</h2>
                 <p className="text-muted-foreground">{description}</p>
                 {badge}
-                <div className="pt-4">
+                <div className="pt-4 flex gap-4">
                     <Button asChild>
                         <Link href={`/courses/${courseId}`}>
                             <ArrowLeft className="mr-2 h-4 w-4" />
                             {t('back_to_course')}
                         </Link>
                     </Button>
+                    {submission.status === 'rejected' && (
+                        <Button variant="outline" onClick={onRetry}>
+                            {t('retry')}
+                        </Button>
+                    )}
                 </div>
             </CardContent>
         </Card>
@@ -247,7 +252,7 @@ function SubmissionPageInternal() {
     }
 
     if (existingSubmission) {
-        return <SubmissionStatusDisplay submission={existingSubmission} courseId={courseId!} />;
+        return <SubmissionStatusDisplay submission={existingSubmission} courseId={courseId!} onRetry={() => setExistingSubmission(null)} />;
     }
 
     return (
