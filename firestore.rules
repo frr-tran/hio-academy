@@ -204,6 +204,12 @@ service cloud.firestore {
           isAdmin() || isTeacherOf(courseId) || (resource.data.userId == uid()) || enrollmentId == uid()
         );
       }
+      
+      match /submissions/{submissionId} {
+        allow read: if isSignedIn() && (isTeacherOrAdmin() || resource.data.userId == uid());
+        allow create: if isSignedIn() && request.resource.data.userId == uid();
+        allow update: if isSignedIn() && (isTeacherOrAdmin() || resource.data.userId == uid());
+      }
 
       /* ===== COMMENTS ===== */
       match /comments/{commentId} {
@@ -332,6 +338,12 @@ service cloud.firestore {
         allow delete: if isTeacherOrAdmin();
     }
     
+    /* ---------- SUBMISSION TEMPLATES (Top-level) ---------- */
+    match /submissionTemplates/{templateId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isTeacherOrAdmin();
+    }
+
     /* ---------- CALLS (WebRTC Signaling) ---------- */
     match /calls/{callId} {
       allow read, write: if isSignedIn();
