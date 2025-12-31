@@ -23,7 +23,6 @@ import { SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submis
 const actionSchema = z.object({
   type: z.enum(['book-appointment', 'popup-display', 'submit-work'], { required_error: 'cf_form_error_action_type' }),
   config: z.object({
-    appointmentTitle: z.string().optional(),
     appointmentSettingId: z.string().optional(),
     popupId: z.string().optional(),
     submissionTemplateId: z.string().optional(),
@@ -75,7 +74,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
             toast({
                 variant: 'destructive',
                 title: t('error'),
-                description: t('cf_form_load_quiz_error')
+                description: "Failed to load required data for the form."
             });
         }
     }
@@ -85,11 +84,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const form = useForm<CourseFlowFormValues>({
     resolver: zodResolver(courseFlowFormSchema),
     defaultValues: flow ? {
-        name: flow.name,
-        triggerGroups: flow.triggerGroups.map(tg => ({
-            ...tg,
-            actions: tg.actions.filter(action => action.type !== 'quiz') // Filter out quiz actions
-        })).filter(tg => tg.actions.length > 0), // Filter out trigger groups with no actions left
+        ...flow
     } : {
       name: '',
       triggerGroups: [defaultTriggerGroup],
@@ -223,7 +218,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
 
 function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSettings, availableSubmissionTemplates }: { form: any, tgIndex: number, availablePopups: Popup[], availableAppointmentSettings: AppointmentSetting[], availableSubmissionTemplates: SubmissionTemplate[] }) {
     const { t, language } = useTranslation();
-    const { fields, append, remove } = useFieldArray({
+    const { fields, append, remove, update } = useFieldArray({
         control: form.control,
         name: `triggerGroups.${tgIndex}.actions`,
     });
@@ -233,6 +228,12 @@ function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSett
             return title[language] || title.vi || title.en || '';
         }
         return title || '';
+    };
+
+    const handleActionTypeChange = (actionIndex: number, newType: string) => {
+        const currentAction = form.getValues(`triggerGroups.${tgIndex}.actions.${actionIndex}`);
+        // Reset the config to avoid carrying over old values
+        update(actionIndex, { ...currentAction, type: newType, config: {} });
     };
 
     const renderActionConfig = (actionIndex: number) => {
@@ -341,7 +342,10 @@ function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSett
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>{t('cf_form_action_type_label')}</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select 
+                                    onValueChange={(value) => handleActionTypeChange(actionIndex, value)} 
+                                    defaultValue={field.value}
+                                >
                                     <FormControl>
                                     <SelectTrigger>
                                         <SelectValue placeholder={t('cf_form_action_type_placeholder')} />
