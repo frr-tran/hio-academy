@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 function SubmissionStatusDisplay({ submission, courseId }: { submission: Submission, courseId: string }) {
     const { t } = useTranslation();
@@ -193,6 +194,19 @@ function SubmissionPageInternal() {
             setExistingSubmission({ ...submissionData, id: submissionRef.id, submittedAt: new Date() } as unknown as Submission);
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi đi." });
+
+            // Trigger the cloud function to check flow status
+            const { functions } = initializeFirebase();
+            const checkAndEnroll = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
+            const result = await checkAndEnroll({ userId: user.uid, courseId });
+            const resultData = result.data as any;
+
+            if (resultData.status === 'enrolled') {
+                toast({ title: "Đã đăng ký!", description: "Bạn đã hoàn thành yêu cầu và được ghi danh vào khóa học." });
+                router.push(`/courses/${courseId}`);
+            } else {
+                router.refresh(); // Refresh to show pending status
+            }
 
         } catch (error) {
             console.error("Lỗi nộp bài:", error);
