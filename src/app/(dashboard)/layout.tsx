@@ -85,8 +85,6 @@ export default function DashboardLayout({
     { href: '/admin/appointment-settings', labelKey: 'appointment_settings', icon: Settings, roles: ['admin', 'teacher'] },
     { href: '/admin/popups', labelKey: 'popups', icon: PanelTopOpen, roles: ['admin', 'teacher'] },
     { href: '/admin/learning-paths', labelKey: 'learning_paths', icon: Route, roles: ['admin', 'teacher'] },
-    { href: '/admin/quizzes', labelKey: 'quiz_list', icon: ClipboardPen, roles: ['admin', 'teacher'] },
-    { href: '/admin/submissions', labelKey: 'submissions', icon: FileCheck, roles: ['admin', 'teacher'] },
     { href: '/admin/appointments', labelKey: 'appointments', icon: CalendarDays, roles: ['admin', 'teacher'] },
     { href: '/admin/certificates', labelKey: 'certificates', icon: Award, roles: ['admin'] },
   ];
