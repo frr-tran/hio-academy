@@ -356,7 +356,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         }
 
         const notificationData = snapshot.data();
-        const { submissionPath } = notificationData; // Expecting `courses/{courseId}/submissions/{submissionId}`
+        const { submissionPath } = notificationData;
 
         const submissionSnapshot = await db.doc(submissionPath).get();
         if (!submissionSnapshot.exists) {
@@ -365,13 +365,33 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         }
         const submission = submissionSnapshot.data()!;
 
-        const [userDoc, courseDoc] = await Promise.all([
+        const [userDoc, courseDoc, templateDoc] = await Promise.all([
             db.collection('users').doc(submission.userId).get(),
             db.collection('courses').doc(submission.courseId).get(),
+            db.collection('submissionTemplates').doc(submission.templateId).get()
         ]);
         
         const studentName = userDoc.exists ? userDoc.data()!.name : 'Unknown Student';
         const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'Unknown Course';
+        const template = templateDoc.exists ? templateDoc.data() : null;
+
+        const answersBlocks = [];
+        if (template) {
+            answersBlocks.push({ type: "divider" });
+            for (const field of template.fields) {
+                const answer = submission.answers[field.id] || '_Not provided_';
+                const label = field.label.vi || field.label.en;
+                const isLink = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
+                answersBlocks.push({
+                    type: "section",
+                    text: {
+                        type: "mrkdwn",
+                        text: `*${label}:*\n${isLink ? `<${answer}|Click to view>` : answer}`
+                    }
+                });
+            }
+            answersBlocks.push({ type: "divider" });
+        }
 
 
         const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
@@ -401,7 +421,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                         { type: "mrkdwn", text: `*Submitted At:*\n${submittedDate}` },
                     ],
                 },
-                { type: "divider" },
+                ...answersBlocks,
                 {
                     type: "actions",
                     elements: [
@@ -866,3 +886,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
+
+    
