@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { getSubmissionTemplateById, SubmissionTemplate, getSubmissionStatus, Submission } from '@/firebase/submissions';
+import { getSubmissionTemplateById, SubmissionTemplate, getSubmission, Submission } from '@/firebase/submissions';
 import { uploadFile } from '@/firebase/storage';
 import { addDoc, collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
@@ -113,7 +113,7 @@ function SubmissionPageInternal() {
             try {
                 const [templateData, submissionData] = await Promise.all([
                     getSubmissionTemplateById(templateId),
-                    getSubmissionStatus(user.uid, courseId, templateId)
+                    getSubmission(user.uid, courseId, templateId)
                 ]);
 
                 if (templateData) {
@@ -198,7 +198,7 @@ function SubmissionPageInternal() {
             await setDoc(submissionRef, submissionData);
             
             // Create trigger for Slack notification
-            const notificationTriggerRef = collection(db, 'submissionNotifications');
+            const notificationTriggerRef = collection(firestore, 'submissionNotifications');
             await addDoc(notificationTriggerRef, {
                 submissionPath: submissionRef.path,
                 createdAt: serverTimestamp(),
