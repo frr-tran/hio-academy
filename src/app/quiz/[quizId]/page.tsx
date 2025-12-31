@@ -258,7 +258,6 @@ const SubmissionResult = ({
   );
 }
 
-// Cleaned up Renderer, uses Controller correctly
 function QuestionRenderer({ form, question, qIndex }: { form: any, question: QuizQuestion, qIndex: number }) {
   const { t, language } = useTranslation();
   const getBilingualValue = (field: any) => getBilingualValueStatic(field, language);
@@ -399,7 +398,7 @@ export default function StandaloneQuizPage() {
       console.log("RHF Form State Changed:", value);
     });
     return () => subscription.unsubscribe();
-  }, [form]);
+  }, [form.watch]);
 
   const getBilingualValue = (field: any) => getBilingualValueStatic(field, language);
 
@@ -476,7 +475,6 @@ export default function StandaloneQuizPage() {
     console.log('[onSubmit] Processed Payload to be sent:', JSON.stringify(answersForSubmission, null, 2));
 
     try {
-      // Pass the full quiz data to the submission function
       const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
       toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
       if (result.flowResult) setFlowResult(result.flowResult);
