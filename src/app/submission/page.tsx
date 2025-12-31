@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo } from 'react';
+import { Suspense, useMemo, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -12,14 +12,74 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { getSubmissionTemplateById, SubmissionTemplate } from '@/firebase/submissions';
+import { getSubmissionTemplateById, SubmissionTemplate, getSubmissionStatus, Submission } from '@/firebase/submissions';
 import { uploadFile } from '@/firebase/storage';
 import { addDoc, collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
-import { Loader2, ArrowLeft } from 'lucide-react';
-import React, { useState, useEffect, useCallback } from 'react';
+import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle } from 'lucide-react';
+import React from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
+import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+
+function SubmissionStatusDisplay({ submission, courseId }: { submission: Submission, courseId: string }) {
+    const { t } = useTranslation();
+
+    const getStatusInfo = () => {
+        switch (submission.status) {
+            case 'pending':
+                return {
+                    icon: <Clock className="w-12 h-12 text-yellow-500" />,
+                    title: "Bài nộp đang chờ duyệt",
+                    description: "Bạn đã nộp bài thành công. Vui lòng chờ giáo viên xem xét và phê duyệt.",
+                    badge: <Badge variant="secondary">{t('status_pending')}</Badge>
+                };
+            case 'approved':
+                return {
+                    icon: <CheckCircle className="w-12 h-12 text-green-500" />,
+                    title: "Bài nộp đã được duyệt",
+                    description: "Chúc mừng! Bài nộp của bạn đã được phê duyệt. Bạn có thể tiếp tục khóa học.",
+                    badge: <Badge>{t('status_approved')}</Badge>
+                };
+            case 'rejected':
+                 return {
+                    icon: <XCircle className="w-12 h-12 text-destructive" />,
+                    title: "Bài nộp đã bị từ chối",
+                    description: "Rất tiếc, bài nộp của bạn chưa đạt yêu cầu. Vui lòng xem lại và thử lại.",
+                    badge: <Badge variant="destructive">{t('status_rejected')}</Badge>
+                };
+            default:
+                return {
+                    icon: <Clock className="w-12 h-12 text-muted-foreground" />,
+                    title: "Đã nộp bài",
+                    description: "Trạng thái bài nộp của bạn đang được cập nhật.",
+                    badge: <Badge variant="outline">{submission.status}</Badge>
+                };
+        }
+    };
+
+    const { icon, title, description, badge } = getStatusInfo();
+
+    return (
+         <Card>
+            <CardContent className="flex flex-col items-center justify-center p-8 text-center space-y-4">
+                {icon}
+                <h2 className="text-xl font-semibold">{title}</h2>
+                <p className="text-muted-foreground">{description}</p>
+                {badge}
+                <div className="pt-4">
+                    <Button asChild>
+                        <Link href={`/courses/${courseId}`}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            {t('back_to_course')}
+                        </Link>
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
 
 function SubmissionPageInternal() {
     const router = useRouter();
@@ -29,12 +89,46 @@ function SubmissionPageInternal() {
     const { t, language } = useTranslation();
 
     const [template, setTemplate] = useState<SubmissionTemplate | null>(null);
+    const [existingSubmission, setExistingSubmission] = useState<Submission | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     
     const courseId = searchParams.get('courseId');
     const templateId = searchParams.get('templateId');
     const triggerType = searchParams.get('triggerType');
+
+    useEffect(() => {
+        const fetchInitialData = async () => {
+            if (!user || !courseId || !templateId) {
+                setIsLoading(false);
+                return;
+            }
+            setIsLoading(true);
+            try {
+                const [templateData, submissionData] = await Promise.all([
+                    getSubmissionTemplateById(templateId),
+                    getSubmissionStatus(user.uid, courseId, templateId)
+                ]);
+
+                if (templateData) {
+                    setTemplate(templateData);
+                } else {
+                    toast({ variant: 'destructive', title: "Lỗi", description: "Không tìm thấy mẫu bài nộp." });
+                }
+
+                if (submissionData) {
+                    setExistingSubmission(submissionData);
+                }
+
+            } catch (error) {
+                 toast({ variant: 'destructive', title: "Lỗi", description: "Không thể tải dữ liệu bài nộp." });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchInitialData();
+    }, [user, courseId, templateId, toast]);
 
     const formSchema = useMemo(() => {
         if (!template) return z.object({});
@@ -56,24 +150,6 @@ function SubmissionPageInternal() {
     const form = useForm({
         resolver: zodResolver(formSchema),
     });
-
-    useEffect(() => {
-        if (!templateId) {
-            toast({ variant: 'destructive', title: "Lỗi", description: "Không tìm thấy ID mẫu." });
-            setIsLoading(false);
-            return;
-        }
-
-        getSubmissionTemplateById(templateId).then(fetchedTemplate => {
-            if (fetchedTemplate) {
-                setTemplate(fetchedTemplate);
-            } else {
-                toast({ variant: 'destructive', title: "Lỗi", description: "Không tìm thấy mẫu bài nộp." });
-            }
-            setIsLoading(false);
-        });
-
-    }, [templateId, toast]);
 
     const getDisplayValue = (field: any) => {
         if (typeof field === 'object' && field) {
@@ -103,17 +179,20 @@ function SubmissionPageInternal() {
             const { firestore } = initializeFirebase();
             const submissionRef = doc(firestore, 'courses', courseId, 'submissions', `${user.uid}_${templateId}`);
             
-            await setDoc(submissionRef, {
+            const submissionData = {
                 userId: user.uid,
                 courseId: courseId,
                 templateId: templateId,
                 answers: answers,
                 status: 'pending',
                 submittedAt: serverTimestamp(),
-            });
+            };
+
+            await setDoc(submissionRef, submissionData);
             
+            setExistingSubmission({ ...submissionData, id: submissionRef.id, submittedAt: new Date() } as unknown as Submission);
+
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi đi." });
-            router.push(`/courses/${courseId}`);
 
         } catch (error) {
             console.error("Lỗi nộp bài:", error);
@@ -151,6 +230,10 @@ function SubmissionPageInternal() {
                  </CardContent>
             </Card>
         )
+    }
+
+    if (existingSubmission) {
+        return <SubmissionStatusDisplay submission={existingSubmission} courseId={courseId!} />;
     }
 
     return (

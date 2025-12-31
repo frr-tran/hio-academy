@@ -5,7 +5,7 @@ import { checkAppointmentStatus } from '@/firebase/appointments';
 import { doc, getDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 
-export async function findNextPendingAction(userId: string, course: CourseWithRequirements): Promise<any | null> {
+export async function findNextPendingAction(userId: string, course: CourseWithRequirements): Promise<{ type: string, config?: any, triggerType: string } | null> {
     if (!course.enrollmentRequirements || course.enrollmentRequirements.length === 0) {
         return null;
     }
@@ -23,9 +23,10 @@ export async function findNextPendingAction(userId: string, course: CourseWithRe
     }
 
 
-    const beforeEnrollActions = course.enrollmentRequirements.find(req => req.triggerType === 'before-enroll')?.actions || [];
+    const beforeEnrollTrigger = course.enrollmentRequirements.find(req => req.triggerType === 'before-enroll');
+    if (!beforeEnrollTrigger) return null;
 
-    for (const action of beforeEnrollActions) {
+    for (const action of beforeEnrollTrigger.actions) {
         let isCompleted = false;
 
         // Check status from flowSubmission document first
@@ -42,13 +43,13 @@ export async function findNextPendingAction(userId: string, course: CourseWithRe
                 const status = await checkAppointmentStatus(userId, course.id, 'before-enroll', action.config.appointmentSettingId);
                 isCompleted = status === 'passed';
             } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                const status = await getSubmissionStatus(userId, course.id, action.config.submissionTemplateId);
-                isCompleted = status === 'approved';
+                const submission = await getSubmissionStatus(userId, course.id, action.config.submissionTemplateId);
+                isCompleted = submission?.status === 'approved';
             }
         }
         
         if (!isCompleted) {
-            return action; // This is the next pending action
+            return { ...action, triggerType: 'before-enroll' }; // This is the next pending action
         }
     }
     return null; // All before-enroll actions are completed
