@@ -425,6 +425,15 @@ export default function StandaloneQuizPage() {
     defaultValues: { answers: {} },
   });
 
+  // Add this useEffect to monitor form state changes for debugging
+  useEffect(() => {
+    const subscription = form.watch((value, { name, type }) => {
+      console.log("RHF Form State Changed:", value);
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
+
+
   const getBilingualValue = (field: any) => {
     return getBilingualValueStatic(field, language);
   };
@@ -492,27 +501,23 @@ export default function StandaloneQuizPage() {
   useEffect(() => {
     if (quiz) {
         const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
+        const defaultAnswers: { [key: string]: any } = {};
         allQuestions.forEach(q => {
-            const fieldName = `answers.${q.id}`;
-            let defaultValue: any = '';
-            if (q.type === 'multiple-choice') {
-                defaultValue = {};
-            }
-            form.setValue(fieldName, defaultValue, { shouldDirty: false });
+            defaultAnswers[q.id] = q.type === 'multiple-choice' ? {} : '';
         });
+        form.reset({ answers: defaultAnswers });
     }
-}, [quiz, form]);
+  }, [quiz, form]);
 
 
 const onSubmit = async (data: QuizFormValues) => {
+    console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2));
     if (!quiz || !user) return;
     setIsSubmitting(true);
-    
-    console.log("[onSubmit] RHF Raw Form Data on Submit:", JSON.stringify(data, null, 2));
 
     const allQuestions = [...(quiz.questions || []), ...(quiz.groups || []).flatMap(g => g.questions)];
     console.log("[onSubmit] All questions for processing:", allQuestions.map(q => ({id: q.id, text: q.text})));
-    
+
     const answersForSubmission = allQuestions.map(q => {
         console.log(`[onSubmit Loop] Processing question ID: ${q.id}`);
         const answerValue = data.answers[q.id];
@@ -528,7 +533,7 @@ const onSubmit = async (data: QuizFormValues) => {
     console.log("[onSubmit] Processed Payload to be Sent:", JSON.stringify(answersForSubmission, null, 2));
     
     try {
-        const result = await submitQuizViaFunction(quizId, answersForSubmission, courseId, quiz);
+        const result = await submitQuizViaFunction(quizId, data.answers, courseId, quiz);
         
         toast({ title: t('submission_submitted_title'), description: t('submission_submitted_desc') });
         
@@ -616,7 +621,7 @@ const onSubmit = async (data: QuizFormValues) => {
                 ))}
 
                 {(quiz.groups || []).map((group, groupIndex) => (
-                    <Card key={group.id} className="p-4 bg-muted/30">
+                     <Card key={group.id} className="p-4 bg-muted/30">
                         <CardContent className="p-0 space-y-4">
                             <h4 className="font-bold">{getBilingualValue(group.title)}</h4>
                             <div className="pl-4 border-l-2 space-y-4">
@@ -697,4 +702,3 @@ function createDefaultQuestion(): QuizQuestion {
     hasCorrectAnswer: true,
   };
 }
-
