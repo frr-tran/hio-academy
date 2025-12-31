@@ -70,6 +70,12 @@ service cloud.firestore {
         isAdmin()
       );
     }
+    
+    // NEW: Allow collection group query for submissions
+    match /{path=**}/submissions/{submissionId} {
+      allow list: if isTeacherOrAdmin();
+    }
+
 
     /* ---------- Root-level NOTIFICATIONS for Functions and Client ---------- */
     match /notifications/{notificationId} {
