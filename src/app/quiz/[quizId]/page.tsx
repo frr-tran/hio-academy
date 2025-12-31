@@ -426,6 +426,7 @@ export default function StandaloneQuizPage() {
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
     defaultValues: { answers: {} },
+    shouldUnregister: false, // keep values even if inputs unmount
   });
 
   useEffect(() => {
@@ -506,7 +507,12 @@ export default function StandaloneQuizPage() {
         const allQuestions = [...(quiz.questions ?? []), ...(quiz.groups ?? []).flatMap(g => g.questions)];
         const defaultAnswers: { [key: string]: any } = {};
         allQuestions.forEach(q => {
-            defaultAnswers[q.id] = q.type === 'multiple-choice' ? {} : '';
+            // initialize types consistently with rendered fields
+            if (q.type === 'multiple-choice') {
+              defaultAnswers[q.id] = {}; // object keyed by option index -> boolean
+            } else {
+              defaultAnswers[q.id] = '';
+            }
         });
         form.reset({ answers: defaultAnswers });
     }
