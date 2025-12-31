@@ -90,6 +90,11 @@ service cloud.firestore {
       allow read, write, delete: if false;
     }
     
+    match /submissionNotifications/{notificationId} {
+      allow create: if isSignedIn(); // Cloud function will be triggered
+      allow read, write, delete: if false; // Only accessible by backend/functions
+    }
+    
     /* ---------- USERS ---------- */
     match /users/{userId} {
       allow read:  if isSignedIn();

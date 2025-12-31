@@ -183,7 +183,8 @@ function SubmissionPageInternal() {
             }
 
             const { firestore } = initializeFirebase();
-            const submissionRef = doc(firestore, 'courses', courseId, 'submissions', `${user.uid}_${templateId}`);
+            const submissionId = `${user.uid}_${templateId}`;
+            const submissionRef = doc(firestore, 'courses', courseId, 'submissions', submissionId);
             
             const submissionData = {
                 userId: user.uid,
@@ -196,6 +197,13 @@ function SubmissionPageInternal() {
 
             await setDoc(submissionRef, submissionData);
             
+            // Create trigger for Slack notification
+            const notificationTriggerRef = collection(db, 'submissionNotifications');
+            await addDoc(notificationTriggerRef, {
+                submissionPath: submissionRef.path,
+                createdAt: serverTimestamp(),
+            });
+
             setExistingSubmission({ ...submissionData, id: submissionRef.id, submittedAt: new Date() } as unknown as Submission);
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi đi." });

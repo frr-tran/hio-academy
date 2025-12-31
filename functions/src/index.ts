@@ -9,6 +9,7 @@ import axios from 'axios';
 
 
 const APPOINTMENT_SLACK_WEBHOOK_URL = defineSecret("APPOINTMENT_SLACK_WEBHOOK_URL");
+const SUBMISSION_SLACK_WEBHOOK_URL = defineSecret("SUBMISSION_SLACK_WEBHOOK_URL");
 const SLACK_SIGNING_SECRET = defineSecret("SLACK_SIGNING_SECRET");
 
 
@@ -39,6 +40,10 @@ const translations: Record<string, Record<string, string>> = {
     notif_appointment_approved_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
     notif_appointment_rejected_title: "Lịch hẹn của bạn đã bị từ chối",
     notif_appointment_rejected_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
+    notif_submission_approved_title: "Bài nộp của bạn đã được duyệt",
+    notif_submission_approved_message: "Bài nộp của bạn cho khóa học '{courseTitle}' đã được phê duyệt.",
+    notif_submission_rejected_title: "Bài nộp của bạn cần xem lại",
+    notif_submission_rejected_message: "Bài nộp của bạn cho khóa học '{courseTitle}' đã bị từ chối. Vui lòng xem lại và thử lại.",
   },
   en: {
     notif_new_comment_title: "New Comment on Your Course",
@@ -53,6 +58,10 @@ const translations: Record<string, Record<string, string>> = {
     notif_appointment_approved_message: "Your appointment for the course '{courseTitle}' has been confirmed.",
     notif_appointment_rejected_title: "Your Appointment was Rejected",
     notif_appointment_rejected_message: "Your appointment for the course '{courseTitle}' has been rejected.",
+    notif_submission_approved_title: "Your Submission Was Approved",
+    notif_submission_approved_message: "Your submission for the course '{courseTitle}' has been approved.",
+    notif_submission_rejected_title: "Your Submission Needs Review",
+    notif_submission_rejected_message: "Your submission for the course '{courseTitle}' was rejected. Please review and try again.",
   },
 };
 
@@ -334,6 +343,100 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
     }
   );
 
+export const sendSubmissionNotificationToSlack = onDocumentCreated(
+    {
+        document: "submissionNotifications/{notificationId}",
+        secrets: [SUBMISSION_SLACK_WEBHOOK_URL],
+    },
+    async (event) => {
+        const snapshot = event.data;
+        if (!snapshot) {
+            logger.log("No data associated with the event for submission Slack notification.");
+            return;
+        }
+
+        const notificationData = snapshot.data();
+        const { submissionPath } = notificationData; // Expecting `courses/{courseId}/submissions/{submissionId}`
+
+        const submissionSnapshot = await db.doc(submissionPath).get();
+        if (!submissionSnapshot.exists) {
+            logger.error(`Submission document ${submissionPath} not found.`);
+            return;
+        }
+        const submission = submissionSnapshot.data()!;
+
+        const [userDoc, courseDoc] = await Promise.all([
+            db.collection('users').doc(submission.userId).get(),
+            db.collection('courses').doc(submission.courseId).get(),
+        ]);
+        
+        const studentName = userDoc.exists ? userDoc.data()!.name : 'Unknown Student';
+        const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'Unknown Course';
+
+
+        const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
+        if (!slackWebhookUrl) {
+            logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
+            return;
+        }
+        
+        const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+
+        const slackMessage = {
+            blocks: [
+                {
+                    type: "header",
+                    text: {
+                        type: "plain_text",
+                        text: ":memo: New Student Submission",
+                        emoji: true,
+                    },
+                },
+                {
+                    type: "section",
+                    fields: [
+                        { type: "mrkdwn", text: `*Student:*\n${studentName}` },
+                        { type: "mrkdwn", text: `*Course:*\n${courseTitle}` },
+                        { type: "mrkdwn", text: `*Submitted At:*\n${submittedDate}` },
+                    ],
+                },
+                { type: "divider" },
+                {
+                    type: "actions",
+                    elements: [
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Approve", emoji: true },
+                            style: "primary",
+                            value: submissionPath,
+                            action_id: "approve_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Reject", emoji: true },
+                            style: "danger",
+                            value: submissionPath,
+                            action_id: "reject_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "View in App", emoji: true },
+                            url: `${appUrl}/admin/submissions`,
+                        },
+                    ],
+                },
+            ],
+        };
+
+        try {
+            await axios.post(slackWebhookUrl, slackMessage);
+        } catch (error) {
+            logger.error("Exception when sending submission notification to Slack:", error);
+        }
+    }
+);
+
 
 export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
   const snapshot = event.data;
@@ -588,7 +691,7 @@ async function enrollUserInCourse(userId: string, courseId: string, transaction:
 /**
  * Handles interactions from Slack (e.g., button clicks for approvals).
  */
-export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET] }, async (req, res) => {
+export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET, SUBMISSION_SLACK_WEBHOOK_URL, APPOINTMENT_SLACK_WEBHOOK_URL] }, async (req, res) => {
     const signingSecret = SLACK_SIGNING_SECRET.value();
     if (!signingSecret) {
         logger.error("Slack signing secret is not configured.");
@@ -633,7 +736,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
         
         let newStatus: 'approved' | 'rejected' | '' = '';
-        let ref;
+        let ref: admin.firestore.DocumentReference;
         let data: admin.firestore.DocumentData;
         let courseId;
         let userId;
@@ -663,6 +766,32 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 newStatus === 'approved' ? 'notif_appointment_approved_message' : 'notif_appointment_rejected_message',
                 { courseTitle: data.courseTitle },
                 `/appointment/book?courseId=${courseId}`
+            );
+        } else if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
+            const submissionPath = action.value;
+            ref = db.doc(submissionPath);
+            const doc = await ref.get();
+            if (!doc.exists) throw new Error(`Submission ${submissionPath} not found.`);
+            data = doc.data()!;
+            courseId = data.courseId;
+            userId = data.userId;
+            newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+
+            await ref.update({
+                status: newStatus,
+                reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+                reviewerId: userWhoClicked.id,
+            });
+
+            const courseDoc = await db.collection('courses').doc(courseId).get();
+            const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'the course';
+
+             await sendStudentNotification(
+                userId,
+                newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title',
+                newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message',
+                { courseTitle },
+                `/courses/${courseId}` // Link back to the course page
             );
         }
 

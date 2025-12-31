@@ -480,6 +480,22 @@
         }
       },
       {
+        "path": "/submissionNotifications/{notificationId}",
+        "definition": {
+          "entityName": "SubmissionNotification",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "submissionPath": {
+                "type": "string",
+                "description": "Full path to the submission document, e.g., 'courses/{courseId}/submissions/{submissionId}'"
+              }
+            }
+          },
+          "description": "Triggers a Slack notification for a new student submission."
+        }
+      },
+      {
         "path": "/products/{productId}",
         "definition": {
           "entityName": "Product",
