@@ -34,7 +34,6 @@ import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
-import { checkAndEnrollUserAfterSubmission } from '@/firebase/quizzes';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
@@ -89,31 +88,8 @@ export default function CourseViewerPage() {
   const handleConfirmPopup = async () => {
       if (!user || !course || !activePopup) return;
       
-      const { firestore } = initializeFirebase();
-      const flowSubmissionRef = doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`);
-      
-      try {
-          const result = await checkAndEnrollUserAfterSubmission(user.uid, course.id);
-          setIsPopupOpen(false);
-          setActivePopup(null);
-          
-          if (result.status === 'enrolled') {
-              await fetchEnrolledCourses();
-              router.push(`/courses/${course.id}`);
-          } else if (result.status === 'pending' && result.nextAction) {
-              const { type, config } = result.nextAction;
-              let nextPath = '#';
-              if (type === 'quiz' && config?.quizId) {
-                  nextPath = `/quiz/${config.quizId}?courseId=${course.id}`;
-              } else if (type === 'book-appointment') {
-                  nextPath = `/appointment/book?courseId=${course.id}`;
-              }
-              router.push(nextPath);
-          }
-      } catch (error) {
-          console.error("Error marking popup as passed:", error);
-          toast({ variant: 'destructive', title: "Error", description: "Could not save your action."});
-      }
+      setIsPopupOpen(false);
+      setActivePopup(null);
   };
 
 
@@ -146,12 +122,7 @@ export default function CourseViewerPage() {
 
                 for (const action of afterLearningTrigger.actions) {
                     let isActionCompleted = false;
-                    if (action.type === 'quiz' && action.config?.quizId) {
-                        const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
-                        if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
-                            isActionCompleted = true;
-                        }
-                    } else if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+                    if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
                         const appointmentStatus = await checkAppointmentStatus(user.uid, course.id, 'after-learning', action.config.appointmentSettingId);
                         if (appointmentStatus === 'passed') {
                             isActionCompleted = true;
@@ -252,15 +223,7 @@ export default function CourseViewerPage() {
   const displayTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
   const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
 
-  const hasLegacyQuiz = course?.quiz && course.quiz.length > 0;
   const isCourseCompleted = progressPercentage >= 100;
-  
-  const isLegacyQuizPassed = useMemo(() => {
-    if (!hasLegacyQuiz || !course) return false;
-    const quizProgress = progress.get(`${course.id}_final_quiz`);
-    return !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
-  }, [progress, course, hasLegacyQuiz]);
-
 
   const CompletionAction = () => {
     if (!isCourseCompleted) return null;
@@ -305,17 +268,14 @@ export default function CourseViewerPage() {
                          const actionIdentifier = action.config.quizId || action.config.appointmentSettingId;
                          const isActionCompleted = completedActions.has(actionIdentifier);
                          const getActionIcon = (type: string) => {
-                             if (type === 'quiz') return <FileQuestion className="mr-2 h-4 w-4" />;
                              if (type === 'book-appointment') return <CalendarDays className="mr-2 h-4 w-4" />;
                              return <ChevronRight className="mr-2 h-4 w-4" />;
                          }
                          const getActionText = (action: any) => {
-                             if (action.type === 'quiz') return t('start_final_quiz');
                              if (action.type === 'book-appointment') return t('appointment_book_title');
                              return 'Complete Action';
                          }
                          const getActionLink = (action: any) => {
-                             if (action.type === 'quiz') return `/quiz/${action.config.quizId}?courseId=${id}`;
                              if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=after-learning`;
                              return '#';
                          }
@@ -348,27 +308,6 @@ export default function CourseViewerPage() {
         );
     }
     
-    // Case 2: Course has a legacy quiz that is not yet passed
-    if (hasLegacyQuiz && !isLegacyQuizPassed) {
-        return (
-            <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center">
-                    <FileQuestion className="h-8 w-8 text-secondary mr-4" />
-                    <div>
-                        <h4 className="font-bold text-secondary">{t('congratulations')}</h4>
-                        <p className="text-sm text-secondary/90">{t('quiz_next_step')}</p>
-                    </div>
-                </div>
-                <Button asChild variant="secondary" className="flex-shrink-0 transition-all">
-                    <Link href={`/courses/${id}/quiz`}>
-                        <FileQuestion className="mr-2 h-4 w-4" />
-                        {t('start_final_quiz')}
-                    </Link>
-                </Button>
-            </div>
-        );
-    }
-
     // Case 3: All requirements met, eligible for certificate
     return (
         <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -541,33 +480,6 @@ export default function CourseViewerPage() {
                                         </li>
                                     )
                                 })}
-                                 {hasLegacyQuiz && (
-                                    <li className="transition-colors bg-muted/20 hover:bg-muted/50">
-                                        <Link href={`/courses/${course.id}/quiz`} className={cn("flex items-center p-4", !isCourseCompleted && "pointer-events-none opacity-50")}>
-                                             {isLegacyQuizPassed ? (
-                                                <CheckCircle className="h-5 w-5 mr-4 text-green-500" />
-                                             ) : !isCourseCompleted ? (
-                                                <Lock className="h-5 w-5 mr-4 text-muted-foreground" />
-                                             ) : (
-                                                <FileQuestion className="h-5 w-5 text-primary" />
-                                             )}
-                                             <div className="flex-1">
-                                                <Button
-                                                    asChild
-                                                    variant="secondary"
-                                                    className={cn(
-                                                        "p-0 h-auto font-bold text-sm transition-all",
-                                                        isCourseCompleted && "text-base"
-                                                    )}
-                                                >
-                                                    <span>{t('final_quiz_title')}</span>
-                                                </Button>
-                                                {!isCourseCompleted && <p className="text-xs text-muted-foreground">{t('must_complete_100_to_get_certificate')}</p>}
-                                             </div>
-                                             <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                        </Link>
-                                    </li>
-                                 )}
                             </ul>
                         </div>
                     </TabsContent>

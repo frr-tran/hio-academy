@@ -35,13 +35,11 @@ import { getSubmissionStatus, QuizSubmission } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment, checkAppointmentStatus } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
-import { checkAndEnrollUserAfterSubmission, getQuizByIdViaFunction } from "@/firebase/quizzes";
 import { Popup, getPopupById } from "@/firebase/popups";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
 import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
-import { Quiz } from "@/models/quiz";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -102,7 +100,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
-    const [quizzesData, setQuizzesData] = useState<Record<string, Quiz>>({});
 
 
     useEffect(() => {
@@ -120,22 +117,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             setAvailableAppointmentSettings(settings);
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
-            
-            // Fetch quiz data individually and securely
-            const quizIdsToFetch = allActions.filter(a => a.type === 'quiz' && a.config?.quizId).map(a => a.config.quizId);
-            const fetchedQuizzes: Record<string, Quiz> = {};
-            for (const quizId of quizIdsToFetch) {
-                try {
-                    const { quiz } = await getQuizByIdViaFunction(quizId);
-                    if (quiz) {
-                        fetchedQuizzes[quizId] = quiz;
-                    }
-                } catch (error) {
-                    console.error(`Failed to fetch quiz ${quizId}`, error);
-                }
-            }
-            setQuizzesData(fetchedQuizzes);
-
 
             const statuses = await Promise.all(allActions.map(async (action): Promise<ActionWithStatus> => {
                 let status: ActionWithStatus['status'] = 'not-started';
@@ -152,14 +133,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}&appointmentSettingId=${action.config.appointmentSettingId}`;
-                    } else if (action.type === 'quiz' && action.config?.quizId) {
-                        const submissionStatus = await getSubmissionStatus(user.uid, action.config.quizId);
-                         if (submissionStatus) {
-                            status = submissionStatus;
-                        }
-                        link = `/quiz/${action.config.quizId}?courseId=${course.id}&triggerType=${action.triggerType}`;
-                    }
-                    else if (action.type === 'popup-display' && action.config?.popupId) {
+                    } else if (action.type === 'popup-display' && action.config?.popupId) {
                          const actionIdentifier = `${action.triggerType}_popup-display_${action.config.popupId}`;
                         if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
                             status = 'passed';
@@ -181,9 +155,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
 
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
-            case 'quiz':
-                const quiz = quizzesData[action.config?.quizId];
-                return quiz ? `${t('req_dialog_complete_quiz')}: ${getTranslation(quiz.title, language)}` : t('req_dialog_complete_quiz');
             case 'book-appointment':
                 const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
                 return setting ? `${t('req_dialog_complete_consultation')}: ${setting.name}` : t('req_dialog_complete_consultation');
@@ -196,8 +167,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     
     const getRequirementIcon = (actionType: string) => {
         switch (actionType) {
-            case 'quiz':
-                return <FileQuestion className="h-5 w-5 text-primary" />;
             case 'book-appointment':
                 return <Calendar className="h-5 w-5 text-primary" />;
             case 'popup-display':
@@ -327,7 +296,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                             {getStatusBadge(req.status)}
                                              <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
                                                 <ExternalLink className="h-4 w-4" />
-                                            </Button>
+                                             </Button>
                                          </div>
                                     </div>
                                 ))}
@@ -356,6 +325,29 @@ export function PopupDisplayDialog({
     courseId?: string | null;
 }) {
     const { t, language } = useTranslation();
+    const { user } = useAuth();
+    const router = useRouter();
+
+    const handleConfirm = async () => {
+        if (!user || !courseId) {
+            onConfirm();
+            return;
+        }
+
+        const { firestore } = initializeFirebase();
+        const flowSubmissionRef = doc(firestore, `courses/${courseId}/flowSubmissions/${user.uid}`);
+        
+        try {
+            const flowSubmissionSnap = await getDoc(flowSubmissionRef);
+            if(flowSubmissionSnap.exists()) {
+                // Logic to update the popup action status can be added here if needed
+            }
+        } catch (error) {
+            console.error("Error confirming popup:", error);
+        }
+        
+        onConfirm();
+    };
     
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -367,7 +359,7 @@ export function PopupDisplayDialog({
                     <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getTranslation(popup?.content || '', language) }} />
                 </ScrollArea>
                 <DialogFooter>
-                    <Button onClick={onConfirm}>{t('close')}</Button>
+                    <Button onClick={handleConfirm}>{t('close')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -383,10 +375,7 @@ const findNextPendingAction = async (userId: string | null, courseId: string, re
     
     for (const action of allActions) {
         let isCompleted = false;
-        if (action.type === 'quiz' && action.config?.quizId) {
-            const status = await getSubmissionStatus(userId, action.config.quizId);
-            isCompleted = status === 'approved' || status === 'auto-passed';
-        } else if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+        if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
             const status = await checkAppointmentStatus(userId, courseId, action.triggerType as any, action.config.appointmentSettingId);
             isCompleted = status === 'passed';
         }
