@@ -31,18 +31,17 @@ import { translateText } from '@/ai/flows/translate-text-flow';
 const bilingualSchema = z.object({
   vi: z.string().optional(),
   en: z.string().optional(),
-}).refine(data => data.vi || data.en, {
+}).refine(data => (data.vi?.trim() || data.en?.trim()), {
     message: "Phải có ít nhất một ngôn ngữ được điền.",
-    path: ["vi"], // Attach error to one field for display
+    path: ["vi"],
 });
-
 
 const formFieldSchema = z.object({
   id: z.string().min(1),
   label: bilingualSchema,
   type: z.enum(['text', 'textarea', 'file', 'radio']),
   required: z.boolean().default(true),
-  options: z.array(bilingualSchema).optional(),
+  options: z.array(z.object({ text: bilingualSchema })).optional(),
 });
 
 const fieldGroupSchema = z.object({
@@ -171,7 +170,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                 values.fields.map(async f => ({
                     ...f,
                     label: await autoTranslateBilingualField(f.label),
-                    options: f.options ? await Promise.all(f.options.map(opt => autoTranslateBilingualField(opt))) : []
+                    options: f.options ? await Promise.all(f.options.map(async opt => ({...opt, text: await autoTranslateBilingualField(opt.text)}))) : []
                 }))
             ) : [];
 
@@ -182,7 +181,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     fields: await Promise.all(g.fields.map(async f => ({
                         ...f,
                         label: await autoTranslateBilingualField(f.label),
-                        options: f.options ? await Promise.all(f.options.map(opt => autoTranslateBilingualField(opt))) : []
+                        options: f.options ? await Promise.all(f.options.map(async opt => ({ ...opt, text: await autoTranslateBilingualField(opt.text)}))) : []
                     })))
                 }))
             ) : [];
@@ -513,7 +512,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <TabsContent value="vi" className="mt-4">
                                      <FormField
                                         control={form.control}
-                                        name={`${fieldPath}.options.${optionIndex}.vi`}
+                                        name={`${fieldPath}.options.${optionIndex}.text.vi`}
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormControl><Input placeholder={`Tùy chọn ${optionIndex + 1} (VI)`} {...field} /></FormControl>
@@ -524,7 +523,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <TabsContent value="en" className="mt-4">
                                      <FormField
                                         control={form.control}
-                                        name={`${fieldPath}.options.${optionIndex}.en`}
+                                        name={`${fieldPath}.options.${optionIndex}.text.en`}
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormControl><Input placeholder={`Option ${optionIndex + 1} (EN)`} {...field} /></FormControl>
@@ -538,7 +537,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                             </Button>
                         </div>
                     ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => append({ vi: '', en: '' })}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => appendOption({ text: { vi: '', en: '' } })}>
                         <PlusCircle className="mr-2 h-4 w-4" />Thêm tùy chọn
                     </Button>
                 </div>

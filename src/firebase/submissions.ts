@@ -36,7 +36,7 @@ export interface SubmissionTemplateField {
     label: { vi: string; en: string };
     type: 'text' | 'textarea' | 'file' | 'radio';
     required: boolean;
-    options?: { vi: string, en: string }[];
+    options?: { text: { vi: string, en: string } }[];
 }
 
 export interface SubmissionTemplateFieldGroup {
