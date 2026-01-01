@@ -30,7 +30,7 @@ import {
     DialogDescription,
     DialogFooter,
 } from "@/components/ui/dialog";
-import { getSubmission } from "@/firebase/submissions";
+import { getSubmission, SubmissionTemplate, getAllSubmissionTemplates } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment, checkAppointmentStatus } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
@@ -99,6 +99,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
+    const [availableSubmissionTemplates, setAvailableSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
 
 
     useEffect(() => {
@@ -111,9 +112,13 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             const flowSubmissionSnap = flowSubmissionRef ? await getDoc(flowSubmissionRef) : null;
             const flowSubmissionData = flowSubmissionSnap?.data();
 
-            // Fetch appointment settings
-            const settings = await getAllAppointmentSettings();
+            // Fetch appointment settings and submission templates
+            const [settings, templates] = await Promise.all([
+                getAllAppointmentSettings(),
+                getAllSubmissionTemplates(),
+            ]);
             setAvailableAppointmentSettings(settings);
+            setAvailableSubmissionTemplates(templates);
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
 
@@ -154,7 +159,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
 
         fetchStatuses();
 
-    }, [open, user, course, language]);
+    }, [open, user, course]);
 
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
@@ -164,7 +169,9 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             case 'popup-display':
                 return t('req_dialog_view_popup');
             case 'submit-work':
-                 return "Hoàn thành bài nộp";
+                 const template = availableSubmissionTemplates.find(t => t.id === action.config?.submissionTemplateId);
+                 const title = template ? getTranslation(template.title, language) : "Bài nộp";
+                 return `${t('Hoàn thành bài nộp')}: ${title}`;
             default:
                 return t('req_dialog_complete_requirement');
         }
