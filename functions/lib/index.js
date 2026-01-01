@@ -311,20 +311,40 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     const template = templateDoc.exists ? templateDoc.data() : null;
     const answersBlocks = [];
     if (template) {
-        answersBlocks.push({ type: "divider" });
-        for (const field of template.fields) {
-            const answer = submission.answers[field.id] || '_Not provided_';
+        const createAnswerBlock = (field, answer) => {
             const label = field.label.vi || field.label.en;
             const isLink = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
-            answersBlocks.push({
+            return {
                 type: "section",
                 text: {
                     type: "mrkdwn",
                     text: `*${label}:*\n${isLink ? `<${answer}|Click to view>` : answer}`
                 }
-            });
-        }
+            };
+        };
         answersBlocks.push({ type: "divider" });
+        // Process standalone fields
+        if (template.fields && template.fields.length > 0) {
+            for (const field of template.fields) {
+                const answer = submission.answers[field.id] || '_Not provided_';
+                answersBlocks.push(createAnswerBlock(field, answer));
+            }
+        }
+        // Process grouped fields
+        if (template.fieldGroups && template.fieldGroups.length > 0) {
+            for (const group of template.fieldGroups) {
+                const groupTitle = group.title.vi || group.title.en;
+                answersBlocks.push({ type: "divider" });
+                answersBlocks.push({
+                    type: "context",
+                    elements: [{ type: "mrkdwn", text: `*${groupTitle}*` }]
+                });
+                for (const field of group.fields) {
+                    const answer = submission.answers[field.id] || '_Not provided_';
+                    answersBlocks.push(createAnswerBlock(field, answer));
+                }
+            }
+        }
     }
     const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
@@ -352,6 +372,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                 ],
             },
             ...answersBlocks,
+            { type: "divider" },
             {
                 type: "actions",
                 elements: [

@@ -378,20 +378,42 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
 
         const answersBlocks: any[] = [];
         if (template) {
-            answersBlocks.push({ type: "divider" });
-            for (const field of template.fields) {
-                const answer = submission.answers[field.id] || '_Not provided_';
+            const createAnswerBlock = (field: any, answer: string) => {
                 const label = field.label.vi || field.label.en;
                 const isLink = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
-                answersBlocks.push({
+                return {
                     type: "section",
                     text: {
                         type: "mrkdwn",
                         text: `*${label}:*\n${isLink ? `<${answer}|Click to view>` : answer}`
                     }
-                });
-            }
+                };
+            };
             answersBlocks.push({ type: "divider" });
+            
+            // Process standalone fields
+            if (template.fields && template.fields.length > 0) {
+                for (const field of template.fields) {
+                    const answer = submission.answers[field.id] || '_Not provided_';
+                    answersBlocks.push(createAnswerBlock(field, answer));
+                }
+            }
+
+            // Process grouped fields
+            if (template.fieldGroups && template.fieldGroups.length > 0) {
+                for (const group of template.fieldGroups) {
+                    const groupTitle = group.title.vi || group.title.en;
+                    answersBlocks.push({ type: "divider" });
+                    answersBlocks.push({
+                        type: "context",
+                        elements: [{ type: "mrkdwn", text: `*${groupTitle}*` }]
+                    });
+                    for (const field of group.fields) {
+                        const answer = submission.answers[field.id] || '_Not provided_';
+                        answersBlocks.push(createAnswerBlock(field, answer));
+                    }
+                }
+            }
         }
 
 
@@ -423,6 +445,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     ],
                 },
                 ...answersBlocks,
+                { type: "divider" },
                 {
                     type: "actions",
                     elements: [
@@ -865,15 +888,15 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
             throw new HttpsError('not-found', "Appointment not found.");
         }
 
-        // Step 1: Update the appointment status
+        // Step 1: Update the appointment status outside of a transaction.
         await appointmentRef.update({
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         
         // Step 2: If the call was passed, then check the flow status.
-        // This is the crucial step that was missing.
         if (callStatus === 'passed') {
+            // This function now runs its own transaction safely.
             const flowResult = await _checkFlowStatusAndProceed(studentId, courseId);
             return { success: true, status: 'updated', flowResult };
         }
