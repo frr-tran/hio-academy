@@ -459,7 +459,8 @@ async function isActionCompleted(action, userId, courseId, triggerType) {
         const submissionRef = db.collection('courses').doc(courseId).collection('submissions').doc(submissionId);
         const submissionSnap = await submissionRef.get();
         if (submissionSnap.exists) {
-            return submissionSnap.data()?.status === 'approved';
+            const status = submissionSnap.data()?.status;
+            return status === 'approved' || status === 'auto-passed';
         }
     }
     return false;
@@ -752,4 +753,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     }
 });
 //# sourceMappingURL=index.js.map
-    

@@ -865,15 +865,15 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
             throw new HttpsError('not-found', "Appointment not found.");
         }
 
-        // Step 1: Update the appointment status outside of a transaction.
+        // Step 1: Update the appointment status
         await appointmentRef.update({
             callStatus: callStatus,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         
         // Step 2: If the call was passed, then check the flow status.
+        // This is the crucial step that was missing.
         if (callStatus === 'passed') {
-            // This function now runs its own transaction safely.
             const flowResult = await _checkFlowStatusAndProceed(studentId, courseId);
             return { success: true, status: 'updated', flowResult };
         }
@@ -888,5 +888,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
-
-    
