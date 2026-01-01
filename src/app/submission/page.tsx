@@ -140,9 +140,11 @@ function SubmissionPageInternal() {
 
     const formSchema = useMemo(() => {
         if (!template) return z.object({});
+        
         const schemaShape: { [key: string]: z.ZodType<any, any> } = {};
-        template.fields.forEach(field => {
-            if (field.required) {
+        
+        const processField = (field: any) => {
+             if (field.required) {
                 if (field.type === 'file') {
                     schemaShape[field.id] = z.any().refine(file => file instanceof File, "Vui lòng tải lên một tệp.");
                 } else {
@@ -151,7 +153,13 @@ function SubmissionPageInternal() {
             } else {
                  schemaShape[field.id] = z.any().optional();
             }
+        };
+
+        template.fields?.forEach(processField);
+        template.fieldGroups?.forEach(group => {
+            group.fields.forEach(processField);
         });
+
         return z.object(schemaShape);
     }, [template]);
 
@@ -175,12 +183,16 @@ function SubmissionPageInternal() {
 
         try {
             const answers: { [key: string]: string } = {};
-            for (const field of template!.fields) {
-                if (field.type === 'file' && data[field.id] instanceof File) {
-                    const fileUrl = await uploadFile(data[field.id], `submissions/${user.uid}/${courseId}`);
-                    answers[field.id] = fileUrl;
-                } else {
-                    answers[field.id] = data[field.id];
+            const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
+
+            for (const field of allFields) {
+                if (data[field.id] !== undefined) {
+                    if (field.type === 'file' && data[field.id] instanceof File) {
+                        const fileUrl = await uploadFile(data[field.id], `submissions/${user.uid}/${courseId}`);
+                        answers[field.id] = fileUrl;
+                    } else {
+                        answers[field.id] = data[field.id];
+                    }
                 }
             }
 
@@ -193,7 +205,6 @@ function SubmissionPageInternal() {
                 if (template.autoApprovalCriteria?.type === 'on-submit') {
                     status = 'auto-passed';
                 }
-                // Placeholder for score logic - requires actual scoring first
             }
             
             const submissionData = {
@@ -207,7 +218,6 @@ function SubmissionPageInternal() {
 
             await setDoc(submissionRef, submissionData);
             
-            // Create trigger for Slack notification only for manual approvals
             if (status === 'pending') {
               const notificationTriggerRef = collection(firestore, 'submissionNotifications');
               await addDoc(notificationTriggerRef, {
@@ -220,7 +230,6 @@ function SubmissionPageInternal() {
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi đi." });
             
-            // If auto-approved, immediately check flow status
             if (status === 'auto-passed') {
                 const functions = getFunctions();
                 const checkAndEnroll = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
@@ -231,7 +240,6 @@ function SubmissionPageInternal() {
                     toast({ title: "Đã đăng ký!", description: "Bạn đã hoàn thành yêu cầu và được ghi danh vào khóa học." });
                     router.push(`/courses/${courseId}`);
                 } else {
-                     // Even if not enrolled, refresh to show the passed status
                     router.refresh();
                 }
             }
@@ -243,6 +251,30 @@ function SubmissionPageInternal() {
             setIsSubmitting(false);
         }
     };
+    
+    const renderField = (field: any) => (
+         <FormField
+            key={field.id}
+            control={form.control}
+            name={field.id}
+            render={({ field: formField }) => (
+                <FormItem>
+                    <FormLabel>{getDisplayValue(field.label)} {field.required && <span className="text-destructive">*</span>}</FormLabel>
+                    <FormControl>
+                        {field.type === 'textarea' ? (
+                            <Textarea {...formField} />
+                        ) : field.type === 'file' ? (
+                            <Input type="file" onChange={e => formField.onChange(e.target.files?.[0])} />
+                        ) : (
+                            <Input {...formField} />
+                        )}
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    );
+
 
     if (isLoading) {
         return (
@@ -287,28 +319,23 @@ function SubmissionPageInternal() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                        {template.fields.map(field => (
-                            <FormField
-                                key={field.id}
-                                control={form.control}
-                                name={field.id}
-                                render={({ field: formField }) => (
-                                    <FormItem>
-                                        <FormLabel>{getDisplayValue(field.label)} {field.required && <span className="text-destructive">*</span>}</FormLabel>
-                                        <FormControl>
-                                            {field.type === 'textarea' ? (
-                                                <Textarea {...formField} />
-                                            ) : field.type === 'file' ? (
-                                                <Input type="file" onChange={e => formField.onChange(e.target.files?.[0])} />
-                                            ) : (
-                                                <Input {...formField} />
-                                            )}
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        ))}
+                        {template.fields && template.fields.length > 0 && (
+                            <div className="space-y-6">
+                                {template.fields.map(renderField)}
+                            </div>
+                        )}
+
+                        {template.fieldGroups && template.fieldGroups.length > 0 && (
+                            <div className="space-y-8">
+                                {template.fieldGroups.map(group => (
+                                    <div key={group.id} className="space-y-4 p-4 border rounded-lg bg-muted/20">
+                                        <h3 className="text-lg font-semibold">{getDisplayValue(group.title)}</h3>
+                                        {group.fields.map(renderField)}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        
                         <div className="flex gap-4">
                             <Button type="submit" disabled={isSubmitting}>
                                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
