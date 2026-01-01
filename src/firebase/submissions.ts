@@ -36,7 +36,8 @@ export interface SubmissionTemplateField {
     label: { vi: string; en: string };
     type: 'text' | 'textarea' | 'file' | 'radio' | 'email' | 'tel' | 'date';
     required: boolean;
-    options?: { text: { vi: string, en: string } }[];
+    options?: { text: { vi: string, en: string }; isCorrect?: boolean }[];
+    correctAnswer?: any; // For direct answer validation (text, date, etc.)
 }
 
 export interface SubmissionTemplateFieldGroup {

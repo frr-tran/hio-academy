@@ -41,7 +41,8 @@ const formFieldSchema = z.object({
   label: bilingualSchema,
   type: z.enum(['text', 'textarea', 'file', 'radio', 'email', 'tel', 'date']),
   required: z.boolean().default(true),
-  options: z.array(z.object({ text: bilingualSchema })).optional(),
+  options: z.array(z.object({ text: bilingualSchema, isCorrect: z.boolean().optional() })).optional(),
+  correctAnswer: z.any().optional(),
 });
 
 const fieldGroupSchema = z.object({
@@ -87,6 +88,7 @@ const defaultField: z.infer<typeof formFieldSchema> = {
     type: 'text',
     required: true,
     options: [],
+    correctAnswer: '',
 };
 
 const defaultGroup: z.infer<typeof fieldGroupSchema> = {
@@ -126,11 +128,11 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
-            fields: (template.fields || []).map(f => ({...f, label: getBilingualDefault(f.label), options: (f.options || []).map(opt => ({ text: getBilingualDefault(opt.text) }))})),
+            fields: (template.fields || []).map(f => ({...f, label: getBilingualDefault(f.label), options: (f.options || []).map(opt => ({...opt, text: getBilingualDefault(opt.text) }))})),
             fieldGroups: (template.fieldGroups || []).map(g => ({
                 ...g,
                 title: getBilingualDefault(g.title),
-                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label), options: (f.options || []).map(opt => ({ text: getBilingualDefault(opt.text) }))}))
+                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label), options: (f.options || []).map(opt => ({...opt, text: getBilingualDefault(opt.text) }))}))
             })),
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' }
@@ -444,6 +446,15 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
         name: `${fieldPath}.options`,
     });
 
+    const handleRadioChange = (optionIndex: number) => {
+        const currentOptions = form.getValues(`${fieldPath}.options`);
+        const newOptions = currentOptions.map((opt: any, idx: number) => ({
+            ...opt,
+            isCorrect: idx === optionIndex
+        }));
+        form.setValue(`${fieldPath}.options`, newOptions, { shouldValidate: true });
+    };
+
     return (
         <div className="rounded-lg border p-4 space-y-4 bg-background relative">
             <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => removeField(fieldIndex)}>
@@ -501,12 +512,14 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                 </TabsContent>
             </Tabs>
            
-
             {fieldType === 'radio' && (
                 <div className="space-y-3 pt-2">
-                    <Label>Các tùy chọn</Label>
+                    <Label>Các tùy chọn và Đáp án đúng</Label>
                     {optionFields.map((option, optionIndex) => (
                         <div key={option.id} className="flex items-center gap-2">
+                             <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} className="flex items-center">
+                                <RadioGroupItem value={String(optionIndex)} checked={form.watch(`${fieldPath}.options.${optionIndex}.isCorrect`)} />
+                             </RadioGroup>
                              <Tabs defaultValue="vi" className="w-full">
                                 <TabsList className="grid w-full grid-cols-2">
                                     <TabsTrigger value="vi">Tùy chọn (VI)</TabsTrigger>
@@ -540,10 +553,25 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                             </Button>
                         </div>
                     ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => appendOption({ text: { vi: '', en: '' } })}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => appendOption({ text: { vi: '', en: '' }, isCorrect: false })}>
                         <PlusCircle className="mr-2 h-4 w-4" />Thêm tùy chọn
                     </Button>
                 </div>
+            )}
+
+            {fieldType !== 'radio' && fieldType !== 'file' && (
+                 <FormField
+                    control={form.control}
+                    name={`${fieldPath}.correctAnswer`}
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Đáp án đúng (Tùy chọn)</FormLabel>
+                            <FormControl><Input type={fieldType === 'date' ? 'date' : 'text'} placeholder="Nhập đáp án đúng nếu cần..." {...field} /></FormControl>
+                             <FormDescription>Dùng để tự động chấm điểm nếu được bật.</FormDescription>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
             )}
         </div>
     );
