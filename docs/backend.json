@@ -401,11 +401,27 @@
             "required": ["id", "label", "type"]
           }
         },
+        "approvalType": {
+          "type": "string",
+          "enum": ["manual", "auto"],
+          "default": "manual"
+        },
+        "autoApprovalCriteria": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["on-submit", "score"] },
+            "minScore": { "type": "number" }
+          },
+          "if": {
+            "properties": { "type": { "const": "score" } }
+          },
+          "then": { "required": ["minScore"] }
+        },
         "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "fields", "createdBy"]
+      "required": ["title", "fields", "createdBy", "approvalType"]
     },
     "Submission": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -422,7 +438,9 @@
           "description": "Key-value pairs where the key is the field ID from the template and value is the user's answer (string or file URL).",
           "additionalProperties": { "type": "string" }
         },
-        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "auto-passed"] },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
         "submittedAt": { "type": "string", "format": "date-time" },
         "reviewedAt": { "type": "string", "format": "date-time" },
         "reviewerId": { "type": "string" }
