@@ -782,5 +782,10 @@
     "quiz_type_date": "Ngày sinh",
     "quiz_type_tel": "Số điện thoại",
     "quiz_type_email": "Email",
-    "submission_templates": "Mẫu bài nộp"
+    "submission_templates": "Mẫu bài nộp",
+    "notif_submission_approved_title": "Bài nộp của bạn đã được duyệt",
+    "notif_submission_approved_message": "Bài nộp của bạn cho khóa học '{courseTitle}' đã được phê duyệt.",
+    "notif_submission_rejected_title": "Bài nộp của bạn cần xem lại",
+    "notif_submission_rejected_message": "Bài nộp của bạn cho khóa học '{courseTitle}' đã bị từ chối. Vui lòng xem lại và thử lại."
 }
+
