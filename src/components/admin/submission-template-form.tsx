@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FolderPlus, FileText, Mail, Phone } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FolderPlus, FileText, Mail, Phone, Calendar } from 'lucide-react';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { useTranslation } from '@/hooks/use-translation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -39,7 +39,7 @@ const bilingualSchema = z.object({
 const formFieldSchema = z.object({
   id: z.string().min(1),
   label: bilingualSchema,
-  type: z.enum(['text', 'textarea', 'file', 'radio', 'email', 'tel']),
+  type: z.enum(['text', 'textarea', 'file', 'radio', 'email', 'tel', 'date']),
   required: z.boolean().default(true),
   options: z.array(z.object({ text: bilingualSchema })).optional(),
 });
@@ -462,6 +462,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <SelectItem value="radio">Lựa chọn đơn (Radio)</SelectItem>
                                 <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
                                 <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
+                                <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày</SelectItem>
                             </SelectContent>
                         </Select>
                         <FormMessage />

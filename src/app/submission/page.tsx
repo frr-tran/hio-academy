@@ -147,33 +147,33 @@ function SubmissionPageInternal() {
         const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
     
         allFields.forEach(field => {
-            if (!field.required) {
-                schemaShape[field.id] = z.any().optional();
-                return;
-            }
+            let fieldSchema: z.ZodType<any, any>;
     
-            // Handle required fields
             switch (field.type) {
                 case 'file':
-                    // For file uploads, check if a file is selected
-                    schemaShape[field.id] = z.any().refine(fileList => fileList instanceof FileList && fileList.length > 0, "Vui lòng tải lên một tệp.");
-                    break;
-                case 'email':
-                    schemaShape[field.id] = z.string({ required_error: "Trường này là bắt buộc." }).email("Email không hợp lệ.");
-                    break;
-                case 'radio':
-                case 'text':
-                case 'textarea':
-                case 'tel':
-                case 'datetime-local':
-                    schemaShape[field.id] = z.string({ required_error: "Trường này là bắt buộc." }).min(1, "Trường này là bắt buộc.");
+                    fieldSchema = z.any().refine(
+                        (files) => files instanceof FileList && files.length > 0,
+                        { message: "Vui lòng tải lên một tệp." }
+                    );
                     break;
                 case 'checkbox':
-                    schemaShape[field.id] = z.boolean().refine(val => val === true, "Bạn phải đồng ý với điều khoản này.");
+                    fieldSchema = z.boolean().refine(
+                        (val) => val === true,
+                        { message: "Bạn phải đồng ý với điều khoản này." }
+                    );
+                    break;
+                case 'email':
+                    fieldSchema = z.string().email("Email không hợp lệ.");
                     break;
                 default:
-                    schemaShape[field.id] = z.any();
+                    fieldSchema = z.string().min(1, "Trường này là bắt buộc.");
                     break;
+            }
+    
+            if (field.required) {
+                schemaShape[field.id] = fieldSchema;
+            } else {
+                schemaShape[field.id] = fieldSchema.optional();
             }
         });
     

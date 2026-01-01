@@ -34,7 +34,7 @@ function ensureFirebaseInitialized() {
 export interface SubmissionTemplateField {
     id: string;
     label: { vi: string; en: string };
-    type: 'text' | 'textarea' | 'file' | 'radio' | 'email' | 'tel';
+    type: 'text' | 'textarea' | 'file' | 'radio' | 'email' | 'tel' | 'date';
     required: boolean;
     options?: { text: { vi: string, en: string } }[];
 }
