@@ -782,5 +782,9 @@
     "quiz_type_date": "Date of Birth",
     "quiz_type_tel": "Phone Number",
     "quiz_type_email": "Email",
-    "submission_templates": "Submission Templates"
+    "submission_templates": "Submission Templates",
+    "notif_submission_approved_title": "Your submission has been approved",
+    "notif_submission_approved_message": "Your submission for course '{courseTitle}' has been approved.",
+    "notif_submission_rejected_title": "Your submission has been rejected",
+    "notif_submission_rejected_message": "Your submission for course '{courseTitle}' has been rejected. Please check and try again."
 }
