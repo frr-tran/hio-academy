@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Suspense, useMemo, useState, useEffect } from 'react';
@@ -188,7 +187,7 @@ function SubmissionPageInternal() {
             for (const field of allFields) {
                 if (data[field.id] !== undefined) {
                     if (field.type === 'file' && data[field.id] instanceof File) {
-                        const fileUrl = await uploadFile(data[field.id], `submissions/${user.uid}/${courseId}`);
+                        const fileUrl = await uploadFile(data[field.id], `submissions/${user.uid}`);
                         answers[field.id] = fileUrl;
                     } else {
                         answers[field.id] = data[field.id];
