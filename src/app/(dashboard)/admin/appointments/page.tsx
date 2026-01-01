@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { useTranslation } from '@/hooks/use-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { getAppointments, updateAppointmentStatus, Appointment, updateCallStatus } from '@/firebase/appointments';
+import { getAppointments, updateAppointment, Appointment } from '@/firebase/appointments';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, startOfDay, endOfDay } from 'date-fns';
@@ -15,13 +15,85 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin, Search, Calendar as CalendarIcon } from 'lucide-react';
+import { Check, X, Loader2, Clock, CheckCircle, XCircle, Video, Phone, PhoneOff, MapPin, Search, Calendar as CalendarIcon, Edit } from 'lucide-react';
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { DateRange } from 'react-day-picker';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+
+
+function EditOfflineAppointmentDialog({ appointment, onUpdate, children }: { appointment: Appointment, onUpdate: () => void, children: React.ReactNode }) {
+    const { t } = useTranslation();
+    const [date, setDate] = useState<Date | undefined>(appointment.requestedSlot);
+    const [time, setTime] = useState<string>(appointment.requestedSlot ? format(appointment.requestedSlot, 'HH:mm') : '09:00');
+    const [isLoading, setIsLoading] = useState(false);
+    const { toast } = useToast();
+
+    const handleSave = async () => {
+        if (!date || !time) {
+            toast({ variant: 'destructive', title: t('error'), description: 'Vui lòng chọn ngày và giờ.' });
+            return;
+        }
+
+        const [hours, minutes] = time.split(':').map(Number);
+        const newRequestedSlot = new Date(date);
+        newRequestedSlot.setHours(hours, minutes);
+
+        setIsLoading(true);
+        try {
+            await updateAppointment(appointment.id!, { requestedSlot: newRequestedSlot });
+            toast({ title: t('success'), description: 'Đã cập nhật lịch hẹn thành công.' });
+            onUpdate();
+        } catch (error) {
+            console.error("Failed to update appointment time:", error);
+            toast({ variant: 'destructive', title: t('error'), description: 'Không thể cập nhật lịch hẹn.' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <Dialog onOpenChange={(isOpen) => !isOpen && onUpdate()}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Sửa lịch hẹn Offline</DialogTitle>
+                    <DialogDescription>Đặt ngày và giờ cụ thể cho buổi hẹn này.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="date" className="text-right">Ngày</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button
+                                    variant={"outline"}
+                                    className="col-span-3 justify-start text-left font-normal"
+                                >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {date ? format(date, "PPP") : <span>Chọn một ngày</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="time" className="text-right">Giờ</Label>
+                        <Input id="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="col-span-3" />
+                    </div>
+                </div>
+                 <Button onClick={handleSave} disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Lưu thay đổi
+                </Button>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 
 export default function AppointmentsPage() {
@@ -81,10 +153,10 @@ export default function AppointmentsPage() {
         const callStatusMatch = callStatusFilter === 'all' || (callStatusFilter === 'not-called' && !appointment.callStatus) || appointment.callStatus === callStatusFilter;
         
         let dateMatch = true;
-        if (startDate) {
+        if (startDate && appointment.requestedSlot) {
             dateMatch = appointment.requestedSlot >= startOfDay(startDate);
         }
-        if (endDate) {
+        if (endDate && appointment.requestedSlot) {
             dateMatch = dateMatch && appointment.requestedSlot <= endOfDay(endDate);
         }
 
@@ -103,7 +175,7 @@ export default function AppointmentsPage() {
   const handleUpdateStatus = async (appointmentId: string, status: 'approved' | 'rejected') => {
     setIsUpdating(appointmentId);
     try {
-      await updateAppointmentStatus(appointmentId, status);
+      await updateAppointment(appointmentId, { status });
       toast({
         title: t('success'),
         description: t('appointment_status_update_success', { status: t(status) }),
@@ -125,7 +197,7 @@ export default function AppointmentsPage() {
     if (!appointment.id) return;
     setIsUpdating(appointment.id);
     try {
-      await updateCallStatus(appointment.id, callStatus, appointment.courseId, appointment.studentId);
+      await updateAppointment(appointment.id, { callStatus });
       toast({
         title: t('success'),
         description: t('call_status_update_success'),
@@ -311,7 +383,7 @@ export default function AppointmentsPage() {
                             {appointment.isOffline ? 'Offline' : 'Online'}
                         </Badge>
                      </TableCell>
-                    <TableCell>{format(appointment.requestedSlot, 'HH:mm, dd/MM/yyyy', { locale })}</TableCell>
+                    <TableCell>{appointment.requestedSlot ? format(appointment.requestedSlot, 'HH:mm, dd/MM/yyyy', { locale }) : 'Chưa xếp lịch'}</TableCell>
                     <TableCell>{getStatusBadge(appointment.status)}</TableCell>
                     <TableCell>{getCallStatusBadge(appointment.callStatus)}</TableCell>
                     <TableCell className="text-right">
@@ -326,27 +398,37 @@ export default function AppointmentsPage() {
                         </div>
                       ) : appointment.status === 'approved' ? (
                          <div className="flex gap-2 justify-end">
-                            {!appointment.isOffline && !appointment.callStatus && (
-                                <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
-                                    <Link href={appointment.callLink || '#'}>
-                                        <Video className="mr-2 h-4 w-4" /> {t('start_call')}
-                                    </Link>
-                                </Button>
+                            {appointment.isOffline ? (
+                                <EditOfflineAppointmentDialog appointment={appointment} onUpdate={fetchData}>
+                                    <Button variant="outline" size="sm">
+                                        <Edit className="mr-2 h-4 w-4" /> Sửa lịch
+                                    </Button>
+                                </EditOfflineAppointmentDialog>
+                            ) : (
+                                <>
+                                 {!appointment.callStatus && (
+                                        <Button asChild variant="outline" size="sm" disabled={!appointment.callLink}>
+                                            <Link href={appointment.callLink || '#'}>
+                                                <Video className="mr-2 h-4 w-4" /> {t('start_call')}
+                                            </Link>
+                                        </Button>
+                                    )}
+                                    <Select
+                                        value={appointment.callStatus || 'not-called'}
+                                        onValueChange={(value) => handleCallStatusUpdate(appointment, value as 'passed' | 'failed')}
+                                        disabled={isUpdating === appointment.id}
+                                    >
+                                        <SelectTrigger className="w-[180px]">
+                                            <SelectValue placeholder={t('update_call_status')} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="not-called">{t('call_status_not_called')}</SelectItem>
+                                            <SelectItem value="passed">{t('call_status_passed')}</SelectItem>
+                                            <SelectItem value="failed">{t('call_status_failed')}</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </>
                             )}
-                            <Select
-                                value={appointment.callStatus || 'not-called'}
-                                onValueChange={(value) => handleCallStatusUpdate(appointment, value as 'passed' | 'failed')}
-                                disabled={isUpdating === appointment.id}
-                            >
-                                <SelectTrigger className="w-[180px]">
-                                    <SelectValue placeholder={t('update_call_status')} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="not-called">{t('call_status_not_called')}</SelectItem>
-                                    <SelectItem value="passed">{t('call_status_passed')}</SelectItem>
-                                    <SelectItem value="failed">{t('call_status_failed')}</SelectItem>
-                                </SelectContent>
-                            </Select>
                          </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">{t('processed')}</span>
@@ -396,3 +478,6 @@ export default function AppointmentsPage() {
     </Card>
   );
 }
+
+
+    

@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -108,7 +109,7 @@ export async function getAppointments(): Promise<Appointment[]> {
             return {
                 id: doc.id,
                 ...data,
-                requestedSlot: (data.requestedSlot as Timestamp).toDate(),
+                requestedSlot: (data.requestedSlot as Timestamp)?.toDate(),
                 createdAt: data.createdAt,
                 updatedAt: data.updatedAt,
             } as Appointment;
@@ -123,21 +124,24 @@ export async function getAppointments(): Promise<Appointment[]> {
     }
 }
 
-export async function updateAppointmentStatus(appointmentId: string, status: 'approved' | 'rejected'): Promise<void> {
+export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>): Promise<void> {
     ensureFirebaseInitialized();
     const appointmentDoc = doc(db, 'appointments', appointmentId);
     
     const updateData: any = {
-        status,
+        ...data,
         updatedAt: serverTimestamp(),
     };
     
-    const appointmentSnap = await getDoc(appointmentDoc);
-    const isOffline = appointmentSnap.data()?.isOffline;
-
-    if (status === 'approved' && !isOffline) {
-        updateData.callLink = `/call/${appointmentId}`;
+    // If status is being updated, handle callLink logic
+    if (data.status) {
+        const appointmentSnap = await getDoc(appointmentDoc);
+        const isOffline = appointmentSnap.data()?.isOffline;
+        if (data.status === 'approved' && !isOffline) {
+            updateData.callLink = `/call/${appointmentId}`;
+        }
     }
+
 
     try {
         await updateDoc(appointmentDoc, updateData);
@@ -149,19 +153,6 @@ export async function updateAppointmentStatus(appointmentId: string, status: 'ap
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError;
-    }
-}
-
-export async function updateCallStatus(appointmentId: string, callStatus: 'passed' | 'failed', courseId: string, studentId: string): Promise<any> {
-    ensureFirebaseInitialized();
-    const updateStatusFunction = httpsCallable(functions, 'updateAppointmentCallStatus');
-    
-    try {
-        const result = await updateStatusFunction({ appointmentId, callStatus, courseId, studentId });
-        return result.data as any;
-    } catch (error: any) {
-        console.error("Cloud function 'updateAppointmentCallStatus' failed:", error);
-        throw new Error(error.message || "Failed to update call status via cloud function.");
     }
 }
 
@@ -238,3 +229,6 @@ export async function checkAppointmentStatus(userId: string, courseId: string, t
         return null;
     }
 }
+
+
+    
