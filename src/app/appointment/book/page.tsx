@@ -27,7 +27,7 @@ function AppointmentBooking() {
   const searchParams = useSearchParams();
   const { user, profile, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const [course, setCourse] = useState<Course | null>(null);
   const [existingAppointment, setExistingAppointment] = useState<Appointment | null>(null);
@@ -248,6 +248,12 @@ function AppointmentBooking() {
   }
 
   const isOffline = appointmentSetting?.type === 'offline';
+  
+  const getDisplayTitle = () => {
+    if (!appointmentSetting?.name) return t('appointment_book_title');
+    if (typeof appointmentSetting.name === 'string') return appointmentSetting.name;
+    return appointmentSetting.name[language] || appointmentSetting.name.vi;
+  }
 
   return (
     <Card>
@@ -258,7 +264,7 @@ function AppointmentBooking() {
                 {t('back_to_course')}
             </Link>
         </Button>
-        <CardTitle className="text-center pt-12">{appointmentSetting?.name || t('appointment_book_title')}</CardTitle>
+        <CardTitle className="text-center pt-12">{getDisplayTitle()}</CardTitle>
         <CardDescription className="text-center">
           {existingAppointment?.status === 'rejected' && <span className="text-destructive font-semibold">{t('appointment_rejected_prompt')}</span>}
           <br/>
@@ -374,5 +380,3 @@ export default function BookAppointmentPage() {
         </Suspense>
     )
 }
-
-    
