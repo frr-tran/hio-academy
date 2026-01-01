@@ -165,7 +165,8 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         switch (action.type) {
             case 'book-appointment':
                 const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
-                return setting ? `${t('req_dialog_complete_consultation')}: ${setting.name}` : t('req_dialog_complete_consultation');
+                const settingName = setting ? getTranslation(setting.name, language) : '';
+                return settingName ? `${t('req_dialog_complete_consultation')}: ${settingName}` : t('req_dialog_complete_consultation');
             case 'popup-display':
                 return t('req_dialog_view_popup');
             case 'submit-work':
