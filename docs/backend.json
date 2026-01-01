@@ -410,12 +410,12 @@
           "type": "object",
           "properties": {
             "type": { "type": "string", "enum": ["on-submit", "score"] },
-            "minScore": { "type": "number" }
+            "minPercentage": { "type": "number" }
           },
           "if": {
             "properties": { "type": { "const": "score" } }
           },
-          "then": { "required": ["minScore"] }
+          "then": { "required": ["minPercentage"] }
         },
         "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
