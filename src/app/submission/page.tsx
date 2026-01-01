@@ -141,41 +141,43 @@ function SubmissionPageInternal() {
     }, [user, courseId, templateId, toast]);
 
     const formSchema = useMemo(() => {
-      if (!template) return z.object({});
-  
-      const schemaShape: { [key: string]: z.ZodType<any, any> } = {};
-      const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
-  
-      allFields.forEach(field => {
-        if (!field.required) {
-          schemaShape[field.id] = z.any().optional();
-          return;
-        }
-  
-        // Handle required fields
-        switch (field.type) {
-          case 'file':
-            // For file uploads, check if a file is selected
-            schemaShape[field.id] = z.any().refine(file => file instanceof File, "Vui lòng tải lên một tệp.");
-            break;
-          case 'radio':
-          case 'text':
-          case 'textarea':
-          case 'tel':
-          case 'email':
-          case 'datetime-local':
-            schemaShape[field.id] = z.string({ required_error: "Trường này là bắt buộc." }).min(1, "Trường này là bắt buộc.");
-            break;
-          case 'checkbox':
-            schemaShape[field.id] = z.boolean().refine(val => val === true, "Bạn phải đồng ý với điều khoản này.");
-            break;
-          default:
-            schemaShape[field.id] = z.any();
-            break;
-        }
-      });
-  
-      return z.object(schemaShape);
+        if (!template) return z.object({});
+    
+        const schemaShape: { [key: string]: z.ZodType<any, any> } = {};
+        const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
+    
+        allFields.forEach(field => {
+            if (!field.required) {
+                schemaShape[field.id] = z.any().optional();
+                return;
+            }
+    
+            // Handle required fields
+            switch (field.type) {
+                case 'file':
+                    // For file uploads, check if a file is selected
+                    schemaShape[field.id] = z.any().refine(fileList => fileList instanceof FileList && fileList.length > 0, "Vui lòng tải lên một tệp.");
+                    break;
+                case 'email':
+                    schemaShape[field.id] = z.string({ required_error: "Trường này là bắt buộc." }).email("Email không hợp lệ.");
+                    break;
+                case 'radio':
+                case 'text':
+                case 'textarea':
+                case 'tel':
+                case 'datetime-local':
+                    schemaShape[field.id] = z.string({ required_error: "Trường này là bắt buộc." }).min(1, "Trường này là bắt buộc.");
+                    break;
+                case 'checkbox':
+                    schemaShape[field.id] = z.boolean().refine(val => val === true, "Bạn phải đồng ý với điều khoản này.");
+                    break;
+                default:
+                    schemaShape[field.id] = z.any();
+                    break;
+            }
+        });
+    
+        return z.object(schemaShape);
     }, [template]);
 
     const form = useForm({
@@ -211,8 +213,8 @@ function SubmissionPageInternal() {
 
             for (const field of allFields) {
                 if (data[field.id] !== undefined && data[field.id] !== null) {
-                    if (field.type === 'file' && data[field.id] instanceof File) {
-                        const fileUrl = await uploadFile(data[field.id], `submissions/${user.uid}`);
+                    if (field.type === 'file' && data[field.id] instanceof FileList && data[field.id].length > 0) {
+                        const fileUrl = await uploadFile(data[field.id][0], `submissions/${user.uid}`);
                         answers[field.id] = fileUrl;
                     } else if (data[field.id]){
                         answers[field.id] = data[field.id];
@@ -288,7 +290,7 @@ function SubmissionPageInternal() {
                         {field.type === 'textarea' ? (
                             <Textarea {...formField} />
                         ) : field.type === 'file' ? (
-                            <Input type="file" onChange={e => formField.onChange(e.target.files?.[0])} />
+                            <Input type="file" {...form.register(field.id)} />
                         ) : field.type === 'checkbox' ? (
                             <div className="flex items-center space-x-2">
                                 <Checkbox id={field.id} onCheckedChange={formField.onChange} checked={formField.value} />
@@ -408,3 +410,5 @@ export default function SubmissionPage() {
         </Suspense>
     )
 }
+
+    

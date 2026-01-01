@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FolderPlus, FileText } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FolderPlus, FileText, Mail } from 'lucide-react';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { useTranslation } from '@/hooks/use-translation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -39,7 +39,7 @@ const bilingualSchema = z.object({
 const formFieldSchema = z.object({
   id: z.string().min(1),
   label: bilingualSchema,
-  type: z.enum(['text', 'textarea', 'file', 'radio']),
+  type: z.enum(['text', 'textarea', 'file', 'radio', 'email']),
   required: z.boolean().default(true),
   options: z.array(z.object({ text: bilingualSchema })).optional(),
 });
@@ -126,11 +126,11 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
-            fields: (template.fields || []).map(f => ({...f, label: getBilingualDefault(f.label)})),
+            fields: (template.fields || []).map(f => ({...f, label: getBilingualDefault(f.label), options: (f.options || []).map(opt => ({ text: getBilingualDefault(opt.text) }))})),
             fieldGroups: (template.fieldGroups || []).map(g => ({
                 ...g,
                 title: getBilingualDefault(g.title),
-                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label)}))
+                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label), options: (f.options || []).map(opt => ({ text: getBilingualDefault(opt.text) }))}))
             })),
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' }
@@ -460,6 +460,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <SelectItem value="textarea">Văn bản dài</SelectItem>
                                 <SelectItem value="file">Tải tệp</SelectItem>
                                 <SelectItem value="radio">Lựa chọn đơn (Radio)</SelectItem>
+                                <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
                             </SelectContent>
                         </Select>
                         <FormMessage />
@@ -545,3 +546,5 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
         </div>
     );
 }
+
+    
