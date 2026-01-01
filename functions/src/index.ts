@@ -375,7 +375,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'Unknown Course';
         const template = templateDoc.exists ? templateDoc.data() : null;
 
-        const answersBlocks = [];
+        const answersBlocks: any[] = [];
         if (template) {
             answersBlocks.push({ type: "divider" });
             for (const field of template.fields) {
@@ -886,5 +886,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
-
-    
