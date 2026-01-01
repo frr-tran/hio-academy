@@ -16,9 +16,19 @@ import { useTranslation } from '@/hooks/use-translation';
 import { createAppointmentSetting, updateAppointmentSetting, AppointmentSetting } from '@/firebase/appointment-settings';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { translateText } from '@/ai/flows/translate-text-flow';
+
+const bilingualSchema = z.object({
+  vi: z.string().optional(),
+  en: z.string().optional(),
+}).refine(data => data.vi || data.en, {
+    message: "Phải có ít nhất một ngôn ngữ được điền.",
+    path: ["vi"],
+});
 
 const appointmentSettingFormSchema = z.object({
-  name: z.string().min(3, "appointment_settings_form_error_name_min"),
+  name: bilingualSchema,
   type: z.enum(['online', 'offline'], { required_error: "appointment_settings_form_error_type_required" }),
   availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")).min(1, "appointment_settings_form_error_times_min"),
   address: z.string().optional(),
@@ -38,6 +48,33 @@ interface AppointmentSettingFormProps {
     setting?: AppointmentSetting;
 }
 
+const getBilingualDefault = (field: any): { vi: string; en: string } => {
+    if (typeof field === 'object' && field !== null) {
+        return { vi: field.vi || '', en: field.en || '' };
+    }
+    if (typeof field === 'string') {
+        return { vi: field, en: field };
+    }
+    return { vi: '', en: '' };
+};
+
+const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
+    const viText = field.vi || '';
+    const enText = field.en || '';
+    if (!viText && !enText) return { vi: '', en: '' };
+
+    if (viText && !enText) {
+        const { translatedText } = await translateText({ textToTranslate: viText, targetLanguage: 'English' });
+        return { vi: viText, en: translatedText };
+    }
+    if (enText && !viText) {
+        const { translatedText } = await translateText({ textToTranslate: enText, targetLanguage: 'Vietnamese' });
+        return { vi: translatedText, en: enText };
+    }
+    return { vi: viText, en: enText };
+};
+
+
 export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps) {
     const { user } = useAuth();
     const router = useRouter();
@@ -48,9 +85,12 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     const form = useForm<AppointmentSettingFormValues>({
         resolver: zodResolver(appointmentSettingFormSchema),
         defaultValues: setting ? {
-            ...setting,
+            name: getBilingualDefault(setting.name),
+            type: setting.type,
+            availableTimes: setting.availableTimes || ['09:00'],
+            address: setting.address || '',
         } : {
-            name: '',
+            name: { vi: '', en: '' },
             type: 'online',
             availableTimes: ['09:00'],
             address: '',
@@ -71,11 +111,14 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         }
         setIsLoading(true);
         try {
+            const translatedName = await autoTranslateBilingualField(values.name);
+            const finalValues = { ...values, name: translatedName };
+
             if (setting) {
-                await updateAppointmentSetting(setting.id, values);
+                await updateAppointmentSetting(setting.id, finalValues);
                 toast({ title: t('appointment_settings_update_success_title'), description: t('appointment_settings_update_success_desc') });
             } else {
-                await createAppointmentSetting({ ...values, createdBy: user.uid });
+                await createAppointmentSetting({ ...finalValues, createdBy: user.uid });
                 toast({ title: t('appointment_settings_create_success_title'), description: t('appointment_settings_create_success_desc') });
             }
             router.push('/admin/appointment-settings');
@@ -95,19 +138,46 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                 <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>{t('appointment_settings_form_name_label')}</FormLabel>
-                        <FormControl>
-                            <Input placeholder={t('appointment_settings_form_name_placeholder')} {...field} />
-                        </FormControl>
-                        <FormMessage>{form.formState.errors.name?.message && t(form.formState.errors.name.message)}</FormMessage>
-                        </FormItem>
-                    )}
-                />
+                 <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                        <TabsTrigger value="en">English</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField
+                            control={form.control}
+                            name="name.vi"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{t('appointment_settings_form_name_label')} (VI)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder={t('appointment_settings_form_name_placeholder')} {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField
+                            control={form.control}
+                            name="name.en"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Setting Name (EN)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g., Morning Consultation Slots" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </TabsContent>
+                    <FormMessage>
+                        {form.formState.errors.name?.root?.message && t(form.formState.errors.name.root.message as any)}
+                    </FormMessage>
+                 </Tabs>
+
                  <FormField
                     control={form.control}
                     name="type"

@@ -30,7 +30,7 @@ function ensureFirebaseInitialized() {
 
 export interface AppointmentSetting {
     id: string;
-    name: string;
+    name: string | { vi: string, en: string };
     type: 'online' | 'offline';
     availableTimes: string[];
     address?: string;
@@ -135,3 +135,4 @@ export async function deleteAppointmentSetting(id: string): Promise<void> {
         throw serverError;
     }
 }
+

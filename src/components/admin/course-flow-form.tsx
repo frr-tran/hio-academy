@@ -52,7 +52,7 @@ export function CourseFlowForm({ flow }: CourseFlowFormProps) {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [availablePopups, setAvailablePopups] = useState<Popup[]>([]);
   const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
@@ -255,7 +255,7 @@ function ActionsArray({ form, tgIndex, availablePopups, availableAppointmentSett
                     </FormControl>
                     <SelectContent>
                     {availableAppointmentSettings.map(setting => (
-                        <SelectItem key={setting.id} value={setting.id}>{setting.name}</SelectItem>
+                        <SelectItem key={setting.id} value={setting.id}>{getDisplayTitle(setting.name)}</SelectItem>
                     ))}
                     </SelectContent>
                 </Select>
