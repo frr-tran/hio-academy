@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Loader2, PlusCircle, Trash2, GripVertical, FolderPlus, FileText, Mail, Phone, Calendar } from 'lucide-react';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
