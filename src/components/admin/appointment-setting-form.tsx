@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -30,6 +29,7 @@ const bilingualSchema = z.object({
 const appointmentSettingFormSchema = z.object({
   name: bilingualSchema,
   type: z.enum(['online', 'offline'], { required_error: "appointment_settings_form_error_type_required" }),
+  appointmentLength: z.coerce.number().min(5, "Độ dài phải ít nhất 5 phút.").default(30),
   availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")).min(1, "appointment_settings_form_error_times_min"),
   address: z.string().optional(),
 }).refine(data => {
@@ -87,11 +87,13 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         defaultValues: setting ? {
             name: getBilingualDefault(setting.name),
             type: setting.type,
+            appointmentLength: setting.appointmentLength || 30,
             availableTimes: setting.availableTimes || ['09:00'],
             address: setting.address || '',
         } : {
             name: { vi: '', en: '' },
             type: 'online',
+            appointmentLength: 30,
             availableTimes: ['09:00'],
             address: '',
         },
@@ -178,32 +180,47 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                     </FormMessage>
                  </Tabs>
 
-                 <FormField
-                    control={form.control}
-                    name="type"
-                    render={({ field }) => (
-                        <FormItem className="space-y-3">
-                        <FormLabel>{t('appointment_settings_form_type_label')}</FormLabel>
-                        <FormControl>
-                            <RadioGroup
-                            onValueChange={field.onChange}
-                            defaultValue={field.value}
-                            className="flex space-x-4"
-                            >
-                            <FormItem className="flex items-center space-x-3 space-y-0">
-                                <FormControl><RadioGroupItem value="online" /></FormControl>
-                                <FormLabel className="font-normal">{t('appointment_settings_form_type_online')}</FormLabel>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <FormField
+                        control={form.control}
+                        name="type"
+                        render={({ field }) => (
+                            <FormItem className="space-y-3">
+                            <FormLabel>{t('appointment_settings_form_type_label')}</FormLabel>
+                            <FormControl>
+                                <RadioGroup
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                                className="flex space-x-4"
+                                >
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="online" /></FormControl>
+                                    <FormLabel className="font-normal">{t('appointment_settings_form_type_online')}</FormLabel>
+                                </FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="offline" /></FormControl>
+                                    <FormLabel className="font-normal">{t('appointment_settings_form_type_offline')}</FormLabel>
+                                </FormItem>
+                                </RadioGroup>
+                            </FormControl>
+                            <FormMessage>{form.formState.errors.type?.message && t(form.formState.errors.type.message)}</FormMessage>
                             </FormItem>
-                             <FormItem className="flex items-center space-x-3 space-y-0">
-                                <FormControl><RadioGroupItem value="offline" /></FormControl>
-                                <FormLabel className="font-normal">{t('appointment_settings_form_type_offline')}</FormLabel>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="appointmentLength"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Độ dài Lịch hẹn (phút)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="e.g., 30" {...field} />
+                                </FormControl>
+                                <FormMessage>{form.formState.errors.appointmentLength?.message}</FormMessage>
                             </FormItem>
-                            </RadioGroup>
-                        </FormControl>
-                        <FormMessage>{form.formState.errors.type?.message && t(form.formState.errors.type.message)}</FormMessage>
-                        </FormItem>
-                    )}
-                />
+                        )}
+                    />
+                </div>
 
                 {appointmentType === 'offline' && (
                      <FormField
@@ -268,5 +285,3 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         </Form>
     );
 }
-
-    

@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -77,6 +76,13 @@ export default function AppointmentSettingsPage() {
             });
         }
     };
+    
+    const getDisplayTitle = (name: any) => {
+        if (typeof name === 'object' && name !== null) {
+          return name[language] || name.vi;
+        }
+        return name;
+    };
 
     return (
         <Card>
@@ -101,6 +107,7 @@ export default function AppointmentSettingsPage() {
                             <TableRow>
                                 <TableHead>{t('appointment_settings_table_name')}</TableHead>
                                 <TableHead>{t('appointment_settings_table_type')}</TableHead>
+                                <TableHead>Độ dài (phút)</TableHead>
                                 <TableHead>{t('appointment_settings_table_times')}</TableHead>
                                 <TableHead>{t('last_updated_header')}</TableHead>
                                 <TableHead><span className="sr-only">{t('actions_header')}</span></TableHead>
@@ -110,8 +117,9 @@ export default function AppointmentSettingsPage() {
                             {loading ? (
                                 Array.from({ length: 3 }).map((_, i) => (
                                     <TableRow key={i}>
-                                        <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                                        <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                                         <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                                        <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                                         <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                                         <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                                         <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
@@ -120,13 +128,14 @@ export default function AppointmentSettingsPage() {
                             ) : settings.length > 0 ? (
                                 settings.map(setting => (
                                     <TableRow key={setting.id}>
-                                        <TableCell className="font-medium">{setting.name}</TableCell>
+                                        <TableCell className="font-medium">{getDisplayTitle(setting.name)}</TableCell>
                                         <TableCell>
                                             <Badge variant={setting.type === 'online' ? 'default' : 'secondary'} className="capitalize">
                                                 {setting.type === 'online' ? <Clock className="mr-1 h-3 w-3" /> : <Globe className="mr-1 h-3 w-3" />}
                                                 {setting.type}
                                             </Badge>
                                         </TableCell>
+                                        <TableCell>{setting.appointmentLength}</TableCell>
                                         <TableCell>{setting.availableTimes.length}</TableCell>
                                         <TableCell>
                                             {setting.updatedAt ? formatDistanceToNow(setting.updatedAt.toDate(), { addSuffix: true, locale }) : 'N/A'}
@@ -176,7 +185,7 @@ export default function AppointmentSettingsPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
+                                    <TableCell colSpan={6} className="h-24 text-center">
                                         {t('appointment_settings_not_found')}
                                     </TableCell>
                                 </TableRow>
@@ -188,5 +197,3 @@ export default function AppointmentSettingsPage() {
         </Card>
     );
 }
-
-    

@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -32,6 +31,7 @@ export interface AppointmentSetting {
     id: string;
     name: string | { vi: string, en: string };
     type: 'online' | 'offline';
+    appointmentLength: number; // in minutes
     availableTimes: string[];
     address?: string;
     createdBy: string;
@@ -135,4 +135,3 @@ export async function deleteAppointmentSetting(id: string): Promise<void> {
         throw serverError;
     }
 }
-
