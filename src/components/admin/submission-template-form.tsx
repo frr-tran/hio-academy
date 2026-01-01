@@ -20,6 +20,7 @@ import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
+import { Card } from '../ui/card';
 
 const bilingualSchema = z.object({
   vi: z.string().min(1, { message: "Nội dung tiếng Việt không được để trống" }),
@@ -314,5 +315,3 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         </Form>
     );
 }
-
-    
