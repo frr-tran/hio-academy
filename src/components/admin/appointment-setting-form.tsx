@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -30,7 +31,7 @@ const appointmentSettingFormSchema = z.object({
   name: bilingualSchema,
   type: z.enum(['online', 'offline'], { required_error: "appointment_settings_form_error_type_required" }),
   appointmentLength: z.coerce.number().min(5, "Độ dài phải ít nhất 5 phút.").default(30),
-  availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")).min(1, "appointment_settings_form_error_times_min"),
+  availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")),
   address: z.string().optional(),
 }).refine(data => {
     if (data.type === 'offline') {
@@ -40,7 +41,16 @@ const appointmentSettingFormSchema = z.object({
 }, {
     message: "appointment_settings_form_error_address_required",
     path: ['address'],
+}).refine(data => {
+    if (data.type === 'online') {
+        return data.availableTimes.length > 0;
+    }
+    return true;
+}, {
+    message: "appointment_settings_form_error_times_min",
+    path: ['availableTimes'],
 });
+
 
 type AppointmentSettingFormValues = z.infer<typeof appointmentSettingFormSchema>;
 
@@ -232,45 +242,50 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                             <FormControl>
                                 <Input placeholder={t('appointment_settings_form_address_placeholder')} {...field} />
                             </FormControl>
-                            <FormMessage>{form.formState.errors.address?.message && t(form.formState.errors.address.message)}</FormMessage>
+                            <FormMessage>{form.formState.errors.address?.message && t(form.formState.errors.address.message as any)}</FormMessage>
                             </FormItem>
                         )}
                     />
                 )}
 
                 <Separator />
+                
+                {appointmentType === 'online' && (
+                    <>
+                        <div>
+                            <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
+                            <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
+                        </div>
 
-                <div>
-                    <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
-                </div>
-
-                <div className="space-y-4">
-                    {fields.map((field, index) => (
-                        <div key={field.id} className="flex items-center gap-2">
-                            <FormField
-                                control={form.control}
-                                name={`availableTimes.${index}`}
-                                render={({ field }) => (
-                                    <FormItem className="flex-1">
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
-                                    </FormItem>
-                                )}
-                            />
-                            <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}>
-                                <Trash2 className="h-4 w-4 text-destructive" />
+                        <div className="space-y-4">
+                            {fields.map((field, index) => (
+                                <div key={field.id} className="flex items-center gap-2">
+                                    <FormField
+                                        control={form.control}
+                                        name={`availableTimes.${index}`}
+                                        render={({ field }) => (
+                                            <FormItem className="flex-1">
+                                                <FormControl>
+                                                    <Input type="time" {...field} />
+                                                </FormControl>
+                                                <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
+                            ))}
+                            <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message as any)}</FormMessage>
+                            <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                {t('appointment_settings_form_add_slot')}
                             </Button>
                         </div>
-                    ))}
-                    <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message)}</FormMessage>
-                    <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        {t('appointment_settings_form_add_slot')}
-                    </Button>
-                </div>
+                    </>
+                )}
+
 
                 <div className="flex items-center gap-4">
                     <Button type="submit" disabled={isLoading}>
