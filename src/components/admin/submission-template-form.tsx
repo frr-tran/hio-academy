@@ -3,7 +3,7 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -40,7 +40,7 @@ const bilingualSchema = z.object({
 const formFieldSchema = z.object({
   id: z.string().min(1),
   label: bilingualSchema,
-  type: z.enum(['text', 'textarea', 'file', 'radio', 'checkbox', 'tel', 'email', 'datetime-local']),
+  type: z.enum(['text', 'textarea', 'file', 'radio']),
   required: z.boolean().default(true),
   options: z.array(bilingualSchema).optional(),
 });
@@ -461,10 +461,6 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <SelectItem value="textarea">Văn bản dài</SelectItem>
                                 <SelectItem value="file">Tải tệp</SelectItem>
                                 <SelectItem value="radio">Lựa chọn đơn (Radio)</SelectItem>
-                                <SelectItem value="checkbox">Nhiều lựa chọn (Checkbox)</SelectItem>
-                                <SelectItem value="tel">Số điện thoại</SelectItem>
-                                <SelectItem value="email">Email</SelectItem>
-                                <SelectItem value="datetime-local">Ngày & Giờ</SelectItem>
                             </SelectContent>
                         </Select>
                         <FormMessage />
@@ -504,7 +500,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
             </Tabs>
            
 
-            {(fieldType === 'radio' || fieldType === 'checkbox') && (
+            {fieldType === 'radio' && (
                 <div className="space-y-3 pt-2">
                     <Label>Các tùy chọn</Label>
                     {optionFields.map((option, optionIndex) => (
@@ -550,4 +546,3 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
         </div>
     );
 }
-

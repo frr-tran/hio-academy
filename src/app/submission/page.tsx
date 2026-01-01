@@ -23,6 +23,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 function SubmissionStatusDisplay({ submission, courseId, onRetry }: { submission: Submission, courseId: string, onRetry: () => void }) {
     const { t } = useTranslation();
@@ -142,21 +143,23 @@ function SubmissionPageInternal() {
         
         const schemaShape: { [key: string]: z.ZodType<any, any> } = {};
         
-        const processField = (field: any) => {
-             if (field.required) {
+        const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
+
+        allFields.forEach(field => {
+            if (field.required) {
                 if (field.type === 'file') {
+                    // For file uploads, check if a file is selected
                     schemaShape[field.id] = z.any().refine(file => file instanceof File, "Vui lòng tải lên một tệp.");
+                } else if (field.type === 'radio') {
+                    schemaShape[field.id] = z.string({ required_error: "Vui lòng chọn một tùy chọn." });
                 } else {
+                    // For other required fields, ensure the string is not empty
                     schemaShape[field.id] = z.string().min(1, "Trường này là bắt buộc.");
                 }
             } else {
-                 schemaShape[field.id] = z.any().optional();
+                // Optional fields
+                schemaShape[field.id] = z.any().optional();
             }
-        };
-
-        template.fields?.forEach(processField);
-        template.fieldGroups?.forEach(group => {
-            group.fields.forEach(processField);
         });
 
         return z.object(schemaShape);
@@ -264,6 +267,21 @@ function SubmissionPageInternal() {
                             <Textarea {...formField} />
                         ) : field.type === 'file' ? (
                             <Input type="file" onChange={e => formField.onChange(e.target.files?.[0])} />
+                        ) : field.type === 'radio' ? (
+                            <RadioGroup
+                                onValueChange={formField.onChange}
+                                defaultValue={formField.value}
+                                className="flex flex-col space-y-1"
+                            >
+                                {field.options?.map((option: any, index: number) => (
+                                    <FormItem key={index} className="flex items-center space-x-3 space-y-0">
+                                        <FormControl>
+                                            <RadioGroupItem value={getDisplayValue(option)} />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">{getDisplayValue(option)}</FormLabel>
+                                    </FormItem>
+                                ))}
+                            </RadioGroup>
                         ) : (
                             <Input {...formField} />
                         )}
