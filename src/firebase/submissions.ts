@@ -34,7 +34,7 @@ function ensureFirebaseInitialized() {
 export interface SubmissionTemplateField {
     id: string;
     label: { vi: string; en: string };
-    type: 'text' | 'textarea' | 'file' | 'radio' | 'email';
+    type: 'text' | 'textarea' | 'file' | 'radio' | 'email' | 'tel';
     required: boolean;
     options?: { text: { vi: string, en: string } }[];
 }
@@ -226,5 +226,3 @@ export async function updateSubmissionStatus(courseId: string, submissionId: str
         throw serverError;
     }
 }
-
-    
