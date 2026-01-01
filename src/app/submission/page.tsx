@@ -24,6 +24,8 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Checkbox } from '@/components/ui/checkbox';
+
 
 function SubmissionStatusDisplay({ submission, courseId, onRetry }: { submission: Submission, courseId: string, onRetry: () => void }) {
     const { t } = useTranslation();
@@ -139,34 +141,54 @@ function SubmissionPageInternal() {
     }, [user, courseId, templateId, toast]);
 
     const formSchema = useMemo(() => {
-        if (!template) return z.object({});
-        
-        const schemaShape: { [key: string]: z.ZodType<any, any> } = {};
-        
-        const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
-
-        allFields.forEach(field => {
-            if (field.required) {
-                if (field.type === 'file') {
-                    // For file uploads, check if a file is selected
-                    schemaShape[field.id] = z.any().refine(file => file instanceof File, "Vui lòng tải lên một tệp.");
-                } else if (field.type === 'radio') {
-                    schemaShape[field.id] = z.string({ required_error: "Vui lòng chọn một tùy chọn." });
-                } else {
-                    // For other required fields, ensure the string is not empty
-                    schemaShape[field.id] = z.string().min(1, "Trường này là bắt buộc.");
-                }
-            } else {
-                // Optional fields
-                schemaShape[field.id] = z.any().optional();
-            }
-        });
-
-        return z.object(schemaShape);
+      if (!template) return z.object({});
+  
+      const schemaShape: { [key: string]: z.ZodType<any, any> } = {};
+      const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
+  
+      allFields.forEach(field => {
+        if (!field.required) {
+          schemaShape[field.id] = z.any().optional();
+          return;
+        }
+  
+        // Handle required fields
+        switch (field.type) {
+          case 'file':
+            // For file uploads, check if a file is selected
+            schemaShape[field.id] = z.any().refine(file => file instanceof File, "Vui lòng tải lên một tệp.");
+            break;
+          case 'radio':
+          case 'text':
+          case 'textarea':
+          case 'tel':
+          case 'email':
+          case 'datetime-local':
+            schemaShape[field.id] = z.string({ required_error: "Trường này là bắt buộc." }).min(1, "Trường này là bắt buộc.");
+            break;
+          case 'checkbox':
+            schemaShape[field.id] = z.boolean().refine(val => val === true, "Bạn phải đồng ý với điều khoản này.");
+            break;
+          default:
+            schemaShape[field.id] = z.any();
+            break;
+        }
+      });
+  
+      return z.object(schemaShape);
     }, [template]);
 
     const form = useForm({
         resolver: zodResolver(formSchema),
+        defaultValues: useMemo(() => {
+            if (!template) return {};
+            const defaults: { [key: string]: any } = {};
+            const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
+            allFields.forEach(field => {
+                defaults[field.id] = undefined; // Use undefined for better handling with react-hook-form
+            });
+            return defaults;
+        }, [template])
     });
 
     const getDisplayValue = (field: any) => {
@@ -188,11 +210,11 @@ function SubmissionPageInternal() {
             const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
 
             for (const field of allFields) {
-                if (data[field.id] !== undefined) {
+                if (data[field.id] !== undefined && data[field.id] !== null) {
                     if (field.type === 'file' && data[field.id] instanceof File) {
                         const fileUrl = await uploadFile(data[field.id], `submissions/${user.uid}`);
                         answers[field.id] = fileUrl;
-                    } else {
+                    } else if (data[field.id]){
                         answers[field.id] = data[field.id];
                     }
                 }
@@ -267,23 +289,33 @@ function SubmissionPageInternal() {
                             <Textarea {...formField} />
                         ) : field.type === 'file' ? (
                             <Input type="file" onChange={e => formField.onChange(e.target.files?.[0])} />
+                        ) : field.type === 'checkbox' ? (
+                            <div className="flex items-center space-x-2">
+                                <Checkbox id={field.id} onCheckedChange={formField.onChange} checked={formField.value} />
+                                <label htmlFor={field.id} className="text-sm font-normal leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                                    {getDisplayValue(field.options?.[0]?.text) || getDisplayValue(field.label)}
+                                </label>
+                            </div>
                         ) : field.type === 'radio' ? (
                             <RadioGroup
                                 onValueChange={formField.onChange}
                                 defaultValue={formField.value}
                                 className="flex flex-col space-y-1"
                             >
-                                {field.options?.map((option: any, index: number) => (
-                                    <FormItem key={index} className="flex items-center space-x-3 space-y-0">
-                                        <FormControl>
-                                            <RadioGroupItem value={getDisplayValue(option)} />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">{getDisplayValue(option)}</FormLabel>
-                                    </FormItem>
-                                ))}
+                                {field.options?.map((option: any, index: number) => {
+                                    const optionValue = getDisplayValue(option.text);
+                                    return (
+                                        <FormItem key={index} className="flex items-center space-x-3 space-y-0">
+                                            <FormControl>
+                                                <RadioGroupItem value={optionValue} />
+                                            </FormControl>
+                                            <FormLabel className="font-normal">{optionValue}</FormLabel>
+                                        </FormItem>
+                                    );
+                                })}
                             </RadioGroup>
                         ) : (
-                            <Input {...formField} />
+                            <Input type={field.type} {...formField} />
                         )}
                     </FormControl>
                     <FormMessage />
