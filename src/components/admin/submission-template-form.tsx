@@ -18,6 +18,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Separator } from '../ui/separator';
 
 const bilingualSchema = z.object({
   vi: z.string().min(1, { message: "Nội dung tiếng Việt không được để trống" }),
@@ -35,6 +37,11 @@ const submissionTemplateFormSchema = z.object({
   title: bilingualSchema,
   description: bilingualSchema,
   fields: z.array(formFieldSchema).min(1, { message: "Phải có ít nhất một trường trong mẫu." }),
+  approvalType: z.enum(['manual', 'auto']).default('manual'),
+  autoApprovalCriteria: z.object({
+      type: z.enum(['on-submit', 'score']).optional(),
+      minScore: z.number().min(0).optional(),
+  }).optional(),
 });
 
 type SubmissionTemplateFormValues = z.infer<typeof submissionTemplateFormSchema>;
@@ -72,11 +79,15 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
-            fields: template.fields.map(f => ({...f, label: getBilingualDefault(f.label)}))
+            fields: template.fields.map(f => ({...f, label: getBilingualDefault(f.label)})),
+            approvalType: template.approvalType || 'manual',
+            autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' }
         } : {
             title: { vi: '', en: '' },
             description: { vi: '', en: '' },
             fields: [defaultField],
+            approvalType: 'manual',
+            autoApprovalCriteria: { type: 'on-submit' },
         },
     });
 
@@ -84,6 +95,9 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         control: form.control,
         name: 'fields',
     });
+
+    const approvalType = form.watch('approvalType');
+    const autoApprovalType = form.watch('autoApprovalCriteria.type');
 
     async function onSubmit(values: SubmissionTemplateFormValues) {
         if (!user) {
@@ -154,6 +168,79 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                         )} />
                     </TabsContent>
                 </Tabs>
+                
+                <Separator />
+
+                <div>
+                    <h3 className="text-lg font-medium">Cài đặt Phê duyệt</h3>
+                    <p className="text-sm text-muted-foreground">Chọn cách thức bài nộp sẽ được phê duyệt.</p>
+                </div>
+
+                <FormField
+                    control={form.control}
+                    name="approvalType"
+                    render={({ field }) => (
+                        <FormItem className="space-y-3">
+                            <FormControl>
+                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl><RadioGroupItem value="manual" /></FormControl>
+                                        <FormLabel className="font-normal">Phê duyệt thủ công</FormLabel>
+                                    </FormItem>
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl><RadioGroupItem value="auto" /></FormControl>
+                                        <FormLabel className="font-normal">Phê duyệt tự động</FormLabel>
+                                    </FormItem>
+                                </RadioGroup>
+                            </FormControl>
+                        </FormItem>
+                    )}
+                />
+
+                {approvalType === 'auto' && (
+                    <Card className="p-4 bg-muted/50">
+                        <FormField
+                            control={form.control}
+                            name="autoApprovalCriteria.type"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Tiêu chí duyệt tự động</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                            <FormItem className="flex items-center space-x-3 space-y-0">
+                                                <FormControl><RadioGroupItem value="on-submit" /></FormControl>
+                                                <FormLabel className="font-normal">Tự động duyệt khi nộp</FormLabel>
+                                            </FormItem>
+                                            <FormItem className="flex items-center space-x-3 space-y-0">
+                                                <FormControl><RadioGroupItem value="score" /></FormControl>
+                                                <FormLabel className="font-normal">Duyệt theo điểm số</FormLabel>
+                                            </FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
+                        {autoApprovalType === 'score' && (
+                             <FormField
+                                control={form.control}
+                                name="autoApprovalCriteria.minScore"
+                                render={({ field }) => (
+                                    <FormItem className="mt-4">
+                                        <FormLabel>Điểm tối thiểu để qua</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="e.g., 80" {...field} onChange={e => field.onChange(parseInt(e.target.value, 10))} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        )}
+                    </Card>
+                )}
+
+
+                <Separator />
+
 
                 <div>
                     <h3 className="text-lg font-medium">Các trường trong Form</h3>
@@ -228,3 +315,4 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     );
 }
 
+    

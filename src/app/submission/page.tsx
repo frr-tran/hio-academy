@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Suspense, useMemo, useState, useEffect } from 'react';
@@ -37,6 +38,7 @@ function SubmissionStatusDisplay({ submission, courseId, onRetry }: { submission
                     badge: <Badge variant="secondary">{t('status_pending')}</Badge>
                 };
             case 'approved':
+            case 'auto-passed':
                 return {
                     icon: <CheckCircle className="w-12 h-12 text-green-500" />,
                     title: "Bài nộp đã được duyệt",
@@ -165,7 +167,7 @@ function SubmissionPageInternal() {
     };
     
     const onSubmit = async (data: any) => {
-        if (!user || !courseId || !templateId) {
+        if (!user || !courseId || !templateId || !template) {
             toast({ variant: "destructive", title: "Lỗi", description: "Thông tin không đầy đủ để nộp bài." });
             return;
         }
@@ -186,39 +188,50 @@ function SubmissionPageInternal() {
             const submissionId = `${user.uid}_${templateId}`;
             const submissionRef = doc(firestore, 'courses', courseId, 'submissions', submissionId);
             
+            let status: Submission['status'] = 'pending';
+            if(template.approvalType === 'auto' && template.autoApprovalCriteria?.type === 'on-submit') {
+                status = 'auto-passed';
+            }
+            // Add score-based logic here in the future if needed
+
             const submissionData = {
                 userId: user.uid,
                 courseId: courseId,
                 templateId: templateId,
                 answers: answers,
-                status: 'pending',
+                status,
                 submittedAt: serverTimestamp(),
             };
 
             await setDoc(submissionRef, submissionData);
             
-            // Create trigger for Slack notification
-            const notificationTriggerRef = collection(firestore, 'submissionNotifications');
-            await addDoc(notificationTriggerRef, {
-                submissionPath: submissionRef.path,
-                createdAt: serverTimestamp(),
-            });
+            // Create trigger for Slack notification only for manual approvals
+            if (status === 'pending') {
+              const notificationTriggerRef = collection(firestore, 'submissionNotifications');
+              await addDoc(notificationTriggerRef, {
+                  submissionPath: submissionRef.path,
+                  createdAt: serverTimestamp(),
+              });
+            }
 
             setExistingSubmission({ ...submissionData, id: submissionRef.id, submittedAt: new Date() } as unknown as Submission);
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi đi." });
+            
+            // If auto-approved, immediately check flow status
+            if (status === 'auto-passed') {
+                const functions = getFunctions();
+                const checkAndEnroll = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
+                const result = await checkAndEnroll({ userId: user.uid, courseId });
+                const resultData = result.data as any;
 
-            // Trigger the cloud function to check flow status
-            const functions = getFunctions();
-            const checkAndEnroll = httpsCallable(functions, 'checkAndEnrollUserAfterSubmission');
-            const result = await checkAndEnroll({ userId: user.uid, courseId });
-            const resultData = result.data as any;
-
-            if (resultData.status === 'enrolled') {
-                toast({ title: "Đã đăng ký!", description: "Bạn đã hoàn thành yêu cầu và được ghi danh vào khóa học." });
-                router.push(`/courses/${courseId}`);
-            } else {
-                router.refresh(); // Refresh to show pending status
+                if (resultData.status === 'enrolled') {
+                    toast({ title: "Đã đăng ký!", description: "Bạn đã hoàn thành yêu cầu và được ghi danh vào khóa học." });
+                    router.push(`/courses/${courseId}`);
+                } else {
+                     // Even if not enrolled, refresh to show the passed status
+                    router.refresh();
+                }
             }
 
         } catch (error) {
@@ -317,3 +330,5 @@ export default function SubmissionPage() {
         </Suspense>
     )
 }
+
+    

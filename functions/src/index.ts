@@ -1,3 +1,4 @@
+
 'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
@@ -539,7 +540,8 @@ async function isActionCompleted(action: any, userId: string, courseId: string, 
         const submissionRef = db.collection('courses').doc(courseId).collection('submissions').doc(submissionId);
         const submissionSnap = await submissionRef.get();
         if (submissionSnap.exists) {
-            return submissionSnap.data()?.status === 'approved';
+            const status = submissionSnap.data()?.status;
+            return status === 'approved' || status === 'auto-passed';
         }
     }
     
@@ -886,3 +888,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
+
+    
