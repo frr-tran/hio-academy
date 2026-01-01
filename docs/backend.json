@@ -401,6 +401,20 @@
             "required": ["id", "label", "type"]
           }
         },
+        "fieldGroups": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+                    "fields": {
+                        "type": "array",
+                        "items": { "$ref": "#/entities/SubmissionTemplate/properties/fields/items" }
+                    }
+                }
+            }
+        },
         "approvalType": {
           "type": "string",
           "enum": ["manual", "auto"],
@@ -421,7 +435,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "fields", "createdBy", "approvalType"]
+      "required": ["title", "createdBy", "approvalType"]
     },
     "Submission": {
       "$schema": "http://json-schema.org/draft-07/schema#",

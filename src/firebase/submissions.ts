@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -32,16 +31,30 @@ function ensureFirebaseInitialized() {
 
 // ---- SubmissionTemplate Types and Functions ----
 
+export interface SubmissionTemplateField {
+    id: string;
+    label: { vi: string; en: string };
+    type: 'text' | 'textarea' | 'file';
+    required: boolean;
+}
+
+export interface SubmissionTemplateFieldGroup {
+    id: string;
+    title: { vi: string; en: string };
+    fields: SubmissionTemplateField[];
+}
+
 export interface SubmissionTemplate {
     id: string;
     title: { vi: string; en: string };
     description: { vi: string; en: string };
-    fields: {
-        id: string;
-        label: { vi: string; en: string };
-        type: 'text' | 'textarea' | 'file';
-        required: boolean;
-    }[];
+    fields: SubmissionTemplateField[];
+    fieldGroups?: SubmissionTemplateFieldGroup[];
+    approvalType: 'manual' | 'auto';
+    autoApprovalCriteria?: {
+        type?: 'on-submit' | 'score';
+        minPercentage?: number;
+    };
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -149,7 +162,9 @@ export interface Submission {
   courseId: string;
   templateId: string;
   answers: { [fieldId: string]: string }; // string can be text value or a file URL
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'auto-passed';
+  score?: number;
+  maxScore?: number;
   submittedAt: Timestamp;
   reviewedAt?: Timestamp;
   reviewerId?: string;
@@ -210,5 +225,3 @@ export async function updateSubmissionStatus(courseId: string, submissionId: str
         throw serverError;
     }
 }
-
-    

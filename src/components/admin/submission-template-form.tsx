@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -11,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FolderPlus, FileText } from 'lucide-react';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { useTranslation } from '@/hooks/use-translation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -20,7 +19,13 @@ import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
-import { Card } from '../ui/card';
+import { Card, CardContent } from '../ui/card';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const bilingualSchema = z.object({
   vi: z.string().min(1, { message: "Nội dung tiếng Việt không được để trống" }),
@@ -34,15 +39,25 @@ const formFieldSchema = z.object({
   required: z.boolean().default(true),
 });
 
+const fieldGroupSchema = z.object({
+    id: z.string().min(1),
+    title: bilingualSchema,
+    fields: z.array(formFieldSchema).min(1, { message: "Nhóm phải có ít nhất một trường." }),
+});
+
 const submissionTemplateFormSchema = z.object({
   title: bilingualSchema,
   description: bilingualSchema,
-  fields: z.array(formFieldSchema).min(1, { message: "Phải có ít nhất một trường trong mẫu." }),
+  fields: z.array(formFieldSchema).optional(),
+  fieldGroups: z.array(fieldGroupSchema).optional(),
   approvalType: z.enum(['manual', 'auto']).default('manual'),
   autoApprovalCriteria: z.object({
       type: z.enum(['on-submit', 'score']).optional(),
       minPercentage: z.number().min(0).max(100).optional(),
   }).optional(),
+}).refine(data => (data.fields && data.fields.length > 0) || (data.fieldGroups && data.fieldGroups.length > 0), {
+    message: "Phải có ít nhất một trường hoặc một nhóm trường trong mẫu.",
+    path: ["fields"],
 });
 
 type SubmissionTemplateFormValues = z.infer<typeof submissionTemplateFormSchema>;
@@ -68,6 +83,12 @@ const defaultField: z.infer<typeof formFieldSchema> = {
     required: true,
 };
 
+const defaultGroup: z.infer<typeof fieldGroupSchema> = {
+    id: `group_${Date.now()}`,
+    title: { vi: 'Nhóm Trường Mới', en: 'New Field Group' },
+    fields: [defaultField],
+}
+
 export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps) {
     const { user } = useAuth();
     const router = useRouter();
@@ -80,13 +101,19 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
-            fields: template.fields.map(f => ({...f, label: getBilingualDefault(f.label)})),
+            fields: (template.fields || []).map(f => ({...f, label: getBilingualDefault(f.label)})),
+            fieldGroups: (template.fieldGroups || []).map(g => ({
+                ...g,
+                title: getBilingualDefault(g.title),
+                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label)}))
+            })),
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' }
         } : {
             title: { vi: '', en: '' },
             description: { vi: '', en: '' },
             fields: [defaultField],
+            fieldGroups: [],
             approvalType: 'manual',
             autoApprovalCriteria: { type: 'on-submit' },
         },
@@ -95,6 +122,10 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     const { fields, append, remove } = useFieldArray({
         control: form.control,
         name: 'fields',
+    });
+     const { fields: groupFields, append: appendGroup, remove: removeGroup } = useFieldArray({
+        control: form.control,
+        name: 'fieldGroups',
     });
 
     const approvalType = form.watch('approvalType');
@@ -239,9 +270,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     </Card>
                 )}
 
-
                 <Separator />
-
 
                 <div>
                     <h3 className="text-lg font-medium">Các trường trong Form</h3>
@@ -250,57 +279,34 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
 
                 <div className="space-y-4">
                     {fields.map((field, index) => (
-                        <div key={field.id} className="rounded-lg border p-4 space-y-4 bg-muted/20 relative">
-                             <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => remove(index)}>
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-
-                            <div className="flex items-center gap-4">
-                               <FormField control={form.control} name={`fields.${index}.type`} render={({ field }) => (
-                                    <FormItem className="w-1/3">
-                                        <FormLabel>Loại trường</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="text">Văn bản ngắn</SelectItem>
-                                                <SelectItem value="textarea">Văn bản dài</SelectItem>
-                                                <SelectItem value="file">Tải tệp</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name={`fields.${index}.required`} render={({ field }) => (
-                                    <FormItem className="flex items-center space-x-2 pt-8">
-                                        <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
-                                        <Label>Bắt buộc</Label>
-                                    </FormItem>
-                                )} />
-                            </div>
-                            
-                            <FormField control={form.control} name={`fields.${index}.label.vi`} render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Nhãn (Tiếng Việt)</FormLabel>
-                                    <FormControl><Input placeholder="Ví dụ: Link đến video của bạn" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )} />
-                             <FormField control={form.control} name={`fields.${index}.label.en`} render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Label (English)</FormLabel>
-                                    <FormControl><Input placeholder="e.g., Link to your video" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )} />
-                        </div>
+                       <FieldEditor key={field.id} form={form} fieldIndex={index} removeField={remove} />
                     ))}
+                    
+                    {groupFields.map((group, index) => (
+                        <FieldGroupEditor key={group.id} form={form} groupIndex={index} removeGroup={removeGroup} />
+                    ))}
+                    
                     <FormMessage>{form.formState.errors.fields?.root?.message}</FormMessage>
                 </div>
                 
-                <Button type="button" variant="outline" size="sm" onClick={() => append({ ...defaultField, id: `field_${Date.now()}` })}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Thêm trường
-                </Button>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="outline" size="sm">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Thêm
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={() => append({ ...defaultField, id: `field_${Date.now()}` })}>
+                            <FileText className="mr-2 h-4 w-4" />
+                            Thêm trường đơn
+                        </DropdownMenuItem>
+                         <DropdownMenuItem onSelect={() => appendGroup({ ...defaultGroup, id: `group_${Date.now()}` })}>
+                            <FolderPlus className="mr-2 h-4 w-4" />
+                            Thêm nhóm trường
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
 
                 <div className="flex items-center gap-4">
                     <Button type="submit" disabled={isLoading}>
@@ -313,5 +319,98 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                 </div>
             </form>
         </Form>
+    );
+}
+
+function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupIndex: number, removeGroup: (index: number) => void }) {
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: `fieldGroups.${groupIndex}.fields`,
+    });
+
+    return (
+        <Card className="p-4 bg-muted/30">
+            <CardContent className="p-0 space-y-4">
+                <div className="flex items-center justify-between">
+                    <h4 className="font-semibold text-primary">Nhóm Trường</h4>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                </div>
+                 <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.vi`} render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
+                        <FormControl><Input placeholder="Ví dụ: Thông tin cá nhân" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                 <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Group Title (EN)</FormLabel>
+                        <FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <div className="pl-4 border-l-2 border-primary/20 space-y-4">
+                    {fields.map((field, fieldIndex) => (
+                        <FieldEditor key={field.id} form={form} fieldIndex={fieldIndex} removeField={remove} isGrouped groupIndex={groupIndex}/>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" onClick={() => append({ ...defaultField, id: `field_grouped_${Date.now()}` })}>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Thêm trường vào nhóm
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+
+function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIndex }: { form: any, fieldIndex: number, removeField: (index: number) => void, isGrouped?: boolean, groupIndex?: number }) {
+    const fieldPath = isGrouped ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
+
+    return (
+        <div className="rounded-lg border p-4 space-y-4 bg-background relative">
+            <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => removeField(fieldIndex)}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+            <div className="flex items-center gap-4">
+                <FormField control={form.control} name={`${fieldPath}.type`} render={({ field }) => (
+                    <FormItem className="w-1/3">
+                        <FormLabel>Loại trường</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
+                            <SelectContent>
+                                <SelectItem value="text">Văn bản ngắn</SelectItem>
+                                <SelectItem value="textarea">Văn bản dài</SelectItem>
+                                <SelectItem value="file">Tải tệp</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name={`${fieldPath}.required`} render={({ field }) => (
+                    <FormItem className="flex items-center space-x-2 pt-8">
+                        <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                        <Label>Bắt buộc</Label>
+                    </FormItem>
+                )} />
+            </div>
+            
+            <FormField control={form.control} name={`${fieldPath}.label.vi`} render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Nhãn (Tiếng Việt)</FormLabel>
+                    <FormControl><Input placeholder="Ví dụ: Link đến video của bạn" {...field} /></FormControl>
+                    <FormMessage />
+                </FormItem>
+            )} />
+                <FormField control={form.control} name={`${fieldPath}.label.en`} render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Label (English)</FormLabel>
+                    <FormControl><Input placeholder="e.g., Link to your video" {...field} /></FormControl>
+                    <FormMessage />
+                </FormItem>
+            )} />
+        </div>
     );
 }
