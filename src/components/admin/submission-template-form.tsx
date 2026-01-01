@@ -41,7 +41,7 @@ const submissionTemplateFormSchema = z.object({
   approvalType: z.enum(['manual', 'auto']).default('manual'),
   autoApprovalCriteria: z.object({
       type: z.enum(['on-submit', 'score']).optional(),
-      minScore: z.number().min(0).optional(),
+      minPercentage: z.number().min(0).max(100).optional(),
   }).optional(),
 });
 
@@ -214,7 +214,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                                             </FormItem>
                                             <FormItem className="flex items-center space-x-3 space-y-0">
                                                 <FormControl><RadioGroupItem value="score" /></FormControl>
-                                                <FormLabel className="font-normal">Duyệt theo điểm số</FormLabel>
+                                                <FormLabel className="font-normal">Duyệt theo tỷ lệ %</FormLabel>
                                             </FormItem>
                                         </RadioGroup>
                                     </FormControl>
@@ -224,10 +224,10 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                         {autoApprovalType === 'score' && (
                              <FormField
                                 control={form.control}
-                                name="autoApprovalCriteria.minScore"
+                                name="autoApprovalCriteria.minPercentage"
                                 render={({ field }) => (
                                     <FormItem className="mt-4">
-                                        <FormLabel>Điểm tối thiểu để qua</FormLabel>
+                                        <FormLabel>Tỷ lệ tối thiểu để qua (%)</FormLabel>
                                         <FormControl>
                                             <Input type="number" placeholder="e.g., 80" {...field} onChange={e => field.onChange(parseInt(e.target.value, 10))} />
                                         </FormControl>

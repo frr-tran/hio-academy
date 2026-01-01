@@ -189,11 +189,13 @@ function SubmissionPageInternal() {
             const submissionRef = doc(firestore, 'courses', courseId, 'submissions', submissionId);
             
             let status: Submission['status'] = 'pending';
-            if(template.approvalType === 'auto' && template.autoApprovalCriteria?.type === 'on-submit') {
-                status = 'auto-passed';
+            if (template.approvalType === 'auto') {
+                if (template.autoApprovalCriteria?.type === 'on-submit') {
+                    status = 'auto-passed';
+                }
+                // Placeholder for score logic - requires actual scoring first
             }
-            // Add score-based logic here in the future if needed
-
+            
             const submissionData = {
                 userId: user.uid,
                 courseId: courseId,
@@ -330,5 +332,3 @@ export default function SubmissionPage() {
         </Suspense>
     )
 }
-
-    
