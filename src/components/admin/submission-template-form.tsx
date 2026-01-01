@@ -26,17 +26,23 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 const bilingualSchema = z.object({
-  vi: z.string().min(1, { message: "Nội dung tiếng Việt không được để trống" }),
-  en: z.string().min(1, { message: "Nội dung tiếng Anh không được để trống" }),
+  vi: z.string().optional(),
+  en: z.string().optional(),
+}).refine(data => data.vi || data.en, {
+    message: "Phải có ít nhất một ngôn ngữ được điền.",
+    path: ["vi"], // Attach error to one field for display
 });
+
 
 const formFieldSchema = z.object({
   id: z.string().min(1),
   label: bilingualSchema,
-  type: z.enum(['text', 'textarea', 'file']),
+  type: z.enum(['text', 'textarea', 'file', 'radio', 'checkbox', 'tel', 'email', 'datetime-local']),
   required: z.boolean().default(true),
+  options: z.array(bilingualSchema).optional(),
 });
 
 const fieldGroupSchema = z.object({
@@ -81,6 +87,7 @@ const defaultField: z.infer<typeof formFieldSchema> = {
     label: { vi: '', en: '' },
     type: 'text',
     required: true,
+    options: [],
 };
 
 const defaultGroup: z.infer<typeof fieldGroupSchema> = {
@@ -88,6 +95,25 @@ const defaultGroup: z.infer<typeof fieldGroupSchema> = {
     title: { vi: 'Nhóm Trường Mới', en: 'New Field Group' },
     fields: [defaultField],
 }
+
+// Helper for auto-translation
+const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
+    const viText = field.vi || '';
+    const enText = field.en || '';
+
+    if (!viText && !enText) return { vi: '', en: '' };
+
+    if (viText && !enText) {
+        const { translatedText } = await translateText({ textToTranslate: viText, targetLanguage: 'English' });
+        return { vi: viText, en: translatedText };
+    }
+    if (enText && !viText) {
+        const { translatedText } = await translateText({ textToTranslate: enText, targetLanguage: 'Vietnamese' });
+        return { vi: translatedText, en: enText };
+    }
+    return { vi: viText, en: enText };
+};
+
 
 export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps) {
     const { user } = useAuth();
@@ -138,11 +164,43 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
         try {
+            const translatedTitle = await autoTranslateBilingualField(values.title);
+            const translatedDescription = await autoTranslateBilingualField(values.description);
+
+            const translatedFields = values.fields ? await Promise.all(
+                values.fields.map(async f => ({
+                    ...f,
+                    label: await autoTranslateBilingualField(f.label),
+                    options: f.options ? await Promise.all(f.options.map(opt => autoTranslateBilingualField(opt))) : []
+                }))
+            ) : [];
+
+            const translatedGroups = values.fieldGroups ? await Promise.all(
+                values.fieldGroups.map(async g => ({
+                    ...g,
+                    title: await autoTranslateBilingualField(g.title),
+                    fields: await Promise.all(g.fields.map(async f => ({
+                        ...f,
+                        label: await autoTranslateBilingualField(f.label),
+                        options: f.options ? await Promise.all(f.options.map(opt => autoTranslateBilingualField(opt))) : []
+                    })))
+                }))
+            ) : [];
+
+
+            const finalValues = { 
+                ...values, 
+                title: translatedTitle, 
+                description: translatedDescription,
+                fields: translatedFields,
+                fieldGroups: translatedGroups,
+            };
+
             if (template) {
-                await updateSubmissionTemplate(template.id, { ...values, createdBy: user.uid });
+                await updateSubmissionTemplate(template.id, { ...finalValues, createdBy: user.uid });
                 toast({ title: "Đã cập nhật!", description: "Mẫu bài nộp đã được cập nhật thành công." });
             } else {
-                await createSubmissionTemplate({ ...values, createdBy: user.uid });
+                await createSubmissionTemplate({ ...finalValues, createdBy: user.uid });
                 toast({ title: "Đã tạo!", description: "Mẫu bài nộp mới đã được tạo thành công." });
             }
             router.push('/admin/submission-templates');
@@ -337,20 +395,31 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
                         <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                 </div>
-                 <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.vi`} render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
-                        <FormControl><Input placeholder="Ví dụ: Thông tin cá nhân" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
-                 <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Group Title (EN)</FormLabel>
-                        <FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                        <TabsTrigger value="en">English</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                         <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.vi`} render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Tiêu đề nhóm (VI)</FormLabel>
+                                <FormControl><Input placeholder="Ví dụ: Thông tin cá nhân" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                         <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Group Title (EN)</FormLabel>
+                                <FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                    </TabsContent>
+                </Tabs>
+               
                 <div className="pl-4 border-l-2 border-primary/20 space-y-4">
                     {fields.map((field, fieldIndex) => (
                         <FieldEditor key={field.id} form={form} fieldIndex={fieldIndex} removeField={remove} isGrouped groupIndex={groupIndex}/>
@@ -367,7 +436,14 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
 
 
 function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIndex }: { form: any, fieldIndex: number, removeField: (index: number) => void, isGrouped?: boolean, groupIndex?: number }) {
+    const { t } = useTranslation();
     const fieldPath = isGrouped ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
+    const fieldType = form.watch(`${fieldPath}.type`);
+
+    const { fields: optionFields, append: appendOption, remove: removeOption } = useFieldArray({
+        control: form.control,
+        name: `${fieldPath}.options`,
+    });
 
     return (
         <div className="rounded-lg border p-4 space-y-4 bg-background relative">
@@ -384,6 +460,11 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <SelectItem value="text">Văn bản ngắn</SelectItem>
                                 <SelectItem value="textarea">Văn bản dài</SelectItem>
                                 <SelectItem value="file">Tải tệp</SelectItem>
+                                <SelectItem value="radio">Lựa chọn đơn (Radio)</SelectItem>
+                                <SelectItem value="checkbox">Nhiều lựa chọn (Checkbox)</SelectItem>
+                                <SelectItem value="tel">Số điện thoại</SelectItem>
+                                <SelectItem value="email">Email</SelectItem>
+                                <SelectItem value="datetime-local">Ngày & Giờ</SelectItem>
                             </SelectContent>
                         </Select>
                         <FormMessage />
@@ -397,20 +478,76 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                 )} />
             </div>
             
-            <FormField control={form.control} name={`${fieldPath}.label.vi`} render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Nhãn (Tiếng Việt)</FormLabel>
-                    <FormControl><Input placeholder="Ví dụ: Link đến video của bạn" {...field} /></FormControl>
-                    <FormMessage />
-                </FormItem>
-            )} />
-                <FormField control={form.control} name={`${fieldPath}.label.en`} render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Label (English)</FormLabel>
-                    <FormControl><Input placeholder="e.g., Link to your video" {...field} /></FormControl>
-                    <FormMessage />
-                </FormItem>
-            )} />
+            <Tabs defaultValue="vi" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                    <TabsTrigger value="en">English</TabsTrigger>
+                </TabsList>
+                <TabsContent value="vi" className="mt-4">
+                    <FormField control={form.control} name={`${fieldPath}.label.vi`} render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Nhãn (Tiếng Việt)</FormLabel>
+                            <FormControl><Input placeholder="Ví dụ: Link đến video của bạn" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </TabsContent>
+                <TabsContent value="en" className="mt-4">
+                     <FormField control={form.control} name={`${fieldPath}.label.en`} render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Label (English)</FormLabel>
+                            <FormControl><Input placeholder="e.g., Link to your video" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </TabsContent>
+            </Tabs>
+           
+
+            {(fieldType === 'radio' || fieldType === 'checkbox') && (
+                <div className="space-y-3 pt-2">
+                    <Label>Các tùy chọn</Label>
+                    {optionFields.map((option, optionIndex) => (
+                        <div key={option.id} className="flex items-center gap-2">
+                             <Tabs defaultValue="vi" className="w-full">
+                                <TabsList className="grid w-full grid-cols-2">
+                                    <TabsTrigger value="vi">Tùy chọn (VI)</TabsTrigger>
+                                    <TabsTrigger value="en">Option (EN)</TabsTrigger>
+                                </TabsList>
+                                <TabsContent value="vi" className="mt-4">
+                                     <FormField
+                                        control={form.control}
+                                        name={`${fieldPath}.options.${optionIndex}.vi`}
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormControl><Input placeholder={`Tùy chọn ${optionIndex + 1} (VI)`} {...field} /></FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </TabsContent>
+                                <TabsContent value="en" className="mt-4">
+                                     <FormField
+                                        control={form.control}
+                                        name={`${fieldPath}.options.${optionIndex}.en`}
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormControl><Input placeholder={`Option ${optionIndex + 1} (EN)`} {...field} /></FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </TabsContent>
+                            </Tabs>
+                            <Button type="button" variant="ghost" size="icon" className="shrink-0 h-8 w-8" onClick={() => removeOption(optionIndex)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                        </div>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" onClick={() => append({ vi: '', en: '' })}>
+                        <PlusCircle className="mr-2 h-4 w-4" />Thêm tùy chọn
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }
+
