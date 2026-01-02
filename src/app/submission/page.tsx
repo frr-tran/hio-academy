@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Suspense, useState, useEffect, useCallback } from 'react';
@@ -18,6 +17,8 @@ import { createSubmission, getSubmission, checkAndEnrollUserAfterSubmission } fr
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 
 type FormData = { [fieldId: string]: string };
 type FileData = { [fieldId: string]: File };
@@ -128,7 +129,7 @@ function SubmissionForm() {
             const { storage } = initializeFirebase();
             const fileUrls = await Promise.all(
                 filesToUpload.map(async ({ fieldId, file }) => {
-                    const filePath = `submissions/${data.userId}/${data.courseId}/${submissionId}/${fieldId}-${file.name}`;
+                    const filePath = `submissions/${user.uid}/${courseId}/${templateId}/${fieldId}-${file.name}`;
                     const fileRef = ref(storage, filePath);
                     const uploadTask = uploadBytesResumable(fileRef, file);
                     await uploadTask;
@@ -158,7 +159,7 @@ function SubmissionForm() {
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
             
             if(triggerType === 'before-enroll') {
-                await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+                await checkAndEnrollUserAfterSubmission({ userId: user.uid, courseId });
             }
 
             router.push(`/courses/${courseId}`);
@@ -179,7 +180,6 @@ function SubmissionForm() {
         return <Card><CardContent className="p-8 text-center">{t('template_not_found')}</CardContent></Card>;
     }
     
-    // Show status for pending or approved submissions
     if (submissionStatus && ['pending', 'approved', 'auto-passed'].includes(submissionStatus)) {
         const getStatusBadge = () => {
             switch (submissionStatus) {
@@ -234,7 +234,6 @@ function SubmissionForm() {
         )
     }
 
-    // Show rejected status with a retry button
     if (submissionStatus === 'rejected' && !isRetrying) {
          return (
             <Card>
@@ -256,7 +255,6 @@ function SubmissionForm() {
         )
     }
     
-    // Show the form for initial submission or for retrying a rejected one
     const renderField = (field: SubmissionTemplateField) => {
         const label = getDisplayValue(field.label);
         const value = formData[field.id] || '';
@@ -264,7 +262,7 @@ function SubmissionForm() {
 
         return (
             <div key={field.id} className="space-y-2">
-                <label htmlFor={field.id} className={`font-medium ${field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}`}>{label}</label>
+                <Label htmlFor={field.id} className={`font-medium ${field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}`}>{label}</Label>
                 {field.type === 'textarea' ? (
                     <Textarea id={field.id} value={value} onChange={(e) => handleInputChange(field.id, e.target.value)} />
                 ) : field.type === 'file' ? (
@@ -279,6 +277,15 @@ function SubmissionForm() {
                             </div>
                         )}
                     </div>
+                ) : field.type === 'radio' ? (
+                     <RadioGroup onValueChange={(val) => handleInputChange(field.id, val)} value={value} className="space-y-2">
+                        {field.options?.map(option => (
+                             <div key={option.id} className="flex items-center space-x-2">
+                                <RadioGroupItem value={getDisplayValue(option.text)} id={`${field.id}-${option.id}`} />
+                                <Label htmlFor={`${field.id}-${option.id}`}>{getDisplayValue(option.text)}</Label>
+                            </div>
+                        ))}
+                    </RadioGroup>
                 ) : (
                     <Input id={field.id} type={field.type} value={value} onChange={(e) => handleInputChange(field.id, e.target.value)} />
                 )}
@@ -321,5 +328,3 @@ export default function SubmissionPage() {
         </Suspense>
     );
 }
-
-    
