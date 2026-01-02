@@ -160,7 +160,7 @@ function SubmissionForm() {
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
             
             if(triggerType === 'before-enroll') {
-                await checkAndEnrollUserAfterSubmission({ userId: user.uid, courseId });
+                await checkAndEnrollUserAfterSubmission(user.uid, courseId);
             }
 
             router.push(`/courses/${courseId}`);
