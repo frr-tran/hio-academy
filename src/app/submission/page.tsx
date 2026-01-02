@@ -201,10 +201,7 @@ function SubmissionForm() {
         return (
             <Card>
                  <CardHeader>
-                    <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4 h-auto p-1">
-                        <ArrowLeft className="mr-2 h-4 w-4" /> {t('go_back')}
-                    </Button>
-                    <CardTitle className="pt-12 text-center">{getDisplayValue(template.title)}</CardTitle>
+                    <CardTitle className="text-center">{getDisplayValue(template.title)}</CardTitle>
                     <CardDescription className="text-center">Trạng thái bài nộp của bạn.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -237,6 +234,9 @@ function SubmissionForm() {
                             })}
                          </div>
                     </div>
+                     <Button type="button" variant="ghost" onClick={() => router.back()} className="w-full">
+                        {t('go_back')}
+                    </Button>
                 </CardContent>
             </Card>
         )
@@ -246,10 +246,7 @@ function SubmissionForm() {
          return (
             <Card>
                  <CardHeader>
-                    <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4 h-auto p-1">
-                        <ArrowLeft className="mr-2 h-4 w-4" /> {t('go_back')}
-                    </Button>
-                    <CardTitle className="pt-12 text-center">{getDisplayValue(template.title)}</CardTitle>
+                    <CardTitle className="text-center">{getDisplayValue(template.title)}</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col items-center justify-center space-y-4 text-center p-8">
                     <XCircle className="w-16 h-16 text-destructive mb-2" />
@@ -304,10 +301,7 @@ function SubmissionForm() {
     return (
         <Card>
             <CardHeader>
-                <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4 h-auto p-1">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> {t('go_back')}
-                </Button>
-                <CardTitle className="pt-12 text-center">{getDisplayValue(template.title)}</CardTitle>
+                <CardTitle className="text-center">{getDisplayValue(template.title)}</CardTitle>
                 <CardDescription className="text-center prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: getDisplayValue(template.description) }} />
             </CardHeader>
             <CardContent>
@@ -319,10 +313,15 @@ function SubmissionForm() {
                             {group.fields.map(field => renderField(field))}
                         </div>
                     ))}
-                    <Button type="submit" disabled={isSubmitting} className="w-full">
-                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {submissionStatus === 'rejected' ? "Nộp lại bài" : (Object.keys(previousAnswers).length > 0 ? "Cập nhật bài nộp" : "Nộp bài")}
-                    </Button>
+                    <div className="flex flex-col items-center gap-4">
+                        <Button type="submit" disabled={isSubmitting} className="w-full">
+                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {submissionStatus === 'rejected' ? "Nộp lại bài" : (Object.keys(previousAnswers).length > 0 ? "Cập nhật bài nộp" : "Nộp bài")}
+                        </Button>
+                        <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>
+                            {t('go_back')}
+                        </Button>
+                    </div>
                 </form>
             </CardContent>
         </Card>
