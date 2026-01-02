@@ -47,6 +47,7 @@ export default function LessonDetailPage() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [showCompletionDialog, setShowCompletionDialog] = useState(false);
   const [afterLearningFlow, setAfterLearningFlow] = useState<any>(null);
+  const [isCompletingManually, setIsCompletingManually] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const quickActionRef = useRef<AssistantRef>(null);
@@ -281,6 +282,33 @@ export default function LessonDetailPage() {
     };
   }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState, lessonId, showCompletionNotification, lessonProgress]);
 
+  const handleManualComplete = async () => {
+    if (!user || !lessonId || !lesson || isCompleted) return;
+
+    setIsCompletingManually(true);
+    try {
+        const lessonSlugForProgress = lessonId.split('_').slice(1).join('_');
+        await markLessonProgress(user.uid, courseId, lessonSlugForProgress, 'complete', {});
+        
+        const newProgressMap = new Map(allProgress);
+        const currentProgress = newProgressMap.get(lessonId) || { completed: false, lessonId: lessonSlugForProgress, userId: user.uid, courseId: courseId, updatedAt: new Date() };
+        newProgressMap.set(lessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
+        
+        updateProgressState(lessonId, { completed: true });
+
+        const newlyCompletedCount = Array.from(newProgressMap.values()).filter(p => p.completed).length;
+        showCompletionNotification(newlyCompletedCount);
+    } catch (e) {
+        console.error('Lỗi khi đánh dấu hoàn thành:', e);
+        toast({
+            variant: 'destructive',
+            title: 'Lỗi',
+            description: 'Không thể đánh dấu bài học là đã hoàn thành. Vui lòng thử lại.'
+        });
+    } finally {
+        setIsCompletingManually(false);
+    }
+  };
 
   const renderModuleIcon = (type: Module['type']) => {
     switch (type) {
@@ -460,6 +488,8 @@ export default function LessonDetailPage() {
     );
 };
 
+  const showManualCompleteButton = !isCompleted && lesson.type !== 'videoUpload';
+
   return (
     <div className="max-w-4xl mx-auto">
         <AlertDialog open={showCompletionDialog} onOpenChange={setShowCompletionDialog}>
@@ -496,6 +526,15 @@ export default function LessonDetailPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 {renderModuleContent(lesson)}
+
+                {showManualCompleteButton && (
+                  <div className="pt-6 border-t">
+                      <Button onClick={handleManualComplete} disabled={isCompletingManually}>
+                          {isCompletingManually ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
+                          Đánh dấu là đã hoàn thành
+                      </Button>
+                  </div>
+                )}
                 
                 <div className="space-y-6 pt-6 border-t">
 
