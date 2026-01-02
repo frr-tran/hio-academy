@@ -1,6 +1,5 @@
 'use client';
 import { CourseWithRequirements } from '@/models/course';
-import { getSubmission } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
 import { doc, getDoc } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
@@ -42,9 +41,6 @@ export async function findNextPendingAction(userId: string, course: CourseWithRe
             if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
                 const status = await checkAppointmentStatus(userId, course.id, 'before-enroll', action.config.appointmentSettingId);
                 isCompleted = status === 'passed';
-            } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                const submission = await getSubmission(userId, course.id, action.config.submissionTemplateId);
-                isCompleted = submission?.status === 'approved';
             }
         }
         

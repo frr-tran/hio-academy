@@ -30,7 +30,6 @@ import {
     DialogDescription,
     DialogFooter,
 } from "@/components/ui/dialog";
-import { getSubmission, SubmissionTemplate, getAllSubmissionTemplates } from "@/firebase/submissions";
 import { getAppointmentForCourse, Appointment, checkAppointmentStatus } from "@/firebase/appointments";
 import { Badge } from "../ui/badge";
 import { Loader2 } from "lucide-react";
@@ -99,7 +98,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
-    const [availableSubmissionTemplates, setAvailableSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
 
 
     useEffect(() => {
@@ -113,12 +111,10 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             const flowSubmissionData = flowSubmissionSnap?.data();
 
             // Fetch appointment settings and submission templates
-            const [settings, templates] = await Promise.all([
+            const [settings] = await Promise.all([
                 getAllAppointmentSettings(),
-                getAllSubmissionTemplates(),
             ]);
             setAvailableAppointmentSettings(settings);
-            setAvailableSubmissionTemplates(templates);
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
 
@@ -143,10 +139,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             status = 'passed';
                         }
                         link = `/courses/${course.id}?showPopup=${action.config.popupId}`;
-                    } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                        const submission = await getSubmission(user.uid, course.id, action.config.submissionTemplateId);
-                        status = submission?.status || 'not-started';
-                        link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType}`;
                     }
                 }
                 
@@ -169,10 +161,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 return settingName ? `${t('req_dialog_complete_consultation')}: ${settingName}` : t('req_dialog_complete_consultation');
             case 'popup-display':
                 return t('req_dialog_view_popup');
-            case 'submit-work':
-                 const template = availableSubmissionTemplates.find(t => t.id === action.config?.submissionTemplateId);
-                 const title = template ? getTranslation(template.title, language) : "Bài nộp";
-                 return `${t('Hoàn thành bài nộp')}: ${title}`;
             default:
                 return t('req_dialog_complete_requirement');
         }
@@ -184,8 +172,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                 return <Calendar className="h-5 w-5 text-primary" />;
             case 'popup-display':
                 return <PanelTopOpen className="h-5 w-5 text-primary" />;
-            case 'submit-work':
-                return <FileQuestion className="h-5 w-5 text-primary" />;
             default:
                 return <Check className="h-5 w-5 text-primary" />;
         }
@@ -394,10 +380,6 @@ const findNextPendingAction = async (userId: string | null, course: CourseWithRe
         if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
             const status = await checkAppointmentStatus(userId, course.id, 'before-enroll', action.config.appointmentSettingId);
             isCompleted = status === 'passed';
-        }
-        if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-            const submission = await getSubmission(userId, course.id, action.config.submissionTemplateId);
-            isCompleted = submission?.status === 'approved';
         }
         
         if (!isCompleted) {
