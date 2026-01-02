@@ -1,76 +1,69 @@
 
-import 'server-only';
+'use server';
 /**
- * @fileOverview A flow to generate a quiz from course content.
+ * @fileOverview A flow to generate form fields from course content.
  *
- * - generateQuizForCourse - A function that creates a set of quiz questions based on text content.
+ * - generateFormFieldsForCourse - A function that creates a set of form fields based on text content.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { translateText } from './translate-text-flow';
-import { getCourseById } from '@/firebase/server-functions'; // Use the server-side function
+import { getCourseById } from '@/firebase/server-functions';
 import type { Module } from '@/firebase/courses';
+import { translateText } from './translate-text-flow';
 
 const bilingualSchema = z.object({
     vi: z.string(),
     en: z.string(),
 });
 
-const QuizQuestionSchema = z.object({
-  question: bilingualSchema.describe("The multiple-choice question text in both Vietnamese and English."),
-  options: z.array(bilingualSchema).describe("An array of at least 3-4 possible answers in both languages."),
-  correctAnswer: z.number().describe("The 0-based index of the correct answer in the options array."),
-  explanation: bilingualSchema.describe("A brief explanation of why the correct answer is right, in both languages."),
-  type: z.literal('single-choice').default('single-choice'),
-  hasCorrectAnswer: z.literal(true).default(true),
+const formFieldSchema = z.object({
+    label: bilingualSchema.describe("The label for the form field in both Vietnamese and English."),
+    type: z.enum(['text', 'textarea', 'file', 'radio']).describe("The type of the form field."),
+    required: z.boolean().default(true).describe("Whether the field is required."),
+    options: z.array(bilingualSchema).optional().describe("An array of options for 'radio' type fields, in both languages."),
 });
 
-const GenerateQuizInputSchema = z.object({
+const GenerateFieldsInputSchema = z.object({
   courseContent: z.object({
     vi: z.string().optional(),
     en: z.string().optional(),
-  }).describe('The full text content of the course, structured by language.').optional(),
-  courseId: z.string().optional().describe('The ID of the course to generate the quiz from.'),
-  numQuestions: z.number().optional().default(5).describe('The desired number of questions to generate.'),
+  }).describe('The full text content of the course, structured by language.'),
+  numFields: z.number().optional().default(5).describe('The desired number of fields to generate.'),
 });
-export type GenerateQuizInput = z.infer<typeof GenerateQuizInputSchema>;
+export type GenerateFieldsInput = z.infer<typeof GenerateFieldsInputSchema>;
 
-
-const GenerateQuizOutputSchema = z.object({
-    questions: z.array(QuizQuestionSchema)
+const GenerateFieldsOutputSchema = z.object({
+    fields: z.array(formFieldSchema)
 });
-export type GenerateQuizOutput = z.infer<typeof GenerateQuizOutputSchema>;
-
+export type GenerateFieldsOutput = z.infer<typeof GenerateFieldsOutputSchema>;
 
 // Schema for the initial, single-language generation step
-const VietnameseQuizQuestionSchema = z.object({
-    question: z.string(),
-    options: z.array(z.string()),
-    correctAnswer: z.number(),
-    explanation: z.string(),
+const VietnameseFieldSchema = z.object({
+    label: z.string(),
+    type: z.enum(['text', 'textarea', 'file', 'radio']),
+    required: z.boolean().default(true),
+    options: z.array(z.string()).optional(),
 });
 
-const VietnameseQuizOutputSchema = z.object({
-    questions: z.array(VietnameseQuizQuestionSchema),
+const VietnameseOutputSchema = z.object({
+    fields: z.array(VietnameseFieldSchema),
 });
 
 
 const prompt = ai.definePrompt({
-  name: 'generateQuizPrompt',
+  name: 'generateFormFieldsPrompt',
   model: 'googleai/gemini-2.5-flash',
-  input: { schema: GenerateQuizInputSchema },
-  output: { schema: VietnameseQuizOutputSchema },
-  prompt: `You are an expert educator and curriculum designer for HioAcademy, specializing in the caregiving profession.
+  input: { schema: GenerateFieldsInputSchema },
+  output: { schema: VietnameseOutputSchema },
+  prompt: `You are an expert educator and form designer for HioAcademy.
 
 TASK:
-Your task is to create a multiple-choice quiz based on the provided course content. The quiz should effectively test the learner's understanding of the key concepts.
-The primary language for the questions MUST BE VIETNAMESE, using the provided Vietnamese content.
+Based on the provided course content about caregiving, generate a list of {{{numFields}}} relevant submission fields for a student to complete. The fields should test the learner's understanding or require them to submit practical work. The primary language for the labels MUST BE VIETNAMESE.
 
-- Generate exactly {{{numQuestions}}} questions.
-- For each question, provide at least 3-4 distinct options.
-- The questions should be clear, concise, and relevant to the most important points in the material.
-- For each question, you MUST provide an explanation in Vietnamese for why the correct answer is right.
+- Field types should be one of: 'text' (for short answers), 'textarea' (for long answers), 'file' (for uploads like documents or images), 'radio' (for single-choice questions).
+- For 'radio' type, provide at least 2-3 options.
+- The field labels should be clear, concise, and relevant.
 - Ensure the output is a valid JSON object matching the requested schema.
 
 COURSE CONTENT TO ANALYZE:
@@ -84,47 +77,42 @@ ENGLISH CONTENT (for reference):
 `,
 });
 
-const generateQuizFlow = ai.defineFlow(
+const generateFieldsFlow = ai.defineFlow(
   {
-    name: 'generateQuizFlow',
-    inputSchema: GenerateQuizInputSchema,
-    outputSchema: GenerateQuizOutputSchema,
+    name: 'generateFieldsFlow',
+    inputSchema: GenerateFieldsInputSchema,
+    outputSchema: GenerateFieldsOutputSchema,
   },
   async (input) => {
-    // Step 1: Generate the quiz in Vietnamese
-    console.log("[AI FLOW] Starting Vietnamese quiz generation.");
+    console.log("[AI FLOW] Starting Vietnamese field generation.");
     const { output: vietnameseOutput } = await prompt(input);
 
-    if (!vietnameseOutput || !vietnameseOutput.questions || vietnameseOutput.questions.length === 0) {
-        console.error("[AI FLOW] AI failed to generate VI quiz questions in the expected format.");
-        throw new Error("AI failed to generate quiz questions in the expected format.");
+    if (!vietnameseOutput || !vietnameseOutput.fields || vietnameseOutput.fields.length === 0) {
+        console.error("[AI FLOW] AI failed to generate VI fields in the expected format.");
+        throw new Error("AI failed to generate fields in the expected format.");
     }
-    console.log(`[AI FLOW] Generated ${vietnameseOutput.questions.length} VI questions. Now translating.`);
+    console.log(`[AI FLOW] Generated ${vietnameseOutput.fields.length} VI fields. Now translating.`);
     
-    // Step 2: Translate each question, its options, and explanation to English
-    const translatedQuestions: z.infer<typeof QuizQuestionSchema>[] = await Promise.all(
-        vietnameseOutput.questions.map(async (q) => {
-            const [questionEn, explanationEn, ...optionsEn] = await Promise.all([
-                translateText({ textToTranslate: q.question, targetLanguage: 'English' }).then(r => r.translatedText),
-                translateText({ textToTranslate: q.explanation, targetLanguage: 'English' }).then(r => r.translatedText),
-                ...q.options.map(opt => translateText({ textToTranslate: opt, targetLanguage: 'English' }).then(r => r.translatedText))
-            ]);
+    const translatedFields: z.infer<typeof formFieldSchema>[] = await Promise.all(
+        vietnameseOutput.fields.map(async (field) => {
+            const labelEn = await translateText({ textToTranslate: field.label, targetLanguage: 'English' }).then(r => r.translatedText);
+            const optionsEn = field.options ? await Promise.all(
+                field.options.map(opt => translateText({ textToTranslate: opt, targetLanguage: 'English' }).then(r => r.translatedText))
+            ) : undefined;
 
             return {
-                question: { vi: q.question, en: questionEn },
-                options: q.options.map((optVi, index) => ({
+                label: { vi: field.label, en: labelEn },
+                type: field.type,
+                required: field.required,
+                options: field.options && optionsEn ? field.options.map((optVi, index) => ({
                     vi: optVi,
                     en: optionsEn[index],
-                })),
-                correctAnswer: q.correctAnswer,
-                explanation: { vi: q.explanation, en: explanationEn },
-                type: 'single-choice',
-                hasCorrectAnswer: true,
+                })) : undefined,
             };
         })
     );
     console.log("[AI FLOW] Translation complete.");
-    return { questions: translatedQuestions };
+    return { fields: translatedFields };
   }
 );
 
@@ -166,23 +154,29 @@ const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, e
     return content;
 }
 
-
-export async function generateQuizForCourse(input: GenerateQuizInput): Promise<GenerateQuizOutput> {
-  console.log('[AI FLOW] generateQuizForCourse invoked with:', input);
-  let finalInput = { ...input };
-
-  if (input.courseId && !input.courseContent) {
-      console.log('[AI FLOW] courseId provided, attempting to fetch course content...');
-      const courseContent = await getCourseContentFromId(input.courseId);
-      console.log('[AI FLOW] Finished fetching course content.');
-      finalInput.courseContent = courseContent;
-  }
+interface GenerateFieldsForCourseInput {
+    courseId?: string;
+    numFields?: number;
+}
+export async function generateFormFieldsForCourse({ courseId, numFields }: GenerateFieldsForCourseInput): Promise<GenerateFieldsOutput> {
+  console.log('[AI FLOW] generateFormFieldsForCourse invoked with:', { courseId, numFields });
   
-  if (!finalInput.courseContent || (!finalInput.courseContent.vi && !finalInput.courseContent.en)) {
-    console.error('[AI FLOW] No course content available to generate quiz.');
-    throw new Error('Course content or courseId must be provided, and content must not be empty.');
+  if (!courseId) {
+    console.error('[AI FLOW] No courseId provided.');
+    throw new Error('Course ID must be provided.');
   }
 
-  console.log('[AI FLOW] Calling the main generateQuizFlow...');
-  return generateQuizFlow(finalInput);
+  console.log('[AI FLOW] courseId provided, attempting to fetch course content...');
+  const courseContent = await getCourseContentFromId(courseId);
+  console.log('[AI FLOW] Finished fetching course content.');
+  
+  if (!courseContent.vi && !courseContent.en) {
+    console.error('[AI FLOW] No course content available to generate fields.');
+    throw new Error('Course content is empty.');
+  }
+
+  const finalInput = { courseContent, numFields: numFields || 5 };
+
+  console.log('[AI FLOW] Calling the main generateFieldsFlow...');
+  return generateFieldsFlow(finalInput);
 }

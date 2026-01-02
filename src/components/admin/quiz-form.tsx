@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -116,9 +117,6 @@ export function QuizForm({ quiz }: QuizFormProps) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
-  const [isAiQuizLoading, setIsAiQuizLoading] = useState(false);
-  const [creationType, setCreationType] = useState<'manually' | 'from_course'>('manually');
-  const [courseIdForGen, setCourseIdForGen] = useState('');
 
   const form = useForm<QuizFormValues>({
     resolver: zodResolver(quizFormSchema),
@@ -274,62 +272,6 @@ export function QuizForm({ quiz }: QuizFormProps) {
     }
   }
   
-    const handleGenerateQuiz = async () => {
-        if (!courseIdForGen.trim()) {
-            toast({ variant: 'destructive', title: "Lỗi", description: "Vui lòng nhập ID khóa học." });
-            return;
-        }
-
-        setIsAiQuizLoading(true);
-        
-        try {
-            const res = await fetch('/api/ai/generate-quiz', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ courseId: courseIdForGen, numQuestions: 10 }),
-            });
-    
-            if (!res.ok) {
-                const errBody = await res.json().catch(() => ({}));
-                throw new Error(errBody?.error || `API request failed with status ${res.status}`);
-            }
-    
-            const result = await res.json();
-            if (!result?.questions?.length) {
-                throw new Error('No questions returned from AI');
-            }
-            
-            // Transform the AI response to match the form's schema
-            const formQuestions = result.questions.map((q: any) => ({
-                id: `q_${Date.now()}_${Math.random()}`, // New ID for the form
-                text: q.question,
-                type: 'single-choice',
-                hasCorrectAnswer: true,
-                explanation: q.explanation,
-                options: q.options.map((opt: { vi: string, en: string }, index: number) => ({
-                    text: opt,
-                    isCorrect: index === q.correctAnswer
-                }))
-            }));
-    
-            form.setValue('questions', formQuestions);
-            form.setValue('groups', []); // Clear groups when generating new questions
-            toast({
-                title: "Tạo câu hỏi thành công!",
-                description: `Đã tạo ${result.questions.length} câu hỏi từ nội dung khóa học.`,
-            });
-        } catch (error: any) {
-            console.error('AI Quiz Generation Error (client):', error);
-            toast({
-                variant: 'destructive',
-                title: "Tạo câu hỏi thất bại",
-                description: error.message || "Đã xảy ra lỗi khi tạo câu hỏi bằng AI. Vui lòng thử lại.",
-            });
-        } finally {
-            setIsAiQuizLoading(false);
-        }
-    };
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -456,36 +398,7 @@ export function QuizForm({ quiz }: QuizFormProps) {
 
         <div>
             <h3 className="text-lg font-medium">{t('quiz_questions_title')}</h3>
-             <RadioGroup defaultValue="manually" onValueChange={(v: 'manually' | 'from_course') => setCreationType(v)} className="mt-2 flex items-center space-x-4">
-                <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="manually" id="manually" />
-                    <Label htmlFor="manually">Tạo thủ công</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="from_course" id="from_course" />
-                    <Label htmlFor="from_course">Tạo tự động từ khóa học</Label>
-                </div>
-            </RadioGroup>
         </div>
-
-        {creationType === 'from_course' && (
-            <Card className="p-4 bg-muted/20">
-                <CardContent className="p-0 space-y-4">
-                    <p className="text-sm text-muted-foreground">Nhập ID khóa học để AI tạo câu hỏi từ nội dung của nó.</p>
-                    <div className="flex gap-2">
-                        <Input 
-                            placeholder="Nhập Course ID..." 
-                            value={courseIdForGen}
-                            onChange={(e) => setCourseIdForGen(e.target.value)}
-                        />
-                        <Button type="button" onClick={handleGenerateQuiz} disabled={isAiQuizLoading}>
-                            {isAiQuizLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
-                            Tạo câu hỏi
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
-        )}
 
         <div className="space-y-6">
             {questionFields.map((field, index) => (
