@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -11,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -32,11 +31,17 @@ const bilingualSchema = z.object({
     path: ["vi"],
 });
 
+const optionSchema = z.object({
+  id: z.string(),
+  text: bilingualSchema,
+});
+
 const fieldSchema = z.object({
     id: z.string(),
     label: bilingualSchema,
-    type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email']),
+    type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email', 'radio']),
     required: z.boolean().default(false),
+    options: z.array(optionSchema).optional(),
 });
 
 const fieldGroupSchema = z.object({
@@ -76,11 +81,17 @@ const getBilingualDefault = (field: any): { vi: string; en: string } => {
     return { vi: '', en: '' };
 };
 
+const createDefaultOption = (): z.infer<typeof optionSchema> => ({
+    id: crypto.randomUUID(),
+    text: { vi: '', en: '' },
+});
+
 const createDefaultField = (): z.infer<typeof fieldSchema> => ({
     id: crypto.randomUUID(),
     label: { vi: '', en: '' },
     type: 'text',
     required: false,
+    options: [],
 });
 
 const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
@@ -297,6 +308,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
     const { t } = useTranslation();
     const basePath = groupIndex !== undefined ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
     const fieldId = form.getValues(basePath).id;
+    const fieldType = form.watch(`${basePath}.type`);
 
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: fieldId});
     const style = { transform: CSS.Transform.toString(transform), transition };
@@ -305,7 +317,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
         <div ref={setNodeRef} style={style} className="p-4 border rounded-lg bg-background space-y-4 relative">
              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <div {...attributes} {...listeners} className="cursor-grab p-2 -ml-2">
+                    <div {...listeners} {...attributes} className="cursor-grab p-2 -ml-2">
                         <GripVertical className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <span className="text-sm font-semibold">Trường #{fieldIndex + 1}</span>
@@ -320,7 +332,14 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
             <FormField control={form.control} name={`${basePath}.type`} render={({ field }) => (
                 <FormItem>
                     <FormLabel>Loại trường</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={(value) => {
+                        field.onChange(value);
+                        if (value !== 'radio') {
+                             form.setValue(`${basePath}.options`, []);
+                        } else if (form.getValues(`${basePath}.options`)?.length === 0) {
+                            form.setValue(`${basePath}.options`, [createDefaultOption()]);
+                        }
+                    }} defaultValue={field.value}>
                         <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
                             <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
@@ -330,6 +349,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                             <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
                             <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
                             <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
+                            <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
                         </SelectContent>
                     </Select>
                     <FormMessage />
@@ -348,10 +368,47 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 </TabsContent>
             </Tabs>
              <FormMessage>{form.formState.errors[basePath]?.label?.root?.message}</FormMessage>
+            
+            {fieldType === 'radio' && (
+                <OptionsEditor form={form} fieldPath={basePath} />
+            )}
 
             <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Bắt buộc</FormLabel></FormItem>)} />
         </div>
     );
+}
+
+function OptionsEditor({ form, fieldPath }: { form: any, fieldPath: string }) {
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: `${fieldPath}.options`
+    });
+
+    return (
+        <div className="space-y-3 pt-2">
+            <Label>Các lựa chọn</Label>
+            {fields.map((item, index) => (
+                <div key={item.id} className="p-3 border rounded-md space-y-2 bg-muted/50">
+                     <div className="flex justify-end">
+                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
+                    <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Lựa chọn (VI)</TabsTrigger>
+                            <TabsTrigger value="en">Option (EN)</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4">
+                             <FormField control={form.control} name={`${fieldPath}.options.${index}.text.vi`} render={({ field }) => (<FormItem><FormControl><Input placeholder={`Lựa chọn ${index + 1}`} {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4">
+                             <FormField control={form.control} name={`${fieldPath}.options.${index}.text.en`} render={({ field }) => (<FormItem><FormControl><Input placeholder={`Option ${index + 1}`} {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                    </Tabs>
+                </div>
+            ))}
+             <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultOption())}><PlusCircle className="mr-2 h-4 w-4" />Thêm lựa chọn</Button>
+        </div>
+    )
 }
 
 function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroups }: { form: any, groupIndex: number, removeGroup: (index: number) => void, moveGroup: (from: number, to: number) => void, totalGroups: number }) {
@@ -382,7 +439,6 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
         }
     }
 
-
     return (
          <div ref={setNodeRef} style={style} className="p-4 border-2 border-dashed rounded-lg space-y-4">
              <div className="flex justify-between items-start">
@@ -399,7 +455,7 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
                     </TabsContent>
                 </Tabs>
                 <div className="flex">
-                    <div {...attributes} {...listeners} className="cursor-grab p-2"><GripVertical className="h-4 w-4 text-muted-foreground" /></div>
+                    <div {...listeners} {...attributes} className="cursor-grab p-2"><GripVertical className="h-4 w-4 text-muted-foreground" /></div>
                      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveGroup(groupIndex, groupIndex - 1)} disabled={groupIndex === 0}><ArrowUp className="h-4 w-4" /></Button>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveGroup(groupIndex, groupIndex + 1)} disabled={groupIndex === totalGroups - 1}><ArrowDown className="h-4 w-4" /></Button>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
