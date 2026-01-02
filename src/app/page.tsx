@@ -2,9 +2,13 @@
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
 
-export default function Home() {
+/**
+ * A client-side component that handles redirection based on auth state.
+ * It renders nothing, preventing an infinite loop during compilation that
+ * can occur with router.replace in a component that tries to render UI.
+ */
+function Redirector() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -18,12 +22,8 @@ export default function Home() {
     }
   }, [user, loading, router]);
 
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center space-y-4">
-      <div className="w-full max-w-md space-y-4 p-4">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-48 w-full" />
-      </div>
-    </div>
-  );
+  // This component must return null to prevent rendering during the redirect.
+  return null;
 }
+
+export default Redirector;
