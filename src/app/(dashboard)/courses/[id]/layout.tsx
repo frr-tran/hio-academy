@@ -62,10 +62,10 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                     if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
                         const appointment = await getAppointmentForCourse(user.uid, course.id, 'before-enroll', action.config.appointmentSettingId);
                         if (appointment) {
-                            if (appointment.callStatus === 'passed') {
+                             if (appointment.callStatus === 'passed') {
                                 status = 'passed';
                             } else {
-                                status = appointment.status; // This will be 'pending' or 'approved' etc.
+                                status = appointment.status;
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=before-enroll&appointmentSettingId=${action.config.appointmentSettingId}`;
@@ -107,6 +107,8 @@ function CourseRequirementsGate({ course }: { course: Course }) {
             default: return <Badge variant="outline">{t('req_dialog_status_not_started')}</Badge>;
         }
     };
+    
+    const nextPendingAction = actionStatuses.find(action => action.status !== 'passed' && action.status !== 'approved');
 
     return (
         <div className="text-center max-w-4xl mx-auto">
@@ -122,7 +124,7 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                         {actionStatuses.map((action, index) => (
                              <div key={index} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-3 rounded-md border bg-muted/50">
                                 <div className="flex items-center gap-3">
-                                    {action.status === 'passed' ? <CheckCircle className="h-5 w-5 text-green-500" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
+                                    {(action.status === 'passed' || action.status === 'approved') ? <CheckCircle className="h-5 w-5 text-green-500" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
                                     <div className="flex items-center gap-2">
                                         {getRequirementIcon(action.type)}
                                         <span className="font-medium">{getRequirementText(action)}</span>
@@ -141,10 +143,20 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                     </div>
                 )}
 
-                <Button onClick={() => router.push('/courses')}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Trở lại các khóa học
-                </Button>
+                <div className="flex justify-center gap-4">
+                    <Button onClick={() => router.push('/courses')}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Trở lại các khóa học
+                    </Button>
+                    {nextPendingAction && (
+                        <Button asChild>
+                            <Link href={nextPendingAction.link}>
+                                Hoàn thành yêu cầu
+                                <ArrowLeft className="ml-2 h-4 w-4 transform rotate-180" />
+                            </Link>
+                        </Button>
+                    )}
+                </div>
             </Card>
         </div>
     );
