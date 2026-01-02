@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Check, X, Loader2, Eye, File as FileIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getAllCourses, Course } from '@/firebase/courses';
-import { SubmissionWithDetails, getSubmissions, updateSubmissionStatus } from '@/firebase/submissions';
+import { SubmissionWithDetails, getSubmissions, updateSubmissionStatus, SubmissionTemplate, getSubmissionTemplateById } from '@/firebase/submissions';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -41,6 +41,7 @@ export default function SubmissionsPage() {
     const [courseFilter, setCourseFilter] = useState('all');
 
     const [selectedSubmission, setSelectedSubmission] = useState<SubmissionWithDetails | null>(null);
+    const [selectedTemplate, setSelectedTemplate] = useState<SubmissionTemplate | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
     const fetchData = useCallback(async () => {
@@ -98,8 +99,15 @@ export default function SubmissionsPage() {
         }
     };
     
-    const viewDetails = (submission: SubmissionWithDetails) => {
+    const viewDetails = async (submission: SubmissionWithDetails) => {
         setSelectedSubmission(submission);
+        try {
+            const template = await getSubmissionTemplateById(submission.templateId);
+            setSelectedTemplate(template || null);
+        } catch (error) {
+            console.error("Failed to fetch template details:", error);
+            setSelectedTemplate(null);
+        }
         setIsDetailsOpen(true);
     };
 
@@ -116,6 +124,14 @@ export default function SubmissionsPage() {
                 return <Badge variant="outline">{t('status_submitted')}</Badge>;
         }
     };
+
+    const allFieldsInTemplate = useMemo(() => {
+        if (!selectedTemplate) return [];
+        return [
+            ...(selectedTemplate.fields || []),
+            ...(selectedTemplate.fieldGroups || []).flatMap(g => g.fields)
+        ];
+    }, [selectedTemplate]);
 
     return (
         <>
@@ -219,10 +235,13 @@ export default function SubmissionsPage() {
                             </AlertDialogHeader>
                             <div className="max-h-[60vh] overflow-y-auto p-1 pr-4 space-y-4">
                                 {Object.entries(selectedSubmission.answers).map(([fieldId, answer]) => {
+                                    const fieldDef = allFieldsInTemplate.find(f => f.id === fieldId);
+                                    const questionLabel = fieldDef ? getDisplayValue(fieldDef.label) : fieldId;
                                     const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
+                                    
                                     return (
                                         <div key={fieldId} className="space-y-1">
-                                            <p className="font-semibold text-sm">{fieldId}</p>
+                                            <p className="font-semibold text-sm">{questionLabel}</p>
                                             {isUrl ? (
                                                  <a href={answer} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline inline-flex items-center gap-1">
                                                     <FileIcon className="h-4 w-4" /> {t('view_file')}
