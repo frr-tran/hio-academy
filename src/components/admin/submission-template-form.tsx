@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -10,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -181,6 +182,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                         <FormField control={form.control} name="description.en" render={({ field }) => (<FormItem><FormLabel>Description (EN)</FormLabel><FormControl><Textarea placeholder="Explain the purpose of this submission." {...field} /></FormControl><FormMessage /></FormItem>)} />
                     </TabsContent>
                 </Tabs>
+                 <FormMessage>{form.formState.errors.title?.root?.message}</FormMessage>
 
                 <Separator />
                 
@@ -271,20 +273,32 @@ function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fiel
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
-                            <SelectItem value="text">Văn bản ngắn</SelectItem>
-                            <SelectItem value="textarea">Văn bản dài</SelectItem>
-                            <SelectItem value="file">Tải file</SelectItem>
-                            <SelectItem value="video">Video</SelectItem>
-                            <SelectItem value="date">Ngày sinh</SelectItem>
-                            <SelectItem value="tel">Số điện thoại</SelectItem>
-                            <SelectItem value="email">Email</SelectItem>
+                            <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
+                            <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                            <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
+                            <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
+                            <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
+                            <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
+                            <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
                         </SelectContent>
                     </Select>
                     <FormMessage />
                 </FormItem>
             )}/>
-             <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (<FormItem><FormLabel>Nhãn (VI)</FormLabel><FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl><FormMessage /></FormItem>)} />
-             <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (<FormItem><FormLabel>Label (EN)</FormLabel><FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl><FormMessage /></FormItem>)} />
+            <Tabs defaultValue="vi" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="vi">Nhãn (VI)</TabsTrigger>
+                    <TabsTrigger value="en">Label (EN)</TabsTrigger>
+                </TabsList>
+                <TabsContent value="vi" className="mt-4">
+                    <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (<FormItem><FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </TabsContent>
+                <TabsContent value="en" className="mt-4">
+                    <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (<FormItem><FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </TabsContent>
+            </Tabs>
+             <FormMessage>{form.formState.errors[basePath]?.label?.root?.message}</FormMessage>
+
             <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Bắt buộc</FormLabel></FormItem>)} />
         </div>
     );
@@ -299,12 +313,22 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
     return (
          <div className="p-4 border-2 border-dashed rounded-lg space-y-4">
              <div className="flex justify-between items-start">
-                 <div>
-                    <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.vi`} render={({ field }) => (<FormItem><FormLabel>Tiêu đề nhóm (VI)</FormLabel><FormControl><Input placeholder="Ví dụ: Thông tin cá nhân" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (<FormItem className="mt-2"><FormLabel>Group Title (EN)</FormLabel><FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                 </div>
+                <Tabs defaultValue="vi" className="w-full max-w-md">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Tiêu đề nhóm (VI)</TabsTrigger>
+                        <TabsTrigger value="en">Group Title (EN)</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.vi`} render={({ field }) => (<FormItem><FormControl><Input placeholder="Ví dụ: Thông tin cá nhân" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (<FormItem><FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
                  <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
              </div>
+             <FormMessage>{form.formState.errors.fieldGroups?.[groupIndex]?.title?.root?.message}</FormMessage>
+
              <div className="pl-4 space-y-4 border-l-2">
                 {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} groupIndex={groupIndex} />)}
                  <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
