@@ -39,7 +39,7 @@ const bilingualSchema = z.object({
 const formFieldSchema = z.object({
   id: z.string().min(1),
   label: bilingualSchema,
-  type: z.enum(['text', 'textarea', 'file', 'radio', 'email', 'tel', 'date']),
+  type: z.enum(['text', 'textarea', 'file', 'email', 'tel', 'date']),
   required: z.boolean().default(true),
   options: z.array(z.object({ text: bilingualSchema, isCorrect: z.boolean().optional() })).optional(),
   correctAnswer: z.any().optional(),
@@ -82,20 +82,20 @@ const getBilingualDefault = (field: any) => {
     return { vi: '', en: '' };
 }
 
-const defaultField: z.infer<typeof formFieldSchema> = {
-    id: `field_${Date.now()}`,
+const createDefaultField = (): z.infer<typeof formFieldSchema> => ({
+    id: `field_${Date.now()}_${Math.random()}`,
     label: { vi: '', en: '' },
     type: 'text',
     required: true,
     options: [],
     correctAnswer: '',
-};
+});
 
-const defaultGroup: z.infer<typeof fieldGroupSchema> = {
-    id: `group_${Date.now()}`,
+const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
+    id: `group_${Date.now()}_${Math.random()}`,
     title: { vi: 'Nhóm Trường Mới', en: 'New Field Group' },
-    fields: [defaultField],
-}
+    fields: [createDefaultField()]
+});
 
 // Helper for auto-translation
 const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
@@ -139,7 +139,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         } : {
             title: { vi: '', en: '' },
             description: { vi: '', en: '' },
-            fields: [defaultField],
+            fields: [createDefaultField()],
             fieldGroups: [],
             approvalType: 'manual',
             autoApprovalCriteria: { type: 'on-submit' },
@@ -356,11 +356,11 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem onSelect={() => append({ ...defaultField, id: `field_${Date.now()}` })}>
+                        <DropdownMenuItem onSelect={() => append(createDefaultField())}>
                             <FileText className="mr-2 h-4 w-4" />
                             Thêm trường đơn
                         </DropdownMenuItem>
-                         <DropdownMenuItem onSelect={() => appendGroup({ ...defaultGroup, id: `group_${Date.now()}` })}>
+                         <DropdownMenuItem onSelect={() => appendGroup(createDefaultGroup())}>
                             <FolderPlus className="mr-2 h-4 w-4" />
                             Thêm nhóm trường
                         </DropdownMenuItem>
@@ -386,6 +386,10 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
         control: form.control,
         name: `fieldGroups.${groupIndex}.fields`,
     });
+
+    const handleAppendQuestion = () => {
+        append(createDefaultField());
+    };
 
     return (
         <Card className="p-4 bg-muted/30">
@@ -425,9 +429,8 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
                     {fields.map((field, fieldIndex) => (
                         <FieldEditor key={field.id} form={form} fieldIndex={fieldIndex} removeField={remove} isGrouped groupIndex={groupIndex}/>
                     ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => append({ ...defaultField, id: `field_grouped_${Date.now()}` })}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Thêm trường vào nhóm
+                    <Button type="button" variant="outline" size="sm" onClick={handleAppendQuestion}>
+                        <PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm
                     </Button>
                 </div>
             </CardContent>
@@ -440,20 +443,6 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
     const { t } = useTranslation();
     const fieldPath = isGrouped ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
     const fieldType = form.watch(`${fieldPath}.type`);
-
-    const { fields: optionFields, append: appendOption, remove: removeOption } = useFieldArray({
-        control: form.control,
-        name: `${fieldPath}.options`,
-    });
-
-    const handleRadioChange = (optionIndex: number) => {
-        const currentOptions = form.getValues(`${fieldPath}.options`);
-        const newOptions = currentOptions.map((opt: any, idx: number) => ({
-            ...opt,
-            isCorrect: idx === optionIndex
-        }));
-        form.setValue(`${fieldPath}.options`, newOptions, { shouldValidate: true });
-    };
 
     return (
         <div className="rounded-lg border p-4 space-y-4 bg-background relative">
@@ -470,7 +459,6 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                                 <SelectItem value="text">Văn bản ngắn</SelectItem>
                                 <SelectItem value="textarea">Văn bản dài</SelectItem>
                                 <SelectItem value="file">Tải tệp</SelectItem>
-                                <SelectItem value="radio">Lựa chọn đơn (Radio)</SelectItem>
                                 <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
                                 <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
                                 <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày</SelectItem>
@@ -512,54 +500,7 @@ function FieldEditor({ form, fieldIndex, removeField, isGrouped = false, groupIn
                 </TabsContent>
             </Tabs>
            
-            {fieldType === 'radio' && (
-                <div className="space-y-3 pt-2">
-                    <Label>Các tùy chọn và Đáp án đúng</Label>
-                    {optionFields.map((option, optionIndex) => (
-                        <div key={option.id} className="flex items-center gap-2">
-                             <RadioGroup onValueChange={() => handleRadioChange(optionIndex)} className="flex items-center">
-                                <RadioGroupItem value={String(optionIndex)} checked={form.watch(`${fieldPath}.options.${optionIndex}.isCorrect`)} />
-                             </RadioGroup>
-                             <Tabs defaultValue="vi" className="w-full">
-                                <TabsList className="grid w-full grid-cols-2">
-                                    <TabsTrigger value="vi">Tùy chọn (VI)</TabsTrigger>
-                                    <TabsTrigger value="en">Option (EN)</TabsTrigger>
-                                </TabsList>
-                                <TabsContent value="vi" className="mt-4">
-                                     <FormField
-                                        control={form.control}
-                                        name={`${fieldPath}.options.${optionIndex}.text.vi`}
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormControl><Input placeholder={`Tùy chọn ${optionIndex + 1} (VI)`} {...field} /></FormControl>
-                                            </FormItem>
-                                        )}
-                                    />
-                                </TabsContent>
-                                <TabsContent value="en" className="mt-4">
-                                     <FormField
-                                        control={form.control}
-                                        name={`${fieldPath}.options.${optionIndex}.text.en`}
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormControl><Input placeholder={`Option ${optionIndex + 1} (EN)`} {...field} /></FormControl>
-                                            </FormItem>
-                                        )}
-                                    />
-                                </TabsContent>
-                            </Tabs>
-                            <Button type="button" variant="ghost" size="icon" className="shrink-0 h-8 w-8" onClick={() => removeOption(optionIndex)}>
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                        </div>
-                    ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => appendOption({ text: { vi: '', en: '' }, isCorrect: false })}>
-                        <PlusCircle className="mr-2 h-4 w-4" />Thêm tùy chọn
-                    </Button>
-                </div>
-            )}
-
-            {fieldType !== 'radio' && fieldType !== 'file' && (
+            {fieldType !== 'file' && (
                  <FormField
                     control={form.control}
                     name={`${fieldPath}.correctAnswer`}

@@ -1,11 +1,11 @@
 'use client';
 
-import { Suspense, useMemo } from 'react';
+import { Suspense, useMemo, useEffect, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/use-translation';
@@ -20,7 +20,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loader2, ArrowLeft, Upload, CheckCircle, Clock, XCircle, FileText, AlertCircle } from 'lucide-react';
@@ -88,7 +87,6 @@ useEffect(() => {
         const defaultValues: { [key: string]: any } = {};
         const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
         allFields.forEach(field => {
-            // Ensure every field has a default value of '' instead of undefined.
             const value = (existingSubmission?.answers[field.id] || '');
             defaultValues[field.id] = (existingSubmission && existingSubmission.status === 'rejected') ? '' : value;
         });
@@ -283,22 +281,6 @@ const renderField = (field: any) => {
                                     <Input type="file" onChange={(e) => handleFileChange(fieldName, e)} />
                                     {uploadProgress[fieldName] > 0 && <Progress value={uploadProgress[fieldName]} />}
                                 </div>
-                            )}
-                            {fieldType === 'radio' && field.options && (
-                                <RadioGroup
-                                    onValueChange={formField.onChange}
-                                    defaultValue={formField.value}
-                                    className="flex flex-col space-y-1"
-                                >
-                                    {field.options.map((opt: any, index: number) => (
-                                         <FormItem key={`${fieldName}-${index}`} className="flex items-center space-x-3 space-y-0">
-                                            <FormControl>
-                                                <RadioGroupItem value={getDisplayValue(opt.text)} />
-                                            </FormControl>
-                                            <FormLabel className="font-normal">{getDisplayValue(opt.text)}</FormLabel>
-                                        </FormItem>
-                                    ))}
-                                </RadioGroup>
                             )}
                         </>
                     </FormControl>
