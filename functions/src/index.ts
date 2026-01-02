@@ -106,8 +106,7 @@ function localize(
 async function sendStudentNotification(
     userId: string, 
     titleKey: string, 
-    messageKey: string, 
-    messageParams: Record<string, any>, 
+    messageKey: string, _messageParams: Record<string, any>, 
     link: string
 ) {
     try {
@@ -115,7 +114,7 @@ async function sendStudentNotification(
             userId,
             titleKey,
             messageKey,
-            messageParams,
+            messageParams: _messageParams,
             link,
             isRead: false,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -346,6 +345,113 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
       }
     }
   );
+
+export const sendSubmissionNotificationToSlack = onDocumentCreated(
+    {
+        document: "submissionNotifications/{notificationId}",
+        secrets: [SUBMISSION_SLACK_WEBHOOK_URL],
+    },
+    async (event) => {
+        const snapshot = event.data;
+        if (!snapshot) {
+            logger.log("No data associated with the event for submission Slack notification.");
+            return;
+        }
+
+        const notificationData = snapshot.data();
+        const { submissionPath } = notificationData;
+
+        if (!submissionPath) {
+            logger.error("submissionPath not found in notification document.");
+            return;
+        }
+
+        const submissionSnapshot = await db.doc(submissionPath).get();
+        if (!submissionSnapshot.exists) {
+            logger.error(`Submission document at ${submissionPath} not found.`);
+            return;
+        }
+        const submission = submissionSnapshot.data()!;
+
+        const userSnapshot = await db.collection('users').doc(submission.userId).get();
+        const studentName = userSnapshot.exists ? userSnapshot.data()!.name : 'Unknown Student';
+
+        const courseSnapshot = await db.collection('courses').doc(submission.courseId).get();
+        const courseTitle = courseSnapshot.exists ? (courseSnapshot.data()!.title.vi || courseSnapshot.data()!.title.en) : 'Unknown Course';
+        
+        const templateSnapshot = await db.collection('submissionTemplates').doc(submission.templateId).get();
+        const templateTitle = templateSnapshot.exists ? (templateSnapshot.data()!.title.vi || templateSnapshot.data()!.title.en) : 'Unknown Template';
+
+        const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
+        if (!slackWebhookUrl) {
+            logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
+            return;
+        }
+
+        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+
+        const slackMessage = {
+            blocks: [
+                {
+                    type: "header",
+                    text: {
+                        type: "plain_text",
+                        text: ":memo: New Student Submission",
+                        emoji: true,
+                    },
+                },
+                {
+                    type: "section",
+                    fields: [
+                        { type: "mrkdwn", text: `*Student:*\n${studentName}` },
+                        { type: "mrkdwn", text: `*Course:*\n${courseTitle}` },
+                        { type: "mrkdwn", text: `*Submission:*\n${templateTitle}` },
+                        { type: "mrkdwn", text: `*Submitted At:*\n${submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })}`},
+                    ],
+                },
+                { type: "divider" },
+                {
+                    type: "actions",
+                    elements: [
+                         {
+                            type: "button",
+                            text: { type: "plain_text", text: "Approve", emoji: true },
+                            style: "primary",
+                            value: submissionPath,
+                            action_id: "approve_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Reject", emoji: true },
+                            style: "danger",
+                            value: submissionPath,
+                            action_id: "reject_submission_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "View All Submissions", emoji: true },
+                            url: `${appUrl}/admin/submissions`,
+                        },
+                    ],
+                },
+            ],
+        };
+
+        try {
+            const response = await fetch(slackWebhookUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(slackMessage),
+            });
+            if (!response.ok) {
+                const responseText = await response.text();
+                logger.error("Error sending Slack notification for submission:", response.status, responseText);
+            }
+        } catch (error) {
+            logger.error("Exception when sending submission to Slack:", error);
+        }
+    }
+);
 
 
 export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
@@ -778,5 +884,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
-
-    

@@ -1,4 +1,3 @@
-'use server';
 import admin from "firebase-admin";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError, onRequest } from "firebase-functions/v2/https";
@@ -299,63 +298,27 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     }
     const notificationData = snapshot.data();
     const { submissionPath } = notificationData;
+    if (!submissionPath) {
+        logger.error("submissionPath not found in notification document.");
+        return;
+    }
     const submissionSnapshot = await db.doc(submissionPath).get();
     if (!submissionSnapshot.exists) {
-        logger.error(`Submission document ${submissionPath} not found.`);
+        logger.error(`Submission document at ${submissionPath} not found.`);
         return;
     }
     const submission = submissionSnapshot.data();
-    const [userDoc, courseDoc, templateDoc] = await Promise.all([
-        db.collection('users').doc(submission.userId).get(),
-        db.collection('courses').doc(submission.courseId).get(),
-        db.collection('submissionTemplates').doc(submission.templateId).get()
-    ]);
-    const studentName = userDoc.exists ? userDoc.data().name : 'Unknown Student';
-    const courseTitle = courseDoc.exists ? (courseDoc.data().title.vi || courseDoc.data().title.en) : 'Unknown Course';
-    const template = templateDoc.exists ? templateDoc.data() : null;
-    const answersBlocks = [];
-    if (template) {
-        const createAnswerBlock = (field, answer) => {
-            const label = field.label.vi || field.label.en;
-            const isLink = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
-            return {
-                type: "section",
-                text: {
-                    type: "mrkdwn",
-                    text: `*${label}:*\n${isLink ? `<${answer}|Click to view>` : answer}`
-                }
-            };
-        };
-        answersBlocks.push({ type: "divider" });
-        // Process standalone fields
-        if (template.fields && template.fields.length > 0) {
-            for (const field of template.fields) {
-                const answer = submission.answers[field.id] || '_Not provided_';
-                answersBlocks.push(createAnswerBlock(field, answer));
-            }
-        }
-        // Process grouped fields
-        if (template.fieldGroups && template.fieldGroups.length > 0) {
-            for (const group of template.fieldGroups) {
-                const groupTitle = group.title.vi || group.title.en;
-                answersBlocks.push({ type: "divider" });
-                answersBlocks.push({
-                    type: "context",
-                    elements: [{ type: "mrkdwn", text: `*${groupTitle}*` }]
-                });
-                for (const field of group.fields) {
-                    const answer = submission.answers[field.id] || '_Not provided_';
-                    answersBlocks.push(createAnswerBlock(field, answer));
-                }
-            }
-        }
-    }
+    const userSnapshot = await db.collection('users').doc(submission.userId).get();
+    const studentName = userSnapshot.exists ? userSnapshot.data().name : 'Unknown Student';
+    const courseSnapshot = await db.collection('courses').doc(submission.courseId).get();
+    const courseTitle = courseSnapshot.exists ? (courseSnapshot.data().title.vi || courseSnapshot.data().title.en) : 'Unknown Course';
+    const templateSnapshot = await db.collection('submissionTemplates').doc(submission.templateId).get();
+    const templateTitle = templateSnapshot.exists ? (templateSnapshot.data().title.vi || templateSnapshot.data().title.en) : 'Unknown Template';
     const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
         logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
         return;
     }
-    const submittedDate = submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
     const slackMessage = {
         blocks: [
@@ -372,10 +335,10 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                 fields: [
                     { type: "mrkdwn", text: `*Student:*\n${studentName}` },
                     { type: "mrkdwn", text: `*Course:*\n${courseTitle}` },
-                    { type: "mrkdwn", text: `*Submitted At:*\n${submittedDate}` },
+                    { type: "mrkdwn", text: `*Submission:*\n${templateTitle}` },
+                    { type: "mrkdwn", text: `*Submitted At:*\n${submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })}` },
                 ],
             },
-            ...answersBlocks,
             { type: "divider" },
             {
                 type: "actions",
@@ -396,7 +359,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                     },
                     {
                         type: "button",
-                        text: { type: "plain_text", text: "View in App", emoji: true },
+                        text: { type: "plain_text", text: "View All Submissions", emoji: true },
                         url: `${appUrl}/admin/submissions`,
                     },
                 ],
@@ -404,10 +367,18 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         ],
     };
     try {
-        await axios.post(slackWebhookUrl, slackMessage);
+        const response = await fetch(slackWebhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(slackMessage),
+        });
+        if (!response.ok) {
+            const responseText = await response.text();
+            logger.error("Error sending Slack notification for submission:", response.status, responseText);
+        }
     }
     catch (error) {
-        logger.error("Exception when sending submission notification to Slack:", error);
+        logger.error("Exception when sending submission to Slack:", error);
     }
 });
 export const onProductCreate = onDocumentCreated("products/{productId}", (event) => {
