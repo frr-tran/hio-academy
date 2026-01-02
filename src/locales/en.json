@@ -497,6 +497,7 @@
     "req_dialog_step_enroll": "Enrollment Requirements",
     "req_dialog_complete_quiz": "Complete quiz",
     "req_dialog_complete_consultation": "Complete consultation session",
+    "req_dialog_complete_submission": "Complete Submission",
     "req_dialog_complete_requirement": "Complete requirement",
     "req_dialog_status_not_started": "Not Started",
     "req_dialog_view_details": "View Details",
@@ -840,5 +841,3 @@
     "submission_not_found": "This submission could not be found.",
     "submission_load_error": "Error loading submission details."
 }
-
-    

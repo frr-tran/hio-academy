@@ -497,6 +497,7 @@
     "req_dialog_step_enroll": "Yêu cầu đăng ký",
     "req_dialog_complete_quiz": "Hoàn thành bài kiểm tra",
     "req_dialog_complete_consultation": "Hoàn thành buổi tư vấn",
+    "req_dialog_complete_submission": "Hoàn thành bài nộp",
     "req_dialog_complete_requirement": "Hoàn thành yêu cầu",
     "req_dialog_status_not_started": "Chưa bắt đầu",
     "req_dialog_view_details": "Xem chi tiết",
@@ -840,5 +841,3 @@
     "submission_not_found": "Không thể tìm thấy bài nộp này.",
     "submission_load_error": "Lỗi tải chi tiết bài nộp."
 }
-
-    
