@@ -1,0 +1,313 @@
+'use client';
+
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText } from 'lucide-react';
+import { useTranslation } from '@/hooks/use-translation';
+import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Separator } from '../ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from '../ui/textarea';
+import { Switch } from '../ui/switch';
+import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '@/components/ui/select';
+
+const bilingualSchema = z.object({
+  vi: z.string().optional(),
+  en: z.string().optional(),
+}).refine(data => data.vi || data.en, {
+    message: "Phải có ít nhất một ngôn ngữ được điền.",
+    path: ["vi"],
+});
+
+const fieldSchema = z.object({
+    id: z.string(),
+    label: bilingualSchema,
+    type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email']),
+    required: z.boolean().default(false),
+});
+
+const fieldGroupSchema = z.object({
+    id: z.string(),
+    title: bilingualSchema,
+    fields: z.array(fieldSchema).min(1, 'template_form_error_fields_in_group_min')
+});
+
+const templateFormSchema = z.object({
+  title: bilingualSchema,
+  description: bilingualSchema,
+  fields: z.array(fieldSchema).optional(),
+  fieldGroups: z.array(fieldGroupSchema).optional(),
+  approvalType: z.enum(['manual', 'auto']).default('manual'),
+  autoApprovalCriteria: z.object({
+    type: z.enum(['on-submit', 'score']).default('on-submit'),
+    minPercentage: z.coerce.number().min(0).max(100).optional(),
+  }).optional(),
+}).refine(data => (data.fields?.length || 0) + (data.fieldGroups?.length || 0) > 0, {
+    message: 'template_form_error_fields',
+    path: ['fields'],
+});
+
+type TemplateFormValues = z.infer<typeof templateFormSchema>;
+
+interface SubmissionTemplateFormProps {
+    template?: SubmissionTemplate;
+}
+
+const getBilingualDefault = (field: any): { vi: string; en: string } => {
+    if (typeof field === 'object' && field !== null) {
+        return { vi: field.vi || '', en: field.en || '' };
+    }
+    if (typeof field === 'string') {
+        return { vi: field, en: field };
+    }
+    return { vi: '', en: '' };
+};
+
+const createDefaultField = (): z.infer<typeof fieldSchema> => ({
+    id: `field_${Date.now()}_${Math.random()}`,
+    label: { vi: '', en: '' },
+    type: 'text',
+    required: false,
+});
+
+const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
+    id: `group_${Date.now()}_${Math.random()}`,
+    title: { vi: '', en: '' },
+    fields: [createDefaultField()],
+});
+
+
+export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps) {
+    const { user } = useAuth();
+    const router = useRouter();
+    const { toast } = useToast();
+    const { t } = useTranslation();
+    const [isLoading, setIsLoading] = useState(false);
+
+    const form = useForm<TemplateFormValues>({
+        resolver: zodResolver(templateFormSchema),
+        defaultValues: template ? {
+            title: getBilingualDefault(template.title),
+            description: getBilingualDefault(template.description),
+            fields: template.fields?.map(f => ({ ...f, label: getBilingualDefault(f.label) })) || [],
+            fieldGroups: template.fieldGroups?.map(g => ({
+                ...g,
+                title: getBilingualDefault(g.title),
+                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label)}))
+            })) || [],
+            approvalType: template.approvalType || 'manual',
+            autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' },
+        } : {
+            title: { vi: '', en: '' },
+            description: { vi: '', en: '' },
+            fields: [createDefaultField()],
+            fieldGroups: [],
+            approvalType: 'manual',
+            autoApprovalCriteria: { type: 'on-submit' },
+        },
+    });
+
+    const { fields, append, remove, update } = useFieldArray({
+        control: form.control,
+        name: "fields"
+    });
+    
+    const { fields: groupFields, append: appendGroup, remove: removeGroup } = useFieldArray({
+        control: form.control,
+        name: "fieldGroups"
+    });
+
+    const approvalType = form.watch('approvalType');
+
+    async function onSubmit(values: TemplateFormValues) {
+        if (!user) {
+            toast({ variant: 'destructive', title: t('error'), description: t('must_login')});
+            return;
+        }
+        setIsLoading(true);
+
+        const finalValues = {
+            ...values,
+            fields: values.fields || [],
+            fieldGroups: values.fieldGroups || []
+        };
+
+        try {
+            if (template) {
+                await updateSubmissionTemplate(template.id, finalValues);
+                toast({ title: t('template_save_success'), description: "Mẫu đã được cập nhật." });
+            } else {
+                await createSubmissionTemplate({ ...finalValues, createdBy: user.uid });
+                toast({ title: t('template_save_success'), description: "Mẫu mới đã được tạo." });
+            }
+            router.push('/admin/submission-templates');
+            router.refresh();
+        } catch(error) {
+            console.error("Lỗi lưu mẫu bài nộp:", error);
+            toast({
+                variant: "destructive",
+                title: t('template_save_fail'),
+                description: t('unexpected_error_try_again')
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
+                        <TabsTrigger value="en">English</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4 space-y-4">
+                        <FormField control={form.control} name="title.vi" render={({ field }) => (<FormItem><FormLabel>{t('template_form_title_label')} (VI)</FormLabel><FormControl><Input placeholder={t('template_form_title_placeholder')} {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={form.control} name="description.vi" render={({ field }) => (<FormItem><FormLabel>{t('template_form_desc_label')} (VI)</FormLabel><FormControl><Textarea placeholder={t('template_form_desc_placeholder')} {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4 space-y-4">
+                        <FormField control={form.control} name="title.en" render={({ field }) => (<FormItem><FormLabel>Template Title (EN)</FormLabel><FormControl><Input placeholder="e.g., Final Project Report" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={form.control} name="description.en" render={({ field }) => (<FormItem><FormLabel>Description (EN)</FormLabel><FormControl><Textarea placeholder="Explain the purpose of this submission." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
+
+                <Separator />
+                
+                <div>
+                    <h3 className="text-lg font-medium">{t('template_form_fields_title')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('template_form_fields_desc')}</p>
+                </div>
+                
+                <div className="space-y-4">
+                    {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} />)}
+                </div>
+
+                <Separator />
+
+                 <div>
+                    <h3 className="text-lg font-medium">{t('template_form_field_groups_title')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('template_form_field_groups_desc')}</p>
+                </div>
+
+                <div className="space-y-4">
+                    {groupFields.map((group, index) => <FieldGroupEditor key={group.id} form={form} groupIndex={index} removeGroup={removeGroup} />)}
+                </div>
+
+                <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_field')}</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_group')}</Button>
+                </div>
+                 <FormMessage>{form.formState.errors.fields?.root?.message && t(form.formState.errors.fields.root.message as any)}</FormMessage>
+                
+                <Separator />
+
+                <FormField
+                    control={form.control}
+                    name="approvalType"
+                    render={({ field }) => (
+                        <FormItem className="space-y-3">
+                        <FormLabel>{t('template_form_approval_type_label')}</FormLabel>
+                        <FormControl>
+                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="manual" /></FormControl><FormLabel className="font-normal">{t('template_form_approval_manual')}</FormLabel></FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="auto" /></FormControl><FormLabel className="font-normal">{t('template_form_approval_auto')}</FormLabel></FormItem>
+                            </RadioGroup>
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+
+                {approvalType === 'auto' && (
+                    <FormField
+                        control={form.control}
+                        name="autoApprovalCriteria.type"
+                        render={({ field }) => (
+                            <FormItem className="space-y-3">
+                            <FormLabel>Điều kiện tự động duyệt</FormLabel>
+                            <FormControl>
+                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                    <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="on-submit" /></FormControl><FormLabel className="font-normal">Duyệt ngay khi nộp</FormLabel></FormItem>
+                                </RadioGroup>
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                )}
+
+                <div className="flex items-center gap-4">
+                    <Button type="submit" disabled={isLoading}>{isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{template ? t('template_form_update_button') : t('template_form_save_button')}</Button>
+                    <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isLoading}>{t('cancel')}</Button>
+                </div>
+            </form>
+        </Form>
+    );
+}
+
+function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fieldIndex: number, remove: (index: number) => void, groupIndex?: number }) {
+    const { t } = useTranslation();
+    const basePath = groupIndex !== undefined ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
+
+    return (
+        <div className="p-4 border rounded-lg bg-background space-y-4 relative">
+             <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1 h-7 w-7" onClick={() => remove(fieldIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+             <div className="flex items-center gap-2"><GripVertical className="h-5 w-5 text-muted-foreground" /> <span className="text-sm font-semibold">Trường #{fieldIndex + 1}</span></div>
+            
+            <FormField control={form.control} name={`${basePath}.type`} render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Loại trường</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                            <SelectItem value="text">Văn bản ngắn</SelectItem>
+                            <SelectItem value="textarea">Văn bản dài</SelectItem>
+                            <SelectItem value="file">Tải file</SelectItem>
+                            <SelectItem value="video">Video</SelectItem>
+                            <SelectItem value="date">Ngày sinh</SelectItem>
+                            <SelectItem value="tel">Số điện thoại</SelectItem>
+                            <SelectItem value="email">Email</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                </FormItem>
+            )}/>
+             <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (<FormItem><FormLabel>Nhãn (VI)</FormLabel><FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl><FormMessage /></FormItem>)} />
+             <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (<FormItem><FormLabel>Label (EN)</FormLabel><FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl><FormMessage /></FormItem>)} />
+            <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Bắt buộc</FormLabel></FormItem>)} />
+        </div>
+    );
+}
+
+function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupIndex: number, removeGroup: (index: number) => void }) {
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: `fieldGroups.${groupIndex}.fields`
+    });
+
+    return (
+         <div className="p-4 border-2 border-dashed rounded-lg space-y-4">
+             <div className="flex justify-between items-start">
+                 <div>
+                    <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.vi`} render={({ field }) => (<FormItem><FormLabel>Tiêu đề nhóm (VI)</FormLabel><FormControl><Input placeholder="Ví dụ: Thông tin cá nhân" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (<FormItem className="mt-2"><FormLabel>Group Title (EN)</FormLabel><FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                 </div>
+                 <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+             </div>
+             <div className="pl-4 space-y-4 border-l-2">
+                {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} groupIndex={groupIndex} />)}
+                 <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
+             </div>
+         </div>
+    );
+}
