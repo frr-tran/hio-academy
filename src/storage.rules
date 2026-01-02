@@ -1,28 +1,31 @@
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // Allow public read for course assets, but only authenticated users can write.
+    // Helper function to check if a user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Public read for course thumbnails, videos, and module files
     match /course-thumbnails/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAuthenticated();
     }
-    
+
     match /course-videos/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAuthenticated();
     }
     
     match /module-files/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
+        allow read: if true;
+        allow write: if isAuthenticated();
     }
 
-    // Allow authenticated users to upload their quiz video submissions
-    match /quiz_submissions/{userId}/{allPaths=**} {
+    // Allow authenticated users to upload to their own submission folder
+    match /submissions/{userId}/{allPaths=**} {
+      allow read: if request.auth != null && request.auth.uid == userId;
       allow write: if request.auth != null && request.auth.uid == userId;
-      allow read: if request.auth != null;
     }
 
     // Default deny all other paths
@@ -31,3 +34,5 @@ service firebase.storage {
     }
   }
 }
+
+    

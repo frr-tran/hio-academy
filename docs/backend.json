@@ -669,3 +669,5 @@
     "reasoning": "Given the requirements for user authentication, role-based access control, and admin user search, the following structure is recommended. We will leverage path-based ownership for user profiles and a dedicated collection for admin roles, emphasizing authorization independence. The user collection stores user profile information. The admin roles collection facilitates quick role checks without needing to read user documents.  This design avoids hierarchical authorization dependencies, allowing atomic operations and easier debugging. To resolve the initial Firestore connection error, this design does not impact the network connectivity problems, which are related to the NextJS configuration and not the data model. QAPs are supported via structural segregation, as user documents are stored in a dedicated collection with uniform security requirements.  Role based filtering for admin user search is supported as the admin role is independent of the users document."
   }
 }
+
+    
