@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { CourseWithProgress } from "@/firebase/courses"
 import { Progress } from "../ui/progress";
 import Link from "next/link";
-import { slugify } from "@/lib/utils";
+import { slugify, cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { ArrowRight, FileQuestion, Calendar, Check, BookOpen, Award, ExternalLink, PanelTopOpen } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -225,10 +225,11 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const afterCertificationActions = actionStatuses.filter(req => req.triggerType === 'after-certification');
 
     let stepCounter = 1;
+    let pendingActionFound = false;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>{t('req_dialog_title')}</DialogTitle>
                     <DialogDescription>{t('req_dialog_description')}</DialogDescription>
@@ -247,23 +248,30 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 </span>
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_enroll')}</h3>
                                 <div className="space-y-2 mt-2">
-                                {beforeEnrollActions.map((req, index) => (
-                                    <div key={`before-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
-                                         <div className="flex items-center gap-2">
-                                            {getRequirementIcon(req.type)}
-                                            <div className="flex flex-col">
-                                                <span>{getRequirementText(req)}</span>
-                                                <span className="text-xs text-muted-foreground font-semibold">{getActionName(req)}</span>
+                                {beforeEnrollActions.map((req, index) => {
+                                    const isCompleted = ['passed', 'approved', 'auto-passed'].includes(req.status || '');
+                                    const isClickable = !pendingActionFound && !isCompleted;
+                                    if (!isCompleted) {
+                                        pendingActionFound = true;
+                                    }
+                                    return (
+                                        <div key={`before-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
+                                            <div className="flex items-center gap-2">
+                                                {getRequirementIcon(req.type)}
+                                                <div className="flex flex-col">
+                                                    <span>{getRequirementText(req)}</span>
+                                                    <span className="text-xs text-muted-foreground font-semibold">{getActionName(req)}</span>
+                                                </div>
                                             </div>
-                                         </div>
-                                         <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
-                                            {getStatusBadge(req.status)}
-                                            <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
-                                                <ExternalLink className="h-4 w-4" />
-                                            </Button>
-                                         </div>
-                                    </div>
-                                ))}
+                                            <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                                                {getStatusBadge(req.status)}
+                                                <Button size="icon" variant="ghost" onClick={() => router.push(req.link)} disabled={!isClickable}>
+                                                    <ExternalLink className={cn("h-4 w-4", !isClickable && "text-muted-foreground/50")} />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )
+                                })}
                                 </div>
                             </li>
                         )}
@@ -281,7 +289,13 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 </span>
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_complete')}</h3>
                                 <div className="space-y-2 mt-2">
-                                {afterLearningActions.map((req, index) => (
+                                {afterLearningActions.map((req, index) => {
+                                     const isCompleted = ['passed', 'approved', 'auto-passed'].includes(req.status || '');
+                                     const isClickable = !pendingActionFound && !isCompleted;
+                                     if (!isCompleted) {
+                                         pendingActionFound = true;
+                                     }
+                                     return (
                                      <div key={`after-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
                                         <div className="flex items-center gap-2">
                                             {getRequirementIcon(req.type)}
@@ -292,12 +306,12 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                         </div>
                                          <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
                                             {getStatusBadge(req.status)}
-                                            <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
-                                                <ExternalLink className="h-4 w-4" />
+                                            <Button size="icon" variant="ghost" onClick={() => router.push(req.link)} disabled={!isClickable}>
+                                                <ExternalLink className={cn("h-4 w-4", !isClickable && "text-muted-foreground/50")} />
                                             </Button>
                                          </div>
                                     </div>
-                                ))}
+                                )})}
                                 </div>
                             </li>
                         )}
@@ -314,7 +328,13 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                 </span>
                                 <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">{t('req_dialog_step_after_cert')}</h3>
                                 <div className="space-y-2 mt-2">
-                                {afterCertificationActions.map((req, index) => (
+                                {afterCertificationActions.map((req, index) => {
+                                     const isCompleted = ['passed', 'approved', 'auto-passed'].includes(req.status || '');
+                                     const isClickable = !pendingActionFound && !isCompleted;
+                                     if (!isCompleted) {
+                                         pendingActionFound = true;
+                                     }
+                                     return (
                                      <div key={`after-cert-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
                                         <div className="flex items-center gap-2">
                                             {getRequirementIcon(req.type)}
@@ -325,12 +345,12 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                         </div>
                                          <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
                                             {getStatusBadge(req.status)}
-                                             <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
-                                                <ExternalLink className="h-4 w-4" />
+                                             <Button size="icon" variant="ghost" onClick={() => router.push(req.link)} disabled={!isClickable}>
+                                                <ExternalLink className={cn("h-4 w-4", !isClickable && "text-muted-foreground/50")} />
                                              </Button>
                                          </div>
                                     </div>
-                                ))}
+                                )})}
                                 </div>
                             </li>
                         )}
