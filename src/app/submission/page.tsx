@@ -16,9 +16,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
 import { getSubmissionTemplateById, SubmissionTemplate } from '@/firebase/submissions';
-import { createSubmission, getSubmission } from '@/firebase/submissions';
-import { checkAndEnrollUserAfterSubmission } from '@/firebase/submissions';
+import { createSubmission, getSubmission, checkAndEnrollUserAfterSubmission } from '@/firebase/submissions';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
+
 
 function SubmissionForm() {
     const router = useRouter();
@@ -79,38 +81,48 @@ function SubmissionForm() {
 
     const onSubmit = async (data: any) => {
         if (!user || !template || !courseId) return;
-
         setIsSubmitting(true);
+
+        const allTemplateFields = [...(template.fields || []), ...(template.fieldGroups || []).flatMap(g => g.fields)];
+        const fieldMap = new Map(allTemplateFields.map(f => [f.id, f]));
+
         const answers: { [key: string]: string | File } = {};
         let allFieldsValid = true;
+        
+        // Iterate over submitted form data keys
+        for (const fieldId of Object.keys(data)) {
+            const fieldDefinition = fieldMap.get(fieldId);
+            if (!fieldDefinition) continue;
 
-        const allFields = [...(template.fields || []), ...(template.fieldGroups || []).flatMap(g => g.fields)];
+            const value = data[fieldId];
 
-        for (const field of allFields) {
-            const value = data[field.id];
-            if (field.type === 'file') {
+            if (fieldDefinition.type === 'file') {
                 if (value instanceof FileList && value.length > 0) {
-                    answers[field.id] = value[0];
-                } else if (field.required && !previousSubmission?.answers?.[field.id]) {
-                    form.setError(field.id, { type: "required", message: "Trường này là bắt buộc." });
+                    answers[fieldId] = value[0];
+                } else if (!previousSubmission?.answers?.[fieldId] && fieldDefinition.required) {
+                    form.setError(fieldId, { type: "required", message: "Trường này là bắt buộc." });
                     allFieldsValid = false;
+                } else if (previousSubmission?.answers?.[fieldId]) {
+                    // If a file was already submitted and not replaced, keep the old URL
+                    answers[fieldId] = previousSubmission.answers[fieldId];
                 }
             } else {
-                if (field.required && !value) {
-                     form.setError(field.id, { type: "required", message: "Trường này là bắt buộc." });
+                if (fieldDefinition.required && !value) {
+                    form.setError(fieldId, { type: "required", message: "Trường này là bắt buộc." });
                     allFieldsValid = false;
                 }
-                answers[field.id] = value || "";
+                answers[fieldId] = value || "";
             }
         }
-
+        
         if (!allFieldsValid) {
             setIsSubmitting(false);
+            toast({ variant: "destructive", title: "Lỗi", description: "Vui lòng điền tất cả các trường bắt buộc." });
             return;
         }
 
         try {
-            await createSubmission({
+            const submissionId = await createSubmission({
                 userId: user.uid,
                 courseId: courseId,
                 templateId: template.id,
@@ -118,9 +130,15 @@ function SubmissionForm() {
                 triggerType: triggerType as any,
             });
 
+            // Trigger notification
+            const { firestore } = initializeFirebase();
+            await addDoc(collection(firestore, 'submissionNotifications'), {
+                submissionPath: `courses/${courseId}/submissions/${submissionId}`,
+                createdAt: serverTimestamp(),
+            });
+
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
             
-            // Trigger Cloud Function to check flow status
             await checkAndEnrollUserAfterSubmission(user.uid, courseId);
 
             router.push(`/courses/${courseId}`);
@@ -132,6 +150,7 @@ function SubmissionForm() {
             setIsSubmitting(false);
         }
     };
+
 
     if (isLoading) {
         return <Card><CardHeader><Skeleton className="h-8 w-3/4" /></CardHeader><CardContent><Skeleton className="h-48 w-full" /></CardContent></Card>;
@@ -156,31 +175,13 @@ function SubmissionForm() {
                         <Textarea id={fieldName} {...register(fieldName, { required: field.required })} />
                     ) : field.type === 'file' ? (
                         <div>
-                            <Input id={fieldName} type="file" {...register(fieldName, { required: field.required && !previousSubmission?.answers?.[fieldName] })} />
+                           <Input id={fieldName} type="file" {...register(fieldName)} />
                             {previousSubmission?.answers?.[fieldName] && (
-                                    <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <div className="mt-2 text-sm">
-                                            <Button variant="link" className="p-0 h-auto"><FileIcon className="mr-2 h-4 w-4" /> Xem file đã nộp</Button>
-                                        </div>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>File đã nộp</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                Đây là file bạn đã nộp trước đó.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <div className="my-4">
-                                            <a href={previousSubmission.answers[fieldName]} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline break-all">
-                                                {previousSubmission.answers[fieldName]}
-                                            </a>
-                                        </div>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Đóng</AlertDialogCancel>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
+                                <div className="mt-2 text-sm text-muted-foreground">
+                                    <p>Tệp đã nộp: 
+                                        <a href={previousSubmission.answers[fieldName]} target="_blank" rel="noopener noreferrer" className="ml-1 text-primary hover:underline">{previousSubmission.answers[fieldName].split('%2F').pop().split('?')[0]}</a>
+                                    </p>
+                                </div>
                             )}
                         </div>
                     ) : (
