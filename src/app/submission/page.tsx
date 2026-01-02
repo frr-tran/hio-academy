@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Suspense } from 'react';
@@ -5,7 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/use-translation';
@@ -26,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Loader2, ArrowLeft, Upload, CheckCircle, Clock, XCircle, FileText, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 
 function SubmissionPageInternal() {
     const router = useRouter();
@@ -154,7 +156,7 @@ function SubmissionPageInternal() {
 
             // Upload files first
             const uploadPromises = Object.entries(fileUploads).map(([fieldId, file]) => 
-                uploadFile(file, `submissions/${user.uid}`, (progress) => {
+                uploadFile(file, `submissions/${user.uid}/${courseId}`, (progress) => {
                     setUploadProgress(prev => ({ ...prev, [fieldId]: progress }));
                 }).then(url => ({ fieldId, url }))
             );
