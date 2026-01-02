@@ -25,12 +25,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label';
 
 
-function EditOfflineAppointmentDialog({ appointment, onUpdate, children }: { appointment: Appointment, onUpdate: () => void, children: React.ReactNode }) {
+function EditOfflineAppointmentDialog({ appointment, onUpdate, children, triggerButton }: { appointment: Appointment, onUpdate: () => void, children: React.ReactNode, triggerButton?: React.ReactNode }) {
     const { t } = useTranslation();
     const [date, setDate] = useState<Date | undefined>(appointment.requestedSlot);
     const [time, setTime] = useState<string>(appointment.requestedSlot ? format(appointment.requestedSlot, 'HH:mm') : '09:00');
+    const [address, setAddress] = useState<string>(appointment.address || '');
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
+    const [isOpen, setIsOpen] = useState(false);
+
 
     const handleSave = async () => {
         if (!date || !time) {
@@ -44,9 +47,14 @@ function EditOfflineAppointmentDialog({ appointment, onUpdate, children }: { app
 
         setIsLoading(true);
         try {
-            await updateAppointment(appointment.id!, { requestedSlot: newRequestedSlot });
+            await updateAppointment(appointment.id!, { 
+                requestedSlot: newRequestedSlot, 
+                address: address,
+                status: 'approved' // Also approve when saving
+            });
             toast({ title: t('success'), description: 'Đã cập nhật lịch hẹn thành công.' });
             onUpdate();
+            setIsOpen(false);
         } catch (error) {
             console.error("Failed to update appointment time:", error);
             toast({ variant: 'destructive', title: t('error'), description: 'Không thể cập nhật lịch hẹn.' });
@@ -56,15 +64,19 @@ function EditOfflineAppointmentDialog({ appointment, onUpdate, children }: { app
     };
 
     return (
-        <Dialog onOpenChange={(isOpen) => !isOpen && onUpdate()}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{triggerButton || children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Sửa lịch hẹn Offline</DialogTitle>
-                    <DialogDescription>Đặt ngày và giờ cụ thể cho buổi hẹn này.</DialogDescription>
+                    <DialogDescription>Đặt ngày, giờ và địa điểm cụ thể cho buổi hẹn này trước khi duyệt.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                     <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="address" className="text-right">Địa điểm</Label>
+                        <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} className="col-span-3" />
+                    </div>
+                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="date" className="text-right">Ngày</Label>
                         <Popover>
                             <PopoverTrigger asChild>
@@ -88,7 +100,7 @@ function EditOfflineAppointmentDialog({ appointment, onUpdate, children }: { app
                 </div>
                  <Button onClick={handleSave} disabled={isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Lưu thay đổi
+                    Lưu và Duyệt
                 </Button>
             </DialogContent>
         </Dialog>
@@ -389,9 +401,17 @@ export default function AppointmentsPage() {
                     <TableCell className="text-right">
                       {appointment.status === 'pending' ? (
                         <div className="flex gap-2 justify-end">
-                          <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(appointment.id!, 'approved')} disabled={!!isUpdating}>
-                            {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} {t('approve')}
-                          </Button>
+                            {appointment.isOffline ? (
+                                <EditOfflineAppointmentDialog appointment={appointment} onUpdate={fetchData}>
+                                    <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={!!isUpdating}>
+                                        {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} {t('approve')}
+                                    </Button>
+                                </EditOfflineAppointmentDialog>
+                            ) : (
+                                <Button variant="secondary" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(appointment.id!, 'approved')} disabled={!!isUpdating}>
+                                    {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4" />} {t('approve')}
+                                </Button>
+                            )}
                           <Button variant="destructive" size="sm" onClick={() => handleUpdateStatus(appointment.id!, 'rejected')} disabled={!!isUpdating}>
                             <X className="mr-2 h-4 w-4" /> {t('reject')}
                           </Button>
@@ -399,11 +419,11 @@ export default function AppointmentsPage() {
                       ) : appointment.status === 'approved' ? (
                          <div className="flex gap-2 justify-end">
                             {appointment.isOffline ? (
-                                <EditOfflineAppointmentDialog appointment={appointment} onUpdate={fetchData}>
+                                <EditOfflineAppointmentDialog appointment={appointment} onUpdate={fetchData} triggerButton={
                                     <Button variant="outline" size="sm">
                                         <Edit className="mr-2 h-4 w-4" /> Sửa lịch
                                     </Button>
-                                </EditOfflineAppointmentDialog>
+                                } />
                             ) : (
                                 <>
                                  {!appointment.callStatus && (
@@ -478,6 +498,3 @@ export default function AppointmentsPage() {
     </Card>
   );
 }
-
-
-    

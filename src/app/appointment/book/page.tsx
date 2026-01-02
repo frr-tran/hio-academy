@@ -132,6 +132,7 @@ function AppointmentBooking() {
     let requestedSlot;
     if (appointmentSetting?.type === 'offline') {
         // For offline, we can use a placeholder time as the exact time is arranged later.
+        // It will be updated by the admin.
         requestedSlot = new Date(); 
     } else {
         const [hours, minutes] = selectedTime!.split(':').map(Number);
@@ -213,19 +214,25 @@ function AppointmentBooking() {
             <CardContent className="flex flex-col items-center justify-center space-y-4 text-center">
                  {getStatusBadge(existingAppointment.status)}
                 <p>{t('course')}: <strong>{course ? (typeof course.title === 'string' ? course.title : course.title.vi) : ''}</strong></p>
-                <p>{t('appointment_requested_time')}: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
                 
-                {existingAppointment.isOffline && existingAppointment.address && (
-                    <div className="flex items-center gap-2 rounded-md bg-muted p-3 text-sm">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                            <p className="font-semibold">Địa điểm:</p>
-                            <p>{existingAppointment.address}</p>
+                 {existingAppointment.status === 'approved' && existingAppointment.isOffline && (
+                    <div className="flex flex-col gap-2 rounded-md bg-muted p-3 text-sm text-left">
+                        <div className="flex items-center gap-2">
+                             <Calendar className="h-4 w-4 text-muted-foreground" />
+                             <p>Thời gian: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 text-muted-foreground" />
+                            <p>Địa điểm: <strong>{existingAppointment.address}</strong></p>
                         </div>
                     </div>
                 )}
+                 {existingAppointment.status === 'approved' && !existingAppointment.isOffline && (
+                    <p>{t('appointment_requested_time')}: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
+                 )}
                 
                 {existingAppointment.status === 'pending' && <p className="text-muted-foreground">{t('appointment_pending_desc')}</p>}
+                
                 {existingAppointment.status === 'approved' && !existingAppointment.isOffline && (
                     <div className="space-y-4">
                         <p className="text-green-600 font-semibold">{t('appointment_approved_desc')}</p>
