@@ -430,6 +430,9 @@ export default function AppointmentsPage() {
                                       <span className="text-xs text-muted-foreground">{t('processed')}</span>
                                  ) : (
                                     <>
+                                        <EditOfflineAppointmentDialog appointment={appointment} onUpdate={fetchData}>
+                                            <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" />Sửa</Button>
+                                        </EditOfflineAppointmentDialog>
                                         <Button variant="outline" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
                                             {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />} {t('call_status_passed')}
                                         </Button>
