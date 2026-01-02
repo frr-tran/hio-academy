@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -186,7 +185,7 @@ export default function SubmissionsPage() {
                                                 </div>
                                             </TableCell>
                                             <TableCell>{getDisplayValue(submission.courseTitle)}</TableCell>
-                                            <TableCell>{format(submission.submittedAt.toDate(), 'PPP, HH:mm', { locale })}</TableCell>
+                                            <TableCell>{format(submission.submittedAt.toDate(), 'dd/MM/yyyy, HH:mm', { locale })}</TableCell>
                                             <TableCell>{getStatusBadge(submission.status)}</TableCell>
                                             <TableCell className="text-right">
                                                 <Button variant="outline" size="sm" onClick={() => viewDetails(submission)}>
@@ -264,5 +263,3 @@ export default function SubmissionsPage() {
         </>
     );
 }
-
-    
