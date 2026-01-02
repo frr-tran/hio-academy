@@ -37,11 +37,16 @@ function ensureFirebaseInitialized() {
 
 // --- SubmissionTemplate ---
 
+export interface SubmissionTemplateFieldOption {
+    id: string;
+    text: string | { vi: string, en: string };
+}
 export interface SubmissionTemplateField {
     id: string;
     label: string | { vi: string, en: string };
-    type: 'text' | 'textarea' | 'file' | 'video' | 'date' | 'tel' | 'email';
+    type: 'text' | 'textarea' | 'file' | 'date' | 'tel' | 'email' | 'radio';
     required: boolean;
+    options?: SubmissionTemplateFieldOption[];
 }
 
 export interface SubmissionTemplateFieldGroup {
@@ -318,7 +323,7 @@ export async function getSubmissions(filter: 'all' | 'pending' | 'approved' | 'r
         return submissions.map(sub => ({
             ...sub,
             studentName: usersMap.get(sub.userId)!,
-            courseTitle: coursesMap.get(sub.courseId)!,
+            courseTitle: coursesMap.get(sub.courseId) || 'Unknown Course',
             templateTitle: templatesMap.get(sub.templateId)!,
         }));
     } catch (serverError: any) {
