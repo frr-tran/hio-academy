@@ -61,8 +61,8 @@ const VietnameseOutputSchema = z.object({
 });
 
 
-const prompt = ai.definePrompt({
-  name: 'generateFormFieldsPrompt',
+const mixedPrompt = ai.definePrompt({
+  name: 'generateMixedFormFieldsPrompt',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: GenerateFieldsInputSchema },
   output: { schema: VietnameseOutputSchema },
@@ -72,14 +72,38 @@ TASK:
 Based on the provided course content about caregiving, generate a list of {{{numFields}}} relevant submission fields for a student to complete. The fields should test the learner's understanding or require them to submit practical work. The primary language for the labels MUST BE VIETNAMESE.
 
 FIELD TYPE CONSTRAINTS:
-{{#if (eq questionTypes "selection")}}
-- You MUST ONLY generate fields of type 'radio'. Each 'radio' field MUST have between 2 and 4 options.
-{{else}}
 - Field types should be one of: 'text' (for short answers), 'textarea' (for long answers), 'file' (for uploads like documents or images), 'date', 'tel', 'email', 'radio' (for single-choice questions).
 - For 'radio' type, provide at least 2-3 options.
-{{/if}}
 
 - The field labels should be clear, concise, and relevant.
+- Ensure the output is a valid JSON object matching the requested schema.
+
+COURSE CONTENT TO ANALYZE:
+---
+VIETNAMESE CONTENT:
+{{{courseContent.vi}}}
+---
+ENGLISH CONTENT (for reference):
+{{{courseContent.en}}}
+---
+`,
+});
+
+const selectionOnlyPrompt = ai.definePrompt({
+  name: 'generateSelectionOnlyFormFieldsPrompt',
+  model: 'googleai/gemini-2.5-flash',
+  input: { schema: GenerateFieldsInputSchema },
+  output: { schema: VietnameseOutputSchema },
+  prompt: `You are an expert educator and form designer for HioAcademy.
+
+TASK:
+Based on the provided course content about caregiving, generate a list of {{{numFields}}} relevant multiple-choice questions for a student to complete. The primary language for the labels and options MUST BE VIETNAMESE.
+
+FIELD TYPE CONSTRAINTS:
+- You MUST ONLY generate fields of type 'radio'.
+- Each 'radio' field MUST have between 2 and 4 options.
+
+- The field labels should be clear, concise, and relevant questions.
 - Ensure the output is a valid JSON object matching the requested schema.
 
 COURSE CONTENT TO ANALYZE:
@@ -103,9 +127,15 @@ export const generateFormFieldsForCourse = ai.defineFlow(
     outputSchema: GenerateFieldsOutputSchema,
   },
   async (input) => {
-    const { onDebug } = input;
+    const { onDebug, questionTypes } = input;
+    
     onDebug?.("[AI FLOW] Starting Vietnamese field generation.");
-    const { output: vietnameseOutput } = await prompt(input);
+
+    // Choose the prompt based on the user's selection
+    const activePrompt = questionTypes === 'selection' ? selectionOnlyPrompt : mixedPrompt;
+    onDebug?.(`[AI FLOW] Using prompt: ${questionTypes === 'selection' ? 'selectionOnly' : 'mixed'}`);
+
+    const { output: vietnameseOutput } = await activePrompt(input);
 
     if (!vietnameseOutput || !vietnameseOutput.fields || vietnameseOutput.fields.length === 0) {
         onDebug?.("[AI FLOW] AI failed to generate VI fields in the expected format.");
