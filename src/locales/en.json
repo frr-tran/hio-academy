@@ -442,6 +442,8 @@
     "notif_appointment_approved_message": "Your appointment for the course '{courseTitle}' has been confirmed.",
     "notif_appointment_rejected_title": "Your Appointment was Rejected",
     "notif_appointment_rejected_message": "Your appointment for the course '{courseTitle}' has been rejected.",
+    "notif_appointment_updated_title": "Your Appointment Has Been Updated",
+    "notif_appointment_updated_message": "Your appointment for the course '{courseTitle}' has been updated. Please check the new details.",
     "home": "Home",
     "all_courses": "All Courses",
     "error_loading_course_data_desc": "There was a problem fetching the course catalog.",
@@ -788,3 +790,5 @@
     "notif_submission_rejected_title": "Your submission has been rejected",
     "notif_submission_rejected_message": "Your submission for course '{courseTitle}' has been rejected. Please check and try again."
 }
+
+    

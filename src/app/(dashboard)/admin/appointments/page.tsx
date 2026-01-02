@@ -52,7 +52,7 @@ function EditOfflineAppointmentDialog({ appointment, onUpdate, children, trigger
                 requestedSlot: newRequestedSlot, 
                 address: address,
                 status: 'approved' // Also approve when saving
-            });
+            }, true); // Pass true to indicate this is an update
             toast({ title: t('success'), description: 'Đã cập nhật lịch hẹn thành công.' });
             onUpdate();
             setIsOpen(false);
@@ -516,3 +516,5 @@ export default function AppointmentsPage() {
     </Card>
   );
 }
+
+    

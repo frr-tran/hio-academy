@@ -442,6 +442,8 @@
     "notif_appointment_approved_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
     "notif_appointment_rejected_title": "Lịch hẹn của bạn đã bị từ chối",
     "notif_appointment_rejected_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
+    "notif_appointment_updated_title": "Lịch hẹn của bạn đã được cập nhật",
+    "notif_appointment_updated_message": "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được cập nhật. Vui lòng kiểm tra lại chi tiết.",
     "home": "Trang chủ",
     "all_courses": "Tất cả khóa học",
     "error_loading_course_data_desc": "Đã xảy ra sự cố khi tìm nạp danh mục khóa học.",
@@ -789,3 +791,4 @@
     "notif_submission_rejected_message": "Bài nộp của bạn cho khóa học '{courseTitle}' đã bị từ chối. Vui lòng xem lại và thử lại."
 }
 
+    
