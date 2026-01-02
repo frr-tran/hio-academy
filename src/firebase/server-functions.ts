@@ -13,11 +13,8 @@ function initializeAdminApp(): admin.app.App {
     if (admin.apps.length > 0) {
         return admin.app();
     }
-
     // When running in a Google Cloud environment (like App Hosting),
     // the SDK can automatically find the service account credentials.
-    // We don't need to manually parse a key from environment variables.
-    console.log('[SERVER FUNCTIONS] Initializing new Firebase Admin App with default credentials.');
     return admin.initializeApp();
 }
 
