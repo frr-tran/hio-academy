@@ -22,7 +22,8 @@ export async function POST(req: NextRequest) {
     let stream;
     try {
         const body = await req.json();
-        const { courseId, numFields } = body;
+        // The API now expects courseContent directly
+        const { courseContent, numFields } = body;
         
         const responseStream = new TransformStream();
         stream = responseStream.writable.getWriter();
@@ -34,14 +35,15 @@ export async function POST(req: NextRequest) {
         
         onDebug('API route received request.');
 
-        if (!courseId) {
-             onDebug('Error: Course ID is required.');
-             eventStream.write({ type: 'error', message: 'Course ID is required.' });
+        if (!courseContent) {
+             onDebug('Error: Course content is required.');
+             eventStream.write({ type: 'error', message: 'Course content is required.' });
              eventStream.close();
              return new NextResponse(responseStream.readable, { status: 400, headers: { 'Content-Type': 'text/event-stream' } });
         }
 
-        generateFormFieldsForCourse({ courseId, numFields, onDebug })
+        // Call the flow with the provided content
+        generateFormFieldsForCourse({ courseContent, numFields, onDebug })
             .then(result => {
                  eventStream.write({ type: 'result', payload: result });
                  eventStream.close();
@@ -68,7 +70,6 @@ export async function POST(req: NextRequest) {
             eventStream.write({ type: 'error', message: errorMessage });
             eventStream.close();
         }
-        // This part might not be reachable if stream is established, but as a fallback.
         return new NextResponse(JSON.stringify({ error: errorMessage }), { status: 500 });
     }
 }

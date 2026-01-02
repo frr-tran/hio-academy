@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -26,6 +25,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
+import { getCourseById } from '@/firebase/courses';
+import type { Module } from '@/firebase/courses';
 
 const bilingualSchema = z.object({
   vi: z.string().optional(),
@@ -179,6 +180,32 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
     }
 
+    const getCourseContentForAI = async (courseId: string, addLog: (msg: string) => void) => {
+        addLog(`Fetching course content for ID: ${courseId}`);
+        const course = await getCourseById(courseId);
+        if (!course) {
+          throw new Error(`Course with ID ${courseId} not found.`);
+        }
+        addLog(`Course found: "${(course.title as any).vi || course.title}"`);
+      
+        const content = { vi: '', en: '' };
+        (course.modules || []).forEach((module: Module) => {
+          const moduleTitle = getBilingualDefault(module.title);
+          let moduleContent = { vi: '', en: '' };
+      
+          if (module.transcript) {
+            moduleContent = getBilingualDefault(module.transcript);
+          } else if (module.type === 'text' && module.content) {
+            moduleContent = getBilingualDefault(module.content);
+          }
+      
+          if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
+          if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
+        });
+        addLog(`Extracted content. VI length: ${content.vi.length}, EN length: ${content.en.length}`);
+        return content;
+      };
+
     const handleGenerateFromCourse = async () => {
         if (!autoCreateCourseId) {
             toast({ variant: 'destructive', title: "Lỗi", description: "Vui lòng nhập ID khóa học." });
@@ -190,11 +217,18 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         const addLog = (message: string) => setDebugLog(prev => [...prev, message]);
 
         try {
-            addLog('Starting request to /api/ai/generate-form-fields...');
+            addLog('Starting process...');
+            const courseContent = await getCourseContentForAI(autoCreateCourseId, addLog);
+
+            if (!courseContent.vi && !courseContent.en) {
+                throw new Error("Course content is empty or could not be extracted.");
+            }
+            
+            addLog('Sending request to API...');
             const response = await fetch('/api/ai/generate-form-fields', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ courseId: autoCreateCourseId, numFields: 5 }),
+                body: JSON.stringify({ courseContent, numFields: 5 }), // Send content directly
             });
     
             if (!response.body) {
@@ -211,7 +245,6 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     break;
                 }
     
-                // Process Server-Sent Events
                 const lines = value.split('\n\n');
                 for (const line of lines) {
                     if (line.startsWith('data: ')) {
@@ -219,7 +252,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                         if(jsonString.trim()){
                             const data = JSON.parse(jsonString);
                             if (data.type === 'debug') {
-                                addLog(data.message + (data.data ? ` ${JSON.stringify(data.data)}` : ''));
+                                addLog(data.message);
                             } else if (data.type === 'result') {
                                 finalResult = data.payload;
                                 addLog('Received final result.');

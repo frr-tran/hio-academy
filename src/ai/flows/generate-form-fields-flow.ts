@@ -8,8 +8,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { getCourseById } from '@/firebase/server-functions';
-import type { Module } from '@/firebase/courses';
 import { translateText } from './translate-text-flow';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -88,7 +86,7 @@ ENGLISH CONTENT (for reference):
 `,
 });
 
-const generateFieldsFlow = ai.defineFlow(
+export const generateFormFieldsForCourse = ai.defineFlow(
   {
     name: 'generateFormFieldsFlow',
     inputSchema: z.object({
@@ -131,74 +129,3 @@ const generateFieldsFlow = ai.defineFlow(
     return { fields: translatedFields };
   }
 );
-
-
-const getCourseContentFromId = async (courseId: string, onDebug?: (message: string, data?: any) => void): Promise<{ vi: string, en: string }> => {
-    onDebug?.(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
-    const course = await getCourseById(courseId);
-
-    onDebug?.('[AI FLOW] getCourseById response:', course ? { id: course.id, title: course.title, modulesCount: course.modules?.length } : 'null');
-    
-    if (!course) {
-        onDebug?.(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
-        throw new Error(`Course with ID ${courseId} not found.`);
-    }
-
-    onDebug?.(`[AI FLOW] Course found. Title: ${(course.title as any)?.vi || course.title}`);
-
-    const getBilingualDefault = (field: any): { vi: string, en: string } => {
-        if (typeof field === 'object' && field !== null) {
-            return { vi: field.vi || '', en: field.en || '' };
-        }
-        if (typeof field === 'string') {
-            return { vi: field, en: field };
-        }
-        return { vi: '', en: '' };
-    }
-
-    const content = { vi: '', en: '' };
-    (course.modules || []).forEach((module: Module) => {
-        const moduleTitle = getBilingualDefault(module.title);
-        let moduleContent = { vi: '', en: '' };
-
-        if (module.transcript) {
-            moduleContent = getBilingualDefault(module.transcript);
-        } else if (module.type === 'text' && module.content) {
-            // Ensure content is treated as bilingual even if it's a plain string
-            moduleContent = getBilingualDefault(module.content);
-        }
-
-        if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
-        if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
-    });
-    onDebug?.(`[AI FLOW] Extracted content.`, { viLength: content.vi.length, enLength: content.en.length });
-    return content;
-}
-
-interface GenerateFieldsForCourseInput {
-    courseId?: string;
-    numFields?: number;
-    onDebug?: (message: string, data?: any) => void;
-}
-export async function generateFormFieldsForCourse({ courseId, numFields, onDebug }: GenerateFieldsForCourseInput): Promise<GenerateFieldsOutput> {
-  onDebug?.('[AI FLOW] generateFormFieldsForCourse invoked with:', { courseId, numFields });
-  
-  if (!courseId) {
-    onDebug?.('[AI FLOW] No courseId provided.');
-    throw new Error('Course ID must be provided.');
-  }
-
-  onDebug?.('[AI FLOW] courseId provided, attempting to fetch course content...');
-  const courseContent = await getCourseContentFromId(courseId, onDebug);
-  onDebug?.('[AI FLOW] Finished fetching course content.');
-  
-  if (!courseContent.vi && !courseContent.en) {
-    onDebug?.('[AI FLOW] No course content available to generate fields.');
-    throw new Error('Course content is empty.');
-  }
-
-  const finalInput = { courseContent, numFields: numFields || 5, onDebug };
-
-  onDebug?.('[AI FLOW] Calling the main generateFieldsFlow...');
-  return generateFieldsFlow(finalInput);
-}
