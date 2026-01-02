@@ -20,6 +20,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from '../ui/textarea';
 import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '@/components/ui/select';
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const bilingualSchema = z.object({
   vi: z.string().optional(),
@@ -118,17 +121,43 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         },
     });
 
-    const { fields, append, remove, update } = useFieldArray({
+    const { fields, append, remove, move } = useFieldArray({
         control: form.control,
         name: "fields"
     });
     
-    const { fields: groupFields, append: appendGroup, remove: removeGroup } = useFieldArray({
+    const { fields: groupFields, append: appendGroup, remove: removeGroup, move: moveGroup } = useFieldArray({
         control: form.control,
         name: "fieldGroups"
     });
 
     const approvalType = form.watch('approvalType');
+    
+    const sensors = useSensors(
+        useSensor(PointerSensor),
+        useSensor(KeyboardSensor, {
+          coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+    
+    function handleDragEnd(event: DragEndEvent) {
+        const { active, over } = event;
+        if (over && active.id !== over.id) {
+            const activeId = String(active.id);
+            const overId = String(over.id);
+
+            const oldIndexFields = fields.findIndex(f => f.id === activeId);
+            const newIndexFields = fields.findIndex(f => f.id === overId);
+            const oldIndexGroups = groupFields.findIndex(g => g.id === activeId);
+            const newIndexGroups = groupFields.findIndex(g => g.id === overId);
+
+            if (oldIndexFields !== -1 && newIndexFields !== -1) {
+                move(oldIndexFields, newIndexFields);
+            } else if (oldIndexGroups !== -1 && newIndexGroups !== -1) {
+                moveGroup(oldIndexGroups, newIndexGroups);
+            }
+        }
+    }
 
     async function onSubmit(values: TemplateFormValues) {
         if (!user) {
@@ -186,25 +215,31 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
 
                 <Separator />
                 
-                <div>
-                    <h3 className="text-lg font-medium">{t('template_form_fields_title')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('template_form_fields_desc')}</p>
-                </div>
-                
-                <div className="space-y-4">
-                    {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} />)}
-                </div>
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                    <div>
+                        <h3 className="text-lg font-medium">{t('template_form_fields_title')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('template_form_fields_desc')}</p>
+                    </div>
+                    
+                    <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-4">
+                            {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} />)}
+                        </div>
+                    </SortableContext>
 
-                <Separator />
+                    <Separator />
 
-                 <div>
-                    <h3 className="text-lg font-medium">{t('template_form_field_groups_title')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('template_form_field_groups_desc')}</p>
-                </div>
+                     <div>
+                        <h3 className="text-lg font-medium">{t('template_form_field_groups_title')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('template_form_field_groups_desc')}</p>
+                    </div>
 
-                <div className="space-y-4">
-                    {groupFields.map((group, index) => <FieldGroupEditor key={group.id} form={form} groupIndex={index} removeGroup={removeGroup} />)}
-                </div>
+                    <SortableContext items={groupFields.map(g => g.id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-4">
+                            {groupFields.map((group, index) => <FieldGroupEditor key={group.id} form={form} groupIndex={index} removeGroup={removeGroup} />)}
+                        </div>
+                    </SortableContext>
+                </DndContext>
 
                 <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_field')}</Button>
@@ -261,11 +296,20 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
 function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fieldIndex: number, remove: (index: number) => void, groupIndex?: number }) {
     const { t } = useTranslation();
     const basePath = groupIndex !== undefined ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
+    const fieldId = form.getValues(basePath).id;
+
+    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: fieldId});
+    const style = { transform: CSS.Transform.toString(transform), transition };
 
     return (
-        <div className="p-4 border rounded-lg bg-background space-y-4 relative">
-             <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1 h-7 w-7" onClick={() => remove(fieldIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-             <div className="flex items-center gap-2"><GripVertical className="h-5 w-5 text-muted-foreground" /> <span className="text-sm font-semibold">Trường #{fieldIndex + 1}</span></div>
+        <div ref={setNodeRef} style={style} className="p-4 border rounded-lg bg-background space-y-4 relative">
+             <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <Button type="button" variant="ghost" size="icon" {...attributes} {...listeners} className="cursor-grab h-8 w-8"><GripVertical className="h-5 w-5 text-muted-foreground" /></Button>
+                    <span className="text-sm font-semibold">Trường #{fieldIndex + 1}</span>
+                </div>
+                <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => remove(fieldIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            </div>
             
             <FormField control={form.control} name={`${basePath}.type`} render={({ field }) => (
                 <FormItem>
@@ -305,13 +349,36 @@ function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fiel
 }
 
 function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupIndex: number, removeGroup: (index: number) => void }) {
-    const { fields, append, remove } = useFieldArray({
+    const groupId = form.getValues(`fieldGroups.${groupIndex}`).id;
+    const { fields, append, remove, move } = useFieldArray({
         control: form.control,
         name: `fieldGroups.${groupIndex}.fields`
     });
+    
+    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: groupId});
+    const style = { transform: CSS.Transform.toString(transform), transition };
+
+    const sensors = useSensors(
+        useSensor(PointerSensor),
+        useSensor(KeyboardSensor, {
+          coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+    
+    function handleGroupDragEnd(event: DragEndEvent) {
+        const { active, over } = event;
+        if (over && active.id !== over.id) {
+            const oldIndex = fields.findIndex(f => f.id === active.id);
+            const newIndex = fields.findIndex(f => f.id === over.id);
+            if(oldIndex !== -1 && newIndex !== -1) {
+                move(oldIndex, newIndex);
+            }
+        }
+    }
+
 
     return (
-         <div className="p-4 border-2 border-dashed rounded-lg space-y-4">
+         <div ref={setNodeRef} style={style} className="p-4 border-2 border-dashed rounded-lg space-y-4">
              <div className="flex justify-between items-start">
                 <Tabs defaultValue="vi" className="w-full max-w-md">
                     <TabsList className="grid w-full grid-cols-2">
@@ -325,14 +392,21 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
                         <FormField control={form.control} name={`fieldGroups.${groupIndex}.title.en`} render={({ field }) => (<FormItem><FormControl><Input placeholder="e.g., Personal Information" {...field} /></FormControl><FormMessage /></FormItem>)} />
                     </TabsContent>
                 </Tabs>
-                 <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                <div className="flex">
+                    <Button type="button" variant="ghost" size="icon" {...attributes} {...listeners} className="cursor-grab"><GripVertical className="h-4 w-4 text-muted-foreground" /></Button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
              </div>
              <FormMessage>{form.formState.errors.fieldGroups?.[groupIndex]?.title?.root?.message}</FormMessage>
 
-             <div className="pl-4 space-y-4 border-l-2">
-                {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} groupIndex={groupIndex} />)}
-                 <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
-             </div>
+             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupDragEnd}>
+                <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
+                    <div className="pl-4 space-y-4 border-l-2">
+                        {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} groupIndex={groupIndex} />)}
+                         <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
+                    </div>
+                </SortableContext>
+            </DndContext>
          </div>
     );
 }
