@@ -79,11 +79,25 @@ export async function getCourseById(id: string): Promise<Course | null> {
         if (docSnap.exists) {
             console.log(`[SERVER FUNCTIONS] Found course document for ID: ${id}`);
             const data = docSnap.data() as DocumentData;
+            // Ensure all fields, especially `modules`, are correctly mapped.
             return {
                 id: docSnap.id,
-                ...data,
+                title: data.title,
+                description: data.description,
+                level: data.level || 'beginner',
+                videoUrl: data.videoUrl || null,
+                thumbnailUrl: data.thumbnailUrl || null,
                 createdAt: data.createdAt as Timestamp,
                 updatedAt: data.updatedAt as Timestamp,
+                modules: data.modules || [], // IMPORTANT: Ensure modules array is included
+                status: data.status || 'draft',
+                isPublic: data.isPublic === undefined ? true : data.isPublic,
+                createdBy: data.createdBy,
+                averageRating: data.averageRating || 0,
+                ratingCount: data.ratingCount || 0,
+                enrollmentCount: data.enrollmentCount || 0,
+                quiz: data.quiz || [],
+                courseFlowId: data.courseFlowId || '',
             } as Course;
         } else {
             console.log(`[SERVER FUNCTIONS] Course with ID ${id} not found in the root 'courses' collection.`);
