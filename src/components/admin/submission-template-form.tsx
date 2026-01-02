@@ -73,14 +73,14 @@ const getBilingualDefault = (field: any): { vi: string; en: string } => {
 };
 
 const createDefaultField = (): z.infer<typeof fieldSchema> => ({
-    id: `field_${Date.now()}_${Math.random()}`,
+    id: crypto.randomUUID(),
     label: { vi: '', en: '' },
     type: 'text',
     required: false,
 });
 
 const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
-    id: `group_${Date.now()}_${Math.random()}`,
+    id: crypto.randomUUID(),
     title: { vi: '', en: '' },
     fields: [createDefaultField()],
 });
@@ -98,11 +98,12 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
-            fields: template.fields?.map(f => ({ ...f, label: getBilingualDefault(f.label) })) || [],
+            fields: template.fields?.map(f => ({ ...f, id: f.id || crypto.randomUUID(), label: getBilingualDefault(f.label) })) || [],
             fieldGroups: template.fieldGroups?.map(g => ({
                 ...g,
+                id: g.id || crypto.randomUUID(),
                 title: getBilingualDefault(g.title),
-                fields: g.fields.map(f => ({...f, label: getBilingualDefault(f.label)}))
+                fields: g.fields.map(f => ({...f, id: f.id || crypto.randomUUID(), label: getBilingualDefault(f.label)}))
             })) || [],
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' },
