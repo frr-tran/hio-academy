@@ -266,12 +266,10 @@ export default function CourseViewerPage() {
     }
   
     const getActionText = (action: any) => {
-        if (action.type === 'book-appointment') return t('appointment_book_title');
-        if (action.type === 'submit-work') {
-            return t('req_dialog_complete_submission');
-        }
-        return 'Complete Action';
-     }
+      if (action.type === 'book-appointment') return t('appointment_book_title');
+      if (action.type === 'submit-work') return t('req_dialog_complete_submission');
+      return 'Complete Action';
+    };
   
     if (afterLearningActions.length > 0) {
         const allFlowActionsCompleted = afterLearningActions.every(action => {
@@ -300,6 +298,7 @@ export default function CourseViewerPage() {
             );
         }
   
+        let pendingActionFound = false;
         // Not all actions are done, show the list of actions
         return (
             <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
@@ -323,6 +322,11 @@ export default function CourseViewerPage() {
                              if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=after-learning&appointmentSettingId=${action.config.appointmentSettingId}`;
                              return '#';
                          }
+
+                         const isButtonDisabled = pendingActionFound;
+                         if (!isActionCompleted && !pendingActionFound) {
+                            pendingActionFound = true;
+                         }
                          
                         return (
                             <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
@@ -337,7 +341,7 @@ export default function CourseViewerPage() {
                                     </span>
                                 </div>
                                 {!isActionCompleted && (
-                                    <Button asChild size="sm" variant="secondary">
+                                    <Button asChild size="sm" variant="secondary" disabled={isButtonDisabled}>
                                         <Link href={getActionLink(action)}>
                                             {getActionIcon(action.type)}
                                             {getActionText(action)}
