@@ -2,17 +2,16 @@
 'use server';
 
 import * as admin from 'firebase-admin';
-import { Course, CourseWithProgress, LessonProgress } from './courses'; // Reuse client-side types
+import { Course } from './courses'; // Reuse client-side types
 import { LearningPath } from './learning-paths';
-import { slugify } from '@/lib/utils';
 import { Timestamp, DocumentData, Firestore } from 'firebase-admin/firestore';
 
 // Helper function to initialize Firebase Admin SDK if not already done
 function getDb(): Firestore {
     if (admin.apps.length === 0) {
-        // When running in a Google Cloud environment (like App Hosting),
-        // the SDK can automatically find the service account credentials.
+        // When running in a Google Cloud environment, the SDK can automatically find credentials.
         admin.initializeApp();
+        console.log('[SERVER FUNCTIONS] Firebase Admin SDK initialized automatically.');
     }
     return admin.firestore();
 }
@@ -38,12 +37,14 @@ export async function getAllCourses(): Promise<Course[]> {
 // Corrected server-side version of getCourseById
 export async function getCourseById(id: string): Promise<Course | null> {
     const db = getDb();
+    console.log(`[SERVER FUNCTIONS] getCourseById called for ID: ${id}`);
     try {
         const docRef = db.collection('courses').doc(id);
         const docSnap = await docRef.get();
 
         if (docSnap.exists) {
             const data = docSnap.data() as DocumentData;
+            console.log(`[SERVER FUNCTIONS] Document found for ID: ${id}. Title: ${data.title?.vi || data.title}`);
             // Ensure all fields, especially `modules`, are correctly mapped.
             return {
                 id: docSnap.id,
@@ -83,20 +84,20 @@ export async function getUserEnrolledCourses(userId: string): Promise<string[]> 
 }
 
 // Server-side version of getLessonProgressForCourse
-export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, LessonProgress>> {
+export async function getLessonProgressForCourse(userId: string, courseId: string): Promise<Map<string, any>> {
     const db = getDb();
-    const progressMap = new Map<string, LessonProgress>();
+    const progressMap = new Map<string, any>();
     const progressCol = db.collection('progress');
     const q = progressCol.where('userId', '==', userId).where('courseId', '==', courseId);
 
     const querySnapshot = await q.get();
     querySnapshot.forEach((d: DocumentData) => {
-        const data = d.data() as Omit<LessonProgress, 'updatedAt'> & { updatedAt: Timestamp };
-        const clientKey = `${courseId}_${slugify(data.lessonId)}`;
-
+        const data = d.data();
+        // Assuming lessonId is a string and used as part of the key
+        const clientKey = `${courseId}_${data.lessonId}`;
         progressMap.set(clientKey, {
             ...data,
-            updatedAt: data.updatedAt.toDate(),
+            updatedAt: (data.updatedAt as Timestamp).toDate(),
         });
     });
     return progressMap;
@@ -104,7 +105,7 @@ export async function getLessonProgressForCourse(userId: string, courseId: strin
 
 
 // Server-side version of getEnrolledCoursesWithProgress
-export async function getEnrolledCoursesWithProgress(userId: string): Promise<CourseWithProgress[]> {
+export async function getEnrolledCoursesWithProgress(userId: string): Promise<any[]> {
     const db = getDb();
     const enrolledCourseIds = await getUserEnrolledCourses(userId);
     if (enrolledCourseIds.length === 0) {
@@ -119,12 +120,12 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
         return {
             ...data,
             updatedAt: (data.updatedAt as Timestamp).toDate(),
-        } as LessonProgress;
+        };
     });
 
     const coursesCol = db.collection('courses');
     // Firestore 'in' query is limited to 30 elements
-    const courseChunks: Course[] = [];
+    const courseChunks: any[] = [];
     for (let i = 0; i < enrolledCourseIds.length; i += 30) {
         const chunkIds = enrolledCourseIds.slice(i, i + 30);
         if (chunkIds.length > 0) {
@@ -134,15 +135,15 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
                 courseChunks.push({
                     id: doc.id,
                     ...doc.data(),
-                } as Course)
+                })
             });
         }
     }
 
     const coursesWithProgress = courseChunks.map(course => {
-        const courseProgressDocs = allUserProgressDocs.filter((p: LessonProgress) => p.courseId === course.id);
+        const courseProgressDocs = allUserProgressDocs.filter(p => p.courseId === course.id);
         const completedModules = courseProgressDocs.filter(p => p.completed).length;
-        const totalModules = course.modules.length > 0 ? course.modules.length : 1;
+        const totalModules = course.modules?.length > 0 ? course.modules.length : 1;
         const progressPercentage = (completedModules / totalModules) * 100;
 
         let lastViewedLessonSlug: string | undefined = undefined;
@@ -152,10 +153,10 @@ export async function getEnrolledCoursesWithProgress(userId: string): Promise<Co
             const mostRecentProgress = courseProgressDocs.reduce((latest, current) => {
                 return latest.updatedAt > current.updatedAt ? latest : current;
             });
-            lastViewedLessonSlug = slugify(mostRecentProgress.lessonId);
+            lastViewedLessonSlug = mostRecentProgress.lessonId;
             lastViewedAt = mostRecentProgress.updatedAt;
-        } else if (course.modules.length > 0) {
-            lastViewedLessonSlug = slugify(typeof course.modules[0].title === 'string' ? course.modules[0].title : course.modules[0].title.vi);
+        } else if (course.modules?.length > 0) {
+            lastViewedLessonSlug = typeof course.modules[0].title === 'string' ? course.modules[0].title : course.modules[0].title.vi;
         }
 
         return {

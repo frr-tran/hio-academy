@@ -15,8 +15,11 @@ import { v4 as uuidv4 } from 'uuid';
 
 
 const bilingualSchema = z.object({
-    vi: z.string(),
-    en: z.string(),
+    vi: z.string().optional(),
+    en: z.string().optional(),
+}).refine(data => data.vi || data.en, {
+    message: "Phải có ít nhất một ngôn ngữ được điền.",
+    path: ["vi"],
 });
 
 const optionSchema = z.object({
@@ -134,7 +137,8 @@ const getCourseContentFromId = async (courseId: string, onDebug?: (message: stri
     onDebug?.(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
     const course = await getCourseById(courseId);
 
-    // CRITICAL FIX: Check if the course is null and throw an error.
+    onDebug?.('[AI FLOW] getCourseById response:', course ? { id: course.id, title: course.title, modulesCount: course.modules?.length } : 'null');
+    
     if (!course) {
         onDebug?.(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
         throw new Error(`Course with ID ${courseId} not found.`);
@@ -153,7 +157,7 @@ const getCourseContentFromId = async (courseId: string, onDebug?: (message: stri
     }
 
     const content = { vi: '', en: '' };
-    course.modules.forEach((module: Module) => {
+    (course.modules || []).forEach((module: Module) => {
         const moduleTitle = getBilingualDefault(module.title);
         let moduleContent = { vi: '', en: '' };
 
