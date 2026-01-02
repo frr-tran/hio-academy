@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from "react";
@@ -39,7 +38,7 @@ import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
 import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
-import { SubmissionTemplate, getAllSubmissionTemplates } from "@/firebase/submissions";
+import { SubmissionTemplate, getAllSubmissionTemplates, getSubmissionStatus } from "@/firebase/submissions";
 import { findNextPendingAction } from "@/lib/course-flow-utils";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
@@ -141,6 +140,14 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}&appointmentSettingId=${action.config.appointmentSettingId}`;
+                    } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+                        const submissionStatus = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
+                         if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
+                            status = 'passed';
+                        } else if (submissionStatus) {
+                            status = 'pending-approval';
+                        }
+                        link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType}`;
                     } else if (action.type === 'popup-display' && action.config?.popupId) {
                          const actionIdentifier = `${action.triggerType}_popup-display_${action.config.popupId}`;
                         if (flowSubmissionData && flowSubmissionData[actionIdentifier] === 'passed') {
