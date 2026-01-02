@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Suspense, use, useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -90,7 +90,7 @@ function SubmissionPageInternal() {
             const defaultValues: { [key: string]: any } = {};
             const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
             allFields.forEach(field => {
-                defaultValues[field.id] = existingSubmission?.answers[field.id] || '';
+                defaultValues[field.id] = (existingSubmission && existingSubmission.status === 'rejected') ? '' : (existingSubmission?.answers[field.id] || '');
             });
             form.reset(defaultValues);
         }
@@ -343,3 +343,5 @@ export default function SubmissionPage() {
         </Suspense>
     );
 }
+
+    
