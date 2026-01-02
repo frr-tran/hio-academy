@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Suspense, use } from 'react';
@@ -10,7 +11,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
 import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
 import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video, MapPin } from 'lucide-react';
-import { addDays, format, isBefore, isSameDay, subHours, isAfter } from 'date-fns';
+import { addDays, format, isBefore, isSameDay, subHours, isAfter, addHours } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -196,7 +197,9 @@ function AppointmentBooking() {
   }
 
   if (existingAppointment && existingAppointment.status !== 'rejected') {
-    const isJoinable = isAfter(now, subHours(existingAppointment.requestedSlot, 1)) && isBefore(now, existingAppointment.requestedSlot);
+    const appointmentTime = existingAppointment.requestedSlot;
+    const isJoinable = isAfter(now, subHours(appointmentTime, 1)) && isBefore(now, addHours(appointmentTime, 1));
+
 
     return (
         <Card>
