@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Circle, ExternalLink, Loader2 } from 'lucide-react';
+import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Circle, ExternalLink, Loader2, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
@@ -17,6 +17,7 @@ import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appo
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getSubmissionStatus } from '@/firebase/submissions';
+import { Popup, getPopupById } from '@/firebase/popups';
 
 // --- Context Definition ---
 interface CourseLessonContextType {
@@ -100,7 +101,7 @@ function CourseRequirementsGate({ course }: { course: Course }) {
 
     const getRequirementIcon = (actionType: string) => {
         switch (actionType) {
-            case 'book-appointment': return <Calendar className="h-5 w-5 text-primary" />;
+            case 'book-appointment': return <CalendarDays className="h-5 w-5 text-primary" />;
             case 'submit-work': return <FileQuestion className="h-5 w-5 text-primary" />;
             case 'popup-display': return <PanelTopOpen className="h-5 w-5 text-primary" />;
             default: return <CheckCircle className="h-5 w-5 text-primary" />;

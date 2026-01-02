@@ -191,7 +191,6 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         if (answer instanceof File) {
             filesToUpload.push({ fieldId, file: answer });
         } else {
-            // This is the fix: also add non-file answers to the object to be saved.
             answersToSave[fieldId] = answer;
         }
     }
@@ -223,7 +222,7 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         userId: data.userId,
         courseId: data.courseId,
         templateId: data.templateId,
-        answers: answersToSave, // Use the object that now contains all answers
+        answers: answersToSave,
         status: status,
         submittedAt: serverTimestamp(),
         triggerType: data.triggerType,
@@ -231,6 +230,13 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
 
     try {
         await setDoc(submissionRef, finalData, { merge: true });
+        
+        // Trigger notification after successful submission
+        const { firestore } = initializeFirebase();
+        await addDoc(collection(firestore, 'submissionNotifications'), {
+            submissionPath: submissionRef.path,
+            createdAt: serverTimestamp(),
+        });
         
         return submissionId;
     } catch (serverError: any) {
@@ -262,8 +268,15 @@ export async function getSubmission(courseId: string, submissionId: string): Pro
 export async function getSubmissionStatus(userId: string, courseId: string, templateId: string): Promise<Submission['status'] | null> {
     ensureFirebaseInitialized();
     const submissionId = `${userId}_${templateId}`;
-    const submission = await getSubmission(courseId, submissionId);
-    return submission?.status || null;
+    try {
+        const submission = await getSubmission(courseId, submissionId);
+        return submission?.status || null;
+    } catch (error) {
+        // If permission is denied trying to get the doc (because it doesn't exist),
+        // we can safely assume the status is "not submitted" and return null.
+        console.warn('Could not check submission status (likely does not exist yet):', error);
+        return null;
+    }
 }
 
 
