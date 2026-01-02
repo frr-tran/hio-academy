@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
@@ -13,10 +12,10 @@ import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Cir
 import { Button } from '@/components/ui/button';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
-import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appointments';
+import { checkAppointmentStatus, getAppointmentForCourse, AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointments';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { getSubmissionStatus } from '@/firebase/submissions';
+import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate } from '@/firebase/submissions';
 import { Popup, getPopupById } from '@/firebase/popups';
 
 // --- Context Definition ---
@@ -45,6 +44,9 @@ function CourseRequirementsGate({ course }: { course: Course }) {
     const router = useRouter();
     const [actionStatuses, setActionStatuses] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
+    const [availableSubmissionTemplates, setAvailableSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
+
 
     useEffect(() => {
         if (!user || !course.enrollmentRequirements) {
@@ -56,6 +58,14 @@ function CourseRequirementsGate({ course }: { course: Course }) {
             setIsLoading(true);
             const beforeEnrollActions = course.enrollmentRequirements.find(req => req.triggerType === 'before-enroll')?.actions || [];
             
+            // Fetch all settings and templates at once to avoid multiple reads inside the loop
+            const [appointmentSettings, submissionTemplates] = await Promise.all([
+                getAllAppointmentSettings(),
+                getAllSubmissionTemplates()
+            ]);
+            setAvailableAppointmentSettings(appointmentSettings);
+            setAvailableSubmissionTemplates(submissionTemplates);
+
             const statuses = await Promise.all(
                 beforeEnrollActions.map(async (action: any) => {
                     let status: string = 'not-started';
@@ -92,8 +102,14 @@ function CourseRequirementsGate({ course }: { course: Course }) {
 
     const getRequirementText = (action: any) => {
         switch (action.type) {
-            case 'book-appointment': return t('req_dialog_complete_consultation');
-            case 'submit-work': return t('req_dialog_complete_submission') || 'Hoàn thành bài nộp';
+            case 'book-appointment':
+                 const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
+                 const settingName = setting ? (typeof setting.name === 'object' ? setting.name[language] || setting.name.vi : setting.name) : '';
+                return settingName ? `${t('req_dialog_complete_consultation')}: ${settingName}`: t('req_dialog_complete_consultation');
+            case 'submit-work': 
+                const template = availableSubmissionTemplates.find(t => t.id === action.config?.submissionTemplateId);
+                const templateName = template ? (typeof template.title === 'object' ? template.title[language] || template.title.vi : template.title) : '';
+                return templateName ? `${t('req_dialog_complete_submission')}: ${templateName}` : t('req_dialog_complete_submission');
             case 'popup-display': return t('req_dialog_view_popup');
             default: return t('req_dialog_complete_requirement');
         }

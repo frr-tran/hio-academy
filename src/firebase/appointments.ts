@@ -33,6 +33,37 @@ function ensureFirebaseInitialized() {
     }
 }
 
+export interface AppointmentSetting {
+    id: string;
+    name: string | { vi: string, en: string };
+    type: 'online' | 'offline';
+    appointmentLength: number; // in minutes
+    availableTimes: string[];
+    address?: string;
+    createdBy: string;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+}
+
+export async function getAllAppointmentSettings(): Promise<AppointmentSetting[]> {
+    ensureFirebaseInitialized();
+    const settingsCol = collection(db, 'appointmentSettings');
+    const q = query(settingsCol, orderBy('createdAt', 'desc'));
+
+    try {
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AppointmentSetting));
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: settingsCol.path,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+
 export interface Appointment {
     id?: string;
     studentId: string;
