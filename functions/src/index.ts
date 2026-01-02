@@ -41,6 +41,8 @@ const translations: Record<string, Record<string, string>> = {
     notif_appointment_approved_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được xác nhận.",
     notif_appointment_rejected_title: "Lịch hẹn của bạn đã bị từ chối",
     notif_appointment_rejected_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã bị từ chối.",
+    notif_appointment_updated_title: "Lịch hẹn của bạn đã được cập nhật",
+    notif_appointment_updated_message: "Lịch hẹn của bạn cho khóa học '{courseTitle}' đã được cập nhật. Vui lòng kiểm tra lại chi tiết.",
     notif_submission_approved_title: "Bài nộp của bạn đã được duyệt",
     notif_submission_approved_message: "Bài nộp của bạn cho khóa học '{courseTitle}' đã được phê duyệt.",
     notif_submission_rejected_title: "Bài nộp của bạn cần xem lại",
@@ -59,6 +61,8 @@ const translations: Record<string, Record<string, string>> = {
     notif_appointment_approved_message: "Your appointment for the course '{courseTitle}' has been confirmed.",
     notif_appointment_rejected_title: "Your Appointment was Rejected",
     notif_appointment_rejected_message: "Your appointment for the course '{courseTitle}' has been rejected.",
+    notif_appointment_updated_title: "Your Appointment Has Been Updated",
+    notif_appointment_updated_message: "Your appointment for the course '{courseTitle}' has been updated. Please check the new details.",
     notif_submission_approved_title: "Your Submission Was Approved",
     notif_submission_approved_message: "Your submission for the course '{courseTitle}' has been approved.",
     notif_submission_rejected_title: "Your Submission Needs Review",
@@ -790,7 +794,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             const appointmentId = action.value;
             ref = db.collection("appointments").doc(appointmentId);
             const doc = await ref.get();
-            if (!doc.exists) throw new Error(`Appointment ${appointmentId} not found.`);
+            if (!doc.exists)
+                throw new Error(`Appointment ${appointmentId} not found.`);
             data = doc.data()!;
             courseId = data.courseId;
             userId = data.studentId;
@@ -911,3 +916,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
+
+    
