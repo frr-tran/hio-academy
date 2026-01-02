@@ -38,7 +38,7 @@ function SubmissionForm() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submissionStatus, setSubmissionStatus] = useState<Submission['status'] | null>(null);
-    const [isRetrying, setIsRetrying] = useState(false); // New state for handling retry
+    const [isRetrying, setIsRetrying] = useState(false);
 
     const courseId = searchParams.get('courseId');
     const templateId = searchParams.get('templateId');
@@ -51,21 +51,28 @@ function SubmissionForm() {
         }
 
         async function fetchData() {
+            setIsLoading(true); // Ensure loading is true at the start
             try {
                 const fetchedTemplate = await getSubmissionTemplateById(templateId);
-                setTemplate(fetchedTemplate || null);
-
-                const submissionId = `${user!.uid}_${templateId}`;
-                const existingSubmission = await getSubmission(courseId!, submissionId);
-                if (existingSubmission) {
-                    setPreviousAnswers(existingSubmission.answers);
-                    setFormData(existingSubmission.answers); // Pre-fill form with previous answers
-                    setSubmissionStatus(existingSubmission.status);
+                
+                if (fetchedTemplate) {
+                    setTemplate(fetchedTemplate);
+                    const submissionId = `${user!.uid}_${templateId}`;
+                    const existingSubmission = await getSubmission(courseId!, submissionId);
+                    if (existingSubmission) {
+                        setPreviousAnswers(existingSubmission.answers);
+                        setFormData(existingSubmission.answers);
+                        setSubmissionStatus(existingSubmission.status);
+                    } else {
+                        setSubmissionStatus(null);
+                    }
                 } else {
-                    setSubmissionStatus(null);
+                    setTemplate(null); // Explicitly set to null if not found
                 }
+
             } catch (error) {
                 toast({ variant: 'destructive', title: t('error'), description: "Không thể tải mẫu bài nộp." });
+                setTemplate(null);
             } finally {
                 setIsLoading(false);
             }
