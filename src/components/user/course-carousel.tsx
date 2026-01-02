@@ -65,8 +65,10 @@ export function EnrolledCourseCard({ course }: { course: CourseWithProgress }) {
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={title}
                             fill
+                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                             className="object-cover group-hover:scale-105 transition-transform duration-300"
                             data-ai-hint="online course"
+                            priority
                         />
                          <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors" />
                     </div>
@@ -391,8 +393,10 @@ export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course:
                             src={course.thumbnailUrl || `https://picsum.photos/seed/${course.id}/400/225`}
                             alt={title}
                             fill
+                            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                             className="object-cover group-hover:scale-105 transition-transform duration-300"
                             data-ai-hint="online course"
+                            priority
                         />
                     </div>
                     <div className="p-4 flex-grow space-y-1">

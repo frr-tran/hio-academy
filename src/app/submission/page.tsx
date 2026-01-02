@@ -150,40 +150,42 @@ function SubmissionForm() {
             <FormItem key={fieldName}>
                 <FormLabel htmlFor={fieldName} className={field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}>{label}</FormLabel>
                 <FormControl>
-                    <>
-                        {field.type === 'text' && <Input id={fieldName} {...register(fieldName, { required: field.required })} />}
-                        {field.type === 'textarea' && <Textarea id={fieldName} {...register(fieldName, { required: field.required })} />}
-                        {field.type === 'file' && (
-                            <div>
-                                <Input id={fieldName} type="file" {...register(fieldName, { required: field.required && !previousSubmission?.answers?.[fieldName] })} />
-                                {previousSubmission?.answers?.[fieldName] && (
-                                     <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <div className="mt-2 text-sm">
-                                                <Button variant="link" className="p-0 h-auto"><FileIcon className="mr-2 h-4 w-4" /> Xem file đã nộp</Button>
-                                            </div>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>File đã nộp</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    Đây là file bạn đã nộp trước đó.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <div className="my-4">
-                                                <a href={previousSubmission.answers[fieldName]} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline break-all">
-                                                    {previousSubmission.answers[fieldName]}
-                                                </a>
-                                            </div>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Đóng</AlertDialogCancel>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                )}
-                            </div>
-                        )}
-                    </>
+                    {field.type === 'text' ? (
+                        <Input id={fieldName} {...register(fieldName, { required: field.required })} />
+                    ) : field.type === 'textarea' ? (
+                        <Textarea id={fieldName} {...register(fieldName, { required: field.required })} />
+                    ) : field.type === 'file' ? (
+                        <div>
+                            <Input id={fieldName} type="file" {...register(fieldName, { required: field.required && !previousSubmission?.answers?.[fieldName] })} />
+                            {previousSubmission?.answers?.[fieldName] && (
+                                    <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <div className="mt-2 text-sm">
+                                            <Button variant="link" className="p-0 h-auto"><FileIcon className="mr-2 h-4 w-4" /> Xem file đã nộp</Button>
+                                        </div>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>File đã nộp</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Đây là file bạn đã nộp trước đó.
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <div className="my-4">
+                                            <a href={previousSubmission.answers[fieldName]} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline break-all">
+                                                {previousSubmission.answers[fieldName]}
+                                            </a>
+                                        </div>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Đóng</AlertDialogCancel>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                            )}
+                        </div>
+                    ) : (
+                         <Input id={fieldName} {...register(fieldName, { required: field.required })} />
+                    )}
                 </FormControl>
                 {errorMessage && <FormMessage>{errorMessage}</FormMessage>}
             </FormItem>
