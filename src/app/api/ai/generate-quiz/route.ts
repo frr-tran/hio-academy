@@ -2,7 +2,7 @@
 'use server';
 
 import { NextRequest, NextResponse } from "next/server";
-import { generateFormFieldsForCourse } from "@/ai/flows/generate-quiz-flow";
+import { generateFormFieldsForCourse } from "@/ai/flows/generate-form-fields-flow";
 
 export async function POST(req: NextRequest) {
     try {
@@ -25,3 +25,5 @@ export async function POST(req: NextRequest) {
         );
     }
 }
+
+    

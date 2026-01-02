@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -10,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks, Sparkles } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -108,6 +109,10 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     const { toast } = useToast();
     const { t } = useTranslation();
     const [isLoading, setIsLoading] = useState(false);
+    const [creationMode, setCreationMode] = useState<'manual' | 'auto'>('manual');
+    const [isAiLoading, setIsAiLoading] = useState(false);
+    const [autoCreateCourseId, setAutoCreateCourseId] = useState('');
+
 
     const form = useForm<TemplateFormValues>({
         resolver: zodResolver(templateFormSchema),
@@ -171,6 +176,41 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
     }
 
+    const handleGenerateFromCourse = async () => {
+        if (!autoCreateCourseId) {
+            toast({ variant: 'destructive', title: "Lỗi", description: "Vui lòng nhập ID khóa học." });
+            return;
+        }
+        setIsAiLoading(true);
+        try {
+            const res = await fetch('/api/ai/generate-quiz', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ courseId: autoCreateCourseId, numFields: 5 }),
+            });
+
+            if (!res.ok) {
+                const errBody = await res.json().catch(() => ({}));
+                throw new Error(errBody.error || `Request failed with status ${res.status}`);
+            }
+
+            const result = await res.json();
+            if (result.fields && result.fields.length > 0) {
+                const newFields = result.fields.map((f: any) => ({ ...createDefaultField(), ...f }));
+                form.setValue('fields', newFields);
+                toast({ title: "Thành công!", description: `Đã tạo ${newFields.length} trường từ nội dung khóa học.` });
+            } else {
+                throw new Error("AI không thể tạo trường nào.");
+            }
+        } catch (error: any) {
+            console.error("AI Generation Error:", error);
+            toast({ variant: 'destructive', title: "Tạo tự động thất bại", description: error.message });
+        } finally {
+            setIsAiLoading(false);
+        }
+    };
+
+
     async function onSubmit(values: TemplateFormValues) {
         if (!user) {
             toast({ variant: 'destructive', title: t('error'), description: t('must_login')});
@@ -224,6 +264,33 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     </TabsContent>
                 </Tabs>
                  <FormMessage>{form.formState.errors.title?.root?.message}</FormMessage>
+                 
+                 <Separator />
+
+                <FormItem>
+                    <FormLabel>Loại tạo</FormLabel>
+                    <FormControl>
+                        <RadioGroup onValueChange={(v) => setCreationMode(v as 'manual' | 'auto')} defaultValue={creationMode} className="flex space-x-4">
+                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="manual" /></FormControl><FormLabel className="font-normal">Tạo thủ công</FormLabel></FormItem>
+                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="auto" /></FormControl><FormLabel className="font-normal">Tạo tự động từ khóa học</FormLabel></FormItem>
+                        </RadioGroup>
+                    </FormControl>
+                </FormItem>
+
+                 {creationMode === 'auto' && (
+                    <Card className="bg-muted/30">
+                        <CardContent className="p-4 space-y-4">
+                             <div>
+                                <Label htmlFor="course-id-input">ID Khóa học</Label>
+                                <Input id="course-id-input" value={autoCreateCourseId} onChange={(e) => setAutoCreateCourseId(e.target.value)} placeholder="Dán ID khóa học vào đây..."/>
+                             </div>
+                             <Button type="button" onClick={handleGenerateFromCourse} disabled={isAiLoading}>
+                                {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                                Tạo trường bằng AI
+                             </Button>
+                        </CardContent>
+                    </Card>
+                 )}
 
                 <Separator />
                 
@@ -368,7 +435,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                     <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (<FormItem><FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl><FormMessage /></FormItem>)} />
                 </TabsContent>
             </Tabs>
-             <FormMessage>{form.formState.errors[basePath]?.label?.root?.message}</FormMessage>
+             <FormMessage>{(form.formState.errors as any)?.[basePath]?.label?.root?.message}</FormMessage>
             
             {fieldType === 'radio' && (
                 <OptionsEditor form={form} fieldPath={basePath} />
@@ -462,7 +529,7 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
              </div>
-             <FormMessage>{form.formState.errors.fieldGroups?.[groupIndex]?.title?.root?.message}</FormMessage>
+             <FormMessage>{(form.formState.errors.fieldGroups as any)?.[groupIndex]?.title?.root?.message}</FormMessage>
 
              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupDragEnd}>
                 <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
@@ -475,3 +542,5 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
          </div>
     );
 }
+
+    

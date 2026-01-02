@@ -21,7 +21,7 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Checkbox } from '../ui/checkbox';
 import { useTranslation } from '@/hooks/use-translation';
 import { Separator } from '../ui/separator';
-import { Label } from '@/components/ui/label';
+import { Label } from '../ui/label';
 import { Card, CardContent } from '../ui/card';
 import { getCourseById } from '@/firebase/courses';
 import type { Module } from '@/firebase/courses';
@@ -639,3 +639,5 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
         </>
     )
 }
+
+    
