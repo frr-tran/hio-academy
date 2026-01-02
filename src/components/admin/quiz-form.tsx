@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
@@ -52,7 +51,7 @@ const optionSchema = z.object({
 const questionSchema = z.object({
   id: z.string(), // For react-hook-form keys, NOW MANDATORY
   text: bilingualRequiredSchema,
-  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'video', 'date', 'tel', 'email']),
+  type: z.enum(['single-choice', 'multiple-choice', 'text', 'textarea', 'date', 'tel', 'email']),
   options: z.array(optionSchema).optional(),
   explanation: bilingualSchema.optional(),
   hasCorrectAnswer: z.boolean().default(true),
@@ -530,7 +529,6 @@ function QuestionEditor({ form, questionIndex, removeQuestion, isGrouped, groupI
                                     <SelectItem value="multiple-choice"><CheckSquare className="inline-block mr-2 h-4 w-4" />Nhiều lựa chọn</SelectItem>
                                     <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
                                     <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
-                                    <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
                                     <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
                                     <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
                                     <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
@@ -639,5 +637,3 @@ function QuestionContentEditor({ form, questionPath, lang }: { form: any, questi
         </>
     )
 }
-
-    

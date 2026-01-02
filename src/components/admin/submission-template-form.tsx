@@ -44,7 +44,7 @@ const optionSchema = z.object({
 const fieldSchema = z.object({
     id: z.string(),
     label: bilingualSchema,
-    type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email', 'radio']),
+    type: z.enum(['text', 'textarea', 'file', 'date', 'tel', 'email', 'radio']),
     required: z.boolean().default(false),
     options: z.array(optionSchema).optional(),
 });
@@ -491,7 +491,6 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                             <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
                             <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
                             <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
-                            <SelectItem value="video"><Video className="inline-block mr-2 h-4 w-4" />Video</SelectItem>
                             <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
                             <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
                             <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
