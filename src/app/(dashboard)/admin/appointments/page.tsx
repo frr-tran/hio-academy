@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -23,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { updateAppointmentCallStatus } from '@/firebase/appointments';
 
 
 function EditOfflineAppointmentDialog({ appointment, onUpdate, children, triggerButton }: { appointment: Appointment, onUpdate: () => void, children: React.ReactNode, triggerButton?: React.ReactNode }) {
@@ -206,10 +206,15 @@ export default function AppointmentsPage() {
   };
   
   const handleCallStatusUpdate = async (appointment: Appointment, callStatus: 'passed' | 'failed') => {
-    if (!appointment.id) return;
+    if (!appointment.id || !user) return;
     setIsUpdating(appointment.id);
     try {
-      await updateAppointment(appointment.id, { callStatus });
+      await updateAppointmentCallStatus({ 
+          appointmentId: appointment.id,
+          callStatus: callStatus,
+          courseId: appointment.courseId,
+          studentId: appointment.studentId
+      });
       toast({
         title: t('success'),
         description: t('call_status_update_success'),
@@ -419,11 +424,14 @@ export default function AppointmentsPage() {
                       ) : appointment.status === 'approved' ? (
                          <div className="flex gap-2 justify-end">
                             {appointment.isOffline ? (
-                                <EditOfflineAppointmentDialog appointment={appointment} onUpdate={fetchData} triggerButton={
-                                    <Button variant="outline" size="sm">
-                                        <Edit className="mr-2 h-4 w-4" /> Sửa lịch
-                                    </Button>
-                                } />
+                                <>
+                                 <Button variant="outline" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
+                                    {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />} {t('call_status_passed')}
+                                 </Button>
+                                 <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'failed')} disabled={isUpdating === appointment.id}>
+                                    <XCircle className="mr-2 h-4 w-4" /> {t('call_status_failed')}
+                                 </Button>
+                                </>
                             ) : (
                                 <>
                                  {!appointment.callStatus && (

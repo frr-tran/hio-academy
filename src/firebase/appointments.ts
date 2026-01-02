@@ -230,5 +230,10 @@ export async function checkAppointmentStatus(userId: string, courseId: string, t
     }
 }
 
-
+export async function updateAppointmentCallStatus(data: { appointmentId: string; callStatus: 'passed' | 'failed'; courseId: string; studentId: string; }): Promise<any> {
+    ensureFirebaseInitialized();
+    const updateStatus = httpsCallable(functions, 'updateAppointmentCallStatus');
+    return updateStatus(data);
+}
     
+
