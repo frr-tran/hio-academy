@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -223,7 +223,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     
                     <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
                         <div className="space-y-4">
-                            {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} />)}
+                            {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} move={move} totalFields={fields.length} />)}
                         </div>
                     </SortableContext>
 
@@ -236,7 +236,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
 
                     <SortableContext items={groupFields.map(g => g.id)} strategy={verticalListSortingStrategy}>
                         <div className="space-y-4">
-                            {groupFields.map((group, index) => <FieldGroupEditor key={group.id} form={form} groupIndex={index} removeGroup={removeGroup} />)}
+                            {groupFields.map((group, index) => <FieldGroupEditor key={group.id} form={form} groupIndex={index} removeGroup={removeGroup} moveGroup={moveGroup} totalGroups={groupFields.length} />)}
                         </div>
                     </SortableContext>
                 </DndContext>
@@ -293,7 +293,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     );
 }
 
-function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fieldIndex: number, remove: (index: number) => void, groupIndex?: number }) {
+function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }: { form: any, fieldIndex: number, remove: (index: number) => void, move: (from: number, to: number) => void, totalFields: number, groupIndex?: number }) {
     const { t } = useTranslation();
     const basePath = groupIndex !== undefined ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
     const fieldId = form.getValues(basePath).id;
@@ -310,7 +310,11 @@ function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fiel
                     </div>
                     <span className="text-sm font-semibold">Trường #{fieldIndex + 1}</span>
                 </div>
-                <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => remove(fieldIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                <div className="flex items-center gap-0.5">
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => move(fieldIndex, fieldIndex - 1)} disabled={fieldIndex === 0}><ArrowUp className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => move(fieldIndex, fieldIndex + 1)} disabled={fieldIndex === totalFields - 1}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => remove(fieldIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
             </div>
             
             <FormField control={form.control} name={`${basePath}.type`} render={({ field }) => (
@@ -350,7 +354,7 @@ function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fiel
     );
 }
 
-function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupIndex: number, removeGroup: (index: number) => void }) {
+function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroups }: { form: any, groupIndex: number, removeGroup: (index: number) => void, moveGroup: (from: number, to: number) => void, totalGroups: number }) {
     const groupId = form.getValues(`fieldGroups.${groupIndex}`).id;
     const { fields, append, remove, move } = useFieldArray({
         control: form.control,
@@ -396,7 +400,9 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
                 </Tabs>
                 <div className="flex">
                     <div {...attributes} {...listeners} className="cursor-grab p-2"><GripVertical className="h-4 w-4 text-muted-foreground" /></div>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveGroup(groupIndex, groupIndex - 1)} disabled={groupIndex === 0}><ArrowUp className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveGroup(groupIndex, groupIndex + 1)} disabled={groupIndex === totalGroups - 1}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
              </div>
              <FormMessage>{form.formState.errors.fieldGroups?.[groupIndex]?.title?.root?.message}</FormMessage>
@@ -404,7 +410,7 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupDragEnd}>
                 <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
                     <div className="pl-4 space-y-4 border-l-2">
-                        {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} groupIndex={groupIndex} />)}
+                        {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} move={move} totalFields={fields.length} groupIndex={groupIndex} />)}
                          <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
                     </div>
                 </SortableContext>
