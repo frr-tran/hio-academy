@@ -8,14 +8,15 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { Loader2, ArrowLeft, File as FileIcon } from 'lucide-react';
+import { Loader2, ArrowLeft, File as FileIcon, Clock, CheckCircle, XCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/use-translation';
-import { getSubmissionTemplateById, SubmissionTemplate, SubmissionTemplateField, SubmissionTemplateFieldGroup } from '@/firebase/submissions';
+import { getSubmissionTemplateById, SubmissionTemplate, SubmissionTemplateField, SubmissionTemplateFieldGroup, Submission } from '@/firebase/submissions';
 import { createSubmission, getSubmission, checkAndEnrollUserAfterSubmission } from '@/firebase/submissions';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
+import { Badge } from '@/components/ui/badge';
 
 type FormData = { [fieldId: string]: string };
 type FileData = { [fieldId: string]: File };
@@ -33,6 +34,7 @@ function SubmissionForm() {
     const [fileData, setFileData] = useState<FileData>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submissionStatus, setSubmissionStatus] = useState<Submission['status'] | null>(null);
 
     const courseId = searchParams.get('courseId');
     const templateId = searchParams.get('templateId');
@@ -51,9 +53,10 @@ function SubmissionForm() {
 
                 const submissionId = `${user.uid}_${templateId}`;
                 const existingSubmission = await getSubmission(courseId, submissionId);
-                if (existingSubmission?.answers) {
+                if (existingSubmission) {
                     setPreviousAnswers(existingSubmission.answers);
                     setFormData(existingSubmission.answers);
+                    setSubmissionStatus(existingSubmission.status);
                 }
             } catch (error) {
                 toast({ variant: 'destructive', title: t('error'), description: "Không thể tải mẫu bài nộp." });
@@ -112,16 +115,8 @@ function SubmissionForm() {
     
         try {
             const answersToSubmit: { [fieldId: string]: string | File } = { ...formData };
-            // Add new files to be submitted
             for (const fieldId in fileData) {
                 answersToSubmit[fieldId] = fileData[fieldId];
-            }
-            // Retain old file URLs if no new file is uploaded
-            for (const fieldId in previousAnswers) {
-                const fieldDefinition = allFields.find(f => f.id === fieldId);
-                if (fieldDefinition?.type === 'file' && !fileData[fieldId]) {
-                    answersToSubmit[fieldId] = previousAnswers[fieldId];
-                }
             }
     
             const submissionId = await createSubmission({
@@ -141,7 +136,11 @@ function SubmissionForm() {
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
             
-            await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+            // Check flow status after submission
+            if(triggerType === 'before-enroll') {
+                const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+                console.log('Flow check result:', result);
+            }
 
             router.push(`/courses/${courseId}`);
 
@@ -159,6 +158,61 @@ function SubmissionForm() {
 
     if (!template) {
         return <Card><CardContent className="p-8 text-center">{t('template_not_found')}</CardContent></Card>;
+    }
+
+    // New Status Display Logic
+    if (submissionStatus && ['pending', 'approved', 'auto-passed'].includes(submissionStatus)) {
+        const getStatusBadge = () => {
+            switch (submissionStatus) {
+                case 'pending': return <Badge variant="secondary"><Clock className="mr-2 h-4 w-4" />{t('status_pending_approval')}</Badge>;
+                case 'approved':
+                case 'auto-passed': return <Badge><CheckCircle className="mr-2 h-4 w-4" />{t('status_approved')}</Badge>;
+                default: return null;
+            }
+        };
+
+        return (
+            <Card>
+                 <CardHeader>
+                    <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4 h-auto p-1">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> {t('go_back')}
+                    </Button>
+                    <CardTitle className="pt-12 text-center">{getDisplayValue(template.title)}</CardTitle>
+                    <CardDescription className="text-center">Trạng thái bài nộp của bạn.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="flex flex-col items-center justify-center space-y-3 rounded-lg border bg-muted p-6">
+                        <p className="text-sm font-medium">Trạng thái hiện tại:</p>
+                        {getStatusBadge()}
+                        <p className="text-xs text-muted-foreground text-center">
+                            Bài nộp của bạn đã được ghi nhận và đang chờ giáo viên xem xét.
+                        </p>
+                    </div>
+                    
+                    <div>
+                        <h4 className="font-semibold mb-2">Các câu trả lời đã nộp:</h4>
+                         <div className="space-y-4 rounded-md border p-4">
+                            {Object.entries(previousAnswers).map(([fieldId, answer]) => {
+                                const fieldDef = [...(template.fields || []), ...(template.fieldGroups || []).flatMap(g => g.fields)].find(f => f.id === fieldId);
+                                const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
+                                return (
+                                    <div key={fieldId} className="text-sm">
+                                        <p className="font-medium text-muted-foreground">{getDisplayValue(fieldDef?.label) || fieldId}</p>
+                                        {isUrl ? (
+                                            <a href={answer} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                                                <FileIcon className="h-4 w-4" /> {t('view_file')}
+                                            </a>
+                                        ) : (
+                                            <p className="p-2 bg-background rounded-md">{answer || 'N/A'}</p>
+                                        )}
+                                    </div>
+                                )
+                            })}
+                         </div>
+                    </div>
+                </CardContent>
+            </Card>
+        )
     }
     
     const renderField = (field: SubmissionTemplateField) => {
@@ -178,7 +232,7 @@ function SubmissionForm() {
                         {!fileData[field.id] && prevFileUrl && (
                              <div className="mt-2 text-sm text-muted-foreground">
                                 <p>Tệp đã nộp: 
-                                    <a href={prevFileUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-primary hover:underline">{decodeURIComponent(prevFileUrl.split('%2F').pop().split('?')[0])}</a>
+                                    <a href={prevFileUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-primary hover:underline">{decodeURIComponent(prevFileUrl.split('%2F').pop()?.split('?')[0] || '')}</a>
                                 </p>
                             </div>
                         )}
@@ -210,7 +264,7 @@ function SubmissionForm() {
                     ))}
                     <Button type="submit" disabled={isSubmitting} className="w-full">
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {Object.keys(previousAnswers).length > 0 ? "Cập nhật bài nộp" : "Nộp bài"}
+                        {submissionStatus === 'rejected' ? "Nộp lại bài" : (Object.keys(previousAnswers).length > 0 ? "Cập nhật bài nộp" : "Nộp bài")}
                     </Button>
                 </form>
             </CardContent>
