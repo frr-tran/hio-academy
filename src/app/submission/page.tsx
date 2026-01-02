@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Suspense, useState, useEffect, useCallback } from 'react';
@@ -35,6 +36,7 @@ function SubmissionForm() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submissionStatus, setSubmissionStatus] = useState<Submission['status'] | null>(null);
+    const [isRetrying, setIsRetrying] = useState(false); // New state for handling retry
 
     const courseId = searchParams.get('courseId');
     const templateId = searchParams.get('templateId');
@@ -51,12 +53,14 @@ function SubmissionForm() {
                 const fetchedTemplate = await getSubmissionTemplateById(templateId);
                 setTemplate(fetchedTemplate || null);
 
-                const submissionId = `${user.uid}_${templateId}`;
-                const existingSubmission = await getSubmission(courseId, submissionId);
+                const submissionId = `${user!.uid}_${templateId}`;
+                const existingSubmission = await getSubmission(courseId!, submissionId);
                 if (existingSubmission) {
                     setPreviousAnswers(existingSubmission.answers);
-                    setFormData(existingSubmission.answers);
+                    setFormData(existingSubmission.answers); // Pre-fill form with previous answers
                     setSubmissionStatus(existingSubmission.status);
+                } else {
+                    setSubmissionStatus(null);
                 }
             } catch (error) {
                 toast({ variant: 'destructive', title: t('error'), description: "Không thể tải mẫu bài nộp." });
@@ -88,7 +92,7 @@ function SubmissionForm() {
         e.preventDefault();
         if (!user || !template || !courseId) return;
         setIsSubmitting(true);
-    
+
         const allFields: SubmissionTemplateField[] = [
             ...(template.fields || []),
             ...(template.fieldGroups || []).flatMap(g => g.fields)
@@ -114,11 +118,29 @@ function SubmissionForm() {
         }
     
         try {
-            const answersToSubmit: { [fieldId: string]: string | File } = { ...formData };
+            const answersToSubmit = { ...formData };
+            const filesToUpload: { fieldId: string, file: File }[] = [];
+            
             for (const fieldId in fileData) {
-                answersToSubmit[fieldId] = fileData[fieldId];
+                filesToUpload.push({ fieldId, file: fileData[fieldId] });
             }
-    
+
+            const { storage } = initializeFirebase();
+            const fileUrls = await Promise.all(
+                filesToUpload.map(async ({ fieldId, file }) => {
+                    const filePath = `submissions/${data.userId}/${data.courseId}/${submissionId}/${fieldId}-${file.name}`;
+                    const fileRef = ref(storage, filePath);
+                    const uploadTask = uploadBytesResumable(fileRef, file);
+                    await uploadTask;
+                    const url = await getDownloadURL(uploadTask.snapshot.ref);
+                    return { fieldId, url };
+                })
+            );
+
+            fileUrls.forEach(({ fieldId, url }) => {
+                answersToSubmit[fieldId] = url;
+            });
+            
             const submissionId = await createSubmission({
                 userId: user.uid,
                 courseId: courseId,
@@ -127,7 +149,6 @@ function SubmissionForm() {
                 triggerType: triggerType as any,
             });
 
-            // Trigger notification
             const { firestore } = initializeFirebase();
             await addDoc(collection(firestore, 'submissionNotifications'), {
                 submissionPath: `courses/${courseId}/submissions/${submissionId}`,
@@ -136,10 +157,8 @@ function SubmissionForm() {
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
             
-            // Check flow status after submission
             if(triggerType === 'before-enroll') {
-                const result = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
-                console.log('Flow check result:', result);
+                await checkAndEnrollUserAfterSubmission(user.uid, courseId);
             }
 
             router.push(`/courses/${courseId}`);
@@ -159,8 +178,8 @@ function SubmissionForm() {
     if (!template) {
         return <Card><CardContent className="p-8 text-center">{t('template_not_found')}</CardContent></Card>;
     }
-
-    // New Status Display Logic
+    
+    // Show status for pending or approved submissions
     if (submissionStatus && ['pending', 'approved', 'auto-passed'].includes(submissionStatus)) {
         const getStatusBadge = () => {
             switch (submissionStatus) {
@@ -185,7 +204,7 @@ function SubmissionForm() {
                         <p className="text-sm font-medium">Trạng thái hiện tại:</p>
                         {getStatusBadge()}
                         <p className="text-xs text-muted-foreground text-center">
-                            Bài nộp của bạn đã được ghi nhận và đang chờ giáo viên xem xét.
+                            Bài nộp của bạn đã được ghi nhận và đang chờ giáo viên xem xét hoặc đã được duyệt.
                         </p>
                     </div>
                     
@@ -214,7 +233,30 @@ function SubmissionForm() {
             </Card>
         )
     }
+
+    // Show rejected status with a retry button
+    if (submissionStatus === 'rejected' && !isRetrying) {
+         return (
+            <Card>
+                 <CardHeader>
+                    <Button variant="ghost" onClick={() => router.back()} className="absolute top-4 left-4 h-auto p-1">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> {t('go_back')}
+                    </Button>
+                    <CardTitle className="pt-12 text-center">{getDisplayValue(template.title)}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center justify-center space-y-4 text-center p-8">
+                    <XCircle className="w-16 h-16 text-destructive mb-2" />
+                    <h3 className="text-xl font-semibold">Bài nộp bị từ chối</h3>
+                    <p className="text-muted-foreground">Rất tiếc, bài nộp trước đó của bạn chưa đạt yêu cầu. Vui lòng xem lại và thử lại.</p>
+                    <Button onClick={() => setIsRetrying(true)}>
+                        {t('retry')}
+                    </Button>
+                </CardContent>
+            </Card>
+        )
+    }
     
+    // Show the form for initial submission or for retrying a rejected one
     const renderField = (field: SubmissionTemplateField) => {
         const label = getDisplayValue(field.label);
         const value = formData[field.id] || '';
@@ -279,3 +321,5 @@ export default function SubmissionPage() {
         </Suspense>
     );
 }
+
+    
