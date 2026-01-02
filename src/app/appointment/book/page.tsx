@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
 import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
 import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video, MapPin } from 'lucide-react';
-import { addDays, format, isBefore, isSameDay } from 'date-fns';
+import { addDays, format, isBefore, isSameDay, subHours } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -197,6 +197,8 @@ function AppointmentBooking() {
   }
 
   if (existingAppointment && existingAppointment.status !== 'rejected') {
+    const isJoinable = isBefore(now, existingAppointment.requestedSlot) && isBefore(subHours(existingAppointment.requestedSlot, 1), now);
+
     return (
         <Card>
              <CardHeader>
@@ -237,12 +239,15 @@ function AppointmentBooking() {
                     <div className="space-y-4">
                         <p className="text-green-600 font-semibold">{t('appointment_approved_desc')}</p>
                         {existingAppointment.callLink && (
-                             <Button asChild>
+                             <Button asChild disabled={!isJoinable}>
                                 <Link href={existingAppointment.callLink}>
                                     <Video className="mr-2 h-4 w-4" />
                                     {t('appointment_join_call')}
                                 </Link>
                             </Button>
+                        )}
+                        {!isJoinable && (
+                            <p className="text-xs text-muted-foreground">Nút tham gia sẽ được kích hoạt 1 giờ trước cuộc hẹn.</p>
                         )}
                     </div>
                 )}
