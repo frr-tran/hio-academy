@@ -4,7 +4,7 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -305,7 +305,9 @@ function FieldEditor({ form, fieldIndex, remove, groupIndex }: { form: any, fiel
         <div ref={setNodeRef} style={style} className="p-4 border rounded-lg bg-background space-y-4 relative">
              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <Button type="button" variant="ghost" size="icon" {...attributes} {...listeners} className="cursor-grab h-8 w-8"><GripVertical className="h-5 w-5 text-muted-foreground" /></Button>
+                    <div {...attributes} {...listeners} className="cursor-grab p-2 -ml-2">
+                        <GripVertical className="h-5 w-5 text-muted-foreground" />
+                    </div>
                     <span className="text-sm font-semibold">Trường #{fieldIndex + 1}</span>
                 </div>
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => remove(fieldIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
@@ -393,7 +395,7 @@ function FieldGroupEditor({ form, groupIndex, removeGroup }: { form: any, groupI
                     </TabsContent>
                 </Tabs>
                 <div className="flex">
-                    <Button type="button" variant="ghost" size="icon" {...attributes} {...listeners} className="cursor-grab"><GripVertical className="h-4 w-4 text-muted-foreground" /></Button>
+                    <div {...attributes} {...listeners} className="cursor-grab p-2"><GripVertical className="h-4 w-4 text-muted-foreground" /></div>
                     <Button type="button" variant="ghost" size="icon" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
              </div>
