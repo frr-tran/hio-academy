@@ -29,7 +29,7 @@ const formSchema = z.object({
   experience: z.enum(['under-1', '1-2', '3', 'over-3'], {
     required_error: 'Vui lòng chọn số năm kinh nghiệm.',
   }),
-  profession: z.enum(['nursing', 'companion', 'nanny', 'doctor', 'other'], {
+  profession: z.enum(['nursing', 'companion', 'nanny', 'doctor', 'student', 'other'], {
     required_error: 'Vui lòng chọn ngành nghề của bạn.',
   }),
 });
@@ -191,6 +191,12 @@ export function OnboardingForm() {
                       <RadioGroupItem value="doctor" />
                     </FormControl>
                     <FormLabel className="font-normal">Bác sĩ</FormLabel>
+                  </FormItem>
+                  <FormItem className="flex items-center space-x-3 space-y-0">
+                    <FormControl>
+                      <RadioGroupItem value="student" />
+                    </FormControl>
+                    <FormLabel className="font-normal">Sinh viên</FormLabel>
                   </FormItem>
                    <FormItem className="flex items-center space-x-3 space-y-0">
                     <FormControl>

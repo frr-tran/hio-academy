@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -31,7 +30,7 @@ import { Switch } from '../ui/switch';
 
 const ageRanges = ["under-25", "25-35", "over-35"];
 const experiences = ["under-1", "1-2", "3", "over-3"];
-const professions = ["nursing", "companion", "nanny", "doctor", "other"];
+const professions = ["nursing", "companion", "nanny", "doctor", "student", "other"];
 
 const learningPathFormSchema = z.object({
   title: z.string().min(3, { message: 'lp_form_error_title_min' }),
@@ -61,7 +60,7 @@ export function LearningPathForm({ learningPath, allCourses }: LearningPathFormP
 
   const getCourseTitle = (course: Course) => {
     if (typeof course.title === 'object' && course.title !== null) {
-      return course.title[language] || course.title.vi;
+      return (course.title as any)[language] || course.title.vi;
     }
     return course.title as string;
   };
