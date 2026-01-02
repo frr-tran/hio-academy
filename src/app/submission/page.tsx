@@ -19,6 +19,7 @@ import { initializeFirebase } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 
 type FormData = { [fieldId: string]: string };
 type FileData = { [fieldId: string]: File };
@@ -279,7 +280,7 @@ function SubmissionForm() {
                     </div>
                 ) : field.type === 'radio' ? (
                      <RadioGroup onValueChange={(val) => handleInputChange(field.id, val)} value={value} className="space-y-2">
-                        {field.options?.map(option => (
+                        {(field.options || []).map(option => (
                              <div key={option.id} className="flex items-center space-x-2">
                                 <RadioGroupItem value={getDisplayValue(option.text)} id={`${field.id}-${option.id}`} />
                                 <Label htmlFor={`${field.id}-${option.id}`}>{getDisplayValue(option.text)}</Label>
