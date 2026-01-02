@@ -217,7 +217,9 @@ service cloud.firestore {
       }
       
       match /submissions/{submissionId} {
-        allow get: if isSignedIn() && (isTeacherOrAdmin() || (resource.data.userId == uid()));
+        // Allow a user to get their own submission (even if it doesn't exist yet)
+        // by checking if their UID is in the document ID name.
+        allow get: if isSignedIn() && (isTeacherOrAdmin() || submissionId.matches(uid() + '_.*'));
         allow list: if isTeacherOrAdmin(); // Allow admins/teachers to list all for a course
         allow create: if isSignedIn() && request.resource.data.userId == uid();
         allow update: if isSignedIn() && (isTeacherOrAdmin() || request.resource.data.userId == uid());
@@ -375,5 +377,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
