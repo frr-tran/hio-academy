@@ -1,7 +1,3 @@
-
-
-
-
 # HioAcademy
 
 HioAcademy là một nền tảng học tập trực tuyến được xây dựng bằng Next.js, Firebase và Tailwind CSS.
