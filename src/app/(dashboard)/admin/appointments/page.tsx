@@ -236,9 +236,9 @@ export default function AppointmentsPage() {
   const getStatusBadge = (status: Appointment['status']) => {
     switch (status) {
       case 'pending':
-        return <Badge variant="secondary"><Clock className="mr-1 h-3 w-3" />{t('status_pending')}</Badge>;
+        return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200"><Clock className="mr-1 h-3 w-3" />{t('status_pending')}</Badge>;
       case 'approved':
-        return <Badge><CheckCircle className="mr-1 h-3 w-3" />{t('status_approved')}</Badge>;
+        return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-200"><CheckCircle className="mr-1 h-3 w-3" />{t('status_approved')}</Badge>;
       case 'rejected':
         return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />{t('status_rejected')}</Badge>;
     }
@@ -247,7 +247,7 @@ export default function AppointmentsPage() {
   const getCallStatusBadge = (status: Appointment['callStatus']) => {
     switch(status) {
         case 'passed':
-            return <Badge><CheckCircle className="mr-1 h-3 w-3" />{t('call_status_passed')}</Badge>;
+            return <Badge className="bg-green-100 text-green-800 hover:bg-green-200"><CheckCircle className="mr-1 h-3 w-3" />{t('call_status_passed')}</Badge>;
         case 'failed':
             return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />{t('call_status_failed')}</Badge>;
         default:
@@ -516,5 +516,7 @@ export default function AppointmentsPage() {
     </Card>
   );
 }
+
+    
 
     
