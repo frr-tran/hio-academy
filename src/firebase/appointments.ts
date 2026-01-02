@@ -149,6 +149,7 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
     batch.update(appointmentDoc, updateData);
 
     const wasAlreadyApproved = appointmentData.status === 'approved';
+    const link = `/appointment/book?courseId=${appointmentData.courseId}&appointmentSettingId=${appointmentData.appointmentSettingId}&triggerType=${appointmentData.triggerType || ''}`;
     
     if (isUpdate && wasAlreadyApproved) {
         // This is an update to an already approved appointment, send notification
@@ -158,7 +159,7 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
             titleKey: 'notif_appointment_updated_title',
             messageKey: 'notif_appointment_updated_message',
             messageParams: { courseTitle: appointmentData.courseTitle },
-            link: `/appointment/book?courseId=${appointmentData.courseId}&appointmentSettingId=${appointmentData.appointmentSettingId}`,
+            link: link,
             isRead: false,
             createdAt: serverTimestamp(),
         });
@@ -170,7 +171,7 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
             titleKey: data.status === 'approved' ? 'notif_appointment_approved_title' : 'notif_appointment_rejected_title',
             messageKey: data.status === 'approved' ? 'notif_appointment_approved_message' : 'notif_appointment_rejected_message',
             messageParams: { courseTitle: appointmentData.courseTitle },
-            link: `/appointment/book?courseId=${appointmentData.courseId}&appointmentSettingId=${appointmentData.appointmentSettingId}`,
+            link: link,
             isRead: false,
             createdAt: serverTimestamp(),
         });
