@@ -268,7 +268,7 @@
     "course_not_completed": "Course Not Completed",
     "must_complete_100_to_get_certificate": "You must complete 100% of the course to receive a certificate.",
     "must_complete_quiz_to_get_certificate": "You must pass the final quiz to receive your certificate.",
-    "congrats_course_complete": "Congratulations! You've completed the course.",
+    "congrats_course_complete": "Congratulations! You've completed the lessons.",
     "you_are_eligible_for_certificate": "You are eligible for your certificate.",
     "lesson_completed": "Lesson Completed!",
     "well_done_move_on": "Well done! Moving on to the next lesson.",
@@ -504,6 +504,8 @@
     "req_dialog_step_start_learning": "Start Learning",
     "req_dialog_step_start_learning_desc": "Complete all lessons in the course.",
     "req_dialog_step_complete": "Completion Requirements",
+    "req_dialog_step_complete_desc": "You have finished all the lessons. Complete the steps below to receive your certificate.",
+    "req_dialog_view_requirements": "View Requirements",
     "req_dialog_step_get_cert": "Receive Certificate",
     "req_dialog_status_pending": "Pending Approval",
     "req_dialog_status_confirmed": "Confirmed",
@@ -839,5 +841,7 @@
     "no_file": "No file",
     "view_file": "View File",
     "submission_not_found": "This submission could not be found.",
-    "submission_load_error": "Error loading submission details."
+    "submission_load_error": "Error loading submission details.",
+    "req_dialog_step_complete_desc": "You have finished all the lessons. Complete the steps below to receive your certificate.",
+    "req_dialog_view_requirements": "View Requirements"
 }

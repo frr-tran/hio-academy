@@ -415,32 +415,30 @@ export default function LessonDetailPage() {
     if (!course) return null;
 
     const hasFlowRequirements = afterLearningFlow && afterLearningFlow.actions.length > 0;
-    const hasLegacyQuiz = course.quiz && course.quiz.length > 0;
-
-    let buttonText = t('get_your_certificate');
-    let nextActionLink = `/courses/${courseId}/certificate`;
     
     if (hasFlowRequirements) {
-        const firstAction = afterLearningFlow.actions[0];
-        if (firstAction.type === 'quiz' && firstAction.config?.quizId) {
-            buttonText = t('start_final_quiz');
-            nextActionLink = `/quiz/${firstAction.config.quizId}?courseId=${courseId}`;
-        } else if (firstAction.type === 'book-appointment') {
-            buttonText = 'Đặt lịch hẹn';
-            nextActionLink = `/appointment/book?courseId=${courseId}`;
-        } else if (firstAction.type === 'popup-display' && firstAction.config?.popupId) {
-            buttonText = 'Xem thông báo';
-            nextActionLink = `/courses/${courseId}?showPopup=${firstAction.config.popupId}`;
-        }
-    } else if (hasLegacyQuiz) {
-        buttonText = t('start_final_quiz');
-        nextActionLink = `/courses/${courseId}/quiz`;
+        return (
+            <>
+                <AlertDialogHeader>
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+                        <Award className="h-6 w-6 text-green-600" />
+                    </div>
+                    <AlertDialogTitle className="text-center">{t('congrats_course_complete')}</AlertDialogTitle>
+                    <AlertDialogDescription className="text-center">
+                        {t('req_dialog_step_complete_desc')}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="sm:justify-center">
+                    <AlertDialogCancel>{t('close')}</AlertDialogCancel>
+                    <AlertDialogAction asChild>
+                        <Link href={`/courses/${courseId}`}>{t('req_dialog_view_requirements')}</Link>
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </>
+        )
     }
-    
-    const description = (hasFlowRequirements || hasLegacyQuiz)
-        ? t('quiz_next_step') 
-        : t('you_are_eligible_for_certificate');
 
+    // Default: no after-learning actions, go to certificate
     return (
         <>
             <AlertDialogHeader>
@@ -449,13 +447,13 @@ export default function LessonDetailPage() {
                 </div>
                 <AlertDialogTitle className="text-center">{t('congrats_course_complete')}</AlertDialogTitle>
                 <AlertDialogDescription className="text-center">
-                    {description}
+                    {t('you_are_eligible_for_certificate')}
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="sm:justify-center">
                 <AlertDialogCancel>{t('close')}</AlertDialogCancel>
                 <AlertDialogAction asChild>
-                    <Link href={nextActionLink}>{buttonText}</Link>
+                    <Link href={`/courses/${courseId}/certificate`}>{t('get_your_certificate')}</Link>
                 </AlertDialogAction>
             </AlertDialogFooter>
         </>
