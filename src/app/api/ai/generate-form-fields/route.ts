@@ -18,12 +18,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(result);
 
     } catch (error: any) {
-        console.error("[API/generate-fields] Error:", error);
+        console.error("[API/generate-form-fields] Error:", error);
+        // Return a more specific error message if available
         return NextResponse.json(
             { error: `An internal server error occurred: ${error.message}` },
             { status: 500 }
         );
     }
 }
-
-    

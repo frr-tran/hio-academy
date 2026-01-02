@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -22,9 +21,9 @@ import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '@/components/ui/select';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '../ui/card';
+import { Label } from '@/components/ui/label';
+
 
 const bilingualSchema = z.object({
   vi: z.string().optional(),
@@ -184,18 +183,17 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsAiLoading(true);
         try {
-            const res = await fetch('/api/ai/generate-quiz', {
+            const res = await fetch('/api/ai/generate-form-fields', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ courseId: autoCreateCourseId, numFields: 5 }),
             });
 
+            const result = await res.json();
             if (!res.ok) {
-                const errBody = await res.json().catch(() => ({}));
-                throw new Error(errBody.error || `Request failed with status ${res.status}`);
+                throw new Error(result.error || `Request failed with status ${res.status}`);
             }
 
-            const result = await res.json();
             if (result.fields && result.fields.length > 0) {
                 const newFields = result.fields.map((f: any) => ({ ...createDefaultField(), ...f }));
                 form.setValue('fields', newFields);
@@ -543,5 +541,3 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
          </div>
     );
 }
-
-    
