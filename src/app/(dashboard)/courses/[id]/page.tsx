@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -32,8 +33,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useCourseLessonContext } from './layout'; // Import the shared context
 import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
-import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate } from '@/firebase/submissions';
-import { checkAppointmentStatus } from '@/firebase/appointments';
+import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
+import { checkAppointmentStatus, getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointments';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
@@ -232,17 +233,52 @@ export default function CourseViewerPage() {
   const isCourseCompleted = progressPercentage >= 100;
 
   const CompletionAction = () => {
+    const [actionDetails, setActionDetails] = useState<Record<string, string>>({});
+  
+    useEffect(() => {
+      const fetchDetails = async () => {
+        const details: Record<string, string> = {};
+        for (const action of afterLearningActions) {
+          if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+            const template = await getSubmissionTemplateById(action.config.submissionTemplateId);
+            if (template) {
+              details[action.config.submissionTemplateId] = typeof template.title === 'string' ? template.title : (template.title[language] || template.title.vi);
+            }
+          } else if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+            const setting = await getAppointmentSettingById(action.config.appointmentSettingId);
+            if (setting) {
+              details[action.config.appointmentSettingId] = typeof setting.name === 'string' ? setting.name : (setting.name[language] || setting.name.vi);
+            }
+          }
+        }
+        setActionDetails(details);
+      };
+  
+      if (afterLearningActions.length > 0) {
+        fetchDetails();
+      }
+    }, [afterLearningActions, language]);
+  
+  
     if (!isCourseCompleted) return null;
     if (checkingFlowStatus) {
         return <Skeleton className="h-24 w-full my-6" />
     }
-
+  
+    const getActionText = (action: any) => {
+        if (action.type === 'book-appointment') return t('appointment_book_title');
+        if (action.type === 'submit-work') {
+            return t('req_dialog_complete_submission');
+        }
+        return 'Complete Action';
+     }
+  
     if (afterLearningActions.length > 0) {
         const allFlowActionsCompleted = afterLearningActions.every(action => {
             const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
             return completedActions.has(actionIdentifier);
         });
-
+  
         if (allFlowActionsCompleted) {
             // All after-learning actions are done, show certificate button
             return (
@@ -263,7 +299,7 @@ export default function CourseViewerPage() {
                 </div>
             );
         }
-
+  
         // Not all actions are done, show the list of actions
         return (
             <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
@@ -278,15 +314,6 @@ export default function CourseViewerPage() {
                              if (type === 'book-appointment') return <CalendarDays className="mr-2 h-4 w-4" />;
                              if (type === 'submit-work') return <FileQuestion className="mr-2 h-4 w-4" />;
                              return <ChevronRight className="mr-2 h-4 w-4" />;
-                         }
-                         
-                         const getActionText = (action: any) => {
-                            if (action.type === 'book-appointment') return t('appointment_book_title');
-                            if (action.type === 'submit-work') {
-                                // Find template name if not already loaded (though it should be)
-                                return t('req_dialog_complete_submission');
-                            }
-                            return 'Complete Action';
                          }
                          
                          const getActionLink = (action: any) => {
@@ -306,7 +333,7 @@ export default function CourseViewerPage() {
                                         <Circle className="h-5 w-5 text-muted-foreground" />
                                      )}
                                     <span className={cn("font-medium", isActionCompleted && "line-through text-muted-foreground")}>
-                                        {getActionText(action)}
+                                        {getActionText(action)}: <span className="font-normal italic">{actionDetails[actionIdentifier] || '...'}</span>
                                     </span>
                                 </div>
                                 {!isActionCompleted && (
@@ -343,9 +370,9 @@ export default function CourseViewerPage() {
             </Button>
         </div>
     );
-};
-
-
+  };
+  
+  
   if (isLoading || authLoading) {
     return (
         <div className="space-y-6 max-w-4xl mx-auto">
