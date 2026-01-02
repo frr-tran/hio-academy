@@ -201,7 +201,7 @@ export default function CertificatePage() {
                         ...group,
                         actions: group.actions.map((act: any) => {
                             if (act.type === 'popup-display' && act.config?.popupId === popupContext.popupId) {
-                                return { ...act, status: 'passed', updatedAt: serverTimestamp() };
+                                return { ...act, status: 'passed', updatedAt: new Date() };
                             }
                             return act;
                         })
