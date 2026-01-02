@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { getCourseById, Course } from '@/firebase/courses';
 import { createAppointment, getAppointmentForCourse, Appointment } from '@/firebase/appointments';
-import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video, MapPin } from 'lucide-react';
+import { Loader2, ArrowLeft, Clock, CheckCircle, XCircle, Video, MapPin, Calendar as CalendarIcon } from 'lucide-react';
 import { addDays, format, isBefore, isSameDay, subHours, isAfter, addHours } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -198,7 +198,7 @@ function AppointmentBooking() {
 
   if (existingAppointment && existingAppointment.status !== 'rejected') {
     const appointmentTime = existingAppointment.requestedSlot;
-    const isJoinable = isAfter(now, subHours(appointmentTime, 1)) && isBefore(now, addHours(appointmentTime, 1));
+    const isJoinable = !existingAppointment.isOffline && isAfter(now, subHours(appointmentTime, 1)) && isBefore(now, addHours(appointmentTime, 1));
 
 
     return (
@@ -222,7 +222,7 @@ function AppointmentBooking() {
                  {existingAppointment.status === 'approved' && existingAppointment.isOffline && (
                     <div className="flex flex-col gap-2 rounded-md bg-muted p-3 text-sm text-left">
                         <div className="flex items-center gap-2">
-                             <Calendar className="h-4 w-4 text-muted-foreground" />
+                             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                              <p>Thời gian: <strong>{format(existingAppointment.requestedSlot, 'HH:mm, dd/MM/yyyy')}</strong></p>
                         </div>
                         <div className="flex items-center gap-2">
