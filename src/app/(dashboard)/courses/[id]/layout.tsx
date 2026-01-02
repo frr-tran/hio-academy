@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
@@ -15,7 +14,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { checkAppointmentStatus, getAppointmentForCourse, AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointments';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate } from '@/firebase/submissions';
+import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
 import { Popup, getPopupById } from '@/firebase/popups';
 
 // --- Context Definition ---
