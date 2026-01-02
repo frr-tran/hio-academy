@@ -381,6 +381,24 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         
         const templateSnapshot = await db.collection('submissionTemplates').doc(submission.templateId).get();
         const templateTitle = templateSnapshot.exists ? (templateSnapshot.data()!.title.vi || templateSnapshot.data()!.title.en) : 'Unknown Template';
+        const templateData = templateSnapshot.data();
+
+        const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g: any) => g.fields)];
+        const qAndABlocks: any[] = [];
+        
+        for (const fieldId in submission.answers) {
+            const fieldDefinition = allFields.find((f: any) => f.id === fieldId);
+            const question = fieldDefinition ? (fieldDefinition.label.vi || fieldDefinition.label.en) : fieldId;
+            let answer = submission.answers[fieldId];
+
+            if(typeof answer === 'string' && (answer.startsWith('https://') || answer.startsWith('http://'))) {
+                answer = `<${answer}|View File>`;
+            }
+
+            qAndABlocks.push(
+                { type: 'mrkdwn', text: `*${question}:*\n${answer}` }
+            );
+        }
 
         const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
         if (!slackWebhookUrl) {
@@ -408,6 +426,15 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                         { type: "mrkdwn", text: `*Submission:*\n${templateTitle}` },
                         { type: "mrkdwn", text: `*Submitted At:*\n${submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })}`},
                     ],
+                },
+                { type: "divider" },
+                {
+                    type: "section",
+                    text: {
+                        type: "mrkdwn",
+                        text: "*Answers*"
+                    },
+                    fields: qAndABlocks
                 },
                 { type: "divider" },
                 {
