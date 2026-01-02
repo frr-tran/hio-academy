@@ -13,7 +13,8 @@ import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Cir
 import { Button } from '@/components/ui/button';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
-import { checkAppointmentStatus } from '@/firebase/appointments';
+import { getSubmission } from '@/firebase/submissions';
+import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appointments';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 
@@ -60,8 +61,14 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                     let link = '#';
 
                     if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
-                        const apptStatus = await checkAppointmentStatus(user.uid, course.id, 'before-enroll', action.config.appointmentSettingId);
-                        status = apptStatus === 'passed' ? 'passed' : (apptStatus || 'not-started');
+                        const appointment = await getAppointmentForCourse(user.uid, course.id, 'before-enroll', action.config.appointmentSettingId);
+                        if (appointment) {
+                            if (appointment.callStatus === 'passed' || appointment.status === 'approved') {
+                                status = 'passed';
+                            } else {
+                                status = appointment.status;
+                            }
+                        }
                         link = `/appointment/book?courseId=${course.id}&triggerType=before-enroll&appointmentSettingId=${action.config.appointmentSettingId}`;
                     }
                     return { ...action, status, link };
