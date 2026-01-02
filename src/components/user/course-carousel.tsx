@@ -39,6 +39,7 @@ import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
 import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
+import { SubmissionTemplate, getAllSubmissionTemplates } from "@/firebase/submissions";
 import { findNextPendingAction } from "@/lib/course-flow-utils";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
@@ -102,6 +103,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const [actionStatuses, setActionStatuses] = useState<ActionWithStatus[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [availableAppointmentSettings, setAvailableAppointmentSettings] = useState<AppointmentSetting[]>([]);
+    const [availableSubmissionTemplates, setAvailableSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
 
 
     useEffect(() => {
@@ -115,10 +117,12 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
             const flowSubmissionData = flowSubmissionSnap?.data();
 
             // Fetch appointment settings and submission templates
-            const [settings] = await Promise.all([
+            const [settings, templates] = await Promise.all([
                 getAllAppointmentSettings(),
+                getAllSubmissionTemplates(),
             ]);
             setAvailableAppointmentSettings(settings);
+            setAvailableSubmissionTemplates(templates);
 
             const allActions = course.enrollmentRequirements?.flatMap(req => req.actions.map(action => ({ ...action, triggerType: req.triggerType }))) || [];
 
@@ -160,20 +164,34 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
     const getRequirementText = (action: { type: string, config?: any }) => {
         switch (action.type) {
             case 'book-appointment':
-                const setting = availableAppointmentSettings.find(s => s.id === action.config?.appointmentSettingId);
-                const settingName = setting ? getTranslation(setting.name, language) : '';
-                return settingName ? `${t('req_dialog_complete_consultation')}: ${settingName}` : t('req_dialog_complete_consultation');
-            case 'popup-display':
+                return t('req_dialog_complete_consultation');
+            case 'submit-work': 
+                return t('req_dialog_complete_submission');
+            case 'popup-display': 
                 return t('req_dialog_view_popup');
-            default:
+            default: 
                 return t('req_dialog_complete_requirement');
         }
+    };
+
+    const getActionName = (action: { type: string, config?: any }) => {
+        if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
+            const setting = availableAppointmentSettings.find(s => s.id === action.config.appointmentSettingId);
+            return setting ? getTranslation(setting.name, language) : '';
+        }
+        if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+            const template = availableSubmissionTemplates.find(t => t.id === action.config.submissionTemplateId);
+            return template ? getTranslation(template.title, language) : '';
+        }
+        return '';
     };
     
     const getRequirementIcon = (actionType: string) => {
         switch (actionType) {
             case 'book-appointment':
                 return <Calendar className="h-5 w-5 text-primary" />;
+            case 'submit-work':
+                 return <FileQuestion className="h-5 w-5 text-primary" />;
             case 'popup-display':
                 return <PanelTopOpen className="h-5 w-5 text-primary" />;
             default:
@@ -233,9 +251,12 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                     <div key={`before-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
                                          <div className="flex items-center gap-2">
                                             {getRequirementIcon(req.type)}
-                                            <span>{getRequirementText(req)}</span>
+                                            <div className="flex flex-col">
+                                                <span>{getRequirementText(req)}</span>
+                                                <span className="text-xs text-muted-foreground font-semibold">{getActionName(req)}</span>
+                                            </div>
                                          </div>
-                                         <div className="flex items-center gap-2">
+                                         <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
                                             {getStatusBadge(req.status)}
                                             <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
                                                 <ExternalLink className="h-4 w-4" />
@@ -264,9 +285,12 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                      <div key={`after-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
                                         <div className="flex items-center gap-2">
                                             {getRequirementIcon(req.type)}
-                                            <span>{getRequirementText(req)}</span>
+                                            <div className="flex flex-col">
+                                                <span>{getRequirementText(req)}</span>
+                                                <span className="text-xs text-muted-foreground font-semibold">{getActionName(req)}</span>
+                                            </div>
                                         </div>
-                                         <div className="flex items-center gap-2">
+                                         <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
                                             {getStatusBadge(req.status)}
                                             <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
                                                 <ExternalLink className="h-4 w-4" />
@@ -294,9 +318,12 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                                      <div key={`after-cert-${index}`} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-2 rounded-md border bg-muted/50">
                                         <div className="flex items-center gap-2">
                                             {getRequirementIcon(req.type)}
-                                            <span>{getRequirementText(req)}</span>
+                                            <div className="flex flex-col">
+                                                <span>{getRequirementText(req)}</span>
+                                                <span className="text-xs text-muted-foreground font-semibold">{getActionName(req)}</span>
+                                            </div>
                                         </div>
-                                         <div className="flex items-center gap-2">
+                                         <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
                                             {getStatusBadge(req.status)}
                                              <Button size="icon" variant="ghost" onClick={() => router.push(req.link)}>
                                                 <ExternalLink className="h-4 w-4" />
