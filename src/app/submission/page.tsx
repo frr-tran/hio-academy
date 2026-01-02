@@ -1,12 +1,12 @@
 
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, use, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/use-translation';
@@ -88,7 +88,8 @@ function SubmissionPageInternal() {
     useEffect(() => {
         if (template) {
             const defaultValues: { [key: string]: any } = {};
-            [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])].forEach(field => {
+            const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
+            allFields.forEach(field => {
                 defaultValues[field.id] = existingSubmission?.answers[field.id] || '';
             });
             form.reset(defaultValues);
@@ -275,7 +276,7 @@ function SubmissionPageInternal() {
                                 {fieldType === 'radio' && field.options && (
                                     <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="flex flex-col space-y-1">
                                         {field.options.map((opt: any, index: number) => (
-                                             <FormItem key={index} className="flex items-center space-x-3 space-y-0">
+                                             <FormItem key={`${fieldName}-${index}`} className="flex items-center space-x-3 space-y-0">
                                                 <FormControl>
                                                     <RadioGroupItem value={getDisplayValue(opt.text)} />
                                                 </FormControl>
