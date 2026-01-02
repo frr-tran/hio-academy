@@ -32,7 +32,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useCourseLessonContext } from './layout'; // Import the shared context
 import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
-import { getSubmissionStatus } from '@/firebase/submissions';
+import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
@@ -61,6 +61,8 @@ export default function CourseViewerPage() {
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
   const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
+  const [availableTemplates, setAvailableTemplates] = useState<SubmissionTemplate[]>([]);
+
 
   // New state for handling URL-triggered popups
   const [activePopup, setActivePopup] = useState<Popup | null>(null);
@@ -122,14 +124,18 @@ export default function CourseViewerPage() {
 
                 for (const action of afterLearningTrigger.actions) {
                     let isActionCompleted = false;
+                    const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
+
                     if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
-                        const appointmentStatus = await checkAppointmentStatus(user.uid, course.id, 'after-learning', action.config.appointmentSettingId);
-                        if (appointmentStatus === 'passed') {
-                            isActionCompleted = true;
-                        }
+                        const status = await checkAppointmentStatus(user.uid, course.id, 'after-learning', action.config.appointmentSettingId);
+                        if (status === 'passed') isActionCompleted = true;
+                    } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+                        const status = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
+                        if (status === 'approved' || status === 'auto-passed') isActionCompleted = true;
                     }
-                    if(isActionCompleted) {
-                         newCompletedActions.add(action.config.quizId || action.config.appointmentSettingId);
+                    
+                    if(isActionCompleted && actionIdentifier) {
+                         newCompletedActions.add(actionIdentifier);
                     }
                 }
                 setCompletedActions(newCompletedActions);
@@ -233,7 +239,7 @@ export default function CourseViewerPage() {
 
     if (afterLearningActions.length > 0) {
         const allFlowActionsCompleted = afterLearningActions.every(action => {
-            const actionIdentifier = action.config.quizId || action.config.appointmentSettingId;
+            const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
             return completedActions.has(actionIdentifier);
         });
 
@@ -265,18 +271,29 @@ export default function CourseViewerPage() {
                 <p className="text-sm text-secondary/90 mb-4">{t('must_complete_100_to_get_certificate')}</p>
                 <div className="space-y-2">
                     {afterLearningActions.map((action, index) => {
-                         const actionIdentifier = action.config.quizId || action.config.appointmentSettingId;
+                         const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
                          const isActionCompleted = completedActions.has(actionIdentifier);
+                         
                          const getActionIcon = (type: string) => {
                              if (type === 'book-appointment') return <CalendarDays className="mr-2 h-4 w-4" />;
+                             if (type === 'submit-work') return <FileQuestion className="mr-2 h-4 w-4" />;
                              return <ChevronRight className="mr-2 h-4 w-4" />;
                          }
+                         
                          const getActionText = (action: any) => {
-                             if (action.type === 'book-appointment') return t('appointment_book_title');
-                             return 'Complete Action';
+                            if (action.type === 'book-appointment') return t('appointment_book_title');
+                            if (action.type === 'submit-work') {
+                                // Find template name if not already loaded (though it should be)
+                                return t('req_dialog_complete_submission');
+                            }
+                            return 'Complete Action';
                          }
+                         
                          const getActionLink = (action: any) => {
-                             if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=after-learning`;
+                            if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+                                return `/submission?courseId=${id}&templateId=${action.config.submissionTemplateId}&triggerType=after-learning`;
+                            }
+                             if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=after-learning&appointmentSettingId=${action.config.appointmentSettingId}`;
                              return '#';
                          }
                          
