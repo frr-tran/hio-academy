@@ -11,7 +11,8 @@ import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Cir
 import { Button } from '@/components/ui/button';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
-import { checkAppointmentStatus, getAppointmentForCourse, AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointments';
+import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appointments';
+import { getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';

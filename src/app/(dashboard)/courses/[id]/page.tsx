@@ -33,8 +33,8 @@ import { useCourseLessonContext } from './layout'; // Import the shared context
 import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
-import { checkAppointmentStatus, AppointmentSetting } from '@/firebase/appointments';
-import { getAppointmentSettingById, getAllAppointmentSettings } from '@/firebase/appointment-settings';
+import { checkAppointmentStatus } from '@/firebase/appointments';
+import { getAppointmentSettingById, getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
