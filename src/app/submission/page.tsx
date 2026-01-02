@@ -88,7 +88,9 @@ useEffect(() => {
         const defaultValues: { [key: string]: any } = {};
         const allFields = [...(template.fields || []), ...(template.fieldGroups?.flatMap(g => g.fields) || [])];
         allFields.forEach(field => {
-            defaultValues[field.id] = (existingSubmission && existingSubmission.status === 'rejected') ? '' : (existingSubmission?.answers[field.id] || '');
+            // Ensure every field has a default value of '' instead of undefined.
+            const value = (existingSubmission?.answers[field.id] || '');
+            defaultValues[field.id] = (existingSubmission && existingSubmission.status === 'rejected') ? '' : value;
         });
         form.reset(defaultValues);
     }
@@ -266,22 +268,14 @@ const renderField = (field: any) => {
                             {fieldType === 'textarea' && (
                                 <Textarea
                                     placeholder={`Nhập ${fieldLabel.toLowerCase()}...`}
-                                    value={formField.value ?? ''}
-                                    onChange={formField.onChange}
-                                    onBlur={formField.onBlur}
-                                    name={formField.name}
-                                    ref={formField.ref}
+                                    {...formField}
                                 />
                             )}
                             {['text', 'email', 'tel', 'date'].includes(fieldType) && (
                                 <Input
                                     type={fieldType}
                                     placeholder={`Nhập ${fieldLabel.toLowerCase()}...`}
-                                    value={formField.value ?? ''}
-                                    onChange={formField.onChange}
-                                    onBlur={formField.onBlur}
-                                    name={formField.name}
-                                    ref={formField.ref}
+                                    {...formField}
                                 />
                             )}
                             {fieldType === 'file' && (
@@ -292,8 +286,8 @@ const renderField = (field: any) => {
                             )}
                             {fieldType === 'radio' && field.options && (
                                 <RadioGroup
-                                    value={formField.value ?? ''}
                                     onValueChange={formField.onChange}
+                                    defaultValue={formField.value}
                                     className="flex flex-col space-y-1"
                                 >
                                     {field.options.map((opt: any, index: number) => (
