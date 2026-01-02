@@ -1,3 +1,4 @@
+
 'use server';
 
 import * as admin from 'firebase-admin';
@@ -13,22 +14,11 @@ function initializeAdminApp(): admin.app.App {
         return admin.app();
     }
 
-    console.log('[SERVER FUNCTIONS] Initializing new Firebase Admin App.');
-    const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-    if (!serviceAccountKey) {
-        console.error("[SERVER FUNCTIONS] Firebase Admin SDK not initialized. FIREBASE_SERVICE_ACCOUNT_KEY is missing.");
-        throw new Error("Could not initialize Firebase Admin SDK. Service account key is not set.");
-    }
-    
-    try {
-        const serviceAccount = JSON.parse(serviceAccountKey);
-        return admin.initializeApp({
-            credential: admin.credential.cert(serviceAccount),
-        });
-    } catch (e) {
-        console.error("[SERVER FUNCTIONS] Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e);
-        throw new Error("Could not initialize Firebase Admin SDK. Service account key is invalid.");
-    }
+    // When running in a Google Cloud environment (like App Hosting),
+    // the SDK can automatically find the service account credentials.
+    // We don't need to manually parse a key from environment variables.
+    console.log('[SERVER FUNCTIONS] Initializing new Firebase Admin App with default credentials.');
+    return admin.initializeApp();
 }
 
 // Function to get the initialized Firestore instance
