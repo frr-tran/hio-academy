@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -10,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Video, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks, Sparkles } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks, Sparkles } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -116,7 +117,8 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     const [isAiLoading, setIsAiLoading] = useState(false);
     const [autoCreateCourseId, setAutoCreateCourseId] = useState('');
     const [debugLog, setDebugLog] = useState<string[]>([]);
-
+    const [autoCreateNumQuestions, setAutoCreateNumQuestions] = useState(5);
+    const [autoCreateQuestionType, setAutoCreateQuestionType] = useState<'mixed' | 'selection'>('mixed');
 
     const form = useForm<TemplateFormValues>({
         resolver: zodResolver(templateFormSchema),
@@ -228,7 +230,11 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             const response = await fetch('/api/ai/generate-form-fields', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ courseContent, numFields: 5 }), // Send content directly
+                body: JSON.stringify({ 
+                    courseContent, 
+                    numFields: autoCreateNumQuestions,
+                    questionTypes: autoCreateQuestionType,
+                }),
             });
     
             if (!response.body) {
@@ -350,10 +356,24 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                  {creationMode === 'auto' && (
                     <Card className="bg-muted/30">
                         <CardContent className="p-4 space-y-4">
-                             <div>
-                                <Label htmlFor="course-id-input">ID Khóa học</Label>
-                                <Input id="course-id-input" value={autoCreateCourseId} onChange={(e) => setAutoCreateCourseId(e.target.value)} placeholder="Dán ID khóa học vào đây..."/>
-                             </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormItem>
+                                    <Label htmlFor="course-id-input">ID Khóa học</Label>
+                                    <Input id="course-id-input" value={autoCreateCourseId} onChange={(e) => setAutoCreateCourseId(e.target.value)} placeholder="Dán ID khóa học vào đây..."/>
+                                </FormItem>
+                                <FormItem>
+                                    <Label htmlFor="num-questions">Số lượng câu hỏi</Label>
+                                    <Input id="num-questions" type="number" value={autoCreateNumQuestions} onChange={(e) => setAutoCreateNumQuestions(Number(e.target.value))} min="1" max="10"/>
+                                </FormItem>
+                            </div>
+                            <FormItem>
+                                <Label>Loại câu hỏi</Label>
+                                <RadioGroup onValueChange={(v) => setAutoCreateQuestionType(v as 'mixed' | 'selection')} defaultValue={autoCreateQuestionType} className="flex space-x-4 pt-2">
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="mixed" /></FormControl><FormLabel className="font-normal">Hỗn hợp</FormLabel></FormItem>
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="selection" /></FormControl><FormLabel className="font-normal">Chỉ lựa chọn</FormLabel></FormItem>
+                                </RadioGroup>
+                            </FormItem>
+                            
                              <Button type="button" onClick={handleGenerateFromCourse} disabled={isAiLoading}>
                                 {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
                                 Tạo trường bằng AI

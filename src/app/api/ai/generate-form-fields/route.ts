@@ -22,8 +22,8 @@ export async function POST(req: NextRequest) {
     let stream;
     try {
         const body = await req.json();
-        // The API now expects courseContent directly
-        const { courseContent, numFields } = body;
+        // The API now expects courseContent directly and other options
+        const { courseContent, numFields, questionTypes } = body;
         
         const responseStream = new TransformStream();
         stream = responseStream.writable.getWriter();
@@ -42,8 +42,8 @@ export async function POST(req: NextRequest) {
              return new NextResponse(responseStream.readable, { status: 400, headers: { 'Content-Type': 'text/event-stream' } });
         }
 
-        // Call the flow with the provided content
-        generateFormFieldsForCourse({ courseContent, numFields, onDebug })
+        // Call the flow with all the provided data
+        generateFormFieldsForCourse({ courseContent, numFields, questionTypes, onDebug })
             .then(result => {
                  eventStream.write({ type: 'result', payload: result });
                  eventStream.close();

@@ -28,7 +28,7 @@ const optionSchema = z.object({
 const formFieldSchema = z.object({
     id: z.string(),
     label: bilingualSchema.describe("The label for the form field in both Vietnamese and English."),
-    type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email', 'radio']).describe("The type of the form field."),
+    type: z.enum(['text', 'textarea', 'file', 'date', 'tel', 'email', 'radio']).describe("The type of the form field."),
     required: z.boolean().default(true).describe("Whether the field is required."),
     options: z.array(optionSchema).optional().describe("An array of options for 'radio' type fields, in both languages."),
 });
@@ -39,6 +39,7 @@ const GenerateFieldsInputSchema = z.object({
     en: z.string().optional(),
   }).describe('The full text content of the course, structured by language.'),
   numFields: z.number().optional().default(5).describe('The desired number of fields to generate.'),
+  questionTypes: z.enum(['mixed', 'selection']).optional().default('mixed').describe('The types of questions to generate.'),
 });
 export type GenerateFieldsInput = z.infer<typeof GenerateFieldsInputSchema>;
 
@@ -50,7 +51,7 @@ export type GenerateFieldsOutput = z.infer<typeof GenerateFieldsOutputSchema>;
 // Schema for the initial, single-language generation step
 const VietnameseFieldSchema = z.object({
     label: z.string(),
-    type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email', 'radio']),
+    type: z.enum(['text', 'textarea', 'file', 'date', 'tel', 'email', 'radio']),
     required: z.boolean().default(true),
     options: z.array(z.string()).optional(),
 });
@@ -70,8 +71,14 @@ const prompt = ai.definePrompt({
 TASK:
 Based on the provided course content about caregiving, generate a list of {{{numFields}}} relevant submission fields for a student to complete. The fields should test the learner's understanding or require them to submit practical work. The primary language for the labels MUST BE VIETNAMESE.
 
-- Field types should be one of: 'text' (for short answers), 'textarea' (for long answers), 'file' (for uploads like documents or images), 'video', 'date', 'tel', 'email', 'radio' (for single-choice questions).
+FIELD TYPE CONSTRAINTS:
+{{#if (eq questionTypes "selection")}}
+- You MUST ONLY generate fields of type 'radio'. Each 'radio' field MUST have between 2 and 4 options.
+{{else}}
+- Field types should be one of: 'text' (for short answers), 'textarea' (for long answers), 'file' (for uploads like documents or images), 'date', 'tel', 'email', 'radio' (for single-choice questions).
 - For 'radio' type, provide at least 2-3 options.
+{{/if}}
+
 - The field labels should be clear, concise, and relevant.
 - Ensure the output is a valid JSON object matching the requested schema.
 
