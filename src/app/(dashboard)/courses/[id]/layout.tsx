@@ -13,7 +13,6 @@ import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Cir
 import { Button } from '@/components/ui/button';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
-import { getSubmission } from '@/firebase/submissions';
 import { checkAppointmentStatus } from '@/firebase/appointments';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -64,10 +63,6 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                         const apptStatus = await checkAppointmentStatus(user.uid, course.id, 'before-enroll', action.config.appointmentSettingId);
                         status = apptStatus === 'passed' ? 'passed' : (apptStatus || 'not-started');
                         link = `/appointment/book?courseId=${course.id}&triggerType=before-enroll&appointmentSettingId=${action.config.appointmentSettingId}`;
-                    } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                        const submission = await getSubmission(user.uid, course.id, action.config.submissionTemplateId);
-                        status = submission?.status || 'not-started';
-                        link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=before-enroll`;
                     }
                     return { ...action, status, link };
                 })
@@ -83,7 +78,6 @@ function CourseRequirementsGate({ course }: { course: Course }) {
         switch (action.type) {
             case 'book-appointment': return t('req_dialog_complete_consultation');
             case 'popup-display': return t('req_dialog_view_popup');
-            case 'submit-work': return 'Hoàn thành bài nộp';
             default: return t('req_dialog_complete_requirement');
         }
     };
@@ -92,7 +86,6 @@ function CourseRequirementsGate({ course }: { course: Course }) {
         switch (actionType) {
             case 'book-appointment': return <Calendar className="h-5 w-5 text-primary" />;
             case 'popup-display': return <PanelTopOpen className="h-5 w-5 text-primary" />;
-            case 'submit-work': return <FileQuestion className="h-5 w-5 text-primary" />;
             default: return <CheckCircle className="h-5 w-5 text-primary" />;
         }
     };
