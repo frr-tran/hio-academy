@@ -20,8 +20,8 @@ function initializeAdminApp(): admin.app.App {
 
 // Function to get the initialized Firestore instance
 function getDb(): Firestore {
-    const app = initializeAdminApp();
-    return app.firestore();
+    initializeAdminApp();
+    return admin.firestore();
 }
 
 
