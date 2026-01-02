@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -22,9 +23,9 @@ import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '@
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent } from '../ui/card';
-import { Label } from '@/components/ui/label';
-
+import { Label } from '../ui/label';
 
 const bilingualSchema = z.object({
   vi: z.string().optional(),
@@ -85,12 +86,12 @@ const getBilingualDefault = (field: any): { vi: string; en: string } => {
 };
 
 const createDefaultOption = (): z.infer<typeof optionSchema> => ({
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     text: { vi: '', en: '' },
 });
 
 const createDefaultField = (): z.infer<typeof fieldSchema> => ({
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     label: { vi: '', en: '' },
     type: 'text',
     required: false,
@@ -98,7 +99,7 @@ const createDefaultField = (): z.infer<typeof fieldSchema> => ({
 });
 
 const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
-    id: crypto.randomUUID(),
+    id: uuidv4(),
     title: { vi: '', en: '' },
     fields: [createDefaultField()],
 });
@@ -113,6 +114,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     const [creationMode, setCreationMode] = useState<'manual' | 'auto'>('manual');
     const [isAiLoading, setIsAiLoading] = useState(false);
     const [autoCreateCourseId, setAutoCreateCourseId] = useState('');
+    const [debugLog, setDebugLog] = useState<string[]>([]);
 
 
     const form = useForm<TemplateFormValues>({
@@ -120,12 +122,12 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
-            fields: template.fields?.map(f => ({ ...f, id: f.id || crypto.randomUUID(), label: getBilingualDefault(f.label) })) || [],
+            fields: template.fields?.map(f => ({ ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label) })) || [],
             fieldGroups: template.fieldGroups?.map(g => ({
                 ...g,
-                id: g.id || crypto.randomUUID(),
+                id: g.id || uuidv4(),
                 title: getBilingualDefault(g.title),
-                fields: g.fields.map(f => ({...f, id: f.id || crypto.randomUUID(), label: getBilingualDefault(f.label)}))
+                fields: g.fields.map(f => ({...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label)}))
             })) || [],
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' },
@@ -183,28 +185,63 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             return;
         }
         setIsAiLoading(true);
+        setDebugLog([]);
+
+        const addLog = (message: string) => setDebugLog(prev => [...prev, message]);
+
         try {
-            const res = await fetch('/api/ai/generate-form-fields', {
+            addLog('Starting request to /api/ai/generate-form-fields...');
+            const response = await fetch('/api/ai/generate-form-fields', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ courseId: autoCreateCourseId, numFields: 5 }),
             });
-
-            const result = await res.json();
-            if (!res.ok) {
-                throw new Error(result.error || `Request failed with status ${res.status}`);
+    
+            if (!response.body) {
+                throw new Error("Response body is null.");
+            }
+    
+            const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+            let finalResult: any = null;
+    
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) {
+                    addLog('Stream finished.');
+                    break;
+                }
+    
+                // Process Server-Sent Events
+                const lines = value.split('\n\n');
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const jsonString = line.substring(6);
+                        if(jsonString.trim()){
+                            const data = JSON.parse(jsonString);
+                            if (data.type === 'debug') {
+                                addLog(data.message + (data.data ? ` ${JSON.stringify(data.data)}` : ''));
+                            } else if (data.type === 'result') {
+                                finalResult = data.payload;
+                                addLog('Received final result.');
+                            } else if (data.type === 'error') {
+                                throw new Error(data.message);
+                            }
+                        }
+                    }
+                }
             }
 
-            if (result.fields && result.fields.length > 0) {
-                const newFields = result.fields.map((f: any) => ({ ...createDefaultField(), ...f }));
-                form.setValue('fields', newFields);
-                toast({ title: "Thành công!", description: `Đã tạo ${newFields.length} trường từ nội dung khóa học.` });
+            if (finalResult && finalResult.fields && finalResult.fields.length > 0) {
+                form.setValue('fields', finalResult.fields);
+                toast({ title: "Thành công!", description: `Đã tạo ${finalResult.fields.length} trường từ nội dung khóa học.` });
             } else {
-                throw new Error("AI không thể tạo trường nào.");
+                throw new Error("AI không thể tạo trường nào hoặc không có kết quả trả về.");
             }
+    
         } catch (error: any) {
             console.error("AI Generation Error:", error);
-            toast({ variant: 'destructive', title: "Tạo tự động thất bại", description: error.message });
+            addLog(`Error: ${error.message}`);
+            toast({ variant: "destructive", title: "Tạo tự động thất bại", description: error.message });
         } finally {
             setIsAiLoading(false);
         }
@@ -288,6 +325,14 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                                 {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
                                 Tạo trường bằng AI
                              </Button>
+                             {debugLog.length > 0 && (
+                                <div className="mt-4 p-4 bg-black text-white rounded-md max-h-60 overflow-y-auto">
+                                    <p className="font-semibold text-sm mb-2">Debug Console:</p>
+                                    <pre className="text-xs whitespace-pre-wrap">
+                                        {debugLog.join('\n')}
+                                    </pre>
+                                </div>
+                             )}
                         </CardContent>
                     </Card>
                  )}

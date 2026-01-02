@@ -11,10 +11,17 @@ import { z } from 'zod';
 import { getCourseById } from '@/firebase/server-functions';
 import type { Module } from '@/firebase/courses';
 import { translateText } from './translate-text-flow';
+import { v4 as uuidv4 } from 'uuid';
+
 
 const bilingualSchema = z.object({
     vi: z.string(),
     en: z.string(),
+});
+
+const optionSchema = z.object({
+  id: z.string(),
+  text: bilingualSchema,
 });
 
 const formFieldSchema = z.object({
@@ -22,7 +29,7 @@ const formFieldSchema = z.object({
     label: bilingualSchema.describe("The label for the form field in both Vietnamese and English."),
     type: z.enum(['text', 'textarea', 'file', 'video', 'date', 'tel', 'email', 'radio']).describe("The type of the form field."),
     required: z.boolean().default(true).describe("Whether the field is required."),
-    options: z.array(bilingualSchema).optional().describe("An array of options for 'radio' type fields, in both languages."),
+    options: z.array(optionSchema).optional().describe("An array of options for 'radio' type fields, in both languages."),
 });
 
 const GenerateFieldsInputSchema = z.object({
@@ -81,18 +88,22 @@ ENGLISH CONTENT (for reference):
 const generateFieldsFlow = ai.defineFlow(
   {
     name: 'generateFormFieldsFlow',
-    inputSchema: GenerateFieldsInputSchema,
+    inputSchema: z.object({
+        ...GenerateFieldsInputSchema.shape,
+        onDebug: z.function().args(z.string(), z.any().optional()).returns(z.void()).optional(),
+    }),
     outputSchema: GenerateFieldsOutputSchema,
   },
   async (input) => {
-    console.log("[AI FLOW] Starting Vietnamese field generation.");
+    const { onDebug } = input;
+    onDebug?.("[AI FLOW] Starting Vietnamese field generation.");
     const { output: vietnameseOutput } = await prompt(input);
 
     if (!vietnameseOutput || !vietnameseOutput.fields || vietnameseOutput.fields.length === 0) {
-        console.error("[AI FLOW] AI failed to generate VI fields in the expected format.");
+        onDebug?.("[AI FLOW] AI failed to generate VI fields in the expected format.");
         throw new Error("AI failed to generate fields in the expected format.");
     }
-    console.log(`[AI FLOW] Generated ${vietnameseOutput.fields.length} VI fields. Now translating.`);
+    onDebug?.(`[AI FLOW] Generated ${vietnameseOutput.fields.length} VI fields. Now translating.`);
     
     const translatedFields: z.infer<typeof formFieldSchema>[] = await Promise.all(
         vietnameseOutput.fields.map(async (field) => {
@@ -102,31 +113,31 @@ const generateFieldsFlow = ai.defineFlow(
             ) : undefined;
 
             return {
-                id: crypto.randomUUID(), // Generate ID here
+                id: uuidv4(), // Generate ID here
                 label: { vi: field.label, en: labelEn },
                 type: field.type,
                 required: field.required,
                 options: field.options && optionsEn ? field.options.map((optVi, index) => ({
-                    id: crypto.randomUUID(), // Generate ID for option
+                    id: uuidv4(), // Generate ID for option
                     text: { vi: optVi, en: optionsEn[index] },
                 })) : undefined,
             };
         })
     );
-    console.log("[AI FLOW] Translation complete.");
+    onDebug?.("[AI FLOW] Translation complete.");
     return { fields: translatedFields };
   }
 );
 
 
-const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, en: string }> => {
-    console.log(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
+const getCourseContentFromId = async (courseId: string, onDebug?: (message: string, data?: any) => void): Promise<{ vi: string, en: string }> => {
+    onDebug?.(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
     const course = await getCourseById(courseId);
     if (!course) {
-        console.error(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
+        onDebug?.(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
         throw new Error(`Course with ID ${courseId} not found.`);
     }
-    console.log(`[AI FLOW] Course found: ${course.title}`);
+    onDebug?.(`[AI FLOW] Course found: ${course.title}`);
 
     const getBilingualDefault = (field: any): { vi: string, en: string } => {
         if (typeof field === 'object' && field !== null) {
@@ -152,35 +163,34 @@ const getCourseContentFromId = async (courseId: string): Promise<{ vi: string, e
         if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
         if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
     });
-    console.log(`[AI FLOW] Extracted content. VI length: ${content.vi.length}, EN length: ${content.en.length}`);
+    onDebug?.(`[AI FLOW] Extracted content.`, { viLength: content.vi.length, enLength: content.en.length });
     return content;
 }
 
 interface GenerateFieldsForCourseInput {
     courseId?: string;
     numFields?: number;
+    onDebug?: (message: string, data?: any) => void;
 }
-export async function generateFormFieldsForCourse({ courseId, numFields }: GenerateFieldsForCourseInput): Promise<GenerateFieldsOutput> {
-  console.log('[AI FLOW] generateFormFieldsForCourse invoked with:', { courseId, numFields });
+export async function generateFormFieldsForCourse({ courseId, numFields, onDebug }: GenerateFieldsForCourseInput): Promise<GenerateFieldsOutput> {
+  onDebug?.('[AI FLOW] generateFormFieldsForCourse invoked with:', { courseId, numFields });
   
   if (!courseId) {
-    console.error('[AI FLOW] No courseId provided.');
+    onDebug?.('[AI FLOW] No courseId provided.');
     throw new Error('Course ID must be provided.');
   }
 
-  console.log('[AI FLOW] courseId provided, attempting to fetch course content...');
-  const courseContent = await getCourseContentFromId(courseId);
-  console.log('[AI FLOW] Finished fetching course content.');
+  onDebug?.('[AI FLOW] courseId provided, attempting to fetch course content...');
+  const courseContent = await getCourseContentFromId(courseId, onDebug);
+  onDebug?.('[AI FLOW] Finished fetching course content.');
   
   if (!courseContent.vi && !courseContent.en) {
-    console.error('[AI FLOW] No course content available to generate fields.');
+    onDebug?.('[AI FLOW] No course content available to generate fields.');
     throw new Error('Course content is empty.');
   }
 
-  const finalInput = { courseContent, numFields: numFields || 5 };
+  const finalInput = { courseContent, numFields: numFields || 5, onDebug };
 
-  console.log('[AI FLOW] Calling the main generateFieldsFlow...');
+  onDebug?.('[AI FLOW] Calling the main generateFieldsFlow...');
   return generateFieldsFlow(finalInput);
 }
-
-    

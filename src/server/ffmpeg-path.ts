@@ -16,7 +16,7 @@ export async function getFfmpegPath(): Promise<string> {
 
   const ffmpegPath = path.resolve(process.cwd(), relativePath);
 
-  console.log('[getFfmpegPath] Resolved ffmpeg path:', ffmpegPath);
+  // console.log('[getFfmpegPath] Resolved ffmpeg path:', ffmpegPath);
   
   return ffmpegPath;
 }
