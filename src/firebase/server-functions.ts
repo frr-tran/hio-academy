@@ -11,7 +11,6 @@ function getDb(): Firestore {
     if (admin.apps.length === 0) {
         // When running in a Google Cloud environment, the SDK can automatically find credentials.
         admin.initializeApp();
-        console.log('[SERVER FUNCTIONS] Firebase Admin SDK initialized automatically.');
     }
     return admin.firestore();
 }
