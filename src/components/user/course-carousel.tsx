@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from "react";
@@ -38,6 +39,7 @@ import { doc, setDoc, getDoc } from "firebase/firestore";
 import { initializeFirebase } from "@/firebase";
 import { ScrollArea } from "../ui/scroll-area";
 import { AppointmentSetting, getAllAppointmentSettings } from "@/firebase/appointment-settings";
+import { findNextPendingAction } from "@/lib/course-flow-utils";
 
 const getTranslation = (field: string | { vi: string, en: string }, language: 'vi' | 'en') => {
     if (typeof field === 'string') return field;
@@ -129,7 +131,7 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
                             if (appointment.callStatus === 'passed') {
                                 status = 'passed';
                             } else {
-                                status = appointment.status;
+                                status = appointment.status; // 'pending' or 'approved'
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=${action.triggerType}&appointmentSettingId=${action.config.appointmentSettingId}`;
@@ -183,7 +185,6 @@ function RequirementDialog({ open, onOpenChange, course }: { open: boolean, onOp
         }
         switch(status) {
             case 'pending-approval':
-                 return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
             case 'pending':
                  return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
             case 'approved':
@@ -366,29 +367,6 @@ export function PopupDisplayDialog({
         </Dialog>
     );
 }
-
-// Helper function to check for the next pending action
-const findNextPendingAction = async (userId: string | null, course: CourseWithRequirements) => {
-    if (!userId || !course.enrollmentRequirements || course.enrollmentRequirements.length === 0) {
-        return null;
-    }
-
-    const beforeEnrollActions = course.enrollmentRequirements.find(req => req.triggerType === 'before-enroll')?.actions || [];
-
-    for (const action of beforeEnrollActions) {
-        let isCompleted = false;
-        if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
-            const status = await checkAppointmentStatus(userId, course.id, 'before-enroll', action.config.appointmentSettingId);
-            isCompleted = status === 'passed';
-        }
-        
-        if (!isCompleted) {
-            return { ...action, triggerType: 'before-enroll' }; // This is the next pending action
-        }
-    }
-    return null; // All before-enroll actions are completed
-};
-
 
 export function DiscoveryCourseCard({ course, onEnroll, isEnrolling }: { course: CourseWithRequirements, onEnroll: (id: string, nextAction?: any) => void, isEnrolling: boolean }) {
     const { t, language } = useTranslation();

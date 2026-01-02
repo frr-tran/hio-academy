@@ -13,7 +13,6 @@ import { Lock, ArrowLeft, Calendar, FileQuestion, PanelTopOpen, CheckCircle, Cir
 import { Button } from '@/components/ui/button';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { useTranslation } from '@/hooks/use-translation';
-import { getSubmission } from '@/firebase/submissions';
 import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appointments';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -63,10 +62,10 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                     if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
                         const appointment = await getAppointmentForCourse(user.uid, course.id, 'before-enroll', action.config.appointmentSettingId);
                         if (appointment) {
-                            if (appointment.callStatus === 'passed' || appointment.status === 'approved') {
+                            if (appointment.callStatus === 'passed') {
                                 status = 'passed';
                             } else {
-                                status = appointment.status;
+                                status = appointment.status; // This will be 'pending' or 'approved' etc.
                             }
                         }
                         link = `/appointment/book?courseId=${course.id}&triggerType=before-enroll&appointmentSettingId=${action.config.appointmentSettingId}`;
@@ -100,8 +99,8 @@ function CourseRequirementsGate({ course }: { course: Course }) {
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'passed':
-            case 'approved':
             case 'auto-passed': return <Badge>{t('req_dialog_status_passed')}</Badge>;
+            case 'approved': return <Badge className="bg-blue-500 hover:bg-blue-600">{t('req_dialog_status_confirmed')}</Badge>;
             case 'pending': return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
             case 'rejected':
             case 'failed': return <Badge variant="destructive">{t('req_dialog_status_failed')}</Badge>;
