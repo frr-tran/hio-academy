@@ -266,6 +266,7 @@ export default function CertificatePage() {
                 const afterLearningTrigger = flowSubmissionData.triggerGroups?.find((tg: any) => tg.triggerType === 'after-learning');
                 if (afterLearningTrigger?.actions?.length > 0) {
                     for (const action of afterLearningTrigger.actions) {
+                        // Check status directly from the submission document
                         if (action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed') {
                             hasPassedAllRequirements = false;
                             break;
@@ -273,17 +274,11 @@ export default function CertificatePage() {
                     }
                 }
             } else {
+                // If there's no submission doc, but the flow defines after-learning actions, then they are not met.
                 const flowDef = await getCourseFlowById(fetchedCourse.courseFlowId);
                 if (flowDef?.triggerGroups.some(tg => tg.triggerType === 'after-learning' && tg.actions.length > 0)) {
                     hasPassedAllRequirements = false;
                 }
-            }
-          } else {
-            // Legacy check if no flow is attached
-            const hasLegacyQuiz = fetchedCourse.quiz && fetchedCourse.quiz.length > 0;
-            if (hasLegacyQuiz) {
-                const quizProgress = progressMap.get(`${courseId}_final_quiz`);
-                hasPassedAllRequirements = !!quizProgress && !!quizProgress.quizScore && quizProgress.quizScore >= 80;
             }
           }
 
