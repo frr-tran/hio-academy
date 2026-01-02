@@ -621,51 +621,69 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string, tran
         
         const updatedTriggerGroups = JSON.parse(JSON.stringify(flowSubmissionData.triggerGroups)); // Deep copy to modify
 
-        // STEP 3: CHECK 'BEFORE-ENROLL' TRIGGER GROUP
-        let allBeforeEnrollActionsMet = true;
-        const beforeEnrollTriggerIndex = updatedTriggerGroups.findIndex((tg: any) => tg.triggerType === 'before-enroll');
-
-        if (beforeEnrollTriggerIndex > -1) {
-            const beforeEnrollTrigger = updatedTriggerGroups[beforeEnrollTriggerIndex];
-            for (let i = 0; i < beforeEnrollTrigger.actions.length; i++) {
-                const action = beforeEnrollTrigger.actions[i];
-                // Only re-check if status is not already a final "passed" state.
+        // STEP 3: SYNCHRONIZE STATUS FOR ALL TRIGGER GROUPS
+        for (let tgIndex = 0; tgIndex < updatedTriggerGroups.length; tgIndex++) {
+            const triggerGroup = updatedTriggerGroups[tgIndex];
+            for (let actIndex = 0; actIndex < triggerGroup.actions.length; actIndex++) {
+                const action = triggerGroup.actions[actIndex];
                 if (action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed') {
-                    const isNowCompleted = await isActionCompleted(action, userId, courseId, 'before-enroll');
+                    const isNowCompleted = await isActionCompleted(action, userId, courseId, triggerGroup.triggerType);
                     if (isNowCompleted) {
-                        logger.log(`[FLOW CHECK] Action ${action.type} (config: ${JSON.stringify(action.config)}) is now completed.`);
-                        updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].status = 'passed';
-                        updatedTriggerGroups[beforeEnrollTriggerIndex].actions[i].updatedAt = new Date();
-                    } else {
-                        allBeforeEnrollActionsMet = false;
+                        logger.log(`[FLOW CHECK] Action ${action.type} for trigger ${triggerGroup.triggerType} is now completed.`);
+                        updatedTriggerGroups[tgIndex].actions[actIndex].status = 'passed'; // Standardize to 'passed'
+                        updatedTriggerGroups[tgIndex].actions[actIndex].updatedAt = new Date();
                     }
                 }
             }
         }
         
         // STEP 4: COMMIT UPDATED STATUSES
-        // This is crucial for keeping the user's progress up-to-date.
         trans.update(flowSubmissionRef, { triggerGroups: updatedTriggerGroups });
 
-        // STEP 5: DETERMINE THE OUTCOME
-        if (!isEnrolled && allBeforeEnrollActionsMet) {
-            logger.log(`[FLOW CHECK] All 'before-enroll' actions met. Enrolling user ${userId} in course ${courseId}.`);
-            await enrollUserInCourse(userId, courseId, trans);
-            return { status: 'enrolled', message: 'All pre-enrollment requirements met, user enrolled.' };
-        }
+        // STEP 5: DETERMINE THE OUTCOME BASED ON THE NEWLY SYNCED STATE
         
-        if (!allBeforeEnrollActionsMet) {
-            const nextAction = updatedTriggerGroups[beforeEnrollTriggerIndex]?.actions.find(
-                (act: any) => act.status !== 'passed' && act.status !== 'approved' && act.status !== 'auto-passed'
+        // Check 'before-enroll' trigger
+        const beforeEnrollTrigger = updatedTriggerGroups.find((tg: any) => tg.triggerType === 'before-enroll');
+        if (beforeEnrollTrigger && !isEnrolled) {
+            const allBeforeEnrollActionsMet = beforeEnrollTrigger.actions.every(
+                (act: any) => act.status === 'passed' || act.status === 'approved' || act.status === 'auto-passed'
             );
-            logger.log(`[FLOW CHECK] Not all requirements met. Next action: ${nextAction?.type}`);
-            return { status: 'pending', message: 'Not all requirements met.', nextAction: nextAction ? { ...nextAction, triggerType: 'before-enroll' } : null };
+            if (allBeforeEnrollActionsMet) {
+                logger.log(`[FLOW CHECK] All 'before-enroll' actions met. Enrolling user ${userId} in course ${courseId}.`);
+                await enrollUserInCourse(userId, courseId, trans);
+                return { status: 'enrolled', message: 'All pre-enrollment requirements met, user enrolled.' };
+            } else {
+                const nextAction = beforeEnrollTrigger.actions.find(
+                    (act: any) => act.status !== 'passed' && act.status !== 'approved' && act.status !== 'auto-passed'
+                );
+                logger.log(`[FLOW CHECK] Not all 'before-enroll' requirements met. Next action: ${nextAction?.type}`);
+                return { status: 'pending', message: 'Pre-enrollment requirements pending.', nextAction: nextAction ? { ...nextAction, triggerType: 'before-enroll' } : null };
+            }
         }
         
-        // If we reach here, it means 'before-enroll' is done (or doesn't exist) and user is enrolled.
-        // We can add logic for 'after-learning' here in the future if needed.
-        logger.log(`[FLOW CHECK] Flow check completed for user ${userId}. Status is 'completed' or 'already-enrolled'.`);
-        return { status: isEnrolled ? 'already-enrolled' : 'completed', message: 'All requirements met.' };
+        // Check 'after-learning' trigger (only if enrolled)
+        if (isEnrolled) {
+            const afterLearningTrigger = updatedTriggerGroups.find((tg: any) => tg.triggerType === 'after-learning');
+            if (afterLearningTrigger) {
+                 const allAfterLearningActionsMet = afterLearningTrigger.actions.every(
+                    (act: any) => act.status === 'passed' || act.status === 'approved' || act.status === 'auto-passed'
+                );
+                if (allAfterLearningActionsMet) {
+                    logger.log(`[FLOW CHECK] All 'after-learning' actions met for user ${userId}.`);
+                    return { status: 'completed', message: 'All after-learning requirements met.' };
+                } else {
+                     const nextAction = afterLearningTrigger.actions.find(
+                        (act: any) => act.status !== 'passed' && act.status !== 'approved' && act.status !== 'auto-passed'
+                    );
+                    logger.log(`[FLOW CHECK] Not all 'after-learning' requirements met. Next action: ${nextAction?.type}`);
+                    return { status: 'pending', message: 'After-learning requirements pending.', nextAction: nextAction ? { ...nextAction, triggerType: 'after-learning' } : null };
+                }
+            }
+        }
+        
+        // Default outcome if no specific flow logic matches
+        logger.log(`[FLOW CHECK] Flow check completed for user ${userId}. No immediate action triggered.`);
+        return { status: isEnrolled ? 'already-enrolled' : 'completed', message: 'All requirements met or no pending flow.' };
     };
 
     // Run the main logic, wrapped in a transaction if one wasn't provided.
