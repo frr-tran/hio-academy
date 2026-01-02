@@ -6,21 +6,14 @@ import { Course, CourseWithProgress, LessonProgress } from './courses'; // Reuse
 import { LearningPath } from './learning-paths';
 import { slugify } from '@/lib/utils';
 import { Timestamp, DocumentData, Firestore } from 'firebase-admin/firestore';
-import { Role } from './auth';
 
 // Helper function to initialize Firebase Admin SDK if not already done
-function initializeAdminApp(): admin.app.App {
-    if (admin.apps.length > 0) {
-        return admin.app();
-    }
-    // When running in a Google Cloud environment (like App Hosting),
-    // the SDK can automatically find the service account credentials.
-    return admin.initializeApp();
-}
-
-// Function to get the initialized Firestore instance
 function getDb(): Firestore {
-    initializeAdminApp();
+    if (admin.apps.length === 0) {
+        // When running in a Google Cloud environment (like App Hosting),
+        // the SDK can automatically find the service account credentials.
+        admin.initializeApp();
+    }
     return admin.firestore();
 }
 
@@ -44,15 +37,12 @@ export async function getAllCourses(): Promise<Course[]> {
 
 // Corrected server-side version of getCourseById
 export async function getCourseById(id: string): Promise<Course | null> {
-    console.log(`[SERVER FUNCTIONS] getCourseById called for ID: ${id}`);
     const db = getDb();
     try {
-        console.log(`[SERVER FUNCTIONS] Attempting to fetch doc from 'courses/${id}'`);
         const docRef = db.collection('courses').doc(id);
         const docSnap = await docRef.get();
 
         if (docSnap.exists) {
-            console.log(`[SERVER FUNCTIONS] Found course document for ID: ${id}`);
             const data = docSnap.data() as DocumentData;
             // Ensure all fields, especially `modules`, are correctly mapped.
             return {
@@ -75,7 +65,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
                 courseFlowId: data.courseFlowId || '',
             } as Course;
         } else {
-            console.log(`[SERVER FUNCTIONS] Course with ID ${id} not found in the root 'courses' collection.`);
+            console.log(`[SERVER FUNCTIONS] Course with ID ${id} not found.`);
             return null;
         }
     } catch (error) {

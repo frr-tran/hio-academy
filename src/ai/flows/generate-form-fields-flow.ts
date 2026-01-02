@@ -133,11 +133,14 @@ const generateFieldsFlow = ai.defineFlow(
 const getCourseContentFromId = async (courseId: string, onDebug?: (message: string, data?: any) => void): Promise<{ vi: string, en: string }> => {
     onDebug?.(`[AI FLOW] Calling getCourseById for ID: ${courseId}`);
     const course = await getCourseById(courseId);
+
+    // CRITICAL FIX: Check if the course is null and throw an error.
     if (!course) {
         onDebug?.(`[AI FLOW] Course with ID ${courseId} not found by server-function.`);
         throw new Error(`Course with ID ${courseId} not found.`);
     }
-    onDebug?.(`[AI FLOW] Course found: ${course.title}`);
+
+    onDebug?.(`[AI FLOW] Course found. Title: ${(course.title as any)?.vi || course.title}`);
 
     const getBilingualDefault = (field: any): { vi: string, en: string } => {
         if (typeof field === 'object' && field !== null) {
@@ -157,6 +160,7 @@ const getCourseContentFromId = async (courseId: string, onDebug?: (message: stri
         if (module.transcript) {
             moduleContent = getBilingualDefault(module.transcript);
         } else if (module.type === 'text' && module.content) {
+            // Ensure content is treated as bilingual even if it's a plain string
             moduleContent = getBilingualDefault(module.content);
         }
 
