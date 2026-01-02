@@ -105,6 +105,34 @@ export default function CertificatePage() {
         setIsDownloading(false);
     }
   };
+
+  const triggerAfterCertificationActions = useCallback(async (currentCourse: Course) => {
+    if (!currentCourse.courseFlowId || !user) return;
+
+    const { firestore } = initializeFirebase();
+    const flowSubmissionRef = doc(firestore, `courses/${currentCourse.id}/flowSubmissions/${user.uid}`);
+    const flowSubmissionSnap = await getDoc(flowSubmissionRef);
+    
+    if (!flowSubmissionSnap.exists()) return;
+
+    const flowData = flowSubmissionSnap.data();
+
+    const afterCertTrigger = flowData?.triggerGroups.find((tg: any) => tg.triggerType === 'after-certification');
+    
+    if (afterCertTrigger && afterCertTrigger.actions.length > 0) {
+        const popupAction = afterCertTrigger.actions.find((a: any) => a.type === 'popup-display');
+        
+        if (popupAction && popupAction.config?.popupId && popupAction.status !== 'passed') {
+            const popupData = await getPopupById(popupAction.config.popupId);
+            if (popupData) {
+                setPopupContext({ popupId: popupAction.config.popupId, flowId: currentCourse.courseFlowId });
+                setTimeout(() => {
+                    setActivePopup(popupData);
+                }, 500);
+            }
+        }
+    }
+}, [user]);
   
   const handleGenerateNewCertificate = useCallback(async (isForced = false) => {
     if (!targetUserId || !course) return;
@@ -141,6 +169,9 @@ export default function CertificatePage() {
 
       setCertificateData(finalCertData);
       setIsEligible(true);
+      
+      // Fix: Trigger after-cert actions immediately after certificate creation
+      triggerAfterCertificationActions(course);
 
     } catch (error: any) {
         console.error('Lỗi trong quá trình tạo chứng chỉ mới:', error);
@@ -148,35 +179,8 @@ export default function CertificatePage() {
     } finally {
         generating && setGenerating(false);
     }
-  }, [targetUserId, course, toast, language, certificateData, user]);
+  }, [targetUserId, course, toast, language, certificateData, user, triggerAfterCertificationActions, generating]);
 
-  const triggerAfterCertificationActions = useCallback(async (currentCourse: Course) => {
-    if (!currentCourse.courseFlowId || !user) return;
-
-    const { firestore } = initializeFirebase();
-    const flowSubmissionRef = doc(firestore, `courses/${currentCourse.id}/flowSubmissions/${user.uid}`);
-    const flowSubmissionSnap = await getDoc(flowSubmissionRef);
-    
-    if (!flowSubmissionSnap.exists()) return;
-
-    const flowData = flowSubmissionSnap.data();
-
-    const afterCertTrigger = flowData?.triggerGroups.find((tg: any) => tg.triggerType === 'after-certification');
-    
-    if (afterCertTrigger && afterCertTrigger.actions.length > 0) {
-        const popupAction = afterCertTrigger.actions.find((a: any) => a.type === 'popup-display');
-        
-        if (popupAction && popupAction.config?.popupId && popupAction.status !== 'passed') {
-            const popupData = await getPopupById(popupAction.config.popupId);
-            if (popupData) {
-                setPopupContext({ popupId: popupAction.config.popupId, flowId: currentCourse.courseFlowId });
-                setTimeout(() => {
-                    setActivePopup(popupData);
-                }, 500);
-            }
-        }
-    }
-}, [user]);
 
  const handleConfirmPopup = useCallback(async () => {
     if (!user || !courseId || !popupContext) {
@@ -266,7 +270,6 @@ export default function CertificatePage() {
                 const afterLearningTrigger = flowSubmissionData.triggerGroups?.find((tg: any) => tg.triggerType === 'after-learning');
                 if (afterLearningTrigger?.actions?.length > 0) {
                     for (const action of afterLearningTrigger.actions) {
-                        // Check status directly from the submission document
                         if (action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed') {
                             hasPassedAllRequirements = false;
                             break;
@@ -274,7 +277,6 @@ export default function CertificatePage() {
                     }
                 }
             } else {
-                // If there's no submission doc, but the flow defines after-learning actions, then they are not met.
                 const flowDef = await getCourseFlowById(fetchedCourse.courseFlowId);
                 if (flowDef?.triggerGroups.some(tg => tg.triggerType === 'after-learning' && tg.actions.length > 0)) {
                     hasPassedAllRequirements = false;
