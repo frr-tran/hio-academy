@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -33,7 +34,7 @@ import { useCourseLessonContext } from './layout'; // Import the shared context
 import type { Course, Module } from '@/firebase/courses';
 import { getCourseFlowById } from '@/firebase/course-flows';
 import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
-import { checkAppointmentStatus } from '@/firebase/appointments';
+import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appointments';
 import { getAppointmentSettingById, getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
 import { PopupDisplayDialog } from '@/components/user/course-carousel';
 import { getPopupById, Popup } from '@/firebase/popups';
@@ -60,6 +61,7 @@ export default function CourseViewerPage() {
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
+  const [afterCertificationActions, setAfterCertificationActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
   const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
   const [availableTemplates, setAvailableTemplates] = useState<SubmissionTemplate[]>([]);
@@ -115,32 +117,34 @@ export default function CourseViewerPage() {
             const { firestore } = initializeFirebase();
             const flow = await getCourseFlowById(course.courseFlowId);
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
             
             if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
                 setAfterLearningActions(afterLearningTrigger.actions);
-
-                const newCompletedActions = new Set<string>();
-                const flowSubmissionSnap = await getDoc(doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`));
-                const flowSubmissionData = flowSubmissionSnap.data();
-
-                for (const action of afterLearningTrigger.actions) {
-                    let isActionCompleted = false;
-                    const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
-
-                    if (action.type === 'book-appointment' && action.config?.appointmentSettingId) {
-                        const status = await checkAppointmentStatus(user.uid, course.id, 'after-learning', action.config.appointmentSettingId);
-                        if (status === 'passed') isActionCompleted = true;
-                    } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                        const status = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
-                        if (status === 'approved' || status === 'auto-passed') isActionCompleted = true;
-                    }
-                    
-                    if(isActionCompleted && actionIdentifier) {
-                         newCompletedActions.add(actionIdentifier);
-                    }
-                }
-                setCompletedActions(newCompletedActions);
             }
+            if(afterCertTrigger && afterCertTrigger.actions.length > 0) {
+                setAfterCertificationActions(afterCertTrigger.actions);
+            }
+
+            const newCompletedActions = new Set<string>();
+            const flowSubmissionSnap = await getDoc(doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`));
+            const flowSubmissionData = flowSubmissionSnap.data();
+
+            const allRelevantActions = [...(afterLearningTrigger?.actions || []), ...(afterCertTrigger?.actions || [])];
+
+            for (const action of allRelevantActions) {
+                const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config?.popupId;
+
+                const actionStatusInDoc = flowSubmissionData?.triggerGroups
+                    ?.flatMap((g: any) => g.actions)
+                    .find((a: any) => a.config?.submissionTemplateId === action.config?.submissionTemplateId || a.config?.appointmentSettingId === action.config?.appointmentSettingId || a.config?.popupId === action.config?.popupId)
+                    ?.status;
+                
+                if (actionStatusInDoc === 'passed' || actionStatusInDoc === 'approved' || actionStatusInDoc === 'auto-passed') {
+                    if (actionIdentifier) newCompletedActions.add(actionIdentifier);
+                }
+            }
+            setCompletedActions(newCompletedActions);
             setCheckingFlowStatus(false);
         }
         checkFlowStatus();
@@ -238,7 +242,8 @@ export default function CourseViewerPage() {
     useEffect(() => {
       const fetchDetails = async () => {
         const details: Record<string, string> = {};
-        for (const action of afterLearningActions) {
+        const allActions = [...afterLearningActions, ...afterCertificationActions];
+        for (const action of allActions) {
           if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
             const template = await getSubmissionTemplateById(action.config.submissionTemplateId);
             if (template) {
@@ -249,15 +254,20 @@ export default function CourseViewerPage() {
             if (setting) {
               details[action.config.appointmentSettingId] = typeof setting.name === 'string' ? setting.name : (setting.name[language] || setting.name.vi);
             }
+          } else if (action.type === 'popup-display' && action.config?.popupId) {
+            const popup = await getPopupById(action.config.popupId);
+             if (popup) {
+              details[action.config.popupId] = typeof popup.title === 'string' ? popup.title : (popup.title[language] || popup.title.vi);
+            }
           }
         }
         setActionDetails(details);
       };
   
-      if (afterLearningActions.length > 0) {
+      if (afterLearningActions.length > 0 || afterCertificationActions.length > 0) {
         fetchDetails();
       }
-    }, [afterLearningActions, language]);
+    }, [afterLearningActions, afterCertificationActions, language]);
   
   
     if (!isCourseCompleted) return null;
@@ -268,38 +278,34 @@ export default function CourseViewerPage() {
     const getActionText = (action: any) => {
       if (action.type === 'book-appointment') return t('appointment_book_title');
       if (action.type === 'submit-work') return t('req_dialog_complete_submission');
+      if (action.type === 'popup-display') return t('req_dialog_view_popup');
       return 'Complete Action';
     };
+    
+    const getActionIcon = (type: string) => {
+        if (type === 'book-appointment') return <CalendarDays className="mr-2 h-4 w-4" />;
+        if (type === 'submit-work') return <FileQuestion className="mr-2 h-4 w-4" />;
+        if (type === 'popup-display') return <PanelTopOpen className="mr-2 h-4 w-4" />;
+        return <ChevronRight className="mr-2 h-4 w-4" />;
+    }
+     
+    const getActionLink = (action: any) => {
+       if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+           return `/submission?courseId=${id}&templateId=${action.config.submissionTemplateId}&triggerType=${action.triggerType || 'after-learning'}`;
+       }
+        if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=${action.triggerType || 'after-learning'}&appointmentSettingId=${action.config.appointmentSettingId}`;
+        if (action.type === 'popup-display') return `/courses/${id}?showPopup=${action.config.popupId}`;
+        return '#';
+    }
+
   
-    if (afterLearningActions.length > 0) {
-        const allFlowActionsCompleted = afterLearningActions.every(action => {
-            const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
-            return completedActions.has(actionIdentifier);
-        });
-  
-        if (allFlowActionsCompleted) {
-            // All after-learning actions are done, show certificate button
-            return (
-                 <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center">
-                        <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
-                        <div>
-                            <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
-                            <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
-                        </div>
-                    </div>
-                    <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                        <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
-                            <Award className="mr-2 h-4 w-4" />
-                            {t('get_your_certificate')}
-                        </Link>
-                    </Button>
-                </div>
-            );
-        }
-  
+    const allAfterLearningActionsCompleted = afterLearningActions.every(action => {
+        const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
+        return completedActions.has(actionIdentifier);
+    });
+
+    if (!allAfterLearningActionsCompleted) {
         let pendingActionFound = false;
-        // Not all actions are done, show the list of actions
         return (
             <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
                 <h4 className="font-bold text-secondary">{t('req_dialog_step_complete')}</h4>
@@ -308,21 +314,6 @@ export default function CourseViewerPage() {
                     {afterLearningActions.map((action, index) => {
                          const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
                          const isActionCompleted = completedActions.has(actionIdentifier);
-                         
-                         const getActionIcon = (type: string) => {
-                             if (type === 'book-appointment') return <CalendarDays className="mr-2 h-4 w-4" />;
-                             if (type === 'submit-work') return <FileQuestion className="mr-2 h-4 w-4" />;
-                             return <ChevronRight className="mr-2 h-4 w-4" />;
-                         }
-                         
-                         const getActionLink = (action: any) => {
-                            if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
-                                return `/submission?courseId=${id}&templateId=${action.config.submissionTemplateId}&triggerType=after-learning`;
-                            }
-                             if (action.type === 'book-appointment') return `/appointment/book?courseId=${id}&triggerType=after-learning&appointmentSettingId=${action.config.appointmentSettingId}`;
-                             return '#';
-                         }
-
                          const isButtonDisabled = pendingActionFound;
                          if (!isActionCompleted && !pendingActionFound) {
                             pendingActionFound = true;
@@ -358,20 +349,46 @@ export default function CourseViewerPage() {
     
     // Case 3: All requirements met, eligible for certificate
     return (
-        <div className="my-6 p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center">
-                <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
-                <div>
-                    <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
-                    <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
+        <div className="my-6 space-y-6">
+            <div className="p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center">
+                    <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
+                    <div>
+                        <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
+                        <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
+                    </div>
                 </div>
+                <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                    <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
+                        <Award className="mr-2 h-4 w-4" />
+                        {t('get_your_certificate')}
+                    </Link>
+                </Button>
             </div>
-            <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
-                    <Award className="mr-2 h-4 w-4" />
-                    {t('get_your_certificate')}
-                </Link>
-            </Button>
+
+            {afterCertificationActions.length > 0 && (
+                 <div className="p-4 bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <h4 className="font-bold text-blue-800 dark:text-blue-200">{t('req_dialog_step_after_cert')}</h4>
+                    <p className="text-sm text-blue-700 dark:text-blue-300 mb-4">Các bước tiếp theo bạn có thể thực hiện.</p>
+                     <div className="space-y-2">
+                         {afterCertificationActions.map((action, index) => (
+                            <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
+                                <div className="flex items-center gap-2">
+                                     <span className={cn("font-medium")}>
+                                        {getActionText(action)}: <span className="font-normal italic">{actionDetails[action.config?.popupId] || '...'}</span>
+                                    </span>
+                                </div>
+                                <Button asChild size="sm" variant="outline">
+                                    <Link href={getActionLink(action)}>
+                                        {getActionIcon(action.type)}
+                                        {getActionText(action)}
+                                    </Link>
+                                </Button>
+                            </div>
+                         ))}
+                    </div>
+                 </div>
+            )}
         </div>
     );
   };
@@ -554,3 +571,4 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
