@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -425,12 +426,18 @@ export default function AppointmentsPage() {
                          <div className="flex gap-2 justify-end">
                             {appointment.isOffline ? (
                                 <>
-                                 <Button variant="outline" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
-                                    {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />} {t('call_status_passed')}
-                                 </Button>
-                                 <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'failed')} disabled={isUpdating === appointment.id}>
-                                    <XCircle className="mr-2 h-4 w-4" /> {t('call_status_failed')}
-                                 </Button>
+                                 {appointment.callStatus ? (
+                                      <span className="text-xs text-muted-foreground">{t('processed')}</span>
+                                 ) : (
+                                    <>
+                                        <Button variant="outline" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'passed')} disabled={isUpdating === appointment.id}>
+                                            {isUpdating === appointment.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />} {t('call_status_passed')}
+                                        </Button>
+                                        <Button variant="destructive" size="sm" onClick={() => handleCallStatusUpdate(appointment, 'failed')} disabled={isUpdating === appointment.id}>
+                                            <XCircle className="mr-2 h-4 w-4" /> {t('call_status_failed')}
+                                        </Button>
+                                    </>
+                                 )}
                                 </>
                             ) : (
                                 <>
