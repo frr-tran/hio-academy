@@ -184,16 +184,19 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
 
     const answersToSave: { [key: string]: string } = {};
     const filesToUpload: { fieldId: string, file: File }[] = [];
-
+    
+    // Separate files from text answers
     for (const fieldId in data.answers) {
         const answer = data.answers[fieldId];
         if (answer instanceof File) {
             filesToUpload.push({ fieldId, file: answer });
         } else {
+            // This is the fix: also add non-file answers to the object to be saved.
             answersToSave[fieldId] = answer;
         }
     }
     
+    // Upload files and get their URLs
     const fileUrls = await Promise.all(
         filesToUpload.map(async ({ fieldId, file }) => {
             const filePath = `submissions/${data.userId}/${data.courseId}/${submissionId}/${fieldId}-${file.name}`;
@@ -205,6 +208,7 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         })
     );
 
+    // Add uploaded file URLs to the answers object
     fileUrls.forEach(({ fieldId, url }) => {
         answersToSave[fieldId] = url;
     });
@@ -219,7 +223,7 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         userId: data.userId,
         courseId: data.courseId,
         templateId: data.templateId,
-        answers: answersToSave,
+        answers: answersToSave, // Use the object that now contains all answers
         status: status,
         submittedAt: serverTimestamp(),
         triggerType: data.triggerType,

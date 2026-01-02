@@ -179,7 +179,7 @@ function SubmissionForm() {
                             {previousSubmission?.answers?.[fieldName] && (
                                 <div className="mt-2 text-sm text-muted-foreground">
                                     <p>Tệp đã nộp: 
-                                        <a href={previousSubmission.answers[fieldName]} target="_blank" rel="noopener noreferrer" className="ml-1 text-primary hover:underline">{previousSubmission.answers[fieldName].split('%2F').pop().split('?')[0]}</a>
+                                        <a href={previousSubmission.answers[fieldName]} target="_blank" rel="noopener noreferrer" className="ml-1 text-primary hover:underline">{decodeURIComponent(previousSubmission.answers[fieldName].split('%2F').pop().split('?')[0])}</a>
                                     </p>
                                 </div>
                             )}
