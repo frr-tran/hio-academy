@@ -190,6 +190,22 @@ export function UserDashboard() {
             </div>
         </div>
 
+        {/* Temporary Debug Block */}
+        <Card className="bg-yellow-50 border-yellow-200">
+            <CardHeader>
+                <CardTitle className="text-yellow-800">Debug Info: Learning Path Logic</CardTitle>
+            </CardHeader>
+            <CardContent className="text-yellow-700 text-sm space-y-1">
+                <p><strong>Loading Data:</strong> {loading || authLoading ? 'Yes' : 'No'}</p>
+                <p><strong>Onboarding Completed:</strong> {profile?.onboardingCompleted ? 'Yes' : 'No'}</p>
+                <p><strong>Enrolled Courses:</strong> {enrolledCourses.length}</p>
+                <p><strong>Path Declined:</strong> {learningPathDeclined ? 'Yes' : 'No'}</p>
+                <p><strong>Suggested Path Found:</strong> {suggestedLearningPath ? 'Yes (' + suggestedLearningPath.title + ')' : 'No'}</p>
+                <p><strong>Courses in Path:</strong> {learningPathCourses.length}</p>
+            </CardContent>
+        </Card>
+        {/* End Temporary Debug Block */}
+
         {suggestedLearningPath && learningPathCourses.length > 0 && !learningPathDeclined && (
             <Card className="bg-accent/10 border-accent/50">
                 <CardHeader>
