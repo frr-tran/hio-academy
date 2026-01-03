@@ -35,26 +35,43 @@ export function UserDashboard() {
 
   const findMatchingPath = useCallback((paths: LearningPath[], profileData: UserProfile | null): LearningPath | null => {
     if (!profileData) return null;
+
     for (const path of paths) {
-      const { targetCriteria } = path;
-      let hasCriteria = false;
-      let isMatched = false;
-      if (targetCriteria.ageRanges && targetCriteria.ageRanges.length > 0) {
-        hasCriteria = true;
-        if (profileData.ageRange && targetCriteria.ageRanges.includes(profileData.ageRange)) isMatched = true;
-      }
-      if (!isMatched && targetCriteria.experiences && targetCriteria.experiences.length > 0) {
-        hasCriteria = true;
-        if (profileData.experience && targetCriteria.experiences.includes(profileData.experience)) isMatched = true;
-      }
-      if (!isMatched && targetCriteria.professions && targetCriteria.professions.length > 0) {
-        hasCriteria = true;
-        if (profileData.profession && targetCriteria.professions.includes(profileData.profession)) isMatched = true;
-      }
-      if (hasCriteria && isMatched) return path;
+        const { targetCriteria } = path;
+        let isMatch = true;
+
+        // Check age range
+        if (targetCriteria.ageRanges && targetCriteria.ageRanges.length > 0) {
+            if (!profileData.ageRange || !targetCriteria.ageRanges.includes(profileData.ageRange)) {
+                isMatch = false;
+            }
+        }
+
+        // Check experience, only if still a match
+        if (isMatch && targetCriteria.experiences && targetCriteria.experiences.length > 0) {
+            if (!profileData.experience || !targetCriteria.experiences.includes(profileData.experience)) {
+                isMatch = false;
+            }
+        }
+
+        // Check profession, only if still a match
+        if (isMatch && targetCriteria.professions && targetCriteria.professions.length > 0) {
+            if (!profileData.profession || !targetCriteria.professions.includes(profileData.profession)) {
+                isMatch = false;
+            }
+        }
+
+        if (isMatch) {
+            // Check if any criteria was actually set. If all criteria arrays are empty, it's not a valid targeted path.
+            const hasAnyCriteria = (targetCriteria.ageRanges?.length > 0) || (targetCriteria.experiences?.length > 0) || (targetCriteria.professions?.length > 0);
+            if (hasAnyCriteria) {
+                return path; // Found a path where all defined criteria match
+            }
+        }
     }
-    return null;
-  }, []);
+
+    return null; // No suitable path found
+}, []);
   
   useEffect(() => {
     async function fetchAllData() {
