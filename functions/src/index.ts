@@ -646,10 +646,13 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string, tran
                 return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
             }
             const flowDefData = flowDefDoc.data()!;
+            const now = admin.firestore.FieldValue.serverTimestamp();
             const initialSubmissionData = {
                 userId: userId,
                 courseId: courseId,
                 flowId: flowId,
+                createdAt: now,
+                updatedAt: now,
                 triggerGroups: flowDefData.triggerGroups.map((group: any) => ({
                     ...group,
                     actions: group.actions.map((action: any) => ({
@@ -684,7 +687,10 @@ async function _checkFlowStatusAndProceed(userId: string, courseId: string, tran
         }
         
         // STEP 4: COMMIT UPDATED STATUSES
-        trans.update(flowSubmissionRef, { triggerGroups: updatedTriggerGroups });
+        trans.update(flowSubmissionRef, { 
+            triggerGroups: updatedTriggerGroups,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
 
         // STEP 5: DETERMINE THE OUTCOME BASED ON THE NEWLY SYNCED STATE
         
@@ -858,6 +864,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             courseId = data.courseId;
             userId = data.userId;
             newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            const courseDoc = await db.collection('courses').doc(courseId).get();
+            const courseTitle = courseDoc.exists() ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'the course';
 
             await ref.update({
                 status: newStatus,
@@ -870,7 +878,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 userId,
                 newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title',
                 newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message',
-                { courseTitle: data.courseTitle || 'the course' }, // Ensure courseTitle exists
+                { courseTitle: courseTitle }, // Ensure courseTitle exists
                 `/courses/${courseId}`
             );
         }
