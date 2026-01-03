@@ -865,7 +865,14 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 reviewerId: userWhoClicked.id,
             });
 
-            // The notification sending logic is now removed from here and handled by the onSubmissionCreate trigger.
+            // Logic to send notification to student
+            await sendStudentNotification(
+                userId,
+                newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title',
+                newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message',
+                { courseTitle: data.courseTitle || 'the course' }, // Ensure courseTitle exists
+                `/courses/${courseId}`
+            );
         }
 
         // After updating the status, call the central flow checker
@@ -964,3 +971,5 @@ export const onSubmissionCreate = onDocumentCreated(
         }
     }
 );
+
+    
