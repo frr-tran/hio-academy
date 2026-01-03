@@ -83,10 +83,8 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                         link = `/appointment/book?courseId=${course.id}&triggerType=before-enroll&appointmentSettingId=${action.config.appointmentSettingId}`;
                     } else if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
                         const submissionStatus = await getSubmissionStatus(user.uid, course.id, action.config.submissionTemplateId);
-                        if (submissionStatus === 'approved' || submissionStatus === 'auto-passed') {
-                            status = 'passed';
-                        } else if (submissionStatus) {
-                            status = 'pending-approval';
+                        if(submissionStatus) {
+                            status = submissionStatus;
                         }
                         link = `/submission?courseId=${course.id}&templateId=${action.config.submissionTemplateId}&triggerType=before-enroll`;
                     }
@@ -127,17 +125,21 @@ function CourseRequirementsGate({ course }: { course: Course }) {
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'passed':
-            case 'auto-passed': return <Badge>{t('req_dialog_status_passed')}</Badge>;
-            case 'approved': return <Badge className="bg-blue-500 hover:bg-blue-600">{t('req_dialog_status_confirmed')}</Badge>;
-            case 'pending-approval':
-            case 'pending': return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
+            case 'auto-passed': 
+            case 'approved':
+                return <Badge>{t('req_dialog_status_passed')}</Badge>;
+            case 'pending': 
+                return <Badge variant="secondary">{t('req_dialog_status_pending')}</Badge>;
             case 'rejected':
-            case 'failed': return <Badge variant="destructive">{t('req_dialog_status_failed')}</Badge>;
-            default: return <Badge variant="outline">{t('req_dialog_status_not_started')}</Badge>;
+            case 'failed': 
+                return <Badge variant="destructive">{t('req_dialog_status_failed')}</Badge>;
+            default: 
+                return <Badge variant="outline">{t('req_dialog_status_not_started')}</Badge>;
         }
     };
     
-    const nextPendingAction = actionStatuses.find(action => action.status !== 'passed' && action.status !== 'approved' && action.status !== 'auto-passed');
+    const nextPendingAction = actionStatuses.find(action => !['passed', 'approved', 'auto-passed'].includes(action.status));
+
 
     return (
         <div className="text-center max-w-4xl mx-auto">
@@ -153,7 +155,7 @@ function CourseRequirementsGate({ course }: { course: Course }) {
                         {actionStatuses.map((action, index) => (
                              <div key={index} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm p-3 rounded-md border bg-muted/50">
                                 <div className="flex items-center gap-3">
-                                    {(action.status === 'passed' || action.status === 'approved' || action.status === 'auto-passed') ? <CheckCircle className="h-5 w-5 text-green-500" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
+                                    {['passed', 'approved', 'auto-passed'].includes(action.status) ? <CheckCircle className="h-5 w-5 text-green-500" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
                                     <div className="flex items-center gap-2">
                                         {getRequirementIcon(action.type)}
                                         <span className="font-medium">{getRequirementText(action)}</span>
