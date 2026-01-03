@@ -551,10 +551,13 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
                 return { status: 'enrolled', message: 'Flow not found, enrolled directly.' };
             }
             const flowDefData = flowDefDoc.data();
+            const now = admin.firestore.FieldValue.serverTimestamp();
             const initialSubmissionData = {
                 userId: userId,
                 courseId: courseId,
                 flowId: flowId,
+                createdAt: now,
+                updatedAt: now,
                 triggerGroups: flowDefData.triggerGroups.map((group) => ({
                     ...group,
                     actions: group.actions.map((action) => ({
@@ -587,7 +590,10 @@ async function _checkFlowStatusAndProceed(userId, courseId, transaction) {
             }
         }
         // STEP 4: COMMIT UPDATED STATUSES
-        trans.update(flowSubmissionRef, { triggerGroups: updatedTriggerGroups });
+        trans.update(flowSubmissionRef, {
+            triggerGroups: updatedTriggerGroups,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
         // STEP 5: DETERMINE THE OUTCOME BASED ON THE NEWLY SYNCED STATE
         // Check 'before-enroll' trigger
         const beforeEnrollTrigger = updatedTriggerGroups.find((tg) => tg.triggerType === 'before-enroll');
@@ -728,12 +734,16 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             courseId = data.courseId;
             userId = data.userId;
             newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            const courseDoc = await db.collection('courses').doc(courseId).get();
+            const courseTitle = courseDoc.exists() ? (courseDoc.data().title.vi || courseDoc.data().title.en) : 'the course';
             await ref.update({
                 status: newStatus,
                 reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                 reviewerId: userWhoClicked.id,
             });
-            // The notification sending logic is now removed from here and handled by the onSubmissionCreate trigger.
+            // Logic to send notification to student
+            await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title', newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message', { courseTitle: courseTitle }, // Ensure courseTitle exists
+            `/courses/${courseId}`);
         }
         // After updating the status, call the central flow checker
         if (newStatus && courseId && userId && newStatus === 'approved') {
