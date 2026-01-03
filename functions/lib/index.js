@@ -800,4 +800,25 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: error.message });
     }
 });
+// New Cloud Function triggered by submission creation
+export const onSubmissionCreate = onDocumentCreated("courses/{courseId}/submissions/{submissionId}", async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) {
+        logger.log("No data associated with the event for onSubmissionCreate.");
+        return;
+    }
+    const submissionData = snapshot.data();
+    const submissionPath = snapshot.ref.path;
+    try {
+        await db.collection('submissionNotifications').add({
+            submissionPath: submissionPath,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            source: 'onSubmissionCreate_trigger' // Identify the source
+        });
+        logger.log(`Successfully created submission notification for: ${submissionPath}`);
+    }
+    catch (error) {
+        logger.error(`Failed to create submission notification for ${submissionPath}:`, error);
+    }
+});
 //# sourceMappingURL=index.js.map

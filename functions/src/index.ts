@@ -865,16 +865,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 reviewerId: userWhoClicked.id,
             });
 
-            const courseDoc = await db.collection('courses').doc(courseId).get();
-            const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'the course';
-
-             await sendStudentNotification(
-                userId,
-                newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title',
-                newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message',
-                { courseTitle },
-                `/courses/${courseId}` // Link back to the course page
-            );
+            // The notification sending logic is now removed from here and handled by the onSubmissionCreate trigger.
         }
 
         // After updating the status, call the central flow checker
@@ -959,7 +950,6 @@ export const onSubmissionCreate = onDocumentCreated(
             return;
         }
 
-        const submissionData = snapshot.data();
         const submissionPath = snapshot.ref.path;
 
         try {
