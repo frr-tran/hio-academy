@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -9,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { slugify } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Lock, Download, Loader2, Sparkles, Award } from 'lucide-react';
+import { ArrowLeft, Lock, Download, Loader2, Sparkles, Award, PanelTopOpen } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateCertificate } from '@/ai/flows/generate-certificate-flow';
 import { Certificate } from '@/components/course/certificate';
@@ -355,6 +354,26 @@ export default function CertificatePage() {
               completionDate={certificateData.completionDate.toDate()}
               congratulatoryMessage={displayMessage}
           />
+          {activePopup && (
+              <div className="mt-6 p-4 bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg">
+                <h4 className="font-bold text-blue-800 dark:text-blue-200">{t('req_dialog_step_after_cert')}</h4>
+                <p className="text-sm text-blue-700 dark:text-blue-300 mb-4">Các bước tiếp theo bạn có thể thực hiện.</p>
+                <div className="flex items-center justify-between p-2 rounded-md bg-background">
+                    <div className="flex items-center gap-2">
+                        <PanelTopOpen className="h-5 w-5 text-primary" />
+                        <span className="font-medium">{getDisplayValue(activePopup.title)}</span>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => {
+                        const newPath = `/courses/${courseId}?showPopup=${popupContext?.popupId}`;
+                        // This will trigger the popup dialog in the course viewer page
+                        router.push(newPath);
+                    }}>
+                        Xem Popup
+                        <ArrowLeft className="ml-2 h-4 w-4 transform rotate-180" />
+                    </Button>
+                </div>
+              </div>
+            )}
       </div>
       
       <Dialog open={!!activePopup} onOpenChange={(isOpen) => !isOpen && setActivePopup(null)}>

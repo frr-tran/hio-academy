@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -61,7 +60,6 @@ export default function CourseViewerPage() {
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
-  const [afterCertificationActions, setAfterCertificationActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
   const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
   const [availableTemplates, setAvailableTemplates] = useState<SubmissionTemplate[]>([]);
@@ -117,20 +115,16 @@ export default function CourseViewerPage() {
             const { firestore } = initializeFirebase();
             const flow = await getCourseFlowById(course.courseFlowId);
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
-            const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
             
             if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
                 setAfterLearningActions(afterLearningTrigger.actions);
-            }
-            if(afterCertTrigger && afterCertTrigger.actions.length > 0) {
-                setAfterCertificationActions(afterCertTrigger.actions);
             }
 
             const newCompletedActions = new Set<string>();
             const flowSubmissionSnap = await getDoc(doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`));
             const flowSubmissionData = flowSubmissionSnap.data();
 
-            const allRelevantActions = [...(afterLearningTrigger?.actions || []), ...(afterCertTrigger?.actions || [])];
+            const allRelevantActions = afterLearningTrigger?.actions || [];
 
             for (const action of allRelevantActions) {
                 const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config?.popupId;
@@ -242,8 +236,7 @@ export default function CourseViewerPage() {
     useEffect(() => {
       const fetchDetails = async () => {
         const details: Record<string, string> = {};
-        const allActions = [...afterLearningActions, ...afterCertificationActions];
-        for (const action of allActions) {
+        for (const action of afterLearningActions) {
           if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
             const template = await getSubmissionTemplateById(action.config.submissionTemplateId);
             if (template) {
@@ -264,11 +257,10 @@ export default function CourseViewerPage() {
         setActionDetails(details);
       };
   
-      if (afterLearningActions.length > 0 || afterCertificationActions.length > 0) {
+      if (afterLearningActions.length > 0) {
         fetchDetails();
       }
-    }, [afterLearningActions, afterCertificationActions, language]);
-  
+    }, [afterLearningActions, language]);
   
     if (!isCourseCompleted) return null;
     if (checkingFlowStatus) {
@@ -298,13 +290,14 @@ export default function CourseViewerPage() {
         return '#';
     }
 
-  
-    const allAfterLearningActionsCompleted = afterLearningActions.every(action => {
-        const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
+    const hasAfterLearningActions = afterLearningActions.length > 0;
+    const allAfterLearningActionsCompleted = hasAfterLearningActions && afterLearningActions.every(action => {
+        const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config.popupId;
         return completedActions.has(actionIdentifier);
     });
 
-    if (!allAfterLearningActionsCompleted) {
+    // Case 1: There are pending `after-learning` actions.
+    if (hasAfterLearningActions && !allAfterLearningActionsCompleted) {
         let pendingActionFound = false;
         return (
             <div className="my-6 p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
@@ -312,7 +305,7 @@ export default function CourseViewerPage() {
                 <p className="text-sm text-secondary/90 mb-4">{t('must_complete_100_to_get_certificate')}</p>
                 <div className="space-y-2">
                     {afterLearningActions.map((action, index) => {
-                         const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId;
+                         const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config.popupId;
                          const isActionCompleted = completedActions.has(actionIdentifier);
                          const isButtonDisabled = pendingActionFound;
                          if (!isActionCompleted && !pendingActionFound) {
@@ -347,7 +340,7 @@ export default function CourseViewerPage() {
         );
     }
     
-    // Case 3: All requirements met, eligible for certificate
+    // Case 2: All `after-learning` actions are complete, or there were none. Show certificate button.
     return (
         <div className="my-6 space-y-6">
             <div className="p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -365,30 +358,6 @@ export default function CourseViewerPage() {
                     </Link>
                 </Button>
             </div>
-
-            {afterCertificationActions.length > 0 && (
-                 <div className="p-4 bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg">
-                    <h4 className="font-bold text-blue-800 dark:text-blue-200">{t('req_dialog_step_after_cert')}</h4>
-                    <p className="text-sm text-blue-700 dark:text-blue-300 mb-4">Các bước tiếp theo bạn có thể thực hiện.</p>
-                     <div className="space-y-2">
-                         {afterCertificationActions.map((action, index) => (
-                            <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
-                                <div className="flex items-center gap-2">
-                                     <span className={cn("font-medium")}>
-                                        {getActionText(action)}: <span className="font-normal italic">{actionDetails[action.config?.popupId] || '...'}</span>
-                                    </span>
-                                </div>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link href={getActionLink(action)}>
-                                        {getActionIcon(action.type)}
-                                        {getActionText(action)}
-                                    </Link>
-                                </Button>
-                            </div>
-                         ))}
-                    </div>
-                 </div>
-            )}
         </div>
     );
   };
@@ -571,4 +540,3 @@ export default function CourseViewerPage() {
     </>
   );
 }
-
