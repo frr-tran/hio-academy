@@ -234,8 +234,20 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
     };
 
     try {
+        // This setDoc triggers the onSubmissionCreate Cloud Function
         await setDoc(submissionRef, finalData, { merge: true });
+        
+        // This part was creating the duplicate notification and is now removed.
+        // The onSubmissionCreate Cloud Function is now the single source of truth.
+
+        toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
+        
+        if(triggerType === 'before-enroll') {
+            await checkAndEnrollUserAfterSubmission(data.userId, data.courseId);
+        }
+
         return submissionId;
+
     } catch (serverError: any) {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: submissionRef.path,

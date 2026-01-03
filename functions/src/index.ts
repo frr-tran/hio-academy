@@ -865,6 +865,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             courseId = data.courseId;
             userId = data.userId;
             newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            
             const courseDoc = await db.collection('courses').doc(courseId).get();
             const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'the course';
 
