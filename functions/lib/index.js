@@ -733,10 +733,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
                 reviewerId: userWhoClicked.id,
             });
-            const courseDoc = await db.collection('courses').doc(courseId).get();
-            const courseTitle = courseDoc.exists ? (courseDoc.data().title.vi || courseDoc.data().title.en) : 'the course';
-            await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title', newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message', { courseTitle }, `/courses/${courseId}` // Link back to the course page
-            );
+            // The notification sending logic is now removed from here and handled by the onSubmissionCreate trigger.
         }
         // After updating the status, call the central flow checker
         if (newStatus && courseId && userId && newStatus === 'approved') {
@@ -807,7 +804,6 @@ export const onSubmissionCreate = onDocumentCreated("courses/{courseId}/submissi
         logger.log("No data associated with the event for onSubmissionCreate.");
         return;
     }
-    const submissionData = snapshot.data();
     const submissionPath = snapshot.ref.path;
     try {
         await db.collection('submissionNotifications').add({

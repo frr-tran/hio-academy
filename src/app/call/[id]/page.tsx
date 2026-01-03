@@ -57,33 +57,47 @@ export default function CallPage() {
     };
   }, []);
 
-  const setupStreamsAndListeners = useCallback(async () => {
-    if (!pc.current) return;
-    
+  const setupLocalStream = useCallback(async (audio: boolean, video: boolean) => {
+    if (!pc.current) return false;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      localStreamRef.current = stream;
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
-      setIsCameraOn(true);
-      setIsMicOn(true);
-      setHasCameraPermission(true);
+        const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
+        
+        stream.getTracks().forEach(track => {
+            const sender = pc.current?.getSenders().find(s => s.track?.kind === track.kind);
+            if(sender) {
+                sender.replaceTrack(track);
+            } else {
+                 pc.current!.addTrack(track, stream);
+            }
+            if(track.kind === 'audio') setIsMicOn(track.enabled);
+            if(track.kind === 'video') setIsCameraOn(track.enabled);
+        });
 
-      stream.getTracks().forEach(track => {
-        pc.current!.addTrack(track, stream);
-      });
+        localStreamRef.current = stream;
+        if (localVideoRef.current) {
+            localVideoRef.current.srcObject = stream;
+        }
+        setHasCameraPermission(true);
+        return true;
     } catch (error) {
-      console.error('Error getting media devices.', error);
-      setHasCameraPermission(false);
-      toast({
-        variant: 'destructive',
-        title: t('device_access_error'),
-        description: t('grant_device_permission'),
-      });
-      return;
+        console.error('Error getting media devices.', error);
+        setHasCameraPermission(false);
+        toast({
+            variant: 'destructive',
+            title: t('device_access_error'),
+            description: t('grant_device_permission'),
+        });
+        return false;
     }
+  }, [t, toast]);
+  
 
+  const handleJoinCall = useCallback(async () => {
+    if (!user || !pc.current) return;
+
+    setIsJoining(true);
+    
+    // Set up listeners without waiting for media stream
     pc.current.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         remoteStreamRef.current = event.streams[0];
@@ -93,18 +107,7 @@ export default function CallPage() {
         setRemoteUserJoined(true);
       }
     };
-    setIsJoined(true);
-  }, [toast, t]);
-  
 
-  const handleJoinCall = useCallback(async () => {
-    if (!user || !pc.current) return;
-
-    await setupStreamsAndListeners();
-    if (!localStreamRef.current) {
-      return;
-    }
-    
     const { firestore } = initializeFirebase();
     const callDoc = doc(firestore, 'calls', callId);
     const offerCandidates = collection(callDoc, 'offerCandidates');
@@ -175,10 +178,16 @@ export default function CallPage() {
             });
         });
     }
-  }, [user, callId, setupStreamsAndListeners]);
+     setIsJoined(true);
+  }, [user, callId]);
 
-  const toggleCamera = () => {
-    if (!localStreamRef.current) return;
+  const toggleCamera = async () => {
+    if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
+        const success = await setupLocalStream(isMicOn, true);
+        if(success) setIsCameraOn(true);
+        return;
+    }
+    
     const videoTrack = localStreamRef.current.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
@@ -186,8 +195,12 @@ export default function CallPage() {
     }
   };
 
-  const toggleMicrophone = () => {
-    if (!localStreamRef.current) return;
+  const toggleMicrophone = async () => {
+     if (!localStreamRef.current || !localStreamRef.current.getAudioTracks()[0]) {
+        const success = await setupLocalStream(true, isCameraOn);
+        if(success) setIsMicOn(true);
+        return;
+    }
     const audioTrack = localStreamRef.current.getAudioTracks()[0];
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
@@ -240,7 +253,9 @@ export default function CallPage() {
             <div className="relative aspect-video w-full max-w-xl bg-black/50 rounded-lg overflow-hidden flex items-center justify-center my-8">
                  <User className="h-24 w-24 text-gray-400" />
             </div>
-            <Button onClick={handleJoinCall} size="lg" className="rounded-full h-16 w-48 text-lg">{t('join_call_button')}</Button>
+            <Button onClick={handleJoinCall} size="lg" className="rounded-full h-16 w-48 text-lg" disabled={isConnecting}>
+                {isConnecting ? <Loader2 className="animate-spin" /> : t('join_call_button')}
+            </Button>
              <Button onClick={() => router.back()} variant="ghost" className="absolute top-4 left-4 text-white">
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t('go_back')}
@@ -272,7 +287,7 @@ export default function CallPage() {
             </div>
         )}
             
-        {!hasCameraPermission && (
+        {hasCameraPermission === false && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-30 p-4">
               <Alert variant="destructive" className="max-w-sm">
                 <AlertTitle>{t('access_required')}</AlertTitle>
@@ -299,5 +314,3 @@ export default function CallPage() {
     </div>
   );
 }
-
-    
