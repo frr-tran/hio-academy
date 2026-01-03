@@ -236,6 +236,9 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
     try {
         await setDoc(submissionRef, finalData, { merge: true });
         
+        // The `onSubmissionCreate` Cloud Function will automatically handle creating
+        // the notification. We do not need to do it here.
+
         return submissionId;
     } catch (serverError: any) {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -246,6 +249,7 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         throw serverError;
     }
 }
+
 
 export async function getSubmission(courseId: string, submissionId: string): Promise<Submission | null> {
     ensureFirebaseInitialized();
