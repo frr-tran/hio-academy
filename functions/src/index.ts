@@ -360,7 +360,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         }
 
         const notificationData = snapshot.data();
-        const { submissionPath } = notificationData;
+        const { submissionPath, source } = notificationData; // Include source for debugging
 
         if (!submissionPath) {
             logger.error("submissionPath not found in notification document.");
@@ -391,7 +391,9 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         }
 
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
-
+        
+        // --- New, Safer Block Building Logic ---
+        
         const baseBlocks: any[] = [
             {
                 type: "header",
@@ -414,7 +416,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         ];
         
         const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g: any) => g.fields)];
-        const answerBlocks: any[] = [];
+        const qAndABlocks: any[] = [];
         
         for (const fieldId in submission.answers) {
             const fieldDefinition = allFields.find((f: any) => f.id === fieldId);
@@ -425,8 +427,8 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                 answer = `<${answer}|View File>`;
             }
             
-            // Each Q&A becomes its own section
-            answerBlocks.push({
+            // Create a separate section for each Q&A
+            qAndABlocks.push({
                 type: 'section',
                 text: {
                     type: 'mrkdwn',
@@ -466,8 +468,18 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const slackMessage = {
             blocks: [
                 ...baseBlocks,
-                ...answerBlocks,
-                ...actionBlocks
+                ...qAndABlocks,
+                ...actionBlocks,
+                // Add the source for debugging
+                {
+                    "type": "context",
+                    "elements": [
+                        {
+                            "type": "mrkdwn",
+                            "text": `Source: ${source || 'unknown'}`
+                        }
+                    ]
+                }
             ],
         };
 

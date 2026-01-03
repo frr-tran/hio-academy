@@ -342,7 +342,6 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         },
         { type: "divider" },
     ];
-    // --- REWRITTEN LOGIC ---
     const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g) => g.fields)];
     const answerBlocks = [];
     for (const fieldId in submission.answers) {
@@ -352,7 +351,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         if (typeof answer === 'string' && (answer.startsWith('https://') || answer.startsWith('http://'))) {
             answer = `<${answer}|View File>`;
         }
-        // Create a separate section for each Q&A
+        // Each Q&A becomes its own section
         answerBlocks.push({
             type: 'section',
             text: {

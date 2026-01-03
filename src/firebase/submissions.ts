@@ -241,6 +241,7 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         await addDoc(collection(firestore, 'submissionNotifications'), {
             submissionPath: submissionRef.path,
             createdAt: serverTimestamp(),
+            source: 'createSubmission_client',
         });
         
         return submissionId;
