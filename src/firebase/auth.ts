@@ -10,7 +10,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
 } from 'firebase/auth';
-import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore, serverTimestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { initializeFirebase } from './index';
 import { errorEmitter } from './error-emitter';
@@ -234,7 +234,7 @@ export function updateUserOnboarding(uid: string, data: OnboardingData) {
 
 export async function updateUserActiveLearningPath(
     userId: string, 
-    pathInfo: { pathId: string; status: 'suggested' | 'declined' }
+    pathInfo: { pathId: string; status: 'suggested' | 'declined' | 'accepted' }
 ): Promise<void> {
   ensureFirebaseInitialized();
   const userDocRef = doc(db, 'users', userId);
