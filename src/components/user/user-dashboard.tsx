@@ -29,6 +29,8 @@ export function UserDashboard() {
   const [learningPathCourses, setLearningPathCourses] = useState<CourseWithRequirements[]>([]);
   const [learningPathDeclined, setLearningPathDeclined] = useState(false);
   const [enrolling, setEnrolling] = useState<string | null>(null);
+  const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRequirements[]>([]);
+
 
   useEffect(() => {
     setLearningPathDeclined(localStorage.getItem('learningPathDeclined') === 'true');
@@ -125,7 +127,7 @@ export function UserDashboard() {
               }).then(aiResults => {
                 const aiResultIds = new Set(aiResults.map(r => r.id));
                 const fullAiCourses = availableForRecommendation.filter(c => aiResultIds.has(c.id));
-                // setAiRecommendedCourses(fullAiCourses);
+                setAiRecommendedCourses(fullAiCourses);
               }).catch(aiError => {
                   console.error("AI recommendation failed:", aiError);
               }).finally(() => {
@@ -219,8 +221,8 @@ export function UserDashboard() {
        <div className="space-y-4">
           <h2 className="text-xl font-semibold">{t('what_to_learn_next')}</h2>
           <CourseGrid
-              courses={allCourses.filter(c => !enrolledCourses.some(ec => ec.id === c.id))}
-              isLoading={loading || authLoading}
+              courses={aiRecommendedCourses.length > 0 ? aiRecommendedCourses : allCourses.filter(c => !enrolledCourses.some(ec => ec.id === c.id))}
+              isLoading={loading || authLoading || isAiLoading}
               type="discovery"
            />
         </div>
