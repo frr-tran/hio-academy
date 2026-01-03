@@ -127,49 +127,16 @@ function SubmissionForm() {
         }
     
         try {
-            const answersToSubmit = { ...formData };
-            const filesToUpload: { fieldId: string, file: File }[] = [];
-            
-            for (const fieldId in fileData) {
-                filesToUpload.push({ fieldId, file: fileData[fieldId] });
-            }
-
-            const { storage } = initializeFirebase();
-            const fileUrls = await Promise.all(
-                filesToUpload.map(async ({ fieldId, file }) => {
-                    const filePath = `submissions/${user.uid}/${courseId}/${templateId}/${fieldId}-${file.name}`;
-                    const fileRef = ref(storage, filePath);
-                    const uploadTask = uploadBytesResumable(fileRef, file);
-                    await uploadTask;
-                    const url = await getDownloadURL(uploadTask.snapshot.ref);
-                    return { fieldId, url };
-                })
-            );
-
-            fileUrls.forEach(({ fieldId, url }) => {
-                answersToSubmit[fieldId] = url;
-            });
-            
-            const submissionId = await createSubmission({
+            await createSubmission({
                 userId: user.uid,
                 courseId: courseId,
                 templateId: template.id,
-                answers: answersToSubmit,
+                answers: { ...formData, ...fileData }, // Pass combined data
                 triggerType: triggerType as any,
-            });
-
-            const { firestore } = initializeFirebase();
-            await addDoc(collection(firestore, 'submissionNotifications'), {
-                submissionPath: `courses/${courseId}/submissions/${submissionId}`,
-                createdAt: serverTimestamp(),
             });
 
             toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
             
-            if(triggerType === 'before-enroll') {
-                await checkAndEnrollUserAfterSubmission(user.uid, courseId);
-            }
-
             router.push(`/courses/${courseId}`);
 
         } catch (error) {

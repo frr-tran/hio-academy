@@ -234,15 +234,9 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
     };
 
     try {
-        // This setDoc triggers the onSubmissionCreate Cloud Function
         await setDoc(submissionRef, finalData, { merge: true });
         
-        // This part was creating the duplicate notification and is now removed.
-        // The onSubmissionCreate Cloud Function is now the single source of truth.
-
-        toast({ title: "Thành công", description: "Bài nộp của bạn đã được gửi." });
-        
-        if(triggerType === 'before-enroll') {
+        if(data.triggerType === 'before-enroll') {
             await checkAndEnrollUserAfterSubmission(data.userId, data.courseId);
         }
 
@@ -328,7 +322,7 @@ export async function getSubmissions(filter: 'all' | 'pending' | 'approved' | 'r
         return submissions.map(sub => ({
             ...sub,
             studentName: usersMap.get(sub.userId)!,
-            courseTitle: coursesMap.get(sub.courseId) || 'Unknown Course',
+            courseTitle: coursesMap.get(sub.courseTitle) || 'Unknown Course',
             templateTitle: templatesMap.get(sub.templateId)!,
         }));
     } catch (serverError: any) {
