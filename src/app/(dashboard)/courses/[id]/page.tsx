@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -118,28 +117,32 @@ export default function CourseViewerPage() {
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
             
             if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
-                setAfterLearningActions(afterLearningTrigger.actions);
+                const flowSubmissionSnap = await getDoc(doc(firestore, 'courses', course.id, 'flowSubmissions', user.uid));
+                const flowSubmissionData = flowSubmissionSnap.data();
+
+                const actionsWithStatus = afterLearningTrigger.actions.map(action => {
+                    const actionStatusInDoc = flowSubmissionData?.triggerGroups
+                        ?.find((g: any) => g.triggerType === 'after-learning')
+                        ?.actions?.find((a: any) => 
+                            (a.config?.submissionTemplateId && a.config.submissionTemplateId === action.config.submissionTemplateId) ||
+                            (a.config?.appointmentSettingId && a.config.appointmentSettingId === action.config.appointmentSettingId) ||
+                            (a.config?.popupId && a.config.popupId === action.config.popupId)
+                        )?.status;
+                    return { ...action, status: actionStatusInDoc || 'not-started' };
+                });
+                setAfterLearningActions(actionsWithStatus);
+
+                const newCompletedActions = new Set<string>();
+                actionsWithStatus.forEach(action => {
+                    if (['passed', 'approved', 'auto-passed'].includes(action.status)) {
+                        const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config?.popupId;
+                        if (actionIdentifier) newCompletedActions.add(actionIdentifier);
+                    }
+                });
+                setCompletedActions(newCompletedActions);
+            } else {
+                 setAfterLearningActions([]);
             }
-
-            const newCompletedActions = new Set<string>();
-            const flowSubmissionSnap = await getDoc(doc(firestore, 'courses', course.id, 'flowSubmissions', user.uid));
-            const flowSubmissionData = flowSubmissionSnap.data();
-
-            const allRelevantActions = afterLearningTrigger?.actions || [];
-
-            for (const action of allRelevantActions) {
-                const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config?.popupId;
-
-                const actionStatusInDoc = flowSubmissionData?.triggerGroups
-                    ?.flatMap((g: any) => g.actions)
-                    .find((a: any) => a.config?.submissionTemplateId === action.config?.submissionTemplateId || a.config?.appointmentSettingId === action.config?.appointmentSettingId || a.config?.popupId === action.config?.popupId)
-                    ?.status;
-                
-                if (actionStatusInDoc === 'passed' || actionStatusInDoc === 'approved' || actionStatusInDoc === 'auto-passed') {
-                    if (actionIdentifier) newCompletedActions.add(actionIdentifier);
-                }
-            }
-            setCompletedActions(newCompletedActions);
             setCheckingFlowStatus(false);
         }
         checkFlowStatus();
@@ -293,8 +296,7 @@ export default function CourseViewerPage() {
 
     const hasAfterLearningActions = afterLearningActions.length > 0;
     const allAfterLearningActionsCompleted = hasAfterLearningActions && afterLearningActions.every(action => {
-        const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config.popupId;
-        return completedActions.has(actionIdentifier);
+        return ['passed', 'approved', 'auto-passed'].includes(action.status);
     });
 
     return (
@@ -304,7 +306,6 @@ export default function CourseViewerPage() {
                 <p>isCourseCompleted: {isCourseCompleted.toString()}</p>
                 <p>hasAfterLearningActions: {hasAfterLearningActions.toString()}</p>
                 <p>allAfterLearningActionsCompleted: {allAfterLearningActionsCompleted.toString()}</p>
-                <p>completedActions: {JSON.stringify(Array.from(completedActions))}</p>
                 <pre>afterLearningActions: {JSON.stringify(afterLearningActions, null, 2)}</pre>
             </div>
             
@@ -315,7 +316,7 @@ export default function CourseViewerPage() {
                     <div className="space-y-2">
                         {afterLearningActions.map((action, index) => {
                              const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config.popupId;
-                             const isActionCompleted = completedActions.has(actionIdentifier);
+                             const isActionCompleted = ['passed', 'approved', 'auto-passed'].includes(action.status);
                              const isButtonDisabled = false; // Simplified for now
                              
                             return (
