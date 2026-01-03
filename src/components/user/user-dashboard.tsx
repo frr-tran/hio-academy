@@ -103,10 +103,10 @@ export function UserDashboard() {
                 const activePathInfo = profile.activeLearningPath;
                 let matchedPath: LearningPath | null = null;
 
-                if (activePathInfo && activePathInfo.status === 'suggested') {
-                    // A path has already been suggested, use it.
+                if (activePathInfo && activePathInfo.pathId) {
+                    // A path has already been suggested, use it regardless of status (we filter display later)
                     matchedPath = allPaths.find(p => p.id === activePathInfo.pathId) || null;
-                } else if (!activePathInfo) {
+                } else {
                     // No path suggested yet, find a new one.
                     matchedPath = findMatchingPath(allPaths, profile);
                     if (matchedPath) {
@@ -194,8 +194,19 @@ export function UserDashboard() {
 
   const shouldShowLearningPath = suggestedLearningPath && 
                                  learningPathCourses.length > 0 &&
-                                 profile?.activeLearningPath?.pathId === suggestedLearningPath.id &&
                                  profile?.activeLearningPath?.status === 'suggested';
+  
+  const debugInfo = {
+    loading,
+    isAiLoading,
+    authLoading,
+    onboardingCompleted: profile?.onboardingCompleted,
+    enrolledCourseCount: enrolledCourses.length,
+    activeLearningPath: profile?.activeLearningPath,
+    foundMatchingPath: !!suggestedLearningPath,
+    pathCourseCount: learningPathCourses.length,
+    shouldShowUI: shouldShowLearningPath,
+  };
   
   return (
     <div className="space-y-8">
@@ -212,6 +223,29 @@ export function UserDashboard() {
                 </div>
             </div>
         </div>
+
+        <Card className="bg-yellow-50 border-yellow-200">
+            <CardHeader>
+                <CardTitle>Debug Console</CardTitle>
+                <CardDescription>Real-time state for diagnosing the learning path UI.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <pre className="text-xs bg-white p-4 rounded-md overflow-x-auto">
+                    {JSON.stringify(debugInfo, (key, value) => {
+                        if (value instanceof Map) {
+                            return Array.from(value.entries());
+                        }
+                        if (key === 'activeLearningPath' && value) {
+                            return {
+                                ...value,
+                                suggestedAt: value.suggestedAt?.toDate ? value.suggestedAt.toDate().toISOString() : value.suggestedAt
+                            };
+                        }
+                        return value;
+                    }, 2)}
+                </pre>
+            </CardContent>
+        </Card>
 
         {shouldShowLearningPath && (
             <Card className="bg-accent/10 border-accent/50">
