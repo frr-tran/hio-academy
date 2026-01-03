@@ -31,10 +31,13 @@ export function UserDashboard() {
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRequirements[]>([]);
 
+  const declinedStorageKey = useMemo(() => user ? `learningPathDeclined_${user.uid}` : null, [user]);
 
   useEffect(() => {
-    setLearningPathDeclined(localStorage.getItem('learningPathDeclined') === 'true');
-  }, []);
+    if (declinedStorageKey) {
+      setLearningPathDeclined(localStorage.getItem(declinedStorageKey) === 'true');
+    }
+  }, [declinedStorageKey]);
 
   const findMatchingPath = useCallback((paths: LearningPath[], profileData: UserProfile | null): LearningPath | null => {
     if (!profileData) return null;
@@ -149,7 +152,9 @@ export function UserDashboard() {
   }, [authLoading, user, profile, enrolledCourses, language, t, toast, findMatchingPath, learningPathDeclined]);
 
   const handleDeclineLearningPath = () => {
-    localStorage.setItem('learningPathDeclined', 'true');
+    if (declinedStorageKey) {
+        localStorage.setItem(declinedStorageKey, 'true');
+    }
     setLearningPathDeclined(true);
     toast({ description: t('lp_decline_toast') });
   };
@@ -160,8 +165,10 @@ export function UserDashboard() {
     // This will trigger the normal enrollment/requirement flow on the course page.
     const firstCourseId = learningPathCourses[0].id;
     router.push(`/courses/${firstCourseId}`);
-    // Mark as declined so it doesn't show again after starting
-    localStorage.setItem('learningPathDeclined', 'true');
+    
+    if (declinedStorageKey) {
+        localStorage.setItem(declinedStorageKey, 'true');
+    }
     setLearningPathDeclined(true);
   };
   
