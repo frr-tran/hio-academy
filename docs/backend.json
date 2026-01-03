@@ -38,6 +38,15 @@
           "type": "string",
           "description": "User's profession.",
           "enum": ["nursing", "companion", "nanny", "doctor", "student", "other"]
+        },
+        "activeLearningPath": {
+            "type": "object",
+            "description": "Stores the user's current suggested learning path and their interaction with it.",
+            "properties": {
+                "pathId": { "type": "string" },
+                "status": { "type": "string", "enum": ["suggested", "accepted", "declined"] },
+                "suggestedAt": { "type": "string", "format": "date-time" }
+            }
         }
       },
       "required": [

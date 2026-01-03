@@ -30,6 +30,11 @@ function ensureFirebaseInitialized() {
 
 export type Role = 'user' | 'admin' | 'teacher';
 
+export interface ActiveLearningPathState {
+    pathId: string;
+    status: 'suggested' | 'accepted' | 'declined';
+    suggestedAt: Timestamp;
+}
 export interface UserProfile {
   uid: string;
   name: string;
@@ -40,6 +45,7 @@ export interface UserProfile {
   ageRange?: 'under-25' | '25-35' | 'over-35';
   experience?: 'under-1' | '1-2' | '3' | 'over-3';
   profession?: 'nursing' | 'companion' | 'nanny' | 'doctor' | 'other';
+  activeLearningPath?: ActiveLearningPathState | null;
 }
 
 export async function signUpWithEmail(name: string, email: string, password: string, role: Role) {
@@ -224,6 +230,33 @@ export function updateUserOnboarding(uid: string, data: OnboardingData) {
             errorEmitter.emit('permission-error', permissionError);
             throw serverError || new Error('Failed to update onboarding data.');
         });
+}
+
+export async function updateUserActiveLearningPath(
+    userId: string, 
+    pathInfo: { pathId: string; status: 'suggested' | 'declined' }
+): Promise<void> {
+  ensureFirebaseInitialized();
+  const userDocRef = doc(db, 'users', userId);
+  
+  const updateData = {
+    activeLearningPath: {
+        ...pathInfo,
+        suggestedAt: serverTimestamp(),
+    }
+  };
+
+  try {
+    await updateDoc(userDocRef, updateData);
+  } catch (serverError: any) {
+    const permissionError = new FirestorePermissionError({
+        path: userDocRef.path,
+        operation: 'update',
+        requestResourceData: { activeLearningPath: pathInfo },
+    });
+    errorEmitter.emit('permission-error', permissionError);
+    throw serverError;
+  }
 }
 
 

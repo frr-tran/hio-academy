@@ -1,3 +1,4 @@
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '../ui/button';
@@ -15,6 +16,7 @@ import { CourseFlow, getAllCourseFlows } from '@/firebase/course-flows';
 import { getAllCourses, getCourseRatingDetails, enrollInCourse } from '@/firebase/courses';
 import type { UserProfile } from '@/firebase/auth';
 import { recommendCourses } from '@/ai/flows/recommend-courses-flow';
+import { updateUserActiveLearningPath } from '@/firebase/auth';
 
 
 export function UserDashboard() {
@@ -27,17 +29,9 @@ export function UserDashboard() {
   const [isAiLoading, setIsAiLoading] = useState(true);
   const [suggestedLearningPath, setSuggestedLearningPath] = useState<LearningPath | null>(null);
   const [learningPathCourses, setLearningPathCourses] = useState<CourseWithRequirements[]>([]);
-  const [learningPathDeclined, setLearningPathDeclined] = useState(false);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [aiRecommendedCourses, setAiRecommendedCourses] = useState<CourseWithRequirements[]>([]);
 
-  const declinedStorageKey = useMemo(() => user ? `learningPathDeclined_${user.uid}` : null, [user]);
-
-  useEffect(() => {
-    if (declinedStorageKey) {
-      setLearningPathDeclined(localStorage.getItem(declinedStorageKey) === 'true');
-    }
-  }, [declinedStorageKey]);
 
   const findMatchingPath = useCallback((paths: LearningPath[], profileData: UserProfile | null): LearningPath | null => {
     if (!profileData) return null;
@@ -105,8 +99,22 @@ export function UserDashboard() {
             );
             setAllCourses(coursesWithDetails);
     
-            if (!learningPathDeclined && enrolledCourses.length === 0 && profile.onboardingCompleted) {
-                const matchedPath = findMatchingPath(allPaths, profile);
+            if (enrolledCourses.length === 0 && profile.onboardingCompleted) {
+                const activePathInfo = profile.activeLearningPath;
+                let matchedPath: LearningPath | null = null;
+
+                if (activePathInfo && activePathInfo.status === 'suggested') {
+                    // A path has already been suggested, use it.
+                    matchedPath = allPaths.find(p => p.id === activePathInfo.pathId) || null;
+                } else if (!activePathInfo) {
+                    // No path suggested yet, find a new one.
+                    matchedPath = findMatchingPath(allPaths, profile);
+                    if (matchedPath) {
+                        // Store the new suggestion in Firestore.
+                        await updateUserActiveLearningPath(user.uid, { pathId: matchedPath.id, status: 'suggested' });
+                    }
+                }
+                
                 if (matchedPath) {
                     const pathCourses = coursesWithDetails.filter(c => matchedPath.courseIds.includes(c.id));
                     if (pathCourses.length > 0) {
@@ -149,27 +157,30 @@ export function UserDashboard() {
     }
     
     if (!authLoading) fetchAllData();
-  }, [authLoading, user, profile, enrolledCourses, language, t, toast, findMatchingPath, learningPathDeclined]);
+  }, [authLoading, user, profile, enrolledCourses, language, t, toast, findMatchingPath]);
 
-  const handleDeclineLearningPath = () => {
-    if (declinedStorageKey) {
-        localStorage.setItem(declinedStorageKey, 'true');
-    }
-    setLearningPathDeclined(true);
-    toast({ description: t('lp_decline_toast') });
+  const handleDeclineLearningPath = async () => {
+      if (!user || !suggestedLearningPath) return;
+      try {
+        await updateUserActiveLearningPath(user.uid, { pathId: suggestedLearningPath.id, status: 'declined' });
+        setSuggestedLearningPath(null); // Hide it from the UI immediately
+        toast({ description: t('lp_decline_toast') });
+      } catch (error) {
+        console.error("Failed to decline learning path:", error);
+        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể cập nhật lựa chọn của bạn.' });
+      }
   };
 
   const handleAcceptLearningPath = async () => {
     if (!learningPathCourses || learningPathCourses.length === 0) return;
-    // Instead of enrolling, navigate to the first course in the path.
-    // This will trigger the normal enrollment/requirement flow on the course page.
     const firstCourseId = learningPathCourses[0].id;
     router.push(`/courses/${firstCourseId}`);
     
-    if (declinedStorageKey) {
-        localStorage.setItem(declinedStorageKey, 'true');
+    if(user && suggestedLearningPath) {
+        // Optimistically hide, then update Firestore
+        setSuggestedLearningPath(null); 
+        await updateUserActiveLearningPath(user.uid, { pathId: suggestedLearningPath.id, status: 'accepted' });
     }
-    setLearningPathDeclined(true);
   };
   
   const recentCourses = useMemo(() => {
@@ -180,6 +191,11 @@ export function UserDashboard() {
     if (typeof field === 'string') return field;
     return field[language] || field.vi;
   };
+
+  const shouldShowLearningPath = suggestedLearningPath && 
+                                 learningPathCourses.length > 0 &&
+                                 profile?.activeLearningPath?.pathId === suggestedLearningPath.id &&
+                                 profile?.activeLearningPath?.status === 'suggested';
   
   return (
     <div className="space-y-8">
@@ -197,23 +213,7 @@ export function UserDashboard() {
             </div>
         </div>
 
-        {/* Temporary Debug Block */}
-        <Card className="bg-yellow-50 border-yellow-200">
-            <CardHeader>
-                <CardTitle className="text-yellow-800">Debug Info: Learning Path Logic</CardTitle>
-            </CardHeader>
-            <CardContent className="text-yellow-700 text-sm space-y-1">
-                <p><strong>Loading Data:</strong> {loading || authLoading ? 'Yes' : 'No'}</p>
-                <p><strong>Onboarding Completed:</strong> {profile?.onboardingCompleted ? 'Yes' : 'No'}</p>
-                <p><strong>Enrolled Courses:</strong> {enrolledCourses.length}</p>
-                <p><strong>Path Declined:</strong> {learningPathDeclined ? 'Yes' : 'No'}</p>
-                <p><strong>Suggested Path Found:</strong> {suggestedLearningPath ? 'Yes (' + suggestedLearningPath.title + ')' : 'No'}</p>
-                <p><strong>Courses in Path:</strong> {learningPathCourses.length}</p>
-            </CardContent>
-        </Card>
-        {/* End Temporary Debug Block */}
-
-        {suggestedLearningPath && learningPathCourses.length > 0 && !learningPathDeclined && (
+        {shouldShowLearningPath && (
             <Card className="bg-accent/10 border-accent/50">
                 <CardHeader>
                     <div className="flex items-center gap-2"><Sparkles className="text-accent" /><CardTitle className="text-accent">{suggestedLearningPath.title}</CardTitle></div>
