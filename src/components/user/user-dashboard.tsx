@@ -1,4 +1,3 @@
-
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '../ui/button';
@@ -22,6 +21,7 @@ export function UserDashboard() {
   const { user, profile, loading: authLoading, enrolledCourses, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const { t, language } = useTranslation();
+  const router = useRouter();
   const [allCourses, setAllCourses] = useState<CourseWithRequirements[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAiLoading, setIsAiLoading] = useState(true);
@@ -153,21 +153,14 @@ export function UserDashboard() {
   };
 
   const handleAcceptLearningPath = async () => {
-    if (!user || !suggestedLearningPath) return;
-    const coursesToEnroll = learningPathCourses;
-    setEnrolling('learning-path');
-
-    try {
-        await Promise.all(coursesToEnroll.map(course => enrollInCourse(user.uid, course.id)));
-        toast({ title: t('lp_accept_success_title'), description: t('lp_accept_success_desc', { count: coursesToEnroll.length }) });
-        localStorage.setItem('learningPathDeclined', 'true');
-        setLearningPathDeclined(true);
-        await fetchEnrolledCourses();
-    } catch(error) {
-        toast({ variant: 'destructive', title: t('enroll_failed'), description: t('lp_enroll_failed_desc') });
-    } finally {
-        setEnrolling(null);
-    }
+    if (!learningPathCourses || learningPathCourses.length === 0) return;
+    // Instead of enrolling, navigate to the first course in the path.
+    // This will trigger the normal enrollment/requirement flow on the course page.
+    const firstCourseId = learningPathCourses[0].id;
+    router.push(`/courses/${firstCourseId}`);
+    // Mark as declined so it doesn't show again after starting
+    localStorage.setItem('learningPathDeclined', 'true');
+    setLearningPathDeclined(true);
   };
   
   const recentCourses = useMemo(() => {
