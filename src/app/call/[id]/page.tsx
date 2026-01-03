@@ -95,7 +95,7 @@ export default function CallPage() {
   const handleJoinCall = useCallback(async () => {
     if (!user || !pc.current) return;
 
-    setIsJoining(true);
+    setIsConnecting(true);
     
     // Set up listeners without waiting for media stream
     pc.current.ontrack = (event) => {
