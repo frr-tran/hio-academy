@@ -20,7 +20,7 @@ import { updateUserActiveLearningPath } from '@/firebase/auth';
 
 
 export function UserDashboard() {
-  const { user, profile, loading: authLoading, enrolledCourses, fetchEnrolledCourses } = useAuth();
+  const { user, profile, loading: authLoading, enrolledCourses, fetchEnrolledCourses, forceRefreshUserProfile } = useAuth();
   const { toast } = useToast();
   const { t, language } = useTranslation();
   const router = useRouter();
@@ -103,15 +103,16 @@ export function UserDashboard() {
                 const activePathInfo = profile.activeLearningPath;
                 let matchedPath: LearningPath | null = null;
 
-                if (activePathInfo && activePathInfo.pathId) {
-                    // A path has already been suggested, use it regardless of status (we filter display later)
+                if (activePathInfo && activePathInfo.pathId && activePathInfo.status !== 'declined') {
+                    // A path has already been suggested and not declined, use it.
                     matchedPath = allPaths.find(p => p.id === activePathInfo.pathId) || null;
-                } else {
-                    // No path suggested yet, find a new one.
+                } else if (!activePathInfo || activePathInfo.status === 'declined') {
+                    // No path suggested yet, or previous was declined. Find a new one.
                     matchedPath = findMatchingPath(allPaths, profile);
                     if (matchedPath) {
-                        // Store the new suggestion in Firestore.
+                        // Store the new suggestion in Firestore and refresh the profile.
                         await updateUserActiveLearningPath(user.uid, { pathId: matchedPath.id, status: 'suggested' });
+                        await forceRefreshUserProfile();
                     }
                 }
                 
@@ -157,12 +158,13 @@ export function UserDashboard() {
     }
     
     if (!authLoading) fetchAllData();
-  }, [authLoading, user, profile, enrolledCourses, language, t, toast, findMatchingPath]);
+  }, [authLoading, user, profile, enrolledCourses, language, t, toast, findMatchingPath, forceRefreshUserProfile]);
 
   const handleDeclineLearningPath = async () => {
       if (!user || !suggestedLearningPath) return;
       try {
         await updateUserActiveLearningPath(user.uid, { pathId: suggestedLearningPath.id, status: 'declined' });
+        await forceRefreshUserProfile();
         setSuggestedLearningPath(null); // Hide it from the UI immediately
         toast({ description: t('lp_decline_toast') });
       } catch (error) {
@@ -180,6 +182,7 @@ export function UserDashboard() {
         // Optimistically hide, then update Firestore
         setSuggestedLearningPath(null); 
         await updateUserActiveLearningPath(user.uid, { pathId: suggestedLearningPath.id, status: 'accepted' });
+        await forceRefreshUserProfile();
     }
   };
   
@@ -196,18 +199,6 @@ export function UserDashboard() {
                                  learningPathCourses.length > 0 &&
                                  profile?.activeLearningPath?.status === 'suggested';
   
-  const debugInfo = {
-    loading,
-    isAiLoading,
-    authLoading,
-    onboardingCompleted: profile?.onboardingCompleted,
-    enrolledCourseCount: enrolledCourses.length,
-    activeLearningPath: profile?.activeLearningPath,
-    foundMatchingPath: !!suggestedLearningPath,
-    pathCourseCount: learningPathCourses.length,
-    shouldShowUI: shouldShowLearningPath,
-  };
-  
   return (
     <div className="space-y-8">
         <div className="relative overflow-hidden rounded-xl p-6 md:p-8 bg-[#9BA0FC]">
@@ -223,29 +214,6 @@ export function UserDashboard() {
                 </div>
             </div>
         </div>
-
-        <Card className="bg-yellow-50 border-yellow-200">
-            <CardHeader>
-                <CardTitle>Debug Console</CardTitle>
-                <CardDescription>Real-time state for diagnosing the learning path UI.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <pre className="text-xs bg-white p-4 rounded-md overflow-x-auto">
-                    {JSON.stringify(debugInfo, (key, value) => {
-                        if (value instanceof Map) {
-                            return Array.from(value.entries());
-                        }
-                        if (key === 'activeLearningPath' && value) {
-                            return {
-                                ...value,
-                                suggestedAt: value.suggestedAt?.toDate ? value.suggestedAt.toDate().toISOString() : value.suggestedAt
-                            };
-                        }
-                        return value;
-                    }, 2)}
-                </pre>
-            </CardContent>
-        </Card>
 
         {shouldShowLearningPath && (
             <Card className="bg-accent/10 border-accent/50">
