@@ -1,4 +1,6 @@
 
+'use client';
+
 import admin from "firebase-admin";
 import { onDocumentCreated, FirestoreEvent, QueryDocumentSnapshot } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError, onRequest } from "firebase-functions/v2/https";
@@ -382,9 +384,39 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const templateSnapshot = await db.collection('submissionTemplates').doc(submission.templateId).get();
         const templateTitle = templateSnapshot.exists ? (templateSnapshot.data()!.title.vi || templateSnapshot.data()!.title.en) : 'Unknown Template';
         const templateData = templateSnapshot.data();
+        
+        const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
+        if (!slackWebhookUrl) {
+            logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
+            return;
+        }
 
+        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+
+        const baseBlocks = [
+            {
+                type: "header",
+                text: {
+                    type: "plain_text",
+                    text: ":memo: New Student Submission",
+                    emoji: true,
+                },
+            },
+            {
+                type: "section",
+                fields: [
+                    { type: "mrkdwn", text: `*Student:*\n${studentName}` },
+                    { type: "mrkdwn", text: `*Course:*\n${courseTitle}` },
+                    { type: "mrkdwn", text: `*Submission:*\n${templateTitle}` },
+                    { type: "mrkdwn", text: `*Submitted At:*\n${submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })}`},
+                ],
+            },
+            { type: "divider" },
+        ];
+        
+        // --- REWRITTEN LOGIC ---
         const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g: any) => g.fields)];
-        const qAndABlocks: { type: string, text: string }[] = [];
+        const answerBlocks: any[] = [];
         
         for (const fieldId in submission.answers) {
             const fieldDefinition = allFields.find((f: any) => f.id === fieldId);
@@ -395,74 +427,49 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                 answer = `<${answer}|View File>`;
             }
 
-            // Create a formatted string for Q&A and push a valid mrkdwn object
-            qAndABlocks.push({
-                type: 'mrkdwn',
-                text: `*${question}:*\n${answer}`
+            // Create a separate section for each Q&A
+            answerBlocks.push({
+                type: 'section',
+                text: {
+                    type: 'mrkdwn',
+                    text: `*${question}:*\n${answer}`
+                }
             });
         }
-
-        const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
-        if (!slackWebhookUrl) {
-            logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
-            return;
-        }
-
-        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+        
+        const actionBlocks = [
+             { type: "divider" },
+             {
+                type: "actions",
+                elements: [
+                     {
+                        type: "button",
+                        text: { type: "plain_text", text: "Approve", emoji: true },
+                        style: "primary",
+                        value: submissionPath,
+                        action_id: "approve_submission_action",
+                    },
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "Reject", emoji: true },
+                        style: "danger",
+                        value: submissionPath,
+                        action_id: "reject_submission_action",
+                    },
+                    {
+                        type: "button",
+                        text: { type: "plain_text", text: "View All Submissions", emoji: true },
+                        url: `${appUrl}/admin/submissions`,
+                    },
+                ],
+            },
+        ]
 
         const slackMessage = {
             blocks: [
-                {
-                    type: "header",
-                    text: {
-                        type: "plain_text",
-                        text: ":memo: New Student Submission",
-                        emoji: true,
-                    },
-                },
-                {
-                    type: "section",
-                    fields: [
-                        { type: "mrkdwn", text: `*Student:*\n${studentName}` },
-                        { type: "mrkdwn", text: `*Course:*\n${courseTitle}` },
-                        { type: "mrkdwn", text: `*Submission:*\n${templateTitle}` },
-                        { type: "mrkdwn", text: `*Submitted At:*\n${submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })}`},
-                    ],
-                },
-                { type: "divider" },
-                {
-                    type: "section",
-                    text: {
-                        type: "mrkdwn",
-                        text: "*Answers*"
-                    },
-                    fields: qAndABlocks
-                },
-                { type: "divider" },
-                {
-                    type: "actions",
-                    elements: [
-                         {
-                            type: "button",
-                            text: { type: "plain_text", text: "Approve", emoji: true },
-                            style: "primary",
-                            value: submissionPath,
-                            action_id: "approve_submission_action",
-                        },
-                        {
-                            type: "button",
-                            text: { type: "plain_text", text: "Reject", emoji: true },
-                            style: "danger",
-                            value: submissionPath,
-                            action_id: "reject_submission_action",
-                        },
-                        {
-                            type: "button",
-                            text: { type: "plain_text", text: "View All Submissions", emoji: true },
-                            url: `${appUrl}/admin/submissions`,
-                        },
-                    ],
-                },
+                ...baseBlocks,
+                ...answerBlocks,
+                ...actionBlocks
             ],
         };
 
@@ -931,5 +938,3 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
-
-    
