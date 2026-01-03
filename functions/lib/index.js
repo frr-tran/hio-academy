@@ -298,7 +298,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         return;
     }
     const notificationData = snapshot.data();
-    const { submissionPath } = notificationData;
+    const { submissionPath, source } = notificationData; // Include source for debugging
     if (!submissionPath) {
         logger.error("submissionPath not found in notification document.");
         return;
@@ -322,6 +322,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         return;
     }
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+    // --- New, Safer Block Building Logic ---
     const baseBlocks = [
         {
             type: "header",
@@ -343,7 +344,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         { type: "divider" },
     ];
     const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g) => g.fields)];
-    const answerBlocks = [];
+    const qAndABlocks = [];
     for (const fieldId in submission.answers) {
         const fieldDefinition = allFields.find((f) => f.id === fieldId);
         const question = fieldDefinition ? (fieldDefinition.label.vi || fieldDefinition.label.en) : fieldId;
@@ -351,8 +352,8 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
         if (typeof answer === 'string' && (answer.startsWith('https://') || answer.startsWith('http://'))) {
             answer = `<${answer}|View File>`;
         }
-        // Each Q&A becomes its own section
-        answerBlocks.push({
+        // Create a separate section for each Q&A
+        qAndABlocks.push({
             type: 'section',
             text: {
                 type: 'mrkdwn',
@@ -390,8 +391,18 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     const slackMessage = {
         blocks: [
             ...baseBlocks,
-            ...answerBlocks,
-            ...actionBlocks
+            ...qAndABlocks,
+            ...actionBlocks,
+            // Add the source for debugging
+            {
+                "type": "context",
+                "elements": [
+                    {
+                        "type": "mrkdwn",
+                        "text": `Source: ${source || 'unknown'}`
+                    }
+                ]
+            }
         ],
     };
     try {

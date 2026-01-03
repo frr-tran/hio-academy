@@ -236,13 +236,13 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
     try {
         await setDoc(submissionRef, finalData, { merge: true });
         
-        // Trigger notification after successful submission
-        const { firestore } = initializeFirebase();
-        await addDoc(collection(firestore, 'submissionNotifications'), {
-            submissionPath: submissionRef.path,
-            createdAt: serverTimestamp(),
-            source: 'createSubmission_client',
-        });
+        // This was the source of the duplicate. It is now handled by a Cloud Function trigger on submission creation.
+        // const { firestore } = initializeFirebase();
+        // await addDoc(collection(firestore, 'submissionNotifications'), {
+        //     submissionPath: submissionRef.path,
+        //     createdAt: serverTimestamp(),
+        //     source: 'createSubmission_client',
+        // });
         
         return submissionId;
     } catch (serverError: any) {
