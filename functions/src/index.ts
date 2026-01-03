@@ -384,7 +384,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
         const templateData = templateSnapshot.data();
 
         const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g: any) => g.fields)];
-        const qAndABlocks: any[] = [];
+        const qAndABlocks: { type: string, text: string }[] = [];
         
         for (const fieldId in submission.answers) {
             const fieldDefinition = allFields.find((f: any) => f.id === fieldId);
@@ -395,9 +395,11 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                 answer = `<${answer}|View File>`;
             }
 
-            qAndABlocks.push(
-                { type: 'mrkdwn', text: `*${question}:*\n${answer}` }
-            );
+            // Create a formatted string for Q&A and push a valid mrkdwn object
+            qAndABlocks.push({
+                type: 'mrkdwn',
+                text: `*${question}:*\n${answer}`
+            });
         }
 
         const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
@@ -929,3 +931,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
         throw new HttpsError("internal", "Failed to update call status.", { details: (error as Error).message });
     }
 });
+
+    

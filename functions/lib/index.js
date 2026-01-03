@@ -314,6 +314,22 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     const courseTitle = courseSnapshot.exists ? (courseSnapshot.data().title.vi || courseSnapshot.data().title.en) : 'Unknown Course';
     const templateSnapshot = await db.collection('submissionTemplates').doc(submission.templateId).get();
     const templateTitle = templateSnapshot.exists ? (templateSnapshot.data().title.vi || templateSnapshot.data().title.en) : 'Unknown Template';
+    const templateData = templateSnapshot.data();
+    const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g) => g.fields)];
+    const qAndABlocks = [];
+    for (const fieldId in submission.answers) {
+        const fieldDefinition = allFields.find((f) => f.id === fieldId);
+        const question = fieldDefinition ? (fieldDefinition.label.vi || fieldDefinition.label.en) : fieldId;
+        let answer = submission.answers[fieldId];
+        if (typeof answer === 'string' && (answer.startsWith('https://') || answer.startsWith('http://'))) {
+            answer = `<${answer}|View File>`;
+        }
+        // Create a formatted string for Q&A and push a valid mrkdwn object
+        qAndABlocks.push({
+            type: 'mrkdwn',
+            text: `*${question}:*\n${answer}`
+        });
+    }
     const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
         logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
@@ -338,6 +354,15 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
                     { type: "mrkdwn", text: `*Submission:*\n${templateTitle}` },
                     { type: "mrkdwn", text: `*Submitted At:*\n${submission.submittedAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })}` },
                 ],
+            },
+            { type: "divider" },
+            {
+                type: "section",
+                text: {
+                    type: "mrkdwn",
+                    text: "*Answers*"
+                },
+                fields: qAndABlocks
             },
             { type: "divider" },
             {
@@ -762,3 +787,5 @@ export const updateAppointmentCallStatus = onCall({ region: "us-central1" }, asy
     }
 });
 //# sourceMappingURL=index.js.map
+
+    
