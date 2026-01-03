@@ -1,4 +1,3 @@
-
 'use client';
 
 import admin from "firebase-admin";
@@ -393,7 +392,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
 
         const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
 
-        const baseBlocks = [
+        const baseBlocks: any[] = [
             {
                 type: "header",
                 text: {
@@ -414,7 +413,6 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             { type: "divider" },
         ];
         
-        // --- REWRITTEN LOGIC ---
         const allFields = [...(templateData?.fields || []), ...(templateData?.fieldGroups || []).flatMap((g: any) => g.fields)];
         const answerBlocks: any[] = [];
         
@@ -426,8 +424,8 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             if(typeof answer === 'string' && (answer.startsWith('https://') || answer.startsWith('http://'))) {
                 answer = `<${answer}|View File>`;
             }
-
-            // Create a separate section for each Q&A
+            
+            // Each Q&A becomes its own section
             answerBlocks.push({
                 type: 'section',
                 text: {
@@ -437,7 +435,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
             });
         }
         
-        const actionBlocks = [
+        const actionBlocks: any[] = [
              { type: "divider" },
              {
                 type: "actions",
@@ -463,7 +461,7 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated(
                     },
                 ],
             },
-        ]
+        ];
 
         const slackMessage = {
             blocks: [
