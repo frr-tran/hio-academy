@@ -122,7 +122,7 @@ export default function CourseViewerPage() {
             }
 
             const newCompletedActions = new Set<string>();
-            const flowSubmissionSnap = await getDoc(doc(firestore, `courses/${course.id}/flowSubmissions/${user.uid}`));
+            const flowSubmissionSnap = await getDoc(doc(firestore, 'courses', course.id, 'flowSubmissions', user.uid));
             const flowSubmissionData = flowSubmissionSnap.data();
 
             const allRelevantActions = afterLearningTrigger?.actions || [];
@@ -297,7 +297,6 @@ export default function CourseViewerPage() {
         return completedActions.has(actionIdentifier);
     });
 
-    // Case 1: There are pending `after-learning` actions.
     if (hasAfterLearningActions && !allAfterLearningActionsCompleted) {
         let pendingActionFound = false;
         return (
@@ -341,7 +340,6 @@ export default function CourseViewerPage() {
         );
     }
     
-    // Case 2: All `after-learning` actions are complete, or there were none. Show certificate button.
     return (
         <div className="my-6 space-y-6">
             <div className="p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -541,3 +539,4 @@ export default function CourseViewerPage() {
     </>
   );
 }
+
