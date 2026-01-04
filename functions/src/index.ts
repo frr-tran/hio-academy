@@ -820,8 +820,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         const originalMessage = payload.message;
         const userWhoClicked = payload.user;
 
-        const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
-        const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
+        const reviewerName = userWhoClicked.name || 'An admin';
         
         let newStatus: 'approved' | 'rejected' | '' = '';
         let ref: admin.firestore.DocumentReference;
@@ -858,6 +857,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             );
         } else if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
             const submissionPath = action.value;
+            if (!submissionPath) throw new Error("Submission path is missing from action value.");
             ref = db.doc(submissionPath);
             const doc = await ref.get();
             if (!doc.exists) throw new Error(`Submission ${submissionPath} not found.`);
@@ -883,13 +883,12 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 { courseTitle: courseTitle }, // Ensure courseTitle exists
                 `/courses/${courseId}`
             );
+             // After updating the status, call the central flow checker
+            if (newStatus === 'approved' && courseId && userId) {
+                await _checkFlowStatusAndProceed(userId, courseId);
+            }
         }
-
-        // After updating the status, call the central flow checker
-        if (newStatus && courseId && userId && newStatus === 'approved') {
-            await _checkFlowStatusAndProceed(userId, courseId);
-        }
-
+        
         if (newStatus) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
             if (actionsBlockIndex !== -1) {
@@ -906,8 +905,22 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         
         res.status(200).send();
     }
-    catch (error) {
+    catch (error: any) {
         logger.error("Error handling Slack interaction:", error);
+        
+        // Safely access payload properties for error reporting
+        const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
+        if (payload?.response_url) {
+            try {
+                await axios.post(payload.response_url, {
+                    replace_original: false, // Send as a new message in the channel
+                    text: `An error occurred: ${error.message}`
+                });
+            } catch (slackError) {
+                logger.error("Failed to send error message back to Slack:", slackError);
+            }
+        }
+        
         res.status(500).send("Internal Server Error");
     }
 });
