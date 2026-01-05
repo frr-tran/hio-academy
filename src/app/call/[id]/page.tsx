@@ -149,9 +149,10 @@ export default function CallPage() {
     // 1. Get media first (audio only to start)
     const mediaSuccess = await setupLocalStream(true, false);
     if (!mediaSuccess) {
-      // Allow joining even if mic permission is denied initially
-      addLog("Mic permission denied, but joining without audio.");
+      addLog("Mic permission denied, cannot join call.");
       setHasMicPermission(false);
+      setIsConnecting(false);
+      return;
     }
 
     addLog('Joining call...');
@@ -325,7 +326,7 @@ export default function CallPage() {
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col relative">
-        {/*<DebugPanel log={debugLog} />*/}
+        <DebugPanel log={debugLog} />
         <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
         {!remoteUserJoined && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
