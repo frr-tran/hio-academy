@@ -21,6 +21,21 @@ const servers = {
   iceCandidatePoolSize: 10,
 };
 
+// Debug UI Component
+function DebugPanel({ log }: { log: string[] }) {
+    return (
+        <div className="absolute top-20 left-4 z-50 bg-black/70 text-white p-4 rounded-lg w-full max-w-sm h-1/2 overflow-hidden">
+            <h3 className="font-bold text-lg mb-2">Debug Log</h3>
+            <div className="h-full overflow-y-auto">
+                 <pre className="text-xs whitespace-pre-wrap">
+                    {log.map((entry, i) => <div key={i} className="border-b border-gray-600 py-1">{entry}</div>)}
+                </pre>
+            </div>
+        </div>
+    );
+}
+
+
 export default function CallPage() {
   const params = useParams();
   const router = useRouter();
@@ -43,13 +58,33 @@ export default function CallPage() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
+  // --- DEBUG STATE ---
+  const [debugLog, setDebugLog] = useState<string[]>([]);
+  const addLog = useCallback((message: string) => {
+      console.log(`[CallPage Debug] ${message}`);
+      setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
+  }, []);
+
+
   useEffect(() => {
+    addLog('Initializing PeerConnection...');
     pc.current = new RTCPeerConnection(servers);
     remoteStreamRef.current = new MediaStream();
 
+    pc.current.onconnectionstatechange = () => {
+        addLog(`Connection State: ${pc.current?.connectionState}`);
+    };
+    pc.current.oniceconnectionstatechange = () => {
+        addLog(`ICE Connection State: ${pc.current?.iceConnectionState}`);
+    };
+    pc.current.onsignalingstatechange = () => {
+        addLog(`Signaling State: ${pc.current?.signalingState}`);
+    };
+    
     pc.current.ontrack = (event) => {
-        console.log('Remote track received', event.track);
+        addLog('Remote track received');
         event.streams[0].getTracks().forEach((track) => {
+            addLog(`Adding remote track: ${track.kind}`);
             remoteStreamRef.current?.addTrack(track);
         });
         if (remoteVideoRef.current) {
@@ -61,6 +96,7 @@ export default function CallPage() {
     setIsConnecting(false);
 
     return () => {
+      addLog('Cleaning up call component.');
       if (pc.current) {
         pc.current.close();
       }
@@ -68,14 +104,17 @@ export default function CallPage() {
         localStreamRef.current.getTracks().forEach(track => track.stop());
       }
     };
-  }, []);
+  }, [addLog]);
 
   const setupLocalStream = useCallback(async (audio: boolean, video: boolean) => {
     if (!pc.current) return false;
+    addLog(`Requesting media: audio=${audio}, video=${video}`);
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
+        addLog('Media stream obtained.');
         
         stream.getTracks().forEach(track => {
+            addLog(`Adding local track: ${track.kind}`);
             const sender = pc.current?.getSenders().find(s => s.track?.kind === track.kind);
             if(sender) {
                 sender.replaceTrack(track);
@@ -94,6 +133,7 @@ export default function CallPage() {
         return true;
     } catch (error) {
         console.error('Error getting media devices.', error);
+        addLog(`Error getting media devices: ${(error as Error).message}`);
         setHasCameraPermission(false);
         toast({
             variant: 'destructive',
@@ -102,12 +142,16 @@ export default function CallPage() {
         });
         return false;
     }
-  }, [t, toast]);
+  }, [t, toast, addLog]);
   
 
   const handleJoinCall = useCallback(async () => {
-    if (!user || !pc.current) return;
+    if (!user || !pc.current) {
+        addLog('Join failed: user or pc not available.');
+        return;
+    }
     setIsConnecting(true);
+    addLog('Joining call...');
     
     try {
         const { firestore } = initializeFirebase();
@@ -117,9 +161,13 @@ export default function CallPage() {
 
         pc.current.onicecandidate = async (event) => {
             if (event.candidate) {
+                addLog(`Generated ICE candidate: ${event.candidate.type}`);
                 const callData = (await getDoc(callDoc)).data();
-                const targetCollection = callData?.answer ? answerCandidates : offerCandidates;
-                addDoc(targetCollection, event.candidate.toJSON());
+                // Determine which collection to add the candidate to based on role
+                const isCaller = !callData?.answer;
+                const targetCollection = isCaller ? offerCandidates : answerCandidates;
+                await addDoc(targetCollection, event.candidate.toJSON());
+                addLog('ICE candidate sent to Firestore.');
             }
         };
 
@@ -127,59 +175,72 @@ export default function CallPage() {
         
         if (callSnapshot.exists() && callSnapshot.data().offer) {
             // Callee logic
-            console.log("Found offer, acting as callee.");
+            addLog("Acting as Callee: Found offer.");
             onSnapshot(offerCandidates, snapshot => {
                 snapshot.docChanges().forEach(change => {
                     if (change.type === 'added') {
+                        addLog('Callee received an ICE candidate from caller.');
                         pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     }
                 });
             });
 
+            addLog('Setting remote description (offer).');
             await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
 
+            addLog('Creating answer...');
             const answerDescription = await pc.current.createAnswer();
             await pc.current.setLocalDescription(answerDescription);
             
             const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
             await updateDoc(callDoc, { answer });
+            addLog('Answer sent to Firestore.');
 
         } else {
             // Caller logic
-            console.log("No offer found, acting as caller.");
+            addLog("Acting as Caller: No offer found.");
             onSnapshot(answerCandidates, (snapshot) => {
                 snapshot.docChanges().forEach((change) => {
                     if (change.type === 'added') {
+                         addLog('Caller received an ICE candidate from callee.');
                         pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     }
                 });
             });
             
+            addLog('Creating offer...');
             const offerDescription = await pc.current.createOffer();
             await pc.current.setLocalDescription(offerDescription);
             
             const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
             await setDoc(callDoc, { offer });
+            addLog('Offer sent to Firestore.');
 
             onSnapshot(callDoc, (snapshot) => {
                 const data = snapshot.data();
                 if (!pc.current!.currentRemoteDescription && data?.answer) {
+                    addLog('Caller received answer.');
                     const answerDescription = new RTCSessionDescription(data.answer);
                     pc.current!.setRemoteDescription(answerDescription);
+                    addLog('Remote description (answer) set.');
                 }
             });
         }
         setIsJoined(true);
+        addLog('Join process completed.');
     } catch(error) {
-        console.error("Error during call setup:", error);
+        const err = error as Error;
+        console.error("Error during call setup:", err);
+        addLog(`Error during call setup: ${err.message}`);
         toast({ variant: 'destructive', title: "Call Error", description: "Could not establish a connection."});
     } finally {
         setIsConnecting(false);
     }
-  }, [user, callId, toast]);
+  }, [user, callId, toast, addLog]);
 
   const toggleCamera = async () => {
     if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
+        addLog('Toggling camera: stream does not exist, setting up new stream with video.');
         const success = await setupLocalStream(isMicOn, true);
         if(success) setIsCameraOn(true);
         return;
@@ -189,11 +250,13 @@ export default function CallPage() {
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
       setIsCameraOn(videoTrack.enabled);
+      addLog(`Camera toggled: ${videoTrack.enabled ? 'ON' : 'OFF'}`);
     }
   };
 
   const toggleMicrophone = async () => {
      if (!localStreamRef.current || !localStreamRef.current.getAudioTracks()[0]) {
+        addLog('Toggling mic: stream does not exist, setting up new stream with audio.');
         const success = await setupLocalStream(true, isCameraOn);
         if(success) setIsMicOn(true);
         return;
@@ -202,10 +265,12 @@ export default function CallPage() {
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
       setIsMicOn(audioTrack.enabled);
+      addLog(`Mic toggled: ${audioTrack.enabled ? 'ON' : 'OFF'}`);
     }
   };
 
   const handleEndCall = async () => {
+    addLog('Ending call...');
     if (pc.current) {
         pc.current.close();
     }
@@ -225,9 +290,11 @@ export default function CallPage() {
         batch.delete(callDoc);
 
         await batch.commit();
+        addLog('Firestore call documents cleaned up.');
 
     } catch (error) {
         console.error("Error cleaning up call documents:", error);
+        addLog(`Error cleaning up call documents: ${(error as Error).message}`);
     }
     
     router.back();
@@ -245,6 +312,7 @@ export default function CallPage() {
   if (!isJoined) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
+             <DebugPanel log={debugLog} />
             <h1 className="text-3xl font-bold">{t('video_call_title')}</h1>
             <p className="text-muted-foreground mt-2">{t('call_for_appointment', { id: params.id })}</p>
             <div className="relative aspect-video w-full max-w-xl bg-black/50 rounded-lg overflow-hidden flex items-center justify-center my-8">
@@ -263,6 +331,7 @@ export default function CallPage() {
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col relative">
+        <DebugPanel log={debugLog} />
         <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
         {!remoteUserJoined && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
