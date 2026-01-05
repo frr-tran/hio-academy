@@ -49,6 +49,7 @@ export default function CallPage() {
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [isMicOn, setIsMicOn] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isJoined, setIsJoined] = useState(false);
   const [remoteUserJoined, setRemoteUserJoined] = useState(false);
@@ -57,6 +58,7 @@ export default function CallPage() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
   const [debugLog, setDebugLog] = useState<string[]>([]);
+  
   const addLog = useCallback((message: string) => {
       console.log(`[CallPage Debug] ${message}`);
       setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
@@ -94,28 +96,44 @@ export default function CallPage() {
   const setupLocalStream = useCallback(async (audio: boolean, video: boolean) => {
     addLog(`Requesting media: audio=${audio}, video=${video}`);
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
-        addLog('Media stream obtained.');
-        
-        localStreamRef.current = stream;
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
+        if (!localStreamRef.current) {
+            localStreamRef.current = new MediaStream();
         }
 
-        stream.getTracks().forEach(track => {
-            addLog(`Adding local track: ${track.kind}`);
-            pc.current!.addTrack(track, stream);
-            if(track.kind === 'audio') setIsMicOn(track.enabled);
-            if(track.kind === 'video') setIsCameraOn(track.enabled);
-        });
+        if (audio && !localStreamRef.current.getAudioTracks().length) {
+            const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioStream.getAudioTracks().forEach(track => {
+                localStreamRef.current!.addTrack(track);
+                pc.current!.addTrack(track, localStreamRef.current!);
+                setIsMicOn(true);
+                 addLog('Audio track added.');
+            });
+            setHasMicPermission(true);
+        }
 
-        setHasCameraPermission(true);
+        if (video && !localStreamRef.current.getVideoTracks().length) {
+            const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            videoStream.getVideoTracks().forEach(track => {
+                localStreamRef.current!.addTrack(track);
+                pc.current!.addTrack(track, localStreamRef.current!);
+                setIsCameraOn(true);
+                addLog('Video track added.');
+            });
+            setHasCameraPermission(true);
+        }
+
+        if (localVideoRef.current) {
+            localVideoRef.current.srcObject = localStreamRef.current;
+        }
         return true;
     } catch (error) {
         console.error('Error getting media devices.', error);
         addLog(`Error getting media devices: ${(error as Error).message}`);
-        setHasCameraPermission(false);
-        toast({ variant: 'destructive', title: t('device_access_error'), description: t('grant_device_permission') });
+        if ((error as Error).name === 'NotAllowedError') {
+             toast({ variant: 'destructive', title: t('device_access_error'), description: t('grant_device_permission') });
+        }
+        if (video) setHasCameraPermission(false);
+        if (audio) setHasMicPermission(false);
         return false;
     }
   }, [t, toast, addLog]);
@@ -128,25 +146,27 @@ export default function CallPage() {
     }
     setIsConnecting(true);
 
-    // 1. Get media first
-    const mediaSuccess = await setupLocalStream(true, true);
+    // 1. Get media first (audio only to start)
+    const mediaSuccess = await setupLocalStream(true, false);
     if (!mediaSuccess) {
-      setIsConnecting(false);
-      return;
+      // Allow joining even if mic permission is denied initially
+      addLog("Mic permission denied, but joining without audio.");
+      setHasMicPermission(false);
     }
 
-    addLog('Joining call after getting media...');
+    addLog('Joining call...');
     setIsJoined(true); // Move to the call screen UI
 
     const { firestore } = initializeFirebase();
     const callDoc = doc(firestore, 'calls', callId);
+    const offerCandidates = collection(callDoc, 'offerCandidates');
+    const answerCandidates = collection(callDoc, 'answerCandidates');
     
     // 2. Setup ICE candidate listener
     pc.current.onicecandidate = event => {
         if (event.candidate) {
             addLog('Generated ICE candidate.');
-            const isCaller = !pc.current?.currentRemoteDescription;
-            const targetCollection = isCaller ? collection(callDoc, 'offerCandidates') : collection(callDoc, 'answerCandidates');
+            const targetCollection = pc.current?.remoteDescription ? offerCandidates : answerCandidates;
             addDoc(targetCollection, event.candidate.toJSON());
         }
     };
@@ -198,9 +218,11 @@ export default function CallPage() {
         }
     });
 
+    const offerCandidates = collection(callDoc, 'offerCandidates');
+    const answerCandidates = collection(callDoc, 'answerCandidates');
+
     // Listen for remote ICE candidates (for both caller and callee)
-    const offerCandidatesQuery = query(collection(callDoc, 'offerCandidates'));
-    const unsubscribeOfferCandidates = onSnapshot(offerCandidatesQuery, (snapshot) => {
+    const unsubscribeOfferCandidates = onSnapshot(offerCandidates, (snapshot) => {
         snapshot.docChanges().forEach((change) => {
             if (change.type === 'added') {
                 addLog('Received an ICE candidate from offerer.');
@@ -209,8 +231,7 @@ export default function CallPage() {
         });
     });
 
-    const answerCandidatesQuery = query(collection(callDoc, 'answerCandidates'));
-    const unsubscribeAnswerCandidates = onSnapshot(answerCandidatesQuery, (snapshot) => {
+    const unsubscribeAnswerCandidates = onSnapshot(answerCandidates, (snapshot) => {
         snapshot.docChanges().forEach((change) => {
             if (change.type === 'added') {
                 addLog('Received an ICE candidate from answerer.');
@@ -226,7 +247,12 @@ export default function CallPage() {
     };
   }, [isJoined, user, callId, addLog]);
 
-  const toggleCamera = () => {
+  const toggleCamera = async () => {
+    if (!localStreamRef.current || localStreamRef.current.getVideoTracks().length === 0) {
+        const success = await setupLocalStream(false, true);
+        if(!success) return;
+    }
+
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
@@ -235,7 +261,11 @@ export default function CallPage() {
     }
   };
 
-  const toggleMicrophone = () => {
+  const toggleMicrophone = async () => {
+     if (!localStreamRef.current || localStreamRef.current.getAudioTracks().length === 0) {
+        const success = await setupLocalStream(true, false);
+        if(!success) return;
+    }
     const audioTrack = localStreamRef.current?.getAudioTracks()[0];
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
@@ -295,6 +325,7 @@ export default function CallPage() {
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col relative">
+        {/*<DebugPanel log={debugLog} />*/}
         <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
         {!remoteUserJoined && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
@@ -311,7 +342,7 @@ export default function CallPage() {
         )} autoPlay muted playsInline />
         
         {!isCameraOn && (
-            <div className="absolute top-4 right-4 w-1/fiv max-w-[250px] aspect-video bg-gray-900 rounded-lg border-2 border-white/30 z-20 flex items-center justify-center">
+            <div className="absolute top-4 right-4 w-1/5 max-w-[250px] aspect-video bg-gray-900 rounded-lg border-2 border-white/30 z-20 flex items-center justify-center">
                 <User className="h-1/3 w-1/3 text-gray-500" />
             </div>
         )}
