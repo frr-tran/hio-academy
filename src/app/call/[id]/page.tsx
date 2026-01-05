@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft } from 'lucide-react';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft, VolumeX, Volume2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
@@ -51,9 +51,11 @@ function CallComponent() {
   const [isMicOn, setIsMicOn] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
-  const [isConnecting, setIsConnecting] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(true);
   const [isJoined, setIsJoined] = useState(false);
   const [remoteUserJoined, setRemoteUserJoined] = useState(false);
+  const [showUnmuteButton, setShowUnmuteButton] = useState(false);
+
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -65,13 +67,20 @@ function CallComponent() {
       setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
   }, []);
 
+  const handleUnmuteRemote = () => {
+    if (remoteVideoRef.current) {
+        remoteVideoRef.current.muted = false;
+        remoteVideoRef.current.play().catch(e => addLog(`Manual play failed: ${e.message}`));
+        setShowUnmuteButton(false);
+    }
+  }
+
   // Effect to initialize and cleanup the PeerConnection
   useEffect(() => {
     addLog('Initializing PeerConnection...');
     pc.current = new RTCPeerConnection(servers);
     remoteStreamRef.current = new MediaStream();
     
-    // Assign the remote stream to the video element early
     if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remoteStreamRef.current;
     }
@@ -83,6 +92,16 @@ function CallComponent() {
           setRemoteUserJoined(true);
         };
         remoteStreamRef.current?.addTrack(event.track);
+        
+        // Ensure the video element tries to play when tracks are added.
+        if (remoteVideoRef.current) {
+            remoteVideoRef.current.play().catch(error => {
+                addLog(`Autoplay failed: ${error.message}. User interaction might be needed.`);
+                if (error.name === 'NotAllowedError') {
+                    setShowUnmuteButton(true);
+                }
+            });
+        }
     };
 
     pc.current.onconnectionstatechange = () => addLog(`Connection State: ${pc.current?.connectionState}`);
@@ -92,13 +111,10 @@ function CallComponent() {
     return () => {
       addLog('Cleaning up call component.');
       if (pc.current) {
-        pc.current.ontrack = null;
-        pc.current.onicecandidate = null;
         pc.current.close();
       }
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach(track => track.stop());
-        localStreamRef.current = null;
       }
     };
   }, [addLog]);
@@ -108,13 +124,15 @@ function CallComponent() {
     try {
         if (!localStreamRef.current) {
             localStreamRef.current = new MediaStream();
+            addLog("Created new local MediaStream.");
         }
 
         if (audio && localStreamRef.current.getAudioTracks().length === 0) {
             const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             audioStream.getAudioTracks().forEach(track => {
                 localStreamRef.current!.addTrack(track);
-                addLog('Audio track added.');
+                pc.current?.addTrack(track, localStreamRef.current!);
+                addLog('Audio track added to local stream and PeerConnection.');
             });
             setIsMicOn(true);
             setHasMicPermission(true);
@@ -124,7 +142,8 @@ function CallComponent() {
             const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
             videoStream.getVideoTracks().forEach(track => {
                 localStreamRef.current!.addTrack(track);
-                addLog('Video track added.');
+                pc.current?.addTrack(track, localStreamRef.current!);
+                addLog('Video track added to local stream and PeerConnection.');
             });
             setIsCameraOn(true);
             setHasCameraPermission(true);
@@ -134,12 +153,6 @@ function CallComponent() {
             localVideoRef.current.srcObject = localStreamRef.current;
         }
 
-        localStreamRef.current.getTracks().forEach(track => {
-            if (pc.current && !pc.current.getSenders().find(s => s.track === track)) {
-                pc.current.addTrack(track, localStreamRef.current!);
-                addLog(`Track of kind ${track.kind} added to PeerConnection.`);
-            }
-        });
         return true;
     } catch (error) {
         console.error('Error getting media devices.', error);
@@ -153,152 +166,132 @@ function CallComponent() {
     }
   }, [t, toast, addLog]);
 
-  const handleJoinCall = useCallback(async () => {
-    if (!user || !pc.current) {
-        addLog('Join failed: user or pc not available.');
-        return;
-    }
-    setIsConnecting(true);
-
-    const mediaSuccess = await setupLocalStream(true, false);
-    if (!mediaSuccess) {
-      addLog("Mic permission denied, cannot join call.");
-      setHasMicPermission(false);
-      setIsConnecting(false);
-      return;
-    }
-
-    addLog('Joining call...');
-    setIsJoined(true);
-    setIsConnecting(false); 
-    
-  }, [user, addLog, setupLocalStream]);
-  
-  // Effect for Renegotiation when tracks are added
+  // Combined useEffect for signaling and initial media setup
   useEffect(() => {
-    if (!pc.current) return;
-    const peerConnection = pc.current;
-
-    const handleNegotiation = async () => {
-        addLog('Negotiation needed.');
-        if (peerConnection.signalingState === 'stable') {
-            const offer = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offer);
-            const { firestore } = initializeFirebase();
-            const callDoc = doc(firestore, 'calls', callId);
-            await updateDoc(callDoc, { offer: { sdp: offer.sdp, type: offer.type } });
-            addLog('Sent new offer due to renegotiation.');
-        }
-    };
-
-    peerConnection.addEventListener('negotiationneeded', handleNegotiation);
-
-    return () => {
-        peerConnection.removeEventListener('negotiationneeded', handleNegotiation);
-    };
-  }, [callId, addLog]);
-
-  // Dedicated useEffect for handling all Firestore listeners and signaling
-  useEffect(() => {
-    if (!isJoined || !user || !pc.current) return;
-    addLog('Main signaling useEffect triggered.');
+    if (!user || !pc.current) return;
 
     const { firestore } = initializeFirebase();
     const callDoc = doc(firestore, 'calls', callId);
     const offerCandidates = collection(callDoc, 'offerCandidates');
     const answerCandidates = collection(callDoc, 'answerCandidates');
     
-    pc.current.onicecandidate = async (event) => {
-        if (event.candidate) {
-            addLog('Generated ICE candidate.');
-            const callData = (await getDoc(callDoc)).data();
-            const isCaller = !!callData?.offer && !callData.answer;
-            const targetCollection = isCaller ? offerCandidates : answerCandidates;
-            await addDoc(targetCollection, event.candidate.toJSON());
+    let unsubCallDoc: () => void;
+    let unsubOfferCandidates: () => void;
+    let unsubAnswerCandidates: () => void;
+
+    const joinAndSignal = async () => {
+        setIsConnecting(true);
+
+        // 1. Get Mic permission first
+        const mediaSuccess = await setupLocalStream(true, false);
+        if (!mediaSuccess) {
+            addLog("Mic permission denied, cannot join call.");
+            setIsConnecting(false);
+            return;
         }
-    };
-    
-    const unsubscribeOfferCandidates = onSnapshot(offerCandidates, (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-            if (change.type === 'added') {
-                addLog('Received an ICE candidate from offerer.');
-                pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+        
+        addLog('Successfully got mic stream. Starting signaling.');
+        setIsJoined(true);
+        setIsConnecting(false);
+
+        // 2. Setup Firestore Listeners
+        pc.current!.onicecandidate = async (event) => {
+            if (event.candidate) {
+                addLog('Generated ICE candidate.');
+                const callData = (await getDoc(callDoc)).data();
+                const isCaller = !callData?.answer; 
+                const targetCollection = isCaller ? offerCandidates : answerCandidates;
+                await addDoc(targetCollection, event.candidate.toJSON());
+            }
+        };
+        
+        unsubOfferCandidates = onSnapshot(offerCandidates, (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+                if (change.type === 'added') {
+                    addLog('Received an ICE candidate from offerer.');
+                    pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                }
+            });
+        });
+
+        unsubAnswerCandidates = onSnapshot(answerCandidates, (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+                if (change.type === 'added') {
+                    addLog('Received an ICE candidate from answerer.');
+                    pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                }
+            });
+        });
+
+        unsubCallDoc = onSnapshot(callDoc, async (snapshot) => {
+            const data = snapshot.data();
+            const pcInstance = pc.current;
+            if (!pcInstance) return;
+            
+            if (pcInstance.signalingState === 'have-remote-offer' && data?.answer) {
+                 addLog('have-remote-offer is true, but an answer already exists. Ignoring to prevent race condition.');
+                 return;
+            }
+
+            // Caller receives answer
+            if (!pcInstance.currentRemoteDescription && data?.answer) {
+                addLog('Caller received answer.');
+                await pcInstance.setRemoteDescription(new RTCSessionDescription(data.answer));
+                addLog('Remote description (answer) set.');
+            }
+            
+             // Callee answers offer
+            if (pcInstance.signalingState === 'have-remote-offer' && !data?.answer) {
+                addLog('Callee: have-remote-offer, creating answer.');
+                const answerDescription = await pcInstance.createAnswer();
+                await pcInstance.setLocalDescription(answerDescription);
+                await updateDoc(callDoc, { answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
+                addLog('Callee: Answer sent to Firestore.');
             }
         });
-    });
 
-    const unsubscribeAnswerCandidates = onSnapshot(answerCandidates, (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-            if (change.type === 'added') {
-                addLog('Received an ICE candidate from answerer.');
-                pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-            }
-        });
-    });
-
-    const initiateSignaling = async () => {
+        // 3. Initiate Offer or set Remote Description
         const callSnapshot = await getDoc(callDoc);
         if (!callSnapshot.exists() || !callSnapshot.data()?.offer) {
             addLog('Caller: Creating offer.');
-            const offerDescription = await pc.current!.createOffer();
-            await pc.current!.setLocalDescription(offerDescription);
+            const offerDescription = await pc.current.createOffer();
+            await pc.current.setLocalDescription(offerDescription);
             await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } }, { merge: true });
             addLog('Caller: Offer sent to Firestore.');
-        } 
+        } else {
+             // This logic is for the Callee
+            const data = callSnapshot.data();
+            if (data?.offer && !pc.current.currentRemoteDescription) {
+                addLog('Callee: Found initial offer on join.');
+                await pc.current.setRemoteDescription(new RTCSessionDescription(data.offer));
+                addLog('Callee: Set remote description (offer).');
+            }
+        }
     };
-
-    const unsubscribeCallDoc = onSnapshot(callDoc, async (snapshot) => {
-      const data = snapshot.data();
-      const pcInstance = pc.current;
-      if (!pcInstance) return;
-
-      // Caller receives answer
-      if (!pcInstance.currentRemoteDescription && data?.answer) {
-        addLog('Caller received answer.');
-        await pcInstance.setRemoteDescription(new RTCSessionDescription(data.answer));
-        addLog('Remote description (answer) set.');
-      }
-      
-      // Callee logic
-      if (pcInstance.signalingState === 'have-remote-offer' && !data?.answer) {
-          addLog('Callee: have-remote-offer, creating answer.');
-          const answerDescription = await pcInstance.createAnswer();
-          await pcInstance.setLocalDescription(answerDescription);
-          await updateDoc(callDoc, { answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
-          addLog('Callee: Answer sent to Firestore.');
-      }
-    });
-
-    // This handles the callee case
-    getDoc(callDoc).then(async (callSnapshot) => {
-      if (callSnapshot.exists() && callSnapshot.data()?.offer && !pc.current?.currentRemoteDescription) {
-        addLog('Callee: Found initial offer on join.');
-        await pc.current!.setRemoteDescription(new RTCSessionDescription(callSnapshot.data()!.offer));
-      } else {
-        // If no offer exists, we are the caller.
-        initiateSignaling().catch(e => addLog(`Error in initiateSignaling: ${e.message}`));
-      }
-    });
+    
+    joinAndSignal();
 
     return () => {
-        addLog('Cleaning up signaling listeners.');
-        unsubscribeCallDoc();
-        unsubscribeOfferCandidates();
-        unsubscribeAnswerCandidates();
+        addLog('Cleaning up main useEffect.');
+        if (unsubCallDoc) unsubCallDoc();
+        if (unsubOfferCandidates) unsubOfferCandidates();
+        if (unsubAnswerCandidates) unsubAnswerCandidates();
     };
-  }, [isJoined, user, callId, addLog]);
+
+  }, [user, callId, addLog, setupLocalStream]);
+
 
   const toggleCamera = async () => {
     if (!localStreamRef.current) return;
     
     let videoTrack = localStreamRef.current.getVideoTracks()[0];
-    if (!videoTrack) {
-        const success = await setupLocalStream(false, true);
-        if(!success) return;
-    } else {
+    if (videoTrack) {
         videoTrack.enabled = !videoTrack.enabled;
         setIsCameraOn(videoTrack.enabled);
         addLog(`Camera toggled: ${videoTrack.enabled ? 'ON' : 'OFF'}`);
+    } else {
+        const success = await setupLocalStream(false, true);
+        if(!success) return;
     }
   };
 
@@ -306,32 +299,33 @@ function CallComponent() {
      if (!localStreamRef.current) return;
      let audioTrack = localStreamRef.current.getAudioTracks()[0];
 
-     if(!audioTrack) {
-        const success = await setupLocalStream(true, false);
-        if(!success) return;
-    } else {
+     if(audioTrack) {
         audioTrack.enabled = !audioTrack.enabled;
         setIsMicOn(audioTrack.enabled);
         addLog(`Mic toggled: ${audioTrack.enabled ? 'ON' : 'OFF'}`);
+    } else {
+        await setupLocalStream(true, false);
     }
   };
 
-  const handleEndCall = async () => {
-    addLog('Ending call...');
+  const handleEndCall = () => {
+    addLog('User clicked End Call.');
+    if (pc.current) {
+        pc.current.close();
+        addLog('PeerConnection closed.');
+    }
+    if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(track => track.stop());
+        addLog('Local media tracks stopped.');
+    }
     router.back();
   };
   
-  if (!isJoined) {
+  if (isConnecting) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
-            <h1 className="text-3xl font-bold">{t('video_call_title')}</h1>
-            <p className="text-muted-foreground mt-2">{t('call_for_appointment', { id: params.id })}</p>
-            <div className="relative aspect-video w-full max-w-xl bg-black/50 rounded-lg overflow-hidden flex items-center justify-center my-8">
-                 <User className="h-24 w-24 text-gray-400" />
-            </div>
-            <Button onClick={handleJoinCall} size="lg" className="rounded-full h-16 w-48 text-lg" disabled={isConnecting}>
-                {isConnecting ? <Loader2 className="animate-spin" /> : t('join_call_button')}
-            </Button>
+            <Loader2 className="h-12 w-12 animate-spin mb-4" />
+            <h1 className="text-2xl font-bold">{t('initializing_call')}</h1>
              <Button onClick={() => router.back()} variant="ghost" className="absolute top-4 left-4 text-white">
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t('go_back')}
@@ -342,14 +336,24 @@ function CallComponent() {
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col relative">
-        <DebugPanel log={debugLog} />
-        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
+        {/* <DebugPanel log={debugLog} /> */}
+        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline muted={false} />
+
         {!remoteUserJoined && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
               <div className="flex flex-col items-center gap-4">
                 <Loader2 className="h-12 w-12 animate-spin" />
                 <p className="text-xl">{t('waiting_for_other_user')}</p>
               </div>
+            </div>
+        )}
+        
+        {showUnmuteButton && (
+             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40">
+                <Button onClick={handleUnmuteRemote} variant="secondary" size="lg">
+                    <Volume2 className="mr-2 h-5 w-5" />
+                    Bật âm thanh
+                </Button>
             </div>
         )}
 
