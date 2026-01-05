@@ -97,89 +97,95 @@ export default function CallPage() {
 
     setIsConnecting(true);
     
-    // Set up listeners without waiting for media stream
-    pc.current.ontrack = (event) => {
-      if (event.streams && event.streams[0]) {
-        remoteStreamRef.current = event.streams[0];
-        if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = remoteStreamRef.current;
-        }
-        setRemoteUserJoined(true);
-      }
-    };
-
-    const { firestore } = initializeFirebase();
-    const callDoc = doc(firestore, 'calls', callId);
-    const offerCandidates = collection(callDoc, 'offerCandidates');
-    const answerCandidates = collection(callDoc, 'answerCandidates');
-
-    const callSnapshot = await getDoc(callDoc);
-    
-    if (callSnapshot.exists() && callSnapshot.data().offer) {
-        console.log("Found offer, acting as callee.");
-
-        pc.current.onicecandidate = event => {
-          event.candidate && addDoc(answerCandidates, event.candidate.toJSON());
-        };
-
-        const offerDescription = new RTCSessionDescription(callSnapshot.data().offer);
-        await pc.current.setRemoteDescription(offerDescription);
-
-        const answerDescription = await pc.current.createAnswer();
-        await pc.current.setLocalDescription(answerDescription);
-        
-        const answer = {
-            type: answerDescription.type,
-            sdp: answerDescription.sdp,
-        };
-
-        await updateDoc(callDoc, { answer });
-
-        onSnapshot(offerCandidates, snapshot => {
-            snapshot.docChanges().forEach(change => {
-                if (change.type === 'added') {
-                    const data = change.doc.data();
-                    pc.current!.addIceCandidate(new RTCIceCandidate(data));
-                }
-            });
-        });
-
-    } else {
-        console.log("No offer found, acting as caller.");
-        
-        pc.current.onicecandidate = event => {
-            event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
-        };
-
-        const offerDescription = await pc.current.createOffer();
-        await pc.current.setLocalDescription(offerDescription);
-        
-        const offer = {
-            sdp: offerDescription.sdp,
-            type: offerDescription.type,
-        };
-
-        await setDoc(callDoc, { offer });
-
-        onSnapshot(callDoc, (snapshot) => {
-            const data = snapshot.data();
-            if (!pc.current!.currentRemoteDescription && data?.answer) {
-                const answerDescription = new RTCSessionDescription(data.answer);
-                pc.current!.setRemoteDescription(answerDescription);
+    try {
+        pc.current.ontrack = (event) => {
+          if (event.streams && event.streams[0]) {
+            remoteStreamRef.current = event.streams[0];
+            if (remoteVideoRef.current) {
+                remoteVideoRef.current.srcObject = remoteStreamRef.current;
             }
-        });
+            setRemoteUserJoined(true);
+          }
+        };
 
-        onSnapshot(answerCandidates, (snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-                if (change.type === 'added') {
-                    const candidate = new RTCIceCandidate(change.doc.data());
-                    pc.current!.addIceCandidate(candidate);
+        const { firestore } = initializeFirebase();
+        const callDoc = doc(firestore, 'calls', callId);
+        const offerCandidates = collection(callDoc, 'offerCandidates');
+        const answerCandidates = collection(callDoc, 'answerCandidates');
+
+        const callSnapshot = await getDoc(callDoc);
+        
+        if (callSnapshot.exists() && callSnapshot.data().offer) {
+            console.log("Found offer, acting as callee.");
+
+            pc.current.onicecandidate = event => {
+              event.candidate && addDoc(answerCandidates, event.candidate.toJSON());
+            };
+
+            const offerDescription = new RTCSessionDescription(callSnapshot.data().offer);
+            await pc.current.setRemoteDescription(offerDescription);
+
+            const answerDescription = await pc.current.createAnswer();
+            await pc.current.setLocalDescription(answerDescription);
+            
+            const answer = {
+                type: answerDescription.type,
+                sdp: answerDescription.sdp,
+            };
+
+            await updateDoc(callDoc, { answer });
+
+            onSnapshot(offerCandidates, snapshot => {
+                snapshot.docChanges().forEach(change => {
+                    if (change.type === 'added') {
+                        const data = change.doc.data();
+                        pc.current!.addIceCandidate(new RTCIceCandidate(data));
+                    }
+                });
+            });
+
+        } else {
+            console.log("No offer found, acting as caller.");
+            
+            pc.current.onicecandidate = event => {
+                event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
+            };
+
+            const offerDescription = await pc.current.createOffer();
+            await pc.current.setLocalDescription(offerDescription);
+            
+            const offer = {
+                sdp: offerDescription.sdp,
+                type: offerDescription.type,
+            };
+
+            await setDoc(callDoc, { offer });
+
+            onSnapshot(callDoc, (snapshot) => {
+                const data = snapshot.data();
+                if (!pc.current!.currentRemoteDescription && data?.answer) {
+                    const answerDescription = new RTCSessionDescription(data.answer);
+                    pc.current!.setRemoteDescription(answerDescription);
                 }
             });
-        });
+
+            onSnapshot(answerCandidates, (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === 'added') {
+                        const candidate = new RTCIceCandidate(change.doc.data());
+                        pc.current!.addIceCandidate(candidate);
+                    }
+                });
+            });
+        }
+        setIsJoined(true);
+    } catch(error) {
+        console.error("Error during call setup:", error);
+        toast({ variant: 'destructive', title: "Call Error", description: "Could not establish a connection."});
+    } finally {
+        setIsConnecting(false); // This was missing
     }
-     setIsJoined(true);
-  }, [user, callId]);
+  }, [user, callId, toast]);
 
   const toggleCamera = async () => {
     if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
@@ -282,7 +288,7 @@ export default function CallPage() {
         )} autoPlay muted playsInline />
         
         {!isCameraOn && (
-            <div className="absolute top-4 right-4 w-1/5 max-w-[250px] aspect-video bg-gray-900 rounded-lg border-2 border-white/30 z-20 flex items-center justify-center">
+            <div className="absolute top-4 right-4 w-1/fiv max-w-[250px] aspect-video bg-gray-900 rounded-lg border-2 border-white/30 z-20 flex items-center justify-center">
                 <User className="h-1/3 w-1/3 text-gray-500" />
             </div>
         )}
