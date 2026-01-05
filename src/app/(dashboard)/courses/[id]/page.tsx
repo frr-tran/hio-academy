@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -301,13 +302,6 @@ export default function CourseViewerPage() {
 
     return (
         <div className="my-6 space-y-6">
-            <div className="border bg-slate-50 p-2 rounded-md text-xs font-mono">
-                <h4 className="font-bold mb-2">Debug Info</h4>
-                <p>isCourseCompleted: {isCourseCompleted.toString()}</p>
-                <p>hasAfterLearningActions: {hasAfterLearningActions.toString()}</p>
-                <p>allAfterLearningActionsCompleted: {allAfterLearningActionsCompleted.toString()}</p>
-                <pre>afterLearningActions: {JSON.stringify(afterLearningActions, null, 2)}</pre>
-            </div>
             
             {hasAfterLearningActions && !allAfterLearningActionsCompleted ? (
                 <div className="p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
