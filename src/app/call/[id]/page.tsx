@@ -62,6 +62,7 @@ export default function CallPage() {
       setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
   }, []);
 
+  // Effect to initialize and cleanup the PeerConnection
   useEffect(() => {
     addLog('Initializing PeerConnection...');
     pc.current = new RTCPeerConnection(servers);
@@ -91,25 +92,23 @@ export default function CallPage() {
   }, [addLog]);
 
   const setupLocalStream = useCallback(async (audio: boolean, video: boolean) => {
-    if (!pc.current) return false;
     addLog(`Requesting media: audio=${audio}, video=${video}`);
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
         addLog('Media stream obtained.');
         
+        localStreamRef.current = stream;
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+
         stream.getTracks().forEach(track => {
             addLog(`Adding local track: ${track.kind}`);
-            const sender = pc.current?.getSenders().find(s => s.track?.kind === track.kind);
-            if(sender) sender.replaceTrack(track);
-            else pc.current!.addTrack(track, stream);
-            
+            pc.current!.addTrack(track, stream);
             if(track.kind === 'audio') setIsMicOn(track.enabled);
             if(track.kind === 'video') setIsCameraOn(track.enabled);
         });
 
-        localStreamRef.current = stream;
-        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-        
         setHasCameraPermission(true);
         return true;
     } catch (error) {
@@ -121,18 +120,28 @@ export default function CallPage() {
     }
   }, [t, toast, addLog]);
 
+  // Combined function to setup media and then join
   const handleJoinCall = useCallback(async () => {
     if (!user || !pc.current) {
         addLog('Join failed: user or pc not available.');
         return;
     }
     setIsConnecting(true);
-    addLog('Joining call...');
+
+    // 1. Get media first
+    const mediaSuccess = await setupLocalStream(true, true);
+    if (!mediaSuccess) {
+      setIsConnecting(false);
+      return;
+    }
+
+    addLog('Joining call after getting media...');
+    setIsJoined(true); // Move to the call screen UI
 
     const { firestore } = initializeFirebase();
     const callDoc = doc(firestore, 'calls', callId);
     
-    // Setup ICE candidate listener
+    // 2. Setup ICE candidate listener
     pc.current.onicecandidate = event => {
         if (event.candidate) {
             addLog('Generated ICE candidate.');
@@ -142,13 +151,14 @@ export default function CallPage() {
         }
     };
     
+    // 3. Start signaling
     try {
         const callSnapshot = await getDoc(callDoc);
-        if (!callSnapshot.exists()) {
+        if (!callSnapshot.exists() || !callSnapshot.data().offer) {
             addLog('Acting as Caller: Creating offer.');
             const offerDescription = await pc.current.createOffer();
             await pc.current.setLocalDescription(offerDescription);
-            await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } });
+            await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } }, { merge: true });
             addLog('Offer sent to Firestore.');
         } else {
             addLog('Acting as Callee: Found offer.');
@@ -158,17 +168,17 @@ export default function CallPage() {
             await updateDoc(callDoc, { answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
             addLog('Answer sent to Firestore.');
         }
-        setIsJoined(true);
-        addLog('Join process completed successfully.');
+        addLog('Signaling process initiated.');
     } catch (error) {
         const err = error as Error;
         console.error("Error during call setup:", err);
         addLog(`Error during call setup: ${err.message}`);
         toast({ variant: 'destructive', title: "Call Error", description: "Could not establish a connection."});
+        setIsJoined(false); // Go back to pre-join screen on error
     } finally {
         setIsConnecting(false);
     }
-  }, [user, callId, toast, addLog]);
+  }, [user, callId, toast, addLog, setupLocalStream]);
   
   // Dedicated useEffect for handling all Firestore listeners
   useEffect(() => {
@@ -182,8 +192,9 @@ export default function CallPage() {
         const data = snapshot.data();
         if (!pc.current?.currentRemoteDescription && data?.answer) {
             addLog('Caller received answer.');
-            pc.current?.setRemoteDescription(new RTCSessionDescription(data.answer));
-            addLog('Remote description (answer) set.');
+            pc.current?.setRemoteDescription(new RTCSessionDescription(data.answer)).then(() => {
+                 addLog('Remote description (answer) set.');
+            }).catch(e => addLog(`Error setting remote desc: ${e.message}`));
         }
     });
 
@@ -215,29 +226,21 @@ export default function CallPage() {
     };
   }, [isJoined, user, callId, addLog]);
 
-  const toggleCamera = async () => {
+  const toggleCamera = () => {
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
       setIsCameraOn(videoTrack.enabled);
       addLog(`Camera toggled: ${videoTrack.enabled ? 'ON' : 'OFF'}`);
-    } else {
-      addLog('Toggling camera: stream does not exist, setting up new stream with video.');
-      const success = await setupLocalStream(isMicOn, true);
-      if(success) setIsCameraOn(true);
     }
   };
 
-  const toggleMicrophone = async () => {
+  const toggleMicrophone = () => {
     const audioTrack = localStreamRef.current?.getAudioTracks()[0];
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
       setIsMicOn(audioTrack.enabled);
       addLog(`Mic toggled: ${audioTrack.enabled ? 'ON' : 'OFF'}`);
-    } else {
-       addLog('Toggling mic: stream does not exist, setting up new stream with audio.');
-       const success = await setupLocalStream(true, isCameraOn);
-       if(success) setIsMicOn(true);
     }
   };
 
@@ -271,15 +274,6 @@ export default function CallPage() {
     router.back();
   };
   
-  if (isConnecting && !isJoined) {
-      return (
-          <div className="h-screen w-screen flex flex-col items-center justify-center bg-background">
-              <Loader2 className="h-12 w-12 animate-spin text-primary" />
-              <p className="mt-4 text-muted-foreground">{t('initializing_call')}</p>
-          </div>
-      )
-  }
-
   if (!isJoined) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
