@@ -51,7 +51,7 @@ export default function CallPage() {
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [isMicOn, setIsMicOn] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [isConnecting, setIsConnecting] = useState(true);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [isJoined, setIsJoined] = useState(false);
   const [remoteUserJoined, setRemoteUserJoined] = useState(false);
 
@@ -93,7 +93,6 @@ export default function CallPage() {
         setRemoteUserJoined(true);
     };
 
-    setIsConnecting(false);
 
     return () => {
       addLog('Cleaning up call component.');
