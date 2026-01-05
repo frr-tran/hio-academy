@@ -105,9 +105,11 @@ export default function CallPage() {
             const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             audioStream.getAudioTracks().forEach(track => {
                 localStreamRef.current!.addTrack(track);
-                pc.current!.addTrack(track, localStreamRef.current!);
+                if (pc.current) {
+                    pc.current!.addTrack(track, localStreamRef.current!);
+                }
                 setIsMicOn(true);
-                 addLog('Audio track added.');
+                addLog('Audio track added.');
             });
             setHasMicPermission(true);
         }
@@ -116,7 +118,9 @@ export default function CallPage() {
             const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
             videoStream.getVideoTracks().forEach(track => {
                 localStreamRef.current!.addTrack(track);
-                pc.current!.addTrack(track, localStreamRef.current!);
+                if (pc.current) {
+                    pc.current!.addTrack(track, localStreamRef.current!);
+                }
                 setIsCameraOn(true);
                 addLog('Video track added.');
             });
@@ -168,6 +172,8 @@ export default function CallPage() {
     pc.current.onicecandidate = event => {
         if (event.candidate) {
             addLog('Generated ICE candidate.');
+            // This logic is now simpler, always assume we are the caller for sending candidates initially
+            // because the remoteDescription will be set later.
             const targetCollection = pc.current?.remoteDescription ? offerCandidates : answerCandidates;
             addDoc(targetCollection, event.candidate.toJSON());
         }
@@ -284,30 +290,11 @@ export default function CallPage() {
 
   const handleEndCall = async () => {
     addLog('Ending call...');
-    if (pc.current) pc.current.close();
-    if (localStreamRef.current) localStreamRef.current.getTracks().forEach(track => track.stop());
-
-    try {
-        const { firestore } = initializeFirebase();
-        const callDocRef = doc(firestore, 'calls', callId);
-        const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
-        const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
-
-        const [offerCandidatesSnap, answerCandidatesSnap] = await Promise.all([
-            getDocs(offerCandidatesRef),
-            getDocs(answerCandidatesRef)
-        ]);
-        
-        const batch = writeBatch(firestore);
-        offerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
-        answerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
-        batch.delete(callDocRef);
-
-        await batch.commit();
-        addLog('Firestore call documents cleaned up.');
-    } catch (error) {
-        console.error("Error cleaning up call documents:", error);
-        addLog(`Error cleaning up call documents: ${(error as Error).message}`);
+    if (pc.current) {
+        pc.current.close();
+    }
+    if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(track => track.stop());
     }
     router.back();
   };
