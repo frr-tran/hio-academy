@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, writeBatch, query } from 'firebase/firestore';
 import { useTranslation } from '@/hooks/use-translation';
 
 const servers = {
@@ -21,7 +21,6 @@ const servers = {
   iceCandidatePoolSize: 10,
 };
 
-// Debug UI Component
 function DebugPanel({ log }: { log: string[] }) {
     return (
         <div className="absolute top-20 left-4 z-50 bg-black/70 text-white p-4 rounded-lg w-full max-w-sm h-1/2 overflow-hidden">
@@ -34,7 +33,6 @@ function DebugPanel({ log }: { log: string[] }) {
         </div>
     );
 }
-
 
 export default function CallPage() {
   const params = useParams();
@@ -58,31 +56,23 @@ export default function CallPage() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
-  // --- DEBUG STATE ---
   const [debugLog, setDebugLog] = useState<string[]>([]);
   const addLog = useCallback((message: string) => {
       console.log(`[CallPage Debug] ${message}`);
       setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
   }, []);
 
-
   useEffect(() => {
     addLog('Initializing PeerConnection...');
     pc.current = new RTCPeerConnection(servers);
     remoteStreamRef.current = new MediaStream();
 
-    pc.current.onconnectionstatechange = () => {
-        addLog(`Connection State: ${pc.current?.connectionState}`);
-    };
-    pc.current.oniceconnectionstatechange = () => {
-        addLog(`ICE Connection State: ${pc.current?.iceConnectionState}`);
-    };
-    pc.current.onsignalingstatechange = () => {
-        addLog(`Signaling State: ${pc.current?.signalingState}`);
-    };
+    pc.current.onconnectionstatechange = () => addLog(`Connection State: ${pc.current?.connectionState}`);
+    pc.current.oniceconnectionstatechange = () => addLog(`ICE Connection State: ${pc.current?.iceConnectionState}`);
+    pc.current.onsignalingstatechange = () => addLog(`Signaling State: ${pc.current?.signalingState}`);
     
     pc.current.ontrack = (event) => {
-        addLog('Remote track received');
+        addLog('Remote track received.');
         event.streams[0].getTracks().forEach((track) => {
             addLog(`Adding remote track: ${track.kind}`);
             remoteStreamRef.current?.addTrack(track);
@@ -93,15 +83,10 @@ export default function CallPage() {
         setRemoteUserJoined(true);
     };
 
-
     return () => {
       addLog('Cleaning up call component.');
-      if (pc.current) {
-        pc.current.close();
-      }
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(track => track.stop());
-      }
+      if (pc.current) pc.current.close();
+      if (localStreamRef.current) localStreamRef.current.getTracks().forEach(track => track.stop());
     };
   }, [addLog]);
 
@@ -115,116 +100,66 @@ export default function CallPage() {
         stream.getTracks().forEach(track => {
             addLog(`Adding local track: ${track.kind}`);
             const sender = pc.current?.getSenders().find(s => s.track?.kind === track.kind);
-            if(sender) {
-                sender.replaceTrack(track);
-            } else {
-                 pc.current!.addTrack(track, stream);
-            }
+            if(sender) sender.replaceTrack(track);
+            else pc.current!.addTrack(track, stream);
+            
             if(track.kind === 'audio') setIsMicOn(track.enabled);
             if(track.kind === 'video') setIsCameraOn(track.enabled);
         });
 
         localStreamRef.current = stream;
-        if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream;
-        }
+        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+        
         setHasCameraPermission(true);
         return true;
     } catch (error) {
         console.error('Error getting media devices.', error);
         addLog(`Error getting media devices: ${(error as Error).message}`);
         setHasCameraPermission(false);
-        toast({
-            variant: 'destructive',
-            title: t('device_access_error'),
-            description: t('grant_device_permission'),
-        });
+        toast({ variant: 'destructive', title: t('device_access_error'), description: t('grant_device_permission') });
         return false;
     }
   }, [t, toast, addLog]);
-  
 
- const handleJoinCall = useCallback(async () => {
+  const handleJoinCall = useCallback(async () => {
     if (!user || !pc.current) {
         addLog('Join failed: user or pc not available.');
         return;
     }
-    
     setIsConnecting(true);
     addLog('Joining call...');
 
     const { firestore } = initializeFirebase();
     const callDoc = doc(firestore, 'calls', callId);
-    const offerCandidates = collection(callDoc, 'offerCandidates');
-    const answerCandidates = collection(callDoc, 'answerCandidates');
-
-    pc.current.onicecandidate = async (event) => {
+    
+    // Setup ICE candidate listener
+    pc.current.onicecandidate = event => {
         if (event.candidate) {
-            const callData = (await getDoc(callDoc)).data();
-            const isCaller = !callData?.answer;
-            const targetCollection = isCaller ? offerCandidates : answerCandidates;
+            addLog('Generated ICE candidate.');
+            const isCaller = !pc.current?.currentRemoteDescription;
+            const targetCollection = isCaller ? collection(callDoc, 'offerCandidates') : collection(callDoc, 'answerCandidates');
             addDoc(targetCollection, event.candidate.toJSON());
-            addLog(`ICE candidate sent to ${isCaller ? 'offerCandidates' : 'answerCandidates'}.`);
         }
     };
     
     try {
         const callSnapshot = await getDoc(callDoc);
-        
-        if (callSnapshot.exists() && callSnapshot.data().offer) {
-            // Callee logic (second person to join)
-            addLog("Acting as Callee: Found offer.");
-            onSnapshot(offerCandidates, (snapshot) => {
-                snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        addLog('Callee received an ICE candidate from caller.');
-                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-                    }
-                });
-            });
-
-            addLog('Setting remote description (offer).');
-            await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
-
-            addLog('Creating answer...');
-            const answerDescription = await pc.current.createAnswer();
-            await pc.current.setLocalDescription(answerDescription);
-            
-            const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
-            await updateDoc(callDoc, { answer });
-            addLog('Answer sent to Firestore.');
-        } else {
-            // Caller logic (first person to join)
-            addLog("Acting as Caller: No offer found, creating one.");
-            
+        if (!callSnapshot.exists()) {
+            addLog('Acting as Caller: Creating offer.');
             const offerDescription = await pc.current.createOffer();
             await pc.current.setLocalDescription(offerDescription);
-            
-            const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
-            await setDoc(callDoc, { offer });
+            await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } });
             addLog('Offer sent to Firestore.');
-
-            onSnapshot(callDoc, (snapshot) => {
-                const data = snapshot.data();
-                if (!pc.current?.currentRemoteDescription && data?.answer) {
-                    addLog('Caller received answer.');
-                    const answerDescription = new RTCSessionDescription(data.answer);
-                    pc.current?.setRemoteDescription(answerDescription);
-                    addLog('Remote description (answer) set.');
-                }
-            });
-
-            onSnapshot(answerCandidates, (snapshot) => {
-                snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                         addLog('Caller received an ICE candidate from callee.');
-                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-                    }
-                });
-            });
+        } else {
+            addLog('Acting as Callee: Found offer.');
+            await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
+            const answerDescription = await pc.current.createAnswer();
+            await pc.current.setLocalDescription(answerDescription);
+            await updateDoc(callDoc, { answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
+            addLog('Answer sent to Firestore.');
         }
         setIsJoined(true);
-        addLog('Join process completed.');
+        addLog('Join process completed successfully.');
     } catch (error) {
         const err = error as Error;
         console.error("Error during call setup:", err);
@@ -233,68 +168,106 @@ export default function CallPage() {
     } finally {
         setIsConnecting(false);
     }
-}, [user, callId, toast, addLog]);
+  }, [user, callId, toast, addLog]);
+  
+  // Dedicated useEffect for handling all Firestore listeners
+  useEffect(() => {
+    if (!isJoined || !user) return;
 
+    const { firestore } = initializeFirebase();
+    const callDoc = doc(firestore, 'calls', callId);
+
+    // Listen for the answer if we are the caller
+    const unsubscribeAnswer = onSnapshot(callDoc, (snapshot) => {
+        const data = snapshot.data();
+        if (!pc.current?.currentRemoteDescription && data?.answer) {
+            addLog('Caller received answer.');
+            pc.current?.setRemoteDescription(new RTCSessionDescription(data.answer));
+            addLog('Remote description (answer) set.');
+        }
+    });
+
+    // Listen for remote ICE candidates (for both caller and callee)
+    const offerCandidatesQuery = query(collection(callDoc, 'offerCandidates'));
+    const unsubscribeOfferCandidates = onSnapshot(offerCandidatesQuery, (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+                addLog('Received an ICE candidate from offerer.');
+                pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+            }
+        });
+    });
+
+    const answerCandidatesQuery = query(collection(callDoc, 'answerCandidates'));
+    const unsubscribeAnswerCandidates = onSnapshot(answerCandidatesQuery, (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+                addLog('Received an ICE candidate from answerer.');
+                pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+            }
+        });
+    });
+
+    return () => {
+        unsubscribeAnswer();
+        unsubscribeOfferCandidates();
+        unsubscribeAnswerCandidates();
+    };
+  }, [isJoined, user, callId, addLog]);
 
   const toggleCamera = async () => {
-    if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
-        addLog('Toggling camera: stream does not exist, setting up new stream with video.');
-        const success = await setupLocalStream(isMicOn, true);
-        if(success) setIsCameraOn(true);
-        return;
-    }
-    
-    const videoTrack = localStreamRef.current.getVideoTracks()[0];
+    const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
       setIsCameraOn(videoTrack.enabled);
       addLog(`Camera toggled: ${videoTrack.enabled ? 'ON' : 'OFF'}`);
+    } else {
+      addLog('Toggling camera: stream does not exist, setting up new stream with video.');
+      const success = await setupLocalStream(isMicOn, true);
+      if(success) setIsCameraOn(true);
     }
   };
 
   const toggleMicrophone = async () => {
-     if (!localStreamRef.current || !localStreamRef.current.getAudioTracks()[0]) {
-        addLog('Toggling mic: stream does not exist, setting up new stream with audio.');
-        const success = await setupLocalStream(true, isCameraOn);
-        if(success) setIsMicOn(true);
-        return;
-    }
-    const audioTrack = localStreamRef.current.getAudioTracks()[0];
+    const audioTrack = localStreamRef.current?.getAudioTracks()[0];
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
       setIsMicOn(audioTrack.enabled);
       addLog(`Mic toggled: ${audioTrack.enabled ? 'ON' : 'OFF'}`);
+    } else {
+       addLog('Toggling mic: stream does not exist, setting up new stream with audio.');
+       const success = await setupLocalStream(true, isCameraOn);
+       if(success) setIsMicOn(true);
     }
   };
 
   const handleEndCall = async () => {
     addLog('Ending call...');
-    if (pc.current) {
-        pc.current.close();
-    }
-    if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(track => track.stop());
-    }
+    if (pc.current) pc.current.close();
+    if (localStreamRef.current) localStreamRef.current.getTracks().forEach(track => track.stop());
 
     try {
         const { firestore } = initializeFirebase();
-        const callDoc = doc(firestore, 'calls', callId);
-        const offerCandidates = await getDocs(collection(callDoc, 'offerCandidates'));
-        const answerCandidates = await getDocs(collection(callDoc, 'answerCandidates'));
+        const callDocRef = doc(firestore, 'calls', callId);
+        const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
+        const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
+
+        const [offerCandidatesSnap, answerCandidatesSnap] = await Promise.all([
+            getDocs(offerCandidatesRef),
+            getDocs(answerCandidatesRef)
+        ]);
         
         const batch = writeBatch(firestore);
-        offerCandidates.forEach(doc => batch.delete(doc.ref));
-        answerCandidates.forEach(doc => batch.delete(doc.ref));
-        batch.delete(callDoc);
+        offerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
+        answerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
+        batch.delete(callDocRef);
 
         await batch.commit();
         addLog('Firestore call documents cleaned up.');
-
     } catch (error) {
         console.error("Error cleaning up call documents:", error);
         addLog(`Error cleaning up call documents: ${(error as Error).message}`);
     }
-    
     router.back();
   };
   
@@ -310,7 +283,6 @@ export default function CallPage() {
   if (!isJoined) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
-             <DebugPanel log={debugLog} />
             <h1 className="text-3xl font-bold">{t('video_call_title')}</h1>
             <p className="text-muted-foreground mt-2">{t('call_for_appointment', { id: params.id })}</p>
             <div className="relative aspect-video w-full max-w-xl bg-black/50 rounded-lg overflow-hidden flex items-center justify-center my-8">
@@ -329,7 +301,6 @@ export default function CallPage() {
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col relative">
-        <DebugPanel log={debugLog} />
         <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline />
         {!remoteUserJoined && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
