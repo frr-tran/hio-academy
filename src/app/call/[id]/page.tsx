@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft } from 'lucide-react';
@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, writeBatch, query } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, writeBatch, query, FirestoreError } from 'firebase/firestore';
 import { useTranslation } from '@/hooks/use-translation';
 
 const servers = {
@@ -34,7 +34,8 @@ function DebugPanel({ log }: { log: string[] }) {
     );
 }
 
-export default function CallPage() {
+
+function CallComponent() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
@@ -81,7 +82,6 @@ export default function CallPage() {
             remoteStreamRef.current?.addTrack(track);
         });
         if (remoteVideoRef.current) {
-            // This is the critical fix: assign the stream directly to the video element
             remoteVideoRef.current.srcObject = event.streams[0];
         }
         setRemoteUserJoined(true);
@@ -100,7 +100,7 @@ export default function CallPage() {
         if (!localStreamRef.current) {
             localStreamRef.current = new MediaStream();
         }
-
+        
         if (audio && !localStreamRef.current.getAudioTracks().length) {
             const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             audioStream.getAudioTracks().forEach(track => {
@@ -118,7 +118,7 @@ export default function CallPage() {
             const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
             videoStream.getVideoTracks().forEach(track => {
                 localStreamRef.current!.addTrack(track);
-                if (pc.current) {
+                 if (pc.current) {
                     pc.current!.addTrack(track, localStreamRef.current!);
                 }
                 setIsCameraOn(true);
@@ -127,7 +127,7 @@ export default function CallPage() {
             setHasCameraPermission(true);
         }
 
-        if (localVideoRef.current) {
+        if (localVideoRef.current && localStreamRef.current.getTracks().length > 0) {
             localVideoRef.current.srcObject = localStreamRef.current;
         }
         return true;
@@ -151,7 +151,6 @@ export default function CallPage() {
     }
     setIsConnecting(true);
 
-    // 1. Get media first (audio only to start)
     const mediaSuccess = await setupLocalStream(true, false);
     if (!mediaSuccess) {
       addLog("Mic permission denied, cannot join call.");
@@ -161,52 +160,10 @@ export default function CallPage() {
     }
 
     addLog('Joining call...');
-    setIsJoined(true); // Move to the call screen UI
-
-    const { firestore } = initializeFirebase();
-    const callDoc = doc(firestore, 'calls', callId);
-    const offerCandidates = collection(callDoc, 'offerCandidates');
-    const answerCandidates = collection(callDoc, 'answerCandidates');
+    setIsJoined(true);
+    setIsConnecting(false); // Done with initial setup
     
-    // 2. Setup ICE candidate listener
-    pc.current.onicecandidate = event => {
-        if (event.candidate) {
-            addLog('Generated ICE candidate.');
-            // This logic is now simpler, always assume we are the caller for sending candidates initially
-            // because the remoteDescription will be set later.
-            const targetCollection = pc.current?.remoteDescription ? offerCandidates : answerCandidates;
-            addDoc(targetCollection, event.candidate.toJSON());
-        }
-    };
-    
-    // 3. Start signaling
-    try {
-        const callSnapshot = await getDoc(callDoc);
-        if (!callSnapshot.exists() || !callSnapshot.data().offer) {
-            addLog('Acting as Caller: Creating offer.');
-            const offerDescription = await pc.current.createOffer();
-            await pc.current.setLocalDescription(offerDescription);
-            await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } }, { merge: true });
-            addLog('Offer sent to Firestore.');
-        } else {
-            addLog('Acting as Callee: Found offer.');
-            await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
-            const answerDescription = await pc.current.createAnswer();
-            await pc.current.setLocalDescription(answerDescription);
-            await updateDoc(callDoc, { answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
-            addLog('Answer sent to Firestore.');
-        }
-        addLog('Signaling process initiated.');
-    } catch (error) {
-        const err = error as Error;
-        console.error("Error during call setup:", err);
-        addLog(`Error during call setup: ${err.message}`);
-        toast({ variant: 'destructive', title: "Call Error", description: "Could not establish a connection."});
-        setIsJoined(false); // Go back to pre-join screen on error
-    } finally {
-        setIsConnecting(false);
-    }
-  }, [user, callId, toast, addLog, setupLocalStream]);
+  }, [user, addLog, setupLocalStream]);
   
   // Dedicated useEffect for handling all Firestore listeners
   useEffect(() => {
@@ -214,6 +171,40 @@ export default function CallPage() {
 
     const { firestore } = initializeFirebase();
     const callDoc = doc(firestore, 'calls', callId);
+    const offerCandidates = collection(callDoc, 'offerCandidates');
+    const answerCandidates = collection(callDoc, 'answerCandidates');
+    
+    // Setup ICE candidate listener
+    pc.current!.onicecandidate = async (event) => {
+        if (event.candidate) {
+            addLog('Generated ICE candidate.');
+            const callData = (await getDoc(callDoc)).data();
+            const targetCollection = callData?.answer ? offerCandidates : answerCandidates;
+            addDoc(targetCollection, event.candidate.toJSON());
+        }
+    };
+    
+    // Initiating the call logic
+    const initiateCall = async () => {
+        const callSnapshot = await getDoc(callDoc);
+        if (!callSnapshot.exists() || !callSnapshot.data()?.offer) {
+            addLog('Acting as Caller: Creating offer.');
+            const offerDescription = await pc.current!.createOffer();
+            await pc.current!.setLocalDescription(offerDescription);
+            await setDoc(callDoc, { offer: { sdp: offerDescription.sdp, type: offerDescription.type } }, { merge: true });
+            addLog('Offer sent to Firestore.');
+        } else if (!callSnapshot.data()?.answer) {
+             addLog('Acting as Callee: Found offer.');
+             await pc.current!.setRemoteDescription(new RTCSessionDescription(callSnapshot.data()!.offer));
+             const answerDescription = await pc.current!.createAnswer();
+             await pc.current!.setLocalDescription(answerDescription);
+             await updateDoc(callDoc, { answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
+             addLog('Answer sent to Firestore.');
+        }
+    };
+    
+    initiateCall().catch(e => addLog(`Error in initiateCall: ${e.message}`));
+
 
     // Listen for the answer if we are the caller
     const unsubscribeAnswer = onSnapshot(callDoc, (snapshot) => {
@@ -225,9 +216,6 @@ export default function CallPage() {
             }).catch(e => addLog(`Error setting remote desc: ${e.message}`));
         }
     });
-
-    const offerCandidates = collection(callDoc, 'offerCandidates');
-    const answerCandidates = collection(callDoc, 'answerCandidates');
 
     // Listen for remote ICE candidates (for both caller and callee)
     const unsubscribeOfferCandidates = onSnapshot(offerCandidates, (snapshot) => {
@@ -368,4 +356,13 @@ export default function CallPage() {
         </div>
     </div>
   );
+}
+
+
+export default function CallPage() {
+    return (
+        <Suspense fallback={<div>Loading...</div>}>
+            <CallComponent />
+        </Suspense>
+    )
 }
