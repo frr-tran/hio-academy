@@ -81,7 +81,8 @@ export default function CallPage() {
             remoteStreamRef.current?.addTrack(track);
         });
         if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = remoteStreamRef.current;
+            // This is the critical fix: assign the stream directly to the video element
+            remoteVideoRef.current.srcObject = event.streams[0];
         }
         setRemoteUserJoined(true);
     };
@@ -249,12 +250,15 @@ export default function CallPage() {
   }, [isJoined, user, callId, addLog]);
 
   const toggleCamera = async () => {
-    if (!localStreamRef.current || localStreamRef.current.getVideoTracks().length === 0) {
+    if (!localStreamRef.current) return;
+    
+    let videoTrack = localStreamRef.current.getVideoTracks()[0];
+    if (!videoTrack) {
         const success = await setupLocalStream(false, true);
         if(!success) return;
+        videoTrack = localStreamRef.current.getVideoTracks()[0];
     }
 
-    const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) {
       videoTrack.enabled = !videoTrack.enabled;
       setIsCameraOn(videoTrack.enabled);
@@ -263,11 +267,14 @@ export default function CallPage() {
   };
 
   const toggleMicrophone = async () => {
-     if (!localStreamRef.current || localStreamRef.current.getAudioTracks().length === 0) {
+     if (!localStreamRef.current) return;
+     let audioTrack = localStreamRef.current.getAudioTracks()[0];
+
+     if(!audioTrack) {
         const success = await setupLocalStream(true, false);
         if(!success) return;
+        audioTrack = localStreamRef.current.getAudioTracks()[0];
     }
-    const audioTrack = localStreamRef.current?.getAudioTracks()[0];
     if (audioTrack) {
       audioTrack.enabled = !audioTrack.enabled;
       setIsMicOn(audioTrack.enabled);
