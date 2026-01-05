@@ -112,12 +112,13 @@ export default function CallPage() {
   const handleJoinCall = useCallback(async () => {
     if (!user || !pc.current) return;
     setIsConnecting(true);
-
-    const mediaStarted = await setupLocalStream(true, true);
-    if (!mediaStarted) {
-        setIsConnecting(false);
-        return;
-    }
+    
+    // **MODIFICATION**: Don't ask for media here. Just set up the connection.
+    // const mediaStarted = await setupLocalStream(true, true);
+    // if (!mediaStarted) {
+    //     setIsConnecting(false);
+    //     return;
+    // }
     
     try {
         const { firestore } = initializeFirebase();
@@ -192,7 +193,7 @@ export default function CallPage() {
     } finally {
         setIsConnecting(false);
     }
-  }, [user, callId, toast, setupLocalStream]);
+  }, [user, callId, toast]);
 
   const toggleCamera = async () => {
     if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
