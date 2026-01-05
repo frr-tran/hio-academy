@@ -47,6 +47,23 @@ export default function CallPage() {
     pc.current = new RTCPeerConnection(servers);
     setIsConnecting(false);
 
+    // Add track event listener here to catch remote stream
+    pc.current.ontrack = (event) => {
+      console.log('Remote track received');
+      event.streams[0].getTracks().forEach((track) => {
+        if (remoteStreamRef.current) {
+          remoteStreamRef.current.addTrack(track);
+        }
+      });
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      }
+      setRemoteUserJoined(true);
+    };
+
+    remoteStreamRef.current = new MediaStream();
+
+
     return () => {
       if (pc.current) {
         pc.current.close();
@@ -94,52 +111,50 @@ export default function CallPage() {
 
   const handleJoinCall = useCallback(async () => {
     if (!user || !pc.current) return;
-
     setIsConnecting(true);
+
+    const mediaStarted = await setupLocalStream(true, true);
+    if (!mediaStarted) {
+        setIsConnecting(false);
+        return;
+    }
     
     try {
-        pc.current.ontrack = (event) => {
-          if (event.streams && event.streams[0]) {
-            remoteStreamRef.current = event.streams[0];
-            if (remoteVideoRef.current) {
-                remoteVideoRef.current.srcObject = remoteStreamRef.current;
-            }
-            setRemoteUserJoined(true);
-          }
-        };
-
         const { firestore } = initializeFirebase();
         const callDoc = doc(firestore, 'calls', callId);
         const offerCandidates = collection(callDoc, 'offerCandidates');
         const answerCandidates = collection(callDoc, 'answerCandidates');
 
+        // This is crucial: Set up the onicecandidate handler BEFORE creating offer/answer
+        pc.current.onicecandidate = async (event) => {
+            if (event.candidate) {
+                const callData = (await getDoc(callDoc)).data();
+                if (callData?.answer) {
+                    await addDoc(answerCandidates, event.candidate.toJSON());
+                } else {
+                    await addDoc(offerCandidates, event.candidate.toJSON());
+                }
+            }
+        };
+
         const callSnapshot = await getDoc(callDoc);
         
         if (callSnapshot.exists() && callSnapshot.data().offer) {
             console.log("Found offer, acting as callee.");
+            await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
 
-            pc.current.onicecandidate = event => {
-              event.candidate && addDoc(answerCandidates, event.candidate.toJSON());
-            };
-
-            const offerDescription = new RTCSessionDescription(callSnapshot.data().offer);
-            await pc.current.setRemoteDescription(offerDescription);
-
+            // Now create the answer
             const answerDescription = await pc.current.createAnswer();
             await pc.current.setLocalDescription(answerDescription);
             
-            const answer = {
-                type: answerDescription.type,
-                sdp: answerDescription.sdp,
-            };
-
+            const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
             await updateDoc(callDoc, { answer });
 
+            // Listen for caller's candidates
             onSnapshot(offerCandidates, snapshot => {
                 snapshot.docChanges().forEach(change => {
                     if (change.type === 'added') {
-                        const data = change.doc.data();
-                        pc.current!.addIceCandidate(new RTCIceCandidate(data));
+                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     }
                 });
             });
@@ -147,20 +162,13 @@ export default function CallPage() {
         } else {
             console.log("No offer found, acting as caller.");
             
-            pc.current.onicecandidate = event => {
-                event.candidate && addDoc(offerCandidates, event.candidate.toJSON());
-            };
-
             const offerDescription = await pc.current.createOffer();
             await pc.current.setLocalDescription(offerDescription);
             
-            const offer = {
-                sdp: offerDescription.sdp,
-                type: offerDescription.type,
-            };
-
+            const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
             await setDoc(callDoc, { offer });
 
+            // Listen for the answer and the callee's candidates
             onSnapshot(callDoc, (snapshot) => {
                 const data = snapshot.data();
                 if (!pc.current!.currentRemoteDescription && data?.answer) {
@@ -172,8 +180,7 @@ export default function CallPage() {
             onSnapshot(answerCandidates, (snapshot) => {
                 snapshot.docChanges().forEach((change) => {
                     if (change.type === 'added') {
-                        const candidate = new RTCIceCandidate(change.doc.data());
-                        pc.current!.addIceCandidate(candidate);
+                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     }
                 });
             });
@@ -183,9 +190,9 @@ export default function CallPage() {
         console.error("Error during call setup:", error);
         toast({ variant: 'destructive', title: "Call Error", description: "Could not establish a connection."});
     } finally {
-        setIsConnecting(false); // This was missing
+        setIsConnecting(false);
     }
-  }, [user, callId, toast]);
+  }, [user, callId, toast, setupLocalStream]);
 
   const toggleCamera = async () => {
     if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
@@ -242,7 +249,7 @@ export default function CallPage() {
     router.back();
   };
   
-  if (isConnecting) {
+  if (isConnecting && !isJoined) {
       return (
           <div className="h-screen w-screen flex flex-col items-center justify-center bg-background">
               <Loader2 className="h-12 w-12 animate-spin text-primary" />
