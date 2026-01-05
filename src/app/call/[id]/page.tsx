@@ -145,7 +145,7 @@ export default function CallPage() {
   }, [t, toast, addLog]);
   
 
-  const handleJoinCall = useCallback(async () => {
+ const handleJoinCall = useCallback(async () => {
     if (!user || !pc.current) {
         addLog('Join failed: user or pc not available.');
         return;
@@ -158,12 +158,12 @@ export default function CallPage() {
         const callDoc = doc(firestore, 'calls', callId);
         const offerCandidates = collection(callDoc, 'offerCandidates');
         const answerCandidates = collection(callDoc, 'answerCandidates');
-
+        
+        // This is CRITICAL. Collect ICE candidates as they are generated.
         pc.current.onicecandidate = async (event) => {
             if (event.candidate) {
                 addLog(`Generated ICE candidate: ${event.candidate.type}`);
                 const callData = (await getDoc(callDoc)).data();
-                // Determine which collection to add the candidate to based on role
                 const isCaller = !callData?.answer;
                 const targetCollection = isCaller ? offerCandidates : answerCandidates;
                 await addDoc(targetCollection, event.candidate.toJSON());
@@ -174,10 +174,10 @@ export default function CallPage() {
         const callSnapshot = await getDoc(callDoc);
         
         if (callSnapshot.exists() && callSnapshot.data().offer) {
-            // Callee logic
+            // Callee logic (second person to join)
             addLog("Acting as Callee: Found offer.");
-            onSnapshot(offerCandidates, snapshot => {
-                snapshot.docChanges().forEach(change => {
+            onSnapshot(offerCandidates, (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
                     if (change.type === 'added') {
                         addLog('Callee received an ICE candidate from caller.');
                         pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
@@ -197,18 +197,9 @@ export default function CallPage() {
             addLog('Answer sent to Firestore.');
 
         } else {
-            // Caller logic
-            addLog("Acting as Caller: No offer found.");
-            onSnapshot(answerCandidates, (snapshot) => {
-                snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                         addLog('Caller received an ICE candidate from callee.');
-                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-                    }
-                });
-            });
+            // Caller logic (first person to join)
+            addLog("Acting as Caller: No offer found, creating one.");
             
-            addLog('Creating offer...');
             const offerDescription = await pc.current.createOffer();
             await pc.current.setLocalDescription(offerDescription);
             
@@ -216,14 +207,24 @@ export default function CallPage() {
             await setDoc(callDoc, { offer });
             addLog('Offer sent to Firestore.');
 
+            // Listen for the answer and remote ICE candidates
             onSnapshot(callDoc, (snapshot) => {
                 const data = snapshot.data();
-                if (!pc.current!.currentRemoteDescription && data?.answer) {
+                if (!pc.current?.currentRemoteDescription && data?.answer) {
                     addLog('Caller received answer.');
                     const answerDescription = new RTCSessionDescription(data.answer);
-                    pc.current!.setRemoteDescription(answerDescription);
+                    pc.current?.setRemoteDescription(answerDescription);
                     addLog('Remote description (answer) set.');
                 }
+            });
+
+            onSnapshot(answerCandidates, (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === 'added') {
+                         addLog('Caller received an ICE candidate from callee.');
+                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                    }
+                });
             });
         }
         setIsJoined(true);
