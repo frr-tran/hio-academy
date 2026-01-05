@@ -149,27 +149,26 @@ export default function CallPage() {
         addLog('Join failed: user or pc not available.');
         return;
     }
+    
     setIsConnecting(true);
     addLog('Joining call...');
+
+    const { firestore } = initializeFirebase();
+    const callDoc = doc(firestore, 'calls', callId);
+    const offerCandidates = collection(callDoc, 'offerCandidates');
+    const answerCandidates = collection(callDoc, 'answerCandidates');
+
+    pc.current.onicecandidate = async (event) => {
+        if (event.candidate) {
+            const callData = (await getDoc(callDoc)).data();
+            const isCaller = !callData?.answer;
+            const targetCollection = isCaller ? offerCandidates : answerCandidates;
+            addDoc(targetCollection, event.candidate.toJSON());
+            addLog(`ICE candidate sent to ${isCaller ? 'offerCandidates' : 'answerCandidates'}.`);
+        }
+    };
     
     try {
-        const { firestore } = initializeFirebase();
-        const callDoc = doc(firestore, 'calls', callId);
-        const offerCandidates = collection(callDoc, 'offerCandidates');
-        const answerCandidates = collection(callDoc, 'answerCandidates');
-        
-        // This is CRITICAL. Collect ICE candidates as they are generated.
-        pc.current.onicecandidate = async (event) => {
-            if (event.candidate) {
-                addLog(`Generated ICE candidate: ${event.candidate.type}`);
-                const callData = (await getDoc(callDoc)).data();
-                const isCaller = !callData?.answer;
-                const targetCollection = isCaller ? offerCandidates : answerCandidates;
-                await addDoc(targetCollection, event.candidate.toJSON());
-                addLog('ICE candidate sent to Firestore.');
-            }
-        };
-
         const callSnapshot = await getDoc(callDoc);
         
         if (callSnapshot.exists() && callSnapshot.data().offer) {
@@ -194,7 +193,6 @@ export default function CallPage() {
             const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
             await updateDoc(callDoc, { answer });
             addLog('Answer sent to Firestore.');
-
         } else {
             // Caller logic (first person to join)
             addLog("Acting as Caller: No offer found, creating one.");
@@ -206,7 +204,6 @@ export default function CallPage() {
             await setDoc(callDoc, { offer });
             addLog('Offer sent to Firestore.');
 
-            // Listen for the answer and remote ICE candidates
             onSnapshot(callDoc, (snapshot) => {
                 const data = snapshot.data();
                 if (!pc.current?.currentRemoteDescription && data?.answer) {
@@ -228,7 +225,7 @@ export default function CallPage() {
         }
         setIsJoined(true);
         addLog('Join process completed.');
-    } catch(error) {
+    } catch (error) {
         const err = error as Error;
         console.error("Error during call setup:", err);
         addLog(`Error during call setup: ${err.message}`);
@@ -236,7 +233,8 @@ export default function CallPage() {
     } finally {
         setIsConnecting(false);
     }
-  }, [user, callId, toast, addLog]);
+}, [user, callId, toast, addLog]);
+
 
   const toggleCamera = async () => {
     if (!localStreamRef.current || !localStreamRef.current.getVideoTracks()[0]) {
