@@ -45,24 +45,20 @@ export default function CallPage() {
 
   useEffect(() => {
     pc.current = new RTCPeerConnection(servers);
-    setIsConnecting(false);
-
-    // Add track event listener here to catch remote stream
-    pc.current.ontrack = (event) => {
-      console.log('Remote track received');
-      event.streams[0].getTracks().forEach((track) => {
-        if (remoteStreamRef.current) {
-          remoteStreamRef.current.addTrack(track);
-        }
-      });
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStreamRef.current;
-      }
-      setRemoteUserJoined(true);
-    };
-
     remoteStreamRef.current = new MediaStream();
 
+    pc.current.ontrack = (event) => {
+        console.log('Remote track received', event.track);
+        event.streams[0].getTracks().forEach((track) => {
+            remoteStreamRef.current?.addTrack(track);
+        });
+        if (remoteVideoRef.current) {
+            remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        }
+        setRemoteUserJoined(true);
+    };
+
+    setIsConnecting(false);
 
     return () => {
       if (pc.current) {
@@ -113,45 +109,25 @@ export default function CallPage() {
     if (!user || !pc.current) return;
     setIsConnecting(true);
     
-    // **MODIFICATION**: Don't ask for media here. Just set up the connection.
-    // const mediaStarted = await setupLocalStream(true, true);
-    // if (!mediaStarted) {
-    //     setIsConnecting(false);
-    //     return;
-    // }
-    
     try {
         const { firestore } = initializeFirebase();
         const callDoc = doc(firestore, 'calls', callId);
         const offerCandidates = collection(callDoc, 'offerCandidates');
         const answerCandidates = collection(callDoc, 'answerCandidates');
 
-        // This is crucial: Set up the onicecandidate handler BEFORE creating offer/answer
         pc.current.onicecandidate = async (event) => {
             if (event.candidate) {
                 const callData = (await getDoc(callDoc)).data();
-                if (callData?.answer) {
-                    await addDoc(answerCandidates, event.candidate.toJSON());
-                } else {
-                    await addDoc(offerCandidates, event.candidate.toJSON());
-                }
+                const targetCollection = callData?.answer ? answerCandidates : offerCandidates;
+                addDoc(targetCollection, event.candidate.toJSON());
             }
         };
 
         const callSnapshot = await getDoc(callDoc);
         
         if (callSnapshot.exists() && callSnapshot.data().offer) {
+            // Callee logic
             console.log("Found offer, acting as callee.");
-            await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
-
-            // Now create the answer
-            const answerDescription = await pc.current.createAnswer();
-            await pc.current.setLocalDescription(answerDescription);
-            
-            const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
-            await updateDoc(callDoc, { answer });
-
-            // Listen for caller's candidates
             onSnapshot(offerCandidates, snapshot => {
                 snapshot.docChanges().forEach(change => {
                     if (change.type === 'added') {
@@ -160,8 +136,24 @@ export default function CallPage() {
                 });
             });
 
+            await pc.current.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
+
+            const answerDescription = await pc.current.createAnswer();
+            await pc.current.setLocalDescription(answerDescription);
+            
+            const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
+            await updateDoc(callDoc, { answer });
+
         } else {
+            // Caller logic
             console.log("No offer found, acting as caller.");
+            onSnapshot(answerCandidates, (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === 'added') {
+                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                    }
+                });
+            });
             
             const offerDescription = await pc.current.createOffer();
             await pc.current.setLocalDescription(offerDescription);
@@ -169,21 +161,12 @@ export default function CallPage() {
             const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
             await setDoc(callDoc, { offer });
 
-            // Listen for the answer and the callee's candidates
             onSnapshot(callDoc, (snapshot) => {
                 const data = snapshot.data();
                 if (!pc.current!.currentRemoteDescription && data?.answer) {
                     const answerDescription = new RTCSessionDescription(data.answer);
                     pc.current!.setRemoteDescription(answerDescription);
                 }
-            });
-
-            onSnapshot(answerCandidates, (snapshot) => {
-                snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-                    }
-                });
             });
         }
         setIsJoined(true);
