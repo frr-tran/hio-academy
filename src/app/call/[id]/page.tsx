@@ -48,9 +48,9 @@ function CallComponent() {
   
   const [isJoined, setIsJoined] = useState(false);
   const [callStatus, setCallStatus] = useState<'connecting' | 'connected' | 'error' | 'disconnected'>('connecting');
-  const [hasPermissions, setHasPermissions] = useState<boolean | null>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isMicMuted, setIsMicMuted] = useState(false);
-  const [isCameraOff, setIsCameraOff] = useState(true); // Start with camera off by default
+  const [isCameraOff, setIsCameraOff] = useState(true);
   
   const [logs, setLogs] = useState<string[]>([]);
   const addLog = useCallback((log: string) => {
@@ -66,24 +66,31 @@ function CallComponent() {
 
     addLog("Initializing PeerConnection...");
     pc.current = new RTCPeerConnection(servers);
+    remoteStreamRef.current = new MediaStream(); // Initialize remote stream
     const peerConnection = pc.current;
 
+    // Add local tracks to the connection
     localStreamRef.current.getTracks().forEach(track => {
         addLog(`Adding local track: ${track.kind}`);
         peerConnection.addTrack(track, localStreamRef.current!);
     });
 
+    // Listen for remote tracks
     peerConnection.ontrack = (event) => {
         addLog(`Received remote track: ${event.track.kind}`);
         event.streams[0].getTracks().forEach(track => {
             remoteStreamRef.current?.addTrack(track);
         });
-        if (remoteVideoRef.current && remoteStreamRef.current) {
+        if (remoteVideoRef.current) {
             remoteVideoRef.current.srcObject = remoteStreamRef.current;
+            remoteVideoRef.current.play().catch(e => addLog(`Remote play failed: ${e.message}`));
         }
     };
     
-    remoteStreamRef.current = new MediaStream();
+    // Assign remote stream to video element once
+    if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+    }
 
     const { firestore } = initializeFirebase();
     const callDocRef = doc(firestore, 'calls', callId);
@@ -95,8 +102,6 @@ function CallComponent() {
         addLog("Generated ICE candidate.");
         getDoc(callDocRef).then(docSnap => {
           const data = docSnap.data();
-          // The logic is: if an answer exists, this must be the callee (answering party).
-          // If no answer exists, this must be the caller (offering party).
           if (data?.answer) {
             addDoc(answerCandidatesCol, event.candidate!.toJSON());
           } else {
@@ -172,94 +177,54 @@ function CallComponent() {
     };
   }, [callId, addLog]);
 
-  const setupLocalStream = useCallback(async (audio: boolean, video: boolean) => {
-    addLog(`Requesting media: audio=${audio}, video=${video}`);
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
-        const currentStream = localStreamRef.current;
-
-        if (!currentStream) {
-            localStreamRef.current = stream;
-        } else {
-            const newVideoTrack = stream.getVideoTracks()[0];
-            const newAudioTrack = stream.getAudioTracks()[0];
-
-            if (video && newVideoTrack) {
-                const videoSender = pc.current?.getSenders().find(s => s.track?.kind === 'video');
-                if (videoSender) {
-                    addLog("Replacing existing video track in PeerConnection.");
-                    await videoSender.replaceTrack(newVideoTrack);
-                } else {
-                     addLog("Adding new video track to PeerConnection.");
-                    pc.current?.addTrack(newVideoTrack, stream);
-                }
-                // Replace track in local stream ref
-                currentStream.getVideoTracks().forEach(t => t.stop());
-                currentStream.removeTrack(currentStream.getVideoTracks()[0]);
-                currentStream.addTrack(newVideoTrack);
-            }
-            
-            if (audio && newAudioTrack) {
-               const audioSender = pc.current?.getSenders().find(s => s.track?.kind === 'audio');
-                if (audioSender) {
-                    addLog("Replacing existing audio track in PeerConnection.");
-                    await audioSender.replaceTrack(newAudioTrack);
-                } else {
-                    addLog("Adding new audio track to PeerConnection.");
-                    pc.current?.addTrack(newAudioTrack, stream);
-                }
-                currentStream.getAudioTracks().forEach(t => t.stop());
-                currentStream.removeTrack(currentStream.getAudioTracks()[0]);
-                currentStream.addTrack(newAudioTrack);
-            }
-        }
-        
-        if (localVideoRef.current) {
-            localVideoRef.current.srcObject = localStreamRef.current;
-        }
-
-        const audioTrack = localStreamRef.current?.getAudioTracks()[0];
-        const videoTrack = localStreamRef.current?.getVideoTracks()[0];
-        if (audioTrack) setIsMicMuted(!audioTrack.enabled);
-        if (videoTrack) setIsCameraOff(!videoTrack.enabled);
-        else setIsCameraOff(true); // No video track means camera is off
-
-        setHasPermissions(true);
-        addLog("Local stream setup successful.");
-        return localStreamRef.current;
-    } catch (error) {
-        addLog(`Error accessing media devices: ${(error as Error).message}`);
-        setHasPermissions(false);
-        toast({
-            variant: "destructive",
-            title: "Thiết bị lỗi",
-            description: "Không thể truy cập microphone hoặc camera. Vui lòng kiểm tra quyền truy cập.",
-        });
-        return null;
-    }
-  }, [addLog, toast]);
-
   useEffect(() => {
+    let stream: MediaStream | null = null;
     let unsubscribeFirestore: (() => void) | undefined;
-    if (isJoined && user) {
-        setupCall().then(unsub => {
-            unsubscribeFirestore = unsub;
-        });
-    }
+
+    const startCallFlow = async () => {
+        if (!isJoined || !user) return;
+        
+        addLog("Attempting to get media permissions...");
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            addLog("Media permissions granted.");
+            setHasCameraPermission(true);
+            setIsCameraOff(false);
+            localStreamRef.current = stream;
+
+            if (localVideoRef.current) {
+                localVideoRef.current.srcObject = stream;
+            }
+
+            unsubscribeFirestore = await setupCall();
+
+        } catch (error) {
+            addLog(`Media permissions denied: ${(error as Error).message}`);
+            console.error("Error getting media permissions:", error);
+            setHasCameraPermission(false);
+            toast({
+                variant: "destructive",
+                title: "Thiết bị lỗi",
+                description: "Không thể truy cập microphone hoặc camera. Vui lòng kiểm tra quyền truy cập.",
+            });
+        }
+    };
+    
+    startCallFlow();
+
     return () => {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
         if (unsubscribeFirestore) {
             unsubscribeFirestore();
         }
     };
-  }, [isJoined, user, setupCall]);
+  }, [isJoined, user, setupCall, toast, addLog]);
 
   const handleJoinCall = async () => {
     addLog("Join button clicked.");
-    // Start with audio only to ensure faster connection
-    const stream = await setupLocalStream(true, false); 
-    if (stream) {
-        setIsJoined(true);
-    }
+    setIsJoined(true);
   };
   
   const handleEndCall = async () => {
@@ -270,6 +235,7 @@ function CallComponent() {
     }
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
 
+    if (!callId) return;
     const { firestore } = initializeFirebase();
     const callDocRef = doc(firestore, 'calls', callId);
     
@@ -308,22 +274,19 @@ function CallComponent() {
     });
   };
 
-  const toggleCamera = async () => {
-    addLog('Toggling camera...');
-    const videoTrack = localStreamRef.current?.getVideoTracks()[0];
-    
-    if (videoTrack) {
-        const newState = !videoTrack.enabled;
-        videoTrack.enabled = newState;
-        setIsCameraOff(!newState);
-        addLog(`Camera toggled to: ${newState ? 'ON' : 'OFF'}`);
-    } else {
-        addLog('No video track found, attempting to get a new stream with video.');
-        await setupLocalStream(true, true);
+  const toggleCamera = () => {
+    if (!localStreamRef.current?.getVideoTracks()[0]) {
+        addLog("Toggle camera clicked, but no video track found. This shouldn't happen if permission was granted.");
+        return;
     }
+    localStreamRef.current.getVideoTracks().forEach(track => {
+        track.enabled = !track.enabled;
+        setIsCameraOff(!track.enabled);
+        addLog(`Camera toggled: ${track.enabled ? 'ON' : 'OFF'}`);
+    });
   };
 
-  if (hasPermissions === false) {
+  if (hasCameraPermission === false) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
               <Alert variant="destructive" className="max-w-sm">
@@ -359,7 +322,7 @@ function CallComponent() {
             {logs.map((log, i) => <p key={i}>{log}</p>)}
         </div>
       
-        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline playsInline/>
+        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline disablePictureInPicture />
 
         {callStatus !== 'connected' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
