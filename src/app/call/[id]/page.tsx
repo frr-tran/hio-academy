@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft } from 'lucide-react';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft, RefreshCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -50,7 +50,7 @@ function CallComponent() {
   const [callStatus, setCallStatus] = useState<'connecting' | 'connected' | 'error' | 'disconnected'>('connecting');
   const [hasPermissions, setHasPermissions] = useState<boolean | null>(null);
   const [isMicMuted, setIsMicMuted] = useState(false);
-  const [isCameraOff, setIsCameraOff] = useState(true);
+  const [isCameraOff, setIsCameraOff] = useState(true); // Start with camera off by default
   
   const [logs, setLogs] = useState<string[]>([]);
   const addLog = useCallback((log: string) => {
@@ -59,31 +59,31 @@ function CallComponent() {
   }, []);
 
   const setupCall = useCallback(async () => {
+    if (!localStreamRef.current) {
+        addLog("Error: setupCall called without a local stream.");
+        return () => {}; // Return an empty cleanup function
+    }
+
     addLog("Initializing PeerConnection...");
     pc.current = new RTCPeerConnection(servers);
-    
-    // **FIX:** Initialize remoteStreamRef here as a new MediaStream
-    remoteStreamRef.current = new MediaStream();
-
-    // **FIX:** Attach the stable remoteStreamRef to the video element once
-    if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStreamRef.current;
-    }
-
     const peerConnection = pc.current;
 
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track => {
-        addLog(`Adding track to PC: ${track.kind}`);
+    localStreamRef.current.getTracks().forEach(track => {
+        addLog(`Adding local track: ${track.kind}`);
         peerConnection.addTrack(track, localStreamRef.current!);
-      });
-    }
+    });
 
-    // **FIX:** Correctly handle incoming tracks
     peerConnection.ontrack = (event) => {
-      addLog(`Received remote track: ${event.track.kind}`);
-      remoteStreamRef.current?.addTrack(event.track);
+        addLog(`Received remote track: ${event.track.kind}`);
+        event.streams[0].getTracks().forEach(track => {
+            remoteStreamRef.current?.addTrack(track);
+        });
+        if (remoteVideoRef.current && remoteStreamRef.current) {
+            remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        }
     };
+    
+    remoteStreamRef.current = new MediaStream();
 
     const { firestore } = initializeFirebase();
     const callDocRef = doc(firestore, 'calls', callId);
@@ -94,7 +94,10 @@ function CallComponent() {
       if (event.candidate) {
         addLog("Generated ICE candidate.");
         getDoc(callDocRef).then(docSnap => {
-          if (docSnap.exists() && docSnap.data()?.answer) {
+          const data = docSnap.data();
+          // The logic is: if an answer exists, this must be the callee (answering party).
+          // If no answer exists, this must be the caller (offering party).
+          if (data?.answer) {
             addDoc(answerCandidatesCol, event.candidate!.toJSON());
           } else {
             addDoc(offerCandidatesCol, event.candidate!.toJSON());
@@ -103,6 +106,16 @@ function CallComponent() {
       }
     };
     
+    peerConnection.onconnectionstatechange = () => {
+      const state = peerConnection.connectionState;
+      addLog(`Connection state changed: ${state}`);
+      if (state === 'connected') {
+          setCallStatus('connected');
+      } else if (['disconnected', 'closed', 'failed'].includes(state)) {
+          setCallStatus('disconnected');
+      }
+    };
+
     const callDocUnsubscribe = onSnapshot(callDocRef, async (snapshot) => {
         const data = snapshot.data();
         if (peerConnection.signalingState !== 'closed' && !peerConnection.currentRemoteDescription && data?.answer) {
@@ -114,8 +127,8 @@ function CallComponent() {
 
     const offerCandidatesUnsubscribe = onSnapshot(offerCandidatesCol, snapshot => {
         snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-                addLog("Received offer candidate.");
+            if (change.type === 'added' && peerConnection.signalingState !== 'closed') {
+                addLog("Received offer candidate. Adding to PC.");
                 peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
             }
         });
@@ -123,36 +136,33 @@ function CallComponent() {
 
     const answerCandidatesUnsubscribe = onSnapshot(answerCandidatesCol, snapshot => {
         snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-                addLog("Received answer candidate.");
+            if (change.type === 'added' && peerConnection.signalingState !== 'closed') {
+                addLog("Received answer candidate. Adding to PC.");
                 peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
             }
         });
     });
 
-    peerConnection.onconnectionstatechange = () => {
-        const state = peerConnection.connectionState;
-        addLog(`Connection state changed: ${state}`);
-        if (state === 'connected') {
-            setCallStatus('connected');
-        } else if (['disconnected', 'closed', 'failed'].includes(state)) {
-            setCallStatus('disconnected');
-        }
-    };
-
+    addLog("Determining role (caller/callee)...");
     const callDocSnap = await getDoc(callDocRef);
     if (callDocSnap.exists() && callDocSnap.data()?.offer) {
-        addLog("Joining as callee.");
+        addLog("Joining as callee (offer exists).");
         const offerDescription = callDocSnap.data().offer;
         await peerConnection.setRemoteDescription(new RTCSessionDescription(offerDescription));
+        
+        addLog("Creating answer...");
         const answerDescription = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answerDescription);
         await updateDoc(callDocRef, { answer: { type: answerDescription.type, sdp: answerDescription.sdp } });
+        addLog("Answer set and sent.");
     } else {
-        addLog("Joining as caller.");
+        addLog("Joining as caller (no offer exists).");
         const offerDescription = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offerDescription);
+
+        addLog("Creating offer...");
         await setDoc(callDocRef, { offer: { type: offerDescription.type, sdp: offerDescription.sdp } });
+        addLog("Offer set and sent.");
     }
     
     return () => {
@@ -166,28 +176,41 @@ function CallComponent() {
     addLog(`Requesting media: audio=${audio}, video=${video}`);
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
+        const currentStream = localStreamRef.current;
 
-        if (!localStreamRef.current) {
+        if (!currentStream) {
             localStreamRef.current = stream;
         } else {
-            const existingAudioTrack = localStreamRef.current.getAudioTracks()[0];
-            const existingVideoTrack = localStreamRef.current.getVideoTracks()[0];
+            const newVideoTrack = stream.getVideoTracks()[0];
+            const newAudioTrack = stream.getAudioTracks()[0];
 
-            if (audio) {
-                const newAudioTrack = stream.getAudioTracks()[0];
-                if (existingAudioTrack) {
-                    localStreamRef.current.removeTrack(existingAudioTrack);
-                    existingAudioTrack.stop();
+            if (video && newVideoTrack) {
+                const videoSender = pc.current?.getSenders().find(s => s.track?.kind === 'video');
+                if (videoSender) {
+                    addLog("Replacing existing video track in PeerConnection.");
+                    await videoSender.replaceTrack(newVideoTrack);
+                } else {
+                     addLog("Adding new video track to PeerConnection.");
+                    pc.current?.addTrack(newVideoTrack, stream);
                 }
-                localStreamRef.current.addTrack(newAudioTrack);
+                // Replace track in local stream ref
+                currentStream.getVideoTracks().forEach(t => t.stop());
+                currentStream.removeTrack(currentStream.getVideoTracks()[0]);
+                currentStream.addTrack(newVideoTrack);
             }
-            if (video) {
-                const newVideoTrack = stream.getVideoTracks()[0];
-                if (existingVideoTrack) {
-                    localStreamRef.current.removeTrack(existingVideoTrack);
-                    existingVideoTrack.stop();
+            
+            if (audio && newAudioTrack) {
+               const audioSender = pc.current?.getSenders().find(s => s.track?.kind === 'audio');
+                if (audioSender) {
+                    addLog("Replacing existing audio track in PeerConnection.");
+                    await audioSender.replaceTrack(newAudioTrack);
+                } else {
+                    addLog("Adding new audio track to PeerConnection.");
+                    pc.current?.addTrack(newAudioTrack, stream);
                 }
-                localStreamRef.current.addTrack(newVideoTrack);
+                currentStream.getAudioTracks().forEach(t => t.stop());
+                currentStream.removeTrack(currentStream.getAudioTracks()[0]);
+                currentStream.addTrack(newAudioTrack);
             }
         }
         
@@ -199,6 +222,7 @@ function CallComponent() {
         const videoTrack = localStreamRef.current?.getVideoTracks()[0];
         if (audioTrack) setIsMicMuted(!audioTrack.enabled);
         if (videoTrack) setIsCameraOff(!videoTrack.enabled);
+        else setIsCameraOff(true); // No video track means camera is off
 
         setHasPermissions(true);
         addLog("Local stream setup successful.");
@@ -206,9 +230,14 @@ function CallComponent() {
     } catch (error) {
         addLog(`Error accessing media devices: ${(error as Error).message}`);
         setHasPermissions(false);
+        toast({
+            variant: "destructive",
+            title: "Thiết bị lỗi",
+            description: "Không thể truy cập microphone hoặc camera. Vui lòng kiểm tra quyền truy cập.",
+        });
         return null;
     }
-  }, [addLog]);
+  }, [addLog, toast]);
 
   useEffect(() => {
     let unsubscribeFirestore: (() => void) | undefined;
@@ -226,16 +255,10 @@ function CallComponent() {
 
   const handleJoinCall = async () => {
     addLog("Join button clicked.");
-    const stream = await setupLocalStream(true, false);
+    // Start with audio only to ensure faster connection
+    const stream = await setupLocalStream(true, false); 
     if (stream) {
         setIsJoined(true);
-    } else {
-        addLog("Failed to get initial audio stream. Cannot join call.");
-        toast({
-            variant: "destructive",
-            title: "Thiết bị lỗi",
-            description: "Không thể truy cập microphone. Vui lòng kiểm tra quyền truy cập.",
-        });
     }
   };
   
@@ -288,6 +311,7 @@ function CallComponent() {
   const toggleCamera = async () => {
     addLog('Toggling camera...');
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
+    
     if (videoTrack) {
         const newState = !videoTrack.enabled;
         videoTrack.enabled = newState;
@@ -335,7 +359,7 @@ function CallComponent() {
             {logs.map((log, i) => <p key={i}>{log}</p>)}
         </div>
       
-        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
+        <video ref={remoteVideoRef} className="w-full h-full object-cover" autoPlay playsInline playsInline/>
 
         {callStatus !== 'connected' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-10">
