@@ -1,17 +1,15 @@
-
 'use client';
 
 import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, RefreshCcw, Smile, User, ArrowLeft, Settings } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, serverTimestamp, query, where, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, query, writeBatch } from 'firebase/firestore';
 import { useTranslation } from '@/hooks/use-translation';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const servers = {
@@ -52,195 +50,187 @@ function CallComponent() {
   const [callStatus, setCallStatus] = useState<'connecting' | 'connected' | 'error' | 'disconnected'>('connecting');
   const [hasPermissions, setHasPermissions] = useState<boolean | null>(null);
   const [isMicMuted, setIsMicMuted] = useState(false);
-  const [isCameraOff, setIsCameraOff] = useState(true); // Start with camera off
+  const [isCameraOff, setIsCameraOff] = useState(true);
   
-  // Debugging state
   const [logs, setLogs] = useState<string[]>([]);
   const addLog = useCallback((log: string) => {
     console.log(`[CALL_DEBUG] ${log}`);
-    setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${log}`]);
+    setLogs(prev => [`[${new Date().toLocaleTimeString()}] ${log}`, ...prev].slice(0, 20));
   }, []);
-
 
   const setupLocalStream = useCallback(async (audio: boolean, video: boolean) => {
     addLog(`Requesting media: audio=${audio}, video=${video}`);
     try {
+        const currentStream = localStreamRef.current;
         const stream = await navigator.mediaDevices.getUserMedia({ audio, video });
-        
-        if (localStreamRef.current) {
-            // Replace tracks on existing stream
+
+        if (currentStream) {
+            // Add new tracks without stopping old ones first
             stream.getTracks().forEach(newTrack => {
-                const existingSender = pc.current?.getSenders().find(sender => sender.track?.kind === newTrack.kind);
-                if (existingSender) {
-                    addLog(`Replacing ${newTrack.kind} track.`);
-                    existingSender.replaceTrack(newTrack);
-                } else {
-                    addLog(`Adding new ${newTrack.kind} track.`);
-                    pc.current?.addTrack(newTrack, localStreamRef.current!);
+                const existingTrack = currentStream.getTracks().find(t => t.kind === newTrack.kind);
+                if (existingTrack) {
+                    currentStream.removeTrack(existingTrack);
+                    existingTrack.stop();
                 }
-                
-                // Also update the local stream ref
-                localStreamRef.current!.getTracks().find(t => t.kind === newTrack.kind)?.stop();
-                localStreamRef.current!.removeTrack(localStreamRef.current!.getTracks().find(t => t.kind === newTrack.kind)!);
-                localStreamRef.current!.addTrack(newTrack);
+                currentStream.addTrack(newTrack);
+
+                // Update peer connection
+                const sender = pc.current?.getSenders().find(s => s.track?.kind === newTrack.kind);
+                if (sender) {
+                    sender.replaceTrack(newTrack);
+                } else {
+                    pc.current?.addTrack(newTrack, currentStream);
+                }
             });
         } else {
-            addLog("Creating new local stream.");
             localStreamRef.current = stream;
-            // Add initial tracks to the peer connection if it exists
-            if (pc.current) {
-                stream.getTracks().forEach(track => pc.current!.addTrack(track, stream));
-            }
         }
 
         if (localVideoRef.current) {
             localVideoRef.current.srcObject = localStreamRef.current;
         }
 
-        const audioTrack = localStreamRef.current.getAudioTracks()[0];
-        const videoTrack = localStreamRef.current.getVideoTracks()[0];
+        const audioTrack = localStreamRef.current?.getAudioTracks()[0];
+        const videoTrack = localStreamRef.current?.getVideoTracks()[0];
         if (audioTrack) setIsMicMuted(!audioTrack.enabled);
         if (videoTrack) setIsCameraOff(!videoTrack.enabled);
-        else setIsCameraOff(true);
-
 
         setHasPermissions(true);
         addLog("Local stream setup successful.");
         return localStreamRef.current;
     } catch (error) {
         addLog(`Error accessing media devices: ${(error as Error).message}`);
-        console.error("Error accessing media devices:", error);
-        setHasPermissions(false);
-        toast({
-            variant: "destructive",
-            title: "Thiết bị lỗi",
-            description: "Không thể truy cập camera hoặc microphone. Vui lòng kiểm tra quyền truy cập.",
-        });
+        setHasPermissions(false); // Set this to false to show the permission denied UI
         return null;
     }
-  }, [addLog, toast]);
+  }, [addLog]);
+  
+  const setupCall = useCallback(async () => {
+      addLog("Initializing PeerConnection...");
+      pc.current = new RTCPeerConnection(servers);
+      const peerConnection = pc.current;
 
-  useEffect(() => {
-    if (!isJoined || !user) return;
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(track => {
+          addLog(`Adding track to PC: ${track.kind}`);
+          peerConnection.addTrack(track, localStreamRef.current!);
+        });
+      }
 
-    addLog("Join button clicked. Initializing PeerConnection...");
-    pc.current = new RTCPeerConnection(servers);
-
-    const peerConnection = pc.current;
-
-    // Add local tracks to the peer connection
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track => {
-        addLog(`Adding initial track to PC: ${track.kind}`);
-        peerConnection.addTrack(track, localStreamRef.current!);
-      });
-    }
-
-    const { firestore } = initializeFirebase();
-    const callDocRef = doc(firestore, 'calls', callId);
-    const offerCandidatesCol = collection(callDocRef, 'offerCandidates');
-    const answerCandidatesCol = collection(callDocRef, 'answerCandidates');
-
-    peerConnection.onicecandidate = event => {
-        if (event.candidate) {
-            addLog("Generated ICE candidate.");
-            getDoc(callDocRef).then(docSnap => {
-                if (docSnap.exists() && docSnap.data()?.answer) {
-                    addDoc(answerCandidatesCol, event.candidate.toJSON());
-                } else {
-                    addDoc(offerCandidatesCol, event.candidate.toJSON());
-                }
-            });
-        }
-    };
-    
-    peerConnection.ontrack = (event) => {
+      peerConnection.ontrack = (event) => {
         addLog(`Received remote track: ${event.track.kind}`);
         event.streams[0].getTracks().forEach(track => {
-            remoteStreamRef.current?.addTrack(track);
+          remoteStreamRef.current?.addTrack(track);
         });
         if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = remoteStreamRef.current;
-            remoteVideoRef.current.play().catch(e => addLog(`Remote play failed: ${e.message}`));
+          remoteVideoRef.current.srcObject = remoteStreamRef.current;
+          remoteVideoRef.current.play().catch(e => addLog(`Remote play failed: ${e.message}`));
         }
-    };
+      };
 
-    const callDocUnsubscribe = onSnapshot(callDocRef, async (snapshot) => {
-        const data = snapshot.data();
-        if (peerConnection.signalingState !== 'closed' && !peerConnection.currentRemoteDescription && data?.answer) {
-            addLog("Received answer. Setting remote description.");
-            const answerDescription = new RTCSessionDescription(data.answer);
-            await peerConnection.setRemoteDescription(answerDescription);
-        }
-    });
+      const { firestore } = initializeFirebase();
+      const callDocRef = doc(firestore, 'calls', callId);
+      const offerCandidatesCol = collection(callDocRef, 'offerCandidates');
+      const answerCandidatesCol = collection(callDocRef, 'answerCandidates');
 
-    const offerCandidatesUnsubscribe = onSnapshot(offerCandidatesCol, snapshot => {
-        snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-                addLog("Received offer candidate.");
-                peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+      peerConnection.onicecandidate = event => {
+        if (event.candidate) {
+          addLog("Generated ICE candidate.");
+          getDoc(callDocRef).then(docSnap => {
+            if (docSnap.exists() && docSnap.data()?.answer) {
+              addDoc(answerCandidatesCol, event.candidate.toJSON());
+            } else {
+              addDoc(offerCandidatesCol, event.candidate.toJSON());
             }
-        });
-    });
-
-    const answerCandidatesUnsubscribe = onSnapshot(answerCandidatesCol, snapshot => {
-        snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-                addLog("Received answer candidate.");
-                peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-            }
-        });
-    });
-
-    const setupCallLogic = async () => {
-        const callDocSnap = await getDoc(callDocRef);
-        if (callDocSnap.exists() && callDocSnap.data()?.offer) {
-            addLog("Joining as callee.");
-            const offerDescription = callDocSnap.data().offer;
-            await peerConnection.setRemoteDescription(new RTCSessionDescription(offerDescription));
-            const answerDescription = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answerDescription);
-            await updateDoc(callDocRef, { answer: { type: answerDescription.type, sdp: answerDescription.sdp } });
-        } else {
-            addLog("Joining as caller.");
-            const offerDescription = await peerConnection.createOffer();
-            await peerConnection.setLocalDescription(offerDescription);
-            await setDoc(callDocRef, { offer: { type: offerDescription.type, sdp: offerDescription.sdp } });
+          });
         }
-    };
+      };
+      
+      const callDocUnsubscribe = onSnapshot(callDocRef, async (snapshot) => {
+          const data = snapshot.data();
+          if (peerConnection.signalingState !== 'closed' && !peerConnection.currentRemoteDescription && data?.answer) {
+              addLog("Received answer. Setting remote description.");
+              const answerDescription = new RTCSessionDescription(data.answer);
+              await peerConnection.setRemoteDescription(answerDescription);
+          }
+      });
 
-    setupCallLogic();
+      const offerCandidatesUnsubscribe = onSnapshot(offerCandidatesCol, snapshot => {
+          snapshot.docChanges().forEach(change => {
+              if (change.type === 'added') {
+                  addLog("Received offer candidate.");
+                  peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+              }
+          });
+      });
 
-    peerConnection.onconnectionstatechange = () => {
-        const state = peerConnection.connectionState;
-        addLog(`Connection state changed: ${state}`);
-        if (state === 'connected') {
-            setCallStatus('connected');
-        } else if (['disconnected', 'closed', 'failed'].includes(state)) {
-            setCallStatus('disconnected');
-        }
-    };
+      const answerCandidatesUnsubscribe = onSnapshot(answerCandidatesCol, snapshot => {
+          snapshot.docChanges().forEach(change => {
+              if (change.type === 'added') {
+                  addLog("Received answer candidate.");
+                  peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+              }
+          });
+      });
 
+      const callDocSnap = await getDoc(callDocRef);
+      if (callDocSnap.exists() && callDocSnap.data()?.offer) {
+          addLog("Joining as callee.");
+          const offerDescription = callDocSnap.data().offer;
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(offerDescription));
+          const answerDescription = await peerConnection.createAnswer();
+          await peerConnection.setLocalDescription(answerDescription);
+          await updateDoc(callDocRef, { answer: { type: answerDescription.type, sdp: answerDescription.sdp } });
+      } else {
+          addLog("Joining as caller.");
+          const offerDescription = await peerConnection.createOffer();
+          await peerConnection.setLocalDescription(offerDescription);
+          await setDoc(callDocRef, { offer: { type: offerDescription.type, sdp: offerDescription.sdp } });
+      }
+      
+      peerConnection.onconnectionstatechange = () => {
+          const state = peerConnection.connectionState;
+          addLog(`Connection state changed: ${state}`);
+          if (state === 'connected') {
+              setCallStatus('connected');
+          } else if (['disconnected', 'closed', 'failed'].includes(state)) {
+              setCallStatus('disconnected');
+          }
+      };
+
+      return () => {
+          callDocUnsubscribe();
+          offerCandidatesUnsubscribe();
+          answerCandidatesUnsubscribe();
+      };
+  }, [callId, addLog]);
+
+  useEffect(() => {
+    let unsubscribeFirestore: (() => void) | undefined;
+    if (isJoined && user) {
+        setupCall().then(unsub => {
+            unsubscribeFirestore = unsub;
+        });
+    }
     return () => {
-        callDocUnsubscribe();
-        offerCandidatesUnsubscribe();
-        answerCandidatesUnsubscribe();
-        if (peerConnection && peerConnection.signalingState !== 'closed') {
-            addLog("Cleaning up call component.");
-            peerConnection.close();
-            pc.current = null;
+        if (unsubscribeFirestore) {
+            unsubscribeFirestore();
         }
     };
-  }, [isJoined, user, callId, addLog]);
-
+  }, [isJoined, user, setupCall]);
 
   const handleJoinCall = async () => {
     addLog("Join button clicked.");
-    const stream = await setupLocalStream(true, false); // Start with audio only
+    const stream = await setupLocalStream(true, false);
     if (stream) {
         setIsJoined(true);
     } else {
         addLog("Failed to get initial audio stream. Cannot join call.");
+        toast({
+            variant: "destructive",
+            title: "Thiết bị lỗi",
+            description: "Không thể truy cập microphone. Vui lòng kiểm tra quyền truy cập.",
+        });
     }
   };
   
@@ -277,9 +267,7 @@ function CallComponent() {
     } catch (error) {
         addLog(`Error cleaning up call documents: ${(error as Error).message}`);
         console.error("Error cleaning up call documents:", error);
-        toast({ variant: "destructive", title: "Lỗi dọn dẹp", description: "Không thể xóa dữ liệu cuộc gọi cũ." });
     }
-
     router.back();
   };
 
@@ -293,17 +281,19 @@ function CallComponent() {
   };
 
   const toggleCamera = async () => {
+    addLog('Toggling camera...');
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) {
-        videoTrack.enabled = !videoTrack.enabled;
-        setIsCameraOff(!videoTrack.enabled);
-        addLog(`Camera toggled: ${videoTrack.enabled ? 'ON' : 'OFF'}`);
+        addLog(`Video track found. Current state: ${videoTrack.enabled ? 'enabled' : 'disabled'}`);
+        const newState = !videoTrack.enabled;
+        videoTrack.enabled = newState;
+        setIsCameraOff(!newState);
+        addLog(`Camera toggled to: ${newState ? 'ON' : 'OFF'}`);
     } else {
-        addLog("No video track exists. Requesting...");
+        addLog('No video track found, attempting to get a new stream with video.');
         await setupLocalStream(true, true);
     }
   };
-
 
   if (hasPermissions === false) {
     return (
@@ -384,5 +374,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    
