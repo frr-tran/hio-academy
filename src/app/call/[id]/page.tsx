@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, query, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, query, writeBatch, Firestore, serverTimestamp } from 'firebase/firestore';
 import { useTranslation } from '@/hooks/use-translation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -38,40 +38,46 @@ function CallComponent() {
   const { toast } = useToast();
   const { t } = useTranslation();
   const callId = params.id as string;
+  const dbRef = useRef<Firestore | null>(null);
+
 
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const remoteStreamRef = useRef<MediaStream | null>(new MediaStream());
+  const remoteStreamRef = useRef<MediaStream>(new MediaStream());
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   
   const [isJoined, setIsJoined] = useState(false);
   const [callStatus, setCallStatus] = useState<'connecting' | 'connected' | 'error' | 'disconnected'>('connecting');
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const [hasMicPermission, setHasMicPermission] = useState<boolean | undefined>(undefined);
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(true);
 
   // This effect ensures the remote video element is set up to receive tracks.
   useEffect(() => {
-    if (remoteVideoRef.current && remoteStreamRef.current) {
+    if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remoteStreamRef.current;
     }
   }, []);
-  
-  const setupCall = useCallback(async () => {
-    if (!user || !callId || !localStreamRef.current) {
+
+  const setupCall = useCallback(async (stream: MediaStream) => {
+    if (!user || !callId) {
         console.error("Pre-requisites for setting up call not met.");
         return;
     }
+    
+    if (!dbRef.current) {
+      dbRef.current = initializeFirebase().firestore;
+    }
+    const db = dbRef.current;
 
     pc.current = new RTCPeerConnection(servers);
 
-    // Add initial tracks (likely just audio at this point)
-    localStreamRef.current.getTracks().forEach(track => {
+    stream.getTracks().forEach(track => {
         if(pc.current) {
-            pc.current.addTrack(track, localStreamRef.current!);
+            pc.current.addTrack(track, stream);
         }
     });
 
@@ -79,7 +85,9 @@ function CallComponent() {
         event.streams[0].getTracks().forEach((track) => {
             remoteStreamRef.current?.addTrack(track);
         });
-        // The srcObject is already set on the remoteVideoRef, so we don't need to set it again.
+        if(remoteVideoRef.current){
+             remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        }
     };
 
     const peerConnection = pc.current;
@@ -151,16 +159,16 @@ function CallComponent() {
 
 
   const handleJoinCall = async () => {
-    setIsJoined(true);
     try {
         // First, try to get only audio
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         localStreamRef.current = stream;
         setHasMicPermission(true);
         if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream; // This will show nothing for video, which is fine
+            localVideoRef.current.srcObject = stream;
         }
-        await setupCall();
+        setIsJoined(true);
+        await setupCall(stream);
     } catch (error) {
         console.error("Could not get microphone permission:", error);
         setHasMicPermission(false);
@@ -175,34 +183,9 @@ function CallComponent() {
   const handleEndCall = async () => {
     if (pc.current) {
         pc.current.close();
-        pc.current = null;
     }
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
 
-    if (!callId) return;
-    const { firestore } = initializeFirebase();
-    const callDocRef = doc(firestore, 'calls', callId);
-    
-    try {
-        const batch = writeBatch(firestore);
-        
-        const offerCandidatesQuery = query(collection(callDocRef, 'offerCandidates'));
-        const answerCandidatesQuery = query(collection(callDocRef, 'answerCandidates'));
-
-        const [offerCandidatesSnap, answerCandidatesSnap] = await Promise.all([
-            getDocs(offerCandidatesQuery),
-            getDocs(answerCandidatesQuery)
-        ]);
-
-        offerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
-        answerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
-        
-        batch.delete(callDocRef);
-
-        await batch.commit();
-    } catch (error) {
-        console.error("Error cleaning up call documents:", error);
-    }
     router.back();
   };
 
@@ -231,7 +214,12 @@ function CallComponent() {
             localStreamRef.current.addTrack(newVideoTrack);
             
             // Add track to the peer connection
-            const sender = pc.current.addTrack(newVideoTrack, localStreamRef.current);
+            const sender = pc.current.getSenders().find(s => s.track?.kind === 'video');
+            if (sender) {
+              sender.replaceTrack(newVideoTrack);
+            } else {
+              pc.current.addTrack(newVideoTrack, localStreamRef.current);
+            }
             
             // Update local video element
             if (localVideoRef.current) {
