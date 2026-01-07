@@ -15,7 +15,7 @@ import { checkAppointmentStatus, getAppointmentForCourse } from '@/firebase/appo
 import { getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
+import { getSubmissionStatus, getSubmissionTemplateById, SubmissionTemplate, getAllSubmissionTemplates, checkAndEnrollUserAfterSubmission } from '@/firebase/submissions';
 import { Popup, getPopupById } from '@/firebase/popups';
 
 // --- Context Definition ---
@@ -198,7 +198,7 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, role, loading: authLoading, enrolledCourseIds } = useAuth();
+  const { user, role, loading: authLoading, enrolledCourseIds, fetchEnrolledCourses } = useAuth();
   const { toast } = useToast();
   const courseId = params.id as string;
 
@@ -211,44 +211,48 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
     if (!user || !courseId) return;
     setLoading(true);
     try {
-      const fetchedCourse = await getCourseById(courseId);
-      if (!fetchedCourse) {
-        toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
-        router.replace('/courses');
-        return;
-      }
-      
-      const isEnrolled = enrolledCourseIds.has(courseId);
-      let canAccess = role === 'admin' || role === 'teacher' || isEnrolled;
-      let enrollmentRequirements = null;
+        const fetchedCourse = await getCourseById(courseId);
+        if (!fetchedCourse) {
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không tìm thấy khóa học.' });
+            router.replace('/courses');
+            return;
+        }
 
-      const popupIdToShow = searchParams.get('showPopup');
-      if (popupIdToShow) {
-          canAccess = true;
-      }
+        const isAlreadyEnrolled = enrolledCourseIds.has(courseId);
+        let canAccess = role === 'admin' || role === 'teacher' || isAlreadyEnrolled;
+        let enrollmentRequirements = null;
+        
+        const popupIdToShow = searchParams.get('showPopup');
+        if (popupIdToShow) {
+            canAccess = true;
+        }
 
-      else if (fetchedCourse.isPublic && !isEnrolled && role === 'user') {
-          if (fetchedCourse.courseFlowId) {
-              const flow = await getCourseFlowById(fetchedCourse.courseFlowId);
-              const hasBeforeEnroll = flow?.triggerGroups.some(tg => tg.triggerType === 'before-enroll' && tg.actions.length > 0);
-              if (hasBeforeEnroll) {
-                  canAccess = false; 
-                  enrollmentRequirements = flow.triggerGroups;
-              } else {
-                  canAccess = true;
-              }
-          } else {
-              canAccess = true;
-          }
-      }
+        // Logic to check before-enroll requirements
+        else if (fetchedCourse.courseFlowId && !isAlreadyEnrolled) {
+            const flowResult = await checkAndEnrollUserAfterSubmission(user.uid, courseId);
+            
+            if (flowResult.data.status === 'enrolled') {
+                canAccess = true;
+                // Refresh enrolled courses in AuthContext to reflect the new enrollment
+                await fetchEnrolledCourses();
+            } else if (flowResult.data.status === 'already-enrolled') {
+                canAccess = true;
+            } else if (flowResult.data.status === 'pending') {
+                canAccess = false;
+                const flowDef = await getCourseFlowById(fetchedCourse.courseFlowId);
+                enrollmentRequirements = flowDef?.triggerGroups || null;
+            } else {
+                 canAccess = true; // No flow or no pending actions
+            }
+        }
+        
+        setCourse({ ...fetchedCourse, enrollmentRequirements } as any);
+        setHasAccess(canAccess);
       
-      setCourse({ ...fetchedCourse, enrollmentRequirements } as any);
-      setHasAccess(canAccess);
-      
-      if(canAccess){
-        const progressData = await getLessonProgressForCourse(user.uid, courseId);
-        setAllProgress(progressData);
-      }
+        if(canAccess){
+            const progressData = await getLessonProgressForCourse(user.uid, courseId);
+            setAllProgress(progressData);
+        }
 
     } catch (error) {
       console.error('Không thể tìm nạp dữ liệu khóa học và tiến độ:', error);
@@ -256,7 +260,7 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [courseId, user, role, router, toast, enrolledCourseIds, searchParams]);
+  }, [courseId, user, role, router, toast, enrolledCourseIds, searchParams, fetchEnrolledCourses]);
 
   useEffect(() => {
     if (!authLoading && user) {
