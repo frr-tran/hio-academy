@@ -26,7 +26,6 @@ const iceServers = {
     iceCandidatePoolSize: 10,
 };
 
-
 export default function CallPage() {
     const router = useRouter();
     const params = useParams();
@@ -37,27 +36,24 @@ export default function CallPage() {
     const { t } = useTranslation();
 
     const [callStatus, setCallStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'>('idle');
-    const [micActive, setMicActive] = useState(false);
-    const [cameraActive, setCameraActive] = useState(false);
-    const [hasMicPermission, setHasMicPermission] = useState<boolean | undefined>(undefined);
-    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+    const [micActive, setMicActive] = useState(true);
+    const [cameraActive, setCameraActive] = useState(true);
     
     const pc = useRef<RTCPeerConnection | null>(null);
-    const localStreamRef = useRef<MediaStream>(new MediaStream());
-    const remoteStreamRef = useRef<MediaStream>(new MediaStream());
+    const localStreamRef = useRef<MediaStream | null>(null);
+    const remoteStreamRef = useRef<MediaStream | null>(null);
+
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
-
+    
     useEffect(() => {
-        if (localVideoRef.current) {
-            localVideoRef.current.srcObject = localStreamRef.current;
-        }
+        remoteStreamRef.current = new MediaStream();
         if (remoteVideoRef.current) {
             remoteVideoRef.current.srcObject = remoteStreamRef.current;
         }
     }, []);
 
-    const setupCall = useCallback(async (isCaller: boolean) => {
+    const setupCall = useCallback(async (stream: MediaStream) => {
         if (!user || !callId) return;
 
         setCallStatus('connecting');
@@ -66,14 +62,10 @@ export default function CallPage() {
 
         pc.current = new RTCPeerConnection(iceServers);
 
-        // Add local tracks to the peer connection
-        localStreamRef.current.getTracks().forEach(track => {
-            if (pc.current) {
-                pc.current.addTrack(track, localStreamRef.current);
-            }
+        stream.getTracks().forEach(track => {
+            pc.current!.addTrack(track, stream);
         });
 
-        // Handle remote tracks
         pc.current.ontrack = (event) => {
             event.streams[0].getTracks().forEach((track) => {
                 if (remoteStreamRef.current && !remoteStreamRef.current.getTrackById(track.id)) {
@@ -87,9 +79,13 @@ export default function CallPage() {
 
         pc.current.onicecandidate = event => {
             if (event.candidate) {
+                const isCaller = !callDocRef; // A simple way to check if we are the one creating the offer
                 addDoc(isCaller ? offerCandidatesCol : answerCandidatesCol, event.candidate.toJSON());
             }
         };
+
+        const callDocSnap = await getDoc(callDocRef);
+        const isCaller = !callDocSnap.exists();
 
         if (isCaller) {
             const offerDescription = await pc.current.createOffer();
@@ -111,7 +107,7 @@ export default function CallPage() {
                 });
             });
         } else {
-            const callData = (await getDoc(callDocRef)).data();
+            const callData = callDocSnap.data();
             if (callData?.offer) {
                 await pc.current.setRemoteDescription(new RTCSessionDescription(callData.offer));
                 const answerDescription = await pc.current.createAnswer();
@@ -135,37 +131,24 @@ export default function CallPage() {
                 setCallStatus('disconnected');
             }
         };
-
     }, [callId, user]);
+
 
     const handleJoinCall = useCallback(async () => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-            setHasMicPermission(true);
-            setHasCameraPermission(true);
-            stream.getTracks().forEach(track => {
-                localStreamRef.current?.addTrack(track);
-                if (track.kind === 'audio') {
-                    setMicActive(true);
-                }
-                if(track.kind === 'video') {
-                    setCameraActive(true);
-                }
-            });
-            
-            const { firestore } = initializeFirebase();
-            const callDocRef = doc(firestore, 'calls', callId);
-            const callDocSnap = await getDoc(callDocRef);
-            await setupCall(!callDocSnap.exists() || !callDocSnap.data()?.offer);
-
+            localStreamRef.current = stream;
+            if (localVideoRef.current) {
+                localVideoRef.current.srcObject = stream;
+            }
+            await setupCall(stream);
         } catch (err) {
             console.error("Error getting media:", err);
-            setHasMicPermission(false);
-            setHasCameraPermission(false);
             setCallStatus('error');
             toast({ variant: "destructive", title: t('device_access_error'), description: t('grant_device_permission') });
         }
-    }, [callId, setupCall, t, toast]);
+    }, [setupCall, t, toast]);
+
 
     const toggleMic = useCallback(() => {
         if (!localStreamRef.current) return;
@@ -175,34 +158,14 @@ export default function CallPage() {
         setMicActive(!micActive);
     }, [micActive]);
 
-    const toggleCamera = useCallback(async () => {
-        if (!localStreamRef.current || !pc.current) return;
-        const videoTrack = localStreamRef.current.getVideoTracks()[0];
+    const toggleCamera = useCallback(() => {
+        if (!localStreamRef.current) return;
+        localStreamRef.current.getVideoTracks().forEach(track => {
+            track.enabled = !cameraActive;
+        });
+        setCameraActive(!cameraActive);
+    }, [cameraActive]);
 
-        if (videoTrack) {
-            videoTrack.enabled = !cameraActive;
-            setCameraActive(!cameraActive);
-        } else {
-            try {
-                const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
-                setHasCameraPermission(true);
-                const newVideoTrack = videoStream.getVideoTracks()[0];
-                localStreamRef.current.addTrack(newVideoTrack);
-                
-                const sender = pc.current.getSenders().find(s => s.track?.kind === 'video');
-                if (sender) {
-                    sender.replaceTrack(newVideoTrack);
-                } else {
-                    pc.current.addTrack(newVideoTrack, localStreamRef.current);
-                }
-                setCameraActive(true);
-            } catch (err) {
-                console.error("Camera access denied:", err);
-                setHasCameraPermission(false);
-                toast({ variant: 'destructive', title: "Lỗi Camera", description: "Không thể truy cập camera. Vui lòng kiểm tra quyền truy cập." });
-            }
-        }
-    }, [cameraActive, toast]);
 
     const handleHangUp = useCallback(async () => {
         localStreamRef.current?.getTracks().forEach(track => track.stop());
@@ -227,14 +190,18 @@ export default function CallPage() {
         }
 
         pc.current = null;
+        localStreamRef.current = null;
         setCallStatus('disconnected');
         router.back();
     }, [callId, router]);
 
+
     useEffect(() => {
         return () => {
              // Cleanup on unmount
-            localStreamRef.current?.getTracks().forEach(track => track.stop());
+            if(localStreamRef.current) {
+                localStreamRef.current.getTracks().forEach(track => track.stop());
+            }
             if (pc.current && pc.current.signalingState !== 'closed') {
                 pc.current.close();
             }
