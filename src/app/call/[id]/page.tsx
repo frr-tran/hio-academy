@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
@@ -18,7 +17,7 @@ const servers = {
     {
       urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'],
     },
-     {
+    {
       urls: 'turn:openrelay.metered.ca:80',
       username: 'openrelayproject',
       credential: 'openrelayproject',
@@ -32,7 +31,6 @@ const servers = {
   iceCandidatePoolSize: 10,
 };
 
-
 function CallComponent() {
   const params = useParams();
   const router = useRouter();
@@ -44,7 +42,7 @@ function CallComponent() {
 
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const remoteStreamRef = useRef<MediaStream>(new MediaStream());
+  const remoteStreamRef = useRef<MediaStream | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -55,7 +53,6 @@ function CallComponent() {
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(true);
   const [isJoined, setIsJoined] = useState(false);
-  const [remoteTracks, setRemoteTracks] = useState<MediaStreamTrack[]>([]);
 
   useEffect(() => {
     const el = localVideoRef.current;
@@ -71,46 +68,28 @@ function CallComponent() {
     }
   }, []);
 
-  useEffect(() => {
-    if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStreamRef.current;
-    }
-  }, []);
-
-  useEffect(() => {
-    remoteTracks.forEach(track => {
-        remoteStreamRef.current.addTrack(track);
-    });
-    // This explicit re-assignment is the key to force re-render on some browsers
-    if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStreamRef.current;
-    }
-  }, [remoteTracks]);
-
-
   const setupCall = useCallback(async (stream: MediaStream) => {
-    if (!user || !callId) {
-        console.error("Pre-requisites for setting up call not met.");
-        return;
-    }
-    
+    if (!user || !callId) return;
+
     if (!dbRef.current) {
       dbRef.current = initializeFirebase().firestore;
     }
     const db = dbRef.current;
-
-    pc.current = new RTCPeerConnection(servers);
     
+    pc.current = new RTCPeerConnection(servers);
+    remoteStreamRef.current = new MediaStream();
+
     stream.getTracks().forEach(track => {
-        if(pc.current) {
-            pc.current.addTrack(track, stream);
-        }
+        pc.current?.addTrack(track, stream);
     });
 
     pc.current.ontrack = (event) => {
         event.streams[0].getTracks().forEach((track) => {
-            setRemoteTracks((prev) => [...prev, track]);
+          remoteStreamRef.current?.addTrack(track);
         });
+        if (remoteVideoRef.current) {
+            remoteVideoRef.current.srcObject = event.streams[0];
+        }
     };
     
     const peerConnection = pc.current;
@@ -181,34 +160,28 @@ function CallComponent() {
     }
   }, [callId, user]);
   
-
   const setupLocalStream = useCallback(async (withVideo: boolean, withAudio: boolean): Promise<MediaStream | null> => {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: withAudio, video: withVideo });
         
-        // Stop old tracks before assigning new stream
         if (localStreamRef.current) {
             localStreamRef.current.getTracks().forEach(track => track.stop());
         }
         localStreamRef.current = stream;
 
-        // Update local video element
         if (localVideoRef.current) {
             localVideoRef.current.srcObject = stream;
         }
 
-        // Update tracks in the peer connection if it exists
         if (pc.current) {
             const senders = pc.current.getSenders();
-            // Remove old tracks first
-            senders.forEach(sender => {
-                if (sender.track) {
-                    pc.current?.removeTrack(sender);
-                }
-            });
-            // Add new tracks
             stream.getTracks().forEach(newTrack => {
-                pc.current?.addTrack(newTrack, stream);
+                const sender = senders.find(s => s.track?.kind === newTrack.kind);
+                if (sender) {
+                    sender.replaceTrack(newTrack);
+                } else {
+                    pc.current?.addTrack(newTrack, stream);
+                }
             });
         }
         
@@ -232,9 +205,8 @@ function CallComponent() {
     }
   }, [t, toast]);
 
-
   const handleJoinCall = async () => {
-    const stream = await setupLocalStream(false, true); // Start with audio only
+    const stream = await setupLocalStream(false, true); 
     if (stream) {
         setIsJoined(true);
         await setupCall(stream);
@@ -267,7 +239,7 @@ function CallComponent() {
         }
     }
     router.back();
-};
+  };
 
   const toggleMic = () => {
     if (!localStreamRef.current) return;
@@ -286,12 +258,14 @@ function CallComponent() {
         videoTrack.enabled = !videoTrack.enabled;
         setIsCameraOff(!videoTrack.enabled);
     } else {
-        await setupLocalStream(true, true);
+        const stream = await setupLocalStream(true, true);
+        if (stream) {
+            setIsCameraOff(false);
+        }
     }
   };
 
-
-  if (hasMicPermission === false || hasCameraPermission === false) {
+  if (hasMicPermission === false) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
               <Alert variant="destructive" className="max-w-sm">
