@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -36,22 +37,19 @@ export default function CallPage() {
     const { toast } = useToast();
     const { t } = useTranslation();
 
-    const [callStatus, setCallStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle');
+    const [callStatus, setCallStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'>('idle');
     const [micActive, setMicActive] = useState(false);
     const [cameraActive, setCameraActive] = useState(false);
     const [hasMicPermission, setHasMicPermission] = useState<boolean | undefined>(undefined);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
     
     const pc = useRef<RTCPeerConnection | null>(null);
-    const localStreamRef = useRef<MediaStream | null>(null);
-    const remoteStreamRef = useRef<MediaStream | null>(null);
+    const localStreamRef = useRef<MediaStream>(new MediaStream());
+    const remoteStreamRef = useRef<MediaStream>(new MediaStream());
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
     useEffect(() => {
-        localStreamRef.current = new MediaStream();
-        remoteStreamRef.current = new MediaStream();
-
         if (localVideoRef.current) {
             localVideoRef.current.srcObject = localStreamRef.current;
         }
@@ -61,7 +59,7 @@ export default function CallPage() {
     }, []);
 
     const setupCall = useCallback(async (isCaller: boolean) => {
-        if (!user || !callId || !localStreamRef.current) return;
+        if (!user || !callId) return;
 
         setCallStatus('connecting');
         const { firestore } = initializeFirebase();
@@ -69,12 +67,14 @@ export default function CallPage() {
 
         pc.current = new RTCPeerConnection(iceServers);
 
+        // Add local tracks to the peer connection
         localStreamRef.current.getTracks().forEach(track => {
             if (pc.current) {
-                pc.current.addTrack(track, localStreamRef.current!);
+                pc.current.addTrack(track, localStreamRef.current);
             }
         });
 
+        // Handle remote tracks
         pc.current.ontrack = (event) => {
             event.streams[0].getTracks().forEach((track) => {
                 if (remoteStreamRef.current && !remoteStreamRef.current.getTrackById(track.id)) {
@@ -106,7 +106,7 @@ export default function CallPage() {
 
             onSnapshot(answerCandidatesCol, (snapshot) => {
                 snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added' && pc.current) {
+                    if (change.type === 'added' && pc.current?.signalingState !== 'closed') {
                         pc.current.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     }
                 });
@@ -121,7 +121,7 @@ export default function CallPage() {
 
                 onSnapshot(offerCandidatesCol, (snapshot) => {
                     snapshot.docChanges().forEach((change) => {
-                        if (change.type === 'added' && pc.current) {
+                        if (change.type === 'added' && pc.current?.signalingState !== 'closed') {
                             pc.current.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                         }
                     });
@@ -141,19 +141,29 @@ export default function CallPage() {
 
     const handleJoinCall = useCallback(async () => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
             setHasMicPermission(true);
-            stream.getTracks().forEach(track => localStreamRef.current?.addTrack(track));
-            setMicActive(true);
+            setHasCameraPermission(true);
+            stream.getTracks().forEach(track => {
+                localStreamRef.current?.addTrack(track);
+                if (track.kind === 'audio') {
+                    setMicActive(true);
+                }
+                if(track.kind === 'video') {
+                    setCameraActive(true);
+                }
+            });
             
             const { firestore } = initializeFirebase();
             const callDocRef = doc(firestore, 'calls', callId);
             const callDocSnap = await getDoc(callDocRef);
-            await setupCall(!callDocSnap.exists());
+            await setupCall(!callDocSnap.exists() || !callDocSnap.data()?.offer);
 
         } catch (err) {
             console.error("Error getting media:", err);
             setHasMicPermission(false);
+            setHasCameraPermission(false);
+            setCallStatus('error');
             toast({ variant: "destructive", title: t('device_access_error'), description: t('grant_device_permission') });
         }
     }, [callId, setupCall, t, toast]);
@@ -168,8 +178,8 @@ export default function CallPage() {
 
     const toggleCamera = useCallback(async () => {
         if (!localStreamRef.current || !pc.current) return;
-
         const videoTrack = localStreamRef.current.getVideoTracks()[0];
+
         if (videoTrack) {
             videoTrack.enabled = !cameraActive;
             setCameraActive(!cameraActive);
@@ -179,7 +189,13 @@ export default function CallPage() {
                 setHasCameraPermission(true);
                 const newVideoTrack = videoStream.getVideoTracks()[0];
                 localStreamRef.current.addTrack(newVideoTrack);
-                pc.current.addTrack(newVideoTrack, localStreamRef.current);
+                
+                const sender = pc.current.getSenders().find(s => s.track?.kind === 'video');
+                if (sender) {
+                    sender.replaceTrack(newVideoTrack);
+                } else {
+                    pc.current.addTrack(newVideoTrack, localStreamRef.current);
+                }
                 setCameraActive(true);
             } catch (err) {
                 console.error("Camera access denied:", err);
@@ -197,25 +213,40 @@ export default function CallPage() {
             const { firestore } = initializeFirebase();
             const callDocRef = doc(firestore, 'calls', callId);
             
-            const batch = writeBatch(firestore);
-            const offerCandidatesSnap = await getDocs(collection(callDocRef, 'offerCandidates'));
-            offerCandidatesSnap.forEach(d => batch.delete(d.ref));
-            const answerCandidatesSnap = await getDocs(collection(callDocRef, 'answerCandidates'));
-            answerCandidatesSnap.forEach(d => batch.delete(d.ref));
-            batch.delete(callDocRef);
-            
-            await batch.commit();
+            try {
+                const batch = writeBatch(firestore);
+                const offerCandidatesSnap = await getDocs(collection(callDocRef, 'offerCandidates'));
+                offerCandidatesSnap.forEach(d => batch.delete(d.ref));
+                const answerCandidatesSnap = await getDocs(collection(callDocRef, 'answerCandidates'));
+                answerCandidatesSnap.forEach(d => batch.delete(d.ref));
+                batch.delete(callDocRef);
+                
+                await batch.commit();
+            } catch (error) {
+                console.error("Error cleaning up call documents:", error);
+            }
         }
 
         pc.current = null;
+        setCallStatus('disconnected');
         router.back();
     }, [callId, router]);
+
+    useEffect(() => {
+        return () => {
+             // Cleanup on unmount
+            localStreamRef.current?.getTracks().forEach(track => track.stop());
+            if (pc.current && pc.current.signalingState !== 'closed') {
+                pc.current.close();
+            }
+        }
+    }, []);
 
     if (authLoading) {
         return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin"/></div>;
     }
 
-    if (hasMicPermission === false) {
+    if (callStatus === 'error') {
         return (
             <div className="flex h-full w-full flex-col items-center justify-center bg-destructive p-8 text-center text-destructive-foreground">
                 <AlertTriangle className="h-16 w-16" />
@@ -270,3 +301,4 @@ export default function CallPage() {
         </div>
     );
 }
+
