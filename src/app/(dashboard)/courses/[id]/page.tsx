@@ -60,6 +60,7 @@ export default function CourseViewerPage() {
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
+  const [afterCertificationActions, setAfterCertificationActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
   const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
   const [availableTemplates, setAvailableTemplates] = useState<SubmissionTemplate[]>([]);
@@ -114,35 +115,32 @@ export default function CourseViewerPage() {
             setCheckingFlowStatus(true);
             const { firestore } = initializeFirebase();
             const flow = await getCourseFlowById(course.courseFlowId);
+
             const afterLearningTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-learning');
+            const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
             
-            if (afterLearningTrigger && afterLearningTrigger.actions.length > 0) {
-                const flowSubmissionSnap = await getDoc(doc(firestore, 'courses', course.id, 'flowSubmissions', user.uid));
-                const flowSubmissionData = flowSubmissionSnap.data();
+            const flowSubmissionSnap = await getDoc(doc(firestore, 'courses', course.id, 'flowSubmissions', user.uid));
+            const flowSubmissionData = flowSubmissionSnap.data();
 
-                const actionsWithStatus = afterLearningTrigger.actions.map(action => {
-                    const actionStatusInDoc = flowSubmissionData?.triggerGroups
-                        ?.find((g: any) => g.triggerType === 'after-learning')
-                        ?.actions?.find((a: any) => 
-                            (a.config?.submissionTemplateId && a.config.submissionTemplateId === action.config.submissionTemplateId) ||
-                            (a.config?.appointmentSettingId && a.config.appointmentSettingId === action.config.appointmentSettingId) ||
-                            (a.config?.popupId && a.config.popupId === action.config.popupId)
-                        )?.status;
-                    return { ...action, status: actionStatusInDoc || 'not-started' };
-                });
-                setAfterLearningActions(actionsWithStatus);
-
-                const newCompletedActions = new Set<string>();
-                actionsWithStatus.forEach(action => {
-                    if (['passed', 'approved', 'auto-passed'].includes(action.status)) {
-                        const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config?.popupId;
-                        if (actionIdentifier) newCompletedActions.add(actionIdentifier);
-                    }
-                });
-                setCompletedActions(newCompletedActions);
-            } else {
-                 setAfterLearningActions([]);
+            const processTriggerGroup = async (triggerGroup: any) => {
+                 if (triggerGroup && triggerGroup.actions.length > 0) {
+                    const actionsWithStatus = await Promise.all(triggerGroup.actions.map(async (action: any) => {
+                        const actionStatusInDoc = flowSubmissionData?.triggerGroups
+                            ?.find((g: any) => g.triggerType === triggerGroup.triggerType)
+                            ?.actions?.find((a: any) => 
+                                (a.config?.submissionTemplateId && a.config.submissionTemplateId === action.config.submissionTemplateId) ||
+                                (a.config?.appointmentSettingId && a.config.appointmentSettingId === action.config.appointmentSettingId) ||
+                                (a.config?.popupId && a.config.popupId === action.config.popupId)
+                            )?.status;
+                        return { ...action, status: actionStatusInDoc || 'not-started' };
+                    }));
+                    return actionsWithStatus;
+                }
+                return [];
             }
+            
+            setAfterLearningActions(await processTriggerGroup(afterLearningTrigger));
+            setAfterCertificationActions(await processTriggerGroup(afterCertTrigger));
             
             setCheckingFlowStatus(false);
         }
@@ -241,7 +239,8 @@ export default function CourseViewerPage() {
     useEffect(() => {
       const fetchDetails = async () => {
         const details: Record<string, string> = {};
-        for (const action of afterLearningActions) {
+        const allActions = [...afterLearningActions, ...afterCertificationActions];
+        for (const action of allActions) {
           if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
             const template = await getSubmissionTemplateById(action.config.submissionTemplateId);
             if (template) {
@@ -262,10 +261,10 @@ export default function CourseViewerPage() {
         setActionDetails(details);
       };
   
-      if (afterLearningActions.length > 0) {
+      if (afterLearningActions.length > 0 || afterCertificationActions.length > 0) {
         fetchDetails();
       }
-    }, [afterLearningActions, language]);
+    }, [afterLearningActions, afterCertificationActions, language]);
   
     if (!isCourseCompleted) return null;
     if (checkingFlowStatus) {
@@ -296,64 +295,81 @@ export default function CourseViewerPage() {
     }
 
     const hasAfterLearningActions = afterLearningActions.length > 0;
-    const allAfterLearningActionsCompleted = hasAfterLearningActions && afterLearningActions.every(action => {
-        return ['passed', 'approved', 'auto-passed'].includes(action.status);
-    });
+    const allAfterLearningActionsCompleted = hasAfterLearningActions 
+        ? afterLearningActions.every(action => ['passed', 'approved', 'auto-passed'].includes(action.status))
+        : true;
+
+
+    const renderActions = (actions: any[], title: string, description: string, titleColorClass: string) => {
+        if (actions.length === 0) return null;
+        return (
+            <div className={`p-4 border rounded-lg ${titleColorClass}`}>
+                <h4 className="font-bold">{title}</h4>
+                <p className="text-sm opacity-90 mb-4">{description}</p>
+                <div className="space-y-2">
+                    {actions.map((action, index) => {
+                         const isActionCompleted = ['passed', 'approved', 'auto-passed'].includes(action.status);
+                         return (
+                            <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
+                                <div className="flex items-center gap-2">
+                                     {isActionCompleted ? (
+                                        <CheckCircle className="h-5 w-5 text-green-500" />
+                                     ) : (
+                                        <Circle className="h-5 w-5 text-muted-foreground" />
+                                     )}
+                                    <span className={cn("font-medium", isActionCompleted && "line-through text-muted-foreground")}>
+                                        {getActionText(action)}: <span className="font-normal italic">{actionDetails[action.config.submissionTemplateId || action.config.appointmentSettingId || action.config.popupId] || '...'}</span>
+                                    </span>
+                                </div>
+                                {!isActionCompleted && (
+                                    <Button asChild size="sm" variant="secondary">
+                                        <Link href={getActionLink(action)}>
+                                            {getActionIcon(action.type)}
+                                            {getActionText(action)}
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className="my-6 space-y-6">
+            {hasAfterLearningActions && renderActions(
+                afterLearningActions,
+                t('req_dialog_step_complete'),
+                t('must_complete_100_to_get_certificate'),
+                'bg-secondary/10 border-secondary/30 text-secondary'
+            )}
             
-            {hasAfterLearningActions && !allAfterLearningActionsCompleted ? (
-                <div className="p-4 bg-secondary/10 dark:bg-secondary/20 border border-secondary/30 rounded-lg">
-                    <h4 className="font-bold text-secondary">{t('req_dialog_step_complete')}</h4>
-                    <p className="text-sm text-secondary/90 mb-4">{t('must_complete_100_to_get_certificate')}</p>
-                    <div className="space-y-2">
-                        {afterLearningActions.map((action, index) => {
-                             const actionIdentifier = action.config?.submissionTemplateId || action.config?.appointmentSettingId || action.config.popupId;
-                             const isActionCompleted = ['passed', 'approved', 'auto-passed'].includes(action.status);
-                             const isButtonDisabled = false; // Simplified for now
-                             
-                            return (
-                                <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
-                                    <div className="flex items-center gap-2">
-                                         {isActionCompleted ? (
-                                            <CheckCircle className="h-5 w-5 text-green-500" />
-                                         ) : (
-                                            <Circle className="h-5 w-5 text-muted-foreground" />
-                                         )}
-                                        <span className={cn("font-medium", isActionCompleted && "line-through text-muted-foreground")}>
-                                            {getActionText(action)}: <span className="font-normal italic">{actionDetails[actionIdentifier] || '...'}</span>
-                                        </span>
-                                    </div>
-                                    {!isActionCompleted && (
-                                        <Button asChild size="sm" variant="secondary" disabled={isButtonDisabled}>
-                                            <Link href={getActionLink(action)}>
-                                                {getActionIcon(action.type)}
-                                                {getActionText(action)}
-                                            </Link>
-                                        </Button>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            ) : (
-                <div className="p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center">
-                        <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
-                        <div>
-                            <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
-                            <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
+            {allAfterLearningActionsCompleted && (
+                 <>
+                    {renderActions(
+                        afterCertificationActions,
+                        t('req_dialog_step_after_cert'),
+                        'Các bước tiếp theo bạn có thể thực hiện.',
+                        'bg-blue-100/60 border-blue-300 text-blue-800'
+                    )}
+                    <div className="p-4 bg-green-100 dark:bg-green-900/50 border border-green-200 dark:border-green-800 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div className="flex items-center">
+                            <Award className="h-8 w-8 text-green-600 dark:text-green-400 mr-4" />
+                            <div>
+                                <h4 className="font-bold text-green-800 dark:text-green-200">{t('congratulations')}</h4>
+                                <p className="text-sm text-green-700 dark:text-green-300">{t('course_complete')}</p>
+                            </div>
                         </div>
+                        <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
+                            <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
+                                <Award className="mr-2 h-4 w-4" />
+                                {t('get_your_certificate')}
+                            </Link>
+                        </Button>
                     </div>
-                    <Button asChild className="bg-green-600 hover:bg-green-700 text-white flex-shrink-0">
-                        <Link href={`/courses/${id.replace(/\.+$/, '')}/certificate`}>
-                            <Award className="mr-2 h-4 w-4" />
-                            {t('get_your_certificate')}
-                        </Link>
-                    </Button>
-                </div>
+                 </>
             )}
         </div>
     );
