@@ -17,7 +17,6 @@ import {
   onSnapshot,
   updateDoc,
   getDocs,
-  query,
   writeBatch,
   Firestore,
   Unsubscribe,
@@ -342,10 +341,6 @@ function CallComponent() {
       const callDocRef = doc(db, 'calls', callId);
 
       try {
-        const callSnap = await getDoc(callDocRef);
-        const data = callSnap.data();
-        // Only try cleanup if we're the offerer/owner (heuristic: if no answer yet or if we created offer)
-        // If not sure, still attempt cleanup safely.
         const batch = writeBatch(db);
         const offerCandidatesCol = collection(callDocRef, 'offerCandidates');
         const answerCandidatesCol = collection(callDocRef, 'answerCandidates');
@@ -397,9 +392,7 @@ function CallComponent() {
           else pc.current.addTrack(newVideoTrack, localStreamRef.current);
         }
         setIsCameraOff(false);
-        // If we’re the offerer, onnegotiationneeded will handle SDP update
-        // If we’re the answerer, the offerer’s onnegotiationneeded should trigger on their side;
-        // if not, you can add an explicit renegotiation flow gated by role if needed.
+        // On offerer, onnegotiationneeded will update SDP.
       } catch (e) {
         console.error('Unable to enable camera:', e);
       }
