@@ -40,7 +40,6 @@ export default function CallPage() {
     const remoteStreamRef = useRef<MediaStream | null>(null);
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
-    const remoteAudioRef = useRef<HTMLAudioElement>(null); // Ref for the remote audio element
 
     // Effect to initialize media streams and assign them to video elements once
     useEffect(() => {
@@ -52,9 +51,6 @@ export default function CallPage() {
         }
         if (remoteVideoRef.current) {
             remoteVideoRef.current.srcObject = remoteStreamRef.current;
-        }
-        if (remoteAudioRef.current) { // Assign stream to audio element
-            remoteAudioRef.current.srcObject = remoteStreamRef.current;
         }
     }, []);
 
@@ -74,7 +70,7 @@ export default function CallPage() {
 
         // Handle receiving remote tracks
         pc.current.ontrack = (event) => {
-            event.streams[0].getTracks().forEach(track => {
+            event.streams[0].getTracks().forEach((track) => {
                 if (remoteStreamRef.current && !remoteStreamRef.current.getTrackById(track.id)) {
                     remoteStreamRef.current.addTrack(track);
                 }
@@ -139,7 +135,7 @@ export default function CallPage() {
 
     const handleJoinCall = useCallback(async () => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             setHasMicPermission(true);
             stream.getTracks().forEach(track => localStreamRef.current?.addTrack(track));
             setMicActive(true);
@@ -246,8 +242,7 @@ export default function CallPage() {
         <div className="relative h-full w-full overflow-hidden bg-gray-800">
             {/* Remote Media */}
             <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
-            <audio ref={remoteAudioRef} autoPlay />
-
+            
             {/* Local Video */}
             <video ref={localVideoRef} autoPlay playsInline muted className="absolute bottom-4 right-4 h-40 w-auto rounded-lg border-2 border-white shadow-lg" />
             
@@ -272,4 +267,4 @@ export default function CallPage() {
             </div>
         </div>
     );
-}
+    
