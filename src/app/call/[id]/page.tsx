@@ -13,10 +13,19 @@ import { useTranslation } from '@/hooks/use-translation';
 
 const iceServers = {
     iceServers: [
-        { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+        {
+            urls: [
+                "stun:stun1.l.google.com:19302",
+                "stun:stun2.l.google.com:19302",
+                "stun:stun.l.google.com:19302",
+                "stun:stun3.l.google.com:19302",
+                "stun:stun4.l.google.com:19302",
+            ],
+        },
     ],
     iceCandidatePoolSize: 10,
 };
+
 
 export default function CallPage() {
     const router = useRouter();
@@ -27,21 +36,18 @@ export default function CallPage() {
     const { toast } = useToast();
     const { t } = useTranslation();
 
-    // UI and Permission States
     const [callStatus, setCallStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle');
     const [micActive, setMicActive] = useState(false);
     const [cameraActive, setCameraActive] = useState(false);
     const [hasMicPermission, setHasMicPermission] = useState<boolean | undefined>(undefined);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
     
-    // WebRTC and Media Stream Refs
     const pc = useRef<RTCPeerConnection | null>(null);
     const localStreamRef = useRef<MediaStream | null>(null);
     const remoteStreamRef = useRef<MediaStream | null>(null);
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
-    // Effect to initialize media streams and assign them to video elements once
     useEffect(() => {
         localStreamRef.current = new MediaStream();
         remoteStreamRef.current = new MediaStream();
@@ -63,12 +69,12 @@ export default function CallPage() {
 
         pc.current = new RTCPeerConnection(iceServers);
 
-        // Add local tracks that already exist (e.g., audio)
         localStreamRef.current.getTracks().forEach(track => {
-            pc.current?.addTrack(track, localStreamRef.current!);
+            if (pc.current) {
+                pc.current.addTrack(track, localStreamRef.current!);
+            }
         });
 
-        // Handle receiving remote tracks
         pc.current.ontrack = (event) => {
             event.streams[0].getTracks().forEach((track) => {
                 if (remoteStreamRef.current && !remoteStreamRef.current.getTrackById(track.id)) {
@@ -93,19 +99,19 @@ export default function CallPage() {
 
             onSnapshot(callDocRef, (snapshot) => {
                 const data = snapshot.data();
-                if (!pc.current?.currentRemoteDescription && data?.answer) {
-                    pc.current?.setRemoteDescription(new RTCSessionDescription(data.answer));
+                if (pc.current && !pc.current.currentRemoteDescription && data?.answer) {
+                    pc.current.setRemoteDescription(new RTCSessionDescription(data.answer));
                 }
             });
 
             onSnapshot(answerCandidatesCol, (snapshot) => {
                 snapshot.docChanges().forEach((change) => {
-                    if (change.type === 'added') {
-                        pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                    if (change.type === 'added' && pc.current) {
+                        pc.current.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                     }
                 });
             });
-        } else { // Is answering
+        } else {
             const callData = (await getDoc(callDocRef)).data();
             if (callData?.offer) {
                 await pc.current.setRemoteDescription(new RTCSessionDescription(callData.offer));
@@ -115,8 +121,8 @@ export default function CallPage() {
 
                 onSnapshot(offerCandidatesCol, (snapshot) => {
                     snapshot.docChanges().forEach((change) => {
-                        if (change.type === 'added') {
-                            pc.current?.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                        if (change.type === 'added' && pc.current) {
+                            pc.current.addIceCandidate(new RTCIceCandidate(change.doc.data()));
                         }
                     });
                 });
@@ -144,6 +150,7 @@ export default function CallPage() {
             const callDocRef = doc(firestore, 'calls', callId);
             const callDocSnap = await getDoc(callDocRef);
             await setupCall(!callDocSnap.exists());
+
         } catch (err) {
             console.error("Error getting media:", err);
             setHasMicPermission(false);
@@ -240,20 +247,15 @@ export default function CallPage() {
 
     return (
         <div className="relative h-full w-full overflow-hidden bg-gray-800">
-            {/* Remote Media */}
             <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
-            
-            {/* Local Video */}
             <video ref={localVideoRef} autoPlay playsInline muted className="absolute bottom-4 right-4 h-40 w-auto rounded-lg border-2 border-white shadow-lg" />
             
-            {/* Call Status */}
             {callStatus === 'connecting' && 
                 <div className="absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/50 px-4 py-2 text-white">
                     <Loader2 className="animate-spin"/> {t('initializing_call')}
                 </div>
             }
 
-            {/* Controls */}
             <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-full bg-black/50 p-3">
                 <Button variant="secondary" size="icon" className="rounded-full" onClick={toggleMic}>
                     {micActive ? <Mic /> : <MicOff className="text-red-500" />}
@@ -267,4 +269,4 @@ export default function CallPage() {
             </div>
         </div>
     );
-    
+}
