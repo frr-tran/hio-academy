@@ -60,7 +60,6 @@ export default function CourseViewerPage() {
   const [enrollmentCount, setEnrollmentCount] = useState(0);
   const [isRatingsListOpen, setRatingsListOpen] = useState(false);
   const [afterLearningActions, setAfterLearningActions] = useState<any[]>([]);
-  const [afterCertificationActions, setAfterCertificationActions] = useState<any[]>([]);
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
   const [checkingFlowStatus, setCheckingFlowStatus] = useState(true);
   const [availableTemplates, setAvailableTemplates] = useState<SubmissionTemplate[]>([]);
@@ -145,14 +144,6 @@ export default function CourseViewerPage() {
                  setAfterLearningActions([]);
             }
             
-            const afterCertTrigger = flow?.triggerGroups.find(tg => tg.triggerType === 'after-certification');
-            if (afterCertTrigger && afterCertTrigger.actions.length > 0) {
-                setAfterCertificationActions(afterCertTrigger.actions);
-            } else {
-                setAfterCertificationActions([]);
-            }
-
-
             setCheckingFlowStatus(false);
         }
         checkFlowStatus();
@@ -243,71 +234,6 @@ export default function CourseViewerPage() {
   const displayDescription = course ? (typeof course.description === 'object' ? course.description[language] : course.description) : '';
 
   const isCourseCompleted = progressPercentage >= 100;
-
-  const AfterCertificationActions = () => {
-    const [actionDetails, setActionDetails] = useState<Record<string, string>>({});
-  
-    useEffect(() => {
-      const fetchDetails = async () => {
-        const details: Record<string, string> = {};
-        for (const action of afterCertificationActions) {
-           if (action.type === 'popup-display' && action.config?.popupId) {
-            const popup = await getPopupById(action.config.popupId);
-             if (popup) {
-              details[action.config.popupId] = typeof popup.title === 'string' ? popup.title : (popup.title[language] || popup.title.vi);
-            }
-          }
-        }
-        setActionDetails(details);
-      };
-      if (afterCertificationActions.length > 0) {
-        fetchDetails();
-      }
-    }, [afterCertificationActions, language]);
-  
-    if (!isCourseCompleted || afterCertificationActions.length === 0) return null;
-  
-    const getActionText = (action: any) => {
-      if (action.type === 'popup-display') return t('req_dialog_view_popup');
-      return 'View Action';
-    };
-    
-    const getActionIcon = (type: string) => {
-        if (type === 'popup-display') return <PanelTopOpen className="mr-2 h-4 w-4" />;
-        return <ChevronRight className="mr-2 h-4 w-4" />;
-    }
-     
-    const getActionLink = (action: any) => {
-        if (action.type === 'popup-display') return `/courses/${id}?showPopup=${action.config.popupId}`;
-        return '#';
-    }
-
-    return (
-        <div className="mt-6 p-4 bg-blue-100 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-800 rounded-lg">
-            <h4 className="font-bold text-blue-800 dark:text-blue-200">{t('req_dialog_step_after_cert')}</h4>
-            <p className="text-sm text-blue-700 dark:text-blue-300 mb-4">Các bước tiếp theo bạn có thể thực hiện.</p>
-            <div className="space-y-2">
-                {afterCertificationActions.map((action, index) => {
-                    const actionIdentifier = action.config?.popupId;
-                    return (
-                        <div key={index} className="flex items-center justify-between p-2 rounded-md bg-background">
-                            <div className="flex items-center gap-2">
-                                {getActionIcon(action.type)}
-                                <span className="font-medium text-sm">{actionDetails[actionIdentifier] || getActionText(action)}</span>
-                            </div>
-                            <Button size="sm" variant="outline" asChild>
-                                <Link href={getActionLink(action)}>
-                                    {getActionText(action)}
-                                    <ArrowLeft className="ml-2 h-4 w-4 transform rotate-180" />
-                                </Link>
-                            </Button>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-  }
 
   const CompletionAction = () => {
     const [actionDetails, setActionDetails] = useState<Record<string, string>>({});
@@ -429,7 +355,6 @@ export default function CourseViewerPage() {
                     </Button>
                 </div>
             )}
-             <AfterCertificationActions />
         </div>
     );
   };
