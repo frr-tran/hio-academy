@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { initializeFirebase } from '@/firebase';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, query, writeBatch, Firestore, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, query, writeBatch, Firestore } from 'firebase/firestore';
 import { useTranslation } from '@/hooks/use-translation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -41,10 +41,9 @@ function CallComponent() {
   const callId = params.id as string;
   const dbRef = useRef<Firestore | null>(null);
 
-
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const remoteStreamRef = useRef<MediaStream>(new MediaStream());
+  const remoteStreamRef = useRef<MediaStream | null>(new MediaStream());
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -55,11 +54,18 @@ function CallComponent() {
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(true);
   const [isJoined, setIsJoined] = useState(false);
-  const [renegotiationNeeded, setRenegotiationNeeded] = useState(false);
 
   useEffect(() => {
-    if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+    const el = localVideoRef.current;
+    if (el) {
+        el.setAttribute('playsinline', '');
+        el.setAttribute('muted', '');
+        el.setAttribute('autoplay', '');
+    }
+    const remoteEl = remoteVideoRef.current;
+    if (remoteEl) {
+        remoteEl.setAttribute('playsinline', '');
+        remoteEl.setAttribute('autoplay', '');
     }
   }, []);
 
@@ -83,20 +89,16 @@ function CallComponent() {
     });
 
     pc.current.ontrack = (event) => {
+      // This is a more robust way to handle incoming tracks
       event.streams[0].getTracks().forEach((track) => {
         remoteStreamRef.current?.addTrack(track);
       });
-      // Explicitly re-assign the srcObject to ensure the browser picks up the new tracks
+      // Explicitly re-assign the srcObject to ensure the browser picks up the new tracks, especially video.
       if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = remoteStreamRef.current;
-          remoteVideoRef.current.play().catch(e => console.warn("Remote video play failed but might be ok:", e));
       }
     };
     
-    pc.current.onnegotiationneeded = () => {
-        setRenegotiationNeeded(true);
-    };
-
     const peerConnection = pc.current;
     const callDocRef = doc(db, 'calls', callId);
     const offerCandidatesCol = collection(callDocRef, 'offerCandidates');
@@ -105,8 +107,7 @@ function CallComponent() {
     peerConnection.onicecandidate = event => {
         if (event.candidate) {
             getDoc(callDocRef).then(docSnap => {
-                const data = docSnap.data();
-                if (data?.answer) {
+                if (docSnap.exists() && docSnap.data()?.answer) {
                     addDoc(answerCandidatesCol, event.candidate!.toJSON());
                 } else {
                     addDoc(offerCandidatesCol, event.candidate!.toJSON());
@@ -132,72 +133,97 @@ function CallComponent() {
         const answerDescription = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answerDescription);
         await updateDoc(callDocRef, { answer: { type: answerDescription.type, sdp: answerDescription.sdp } });
+
+        onSnapshot(offerCandidatesCol, snapshot => {
+            snapshot.docChanges().forEach(change => {
+                if (change.type === 'added') {
+                    peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                }
+            });
+        });
+
     } else {
         const offerDescription = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offerDescription);
         await setDoc(callDocRef, { offer: { type: offerDescription.type, sdp: offerDescription.sdp } });
+        
+        onSnapshot(callDocRef, (snapshot) => {
+            const data = snapshot.data();
+            if (!peerConnection.currentRemoteDescription && data?.answer) {
+                const answerDescription = new RTCSessionDescription(data.answer);
+                peerConnection.setRemoteDescription(answerDescription);
+            }
+        });
+
+        onSnapshot(answerCandidatesCol, snapshot => {
+            snapshot.docChanges().forEach(change => {
+                if (change.type === 'added') {
+                    peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                }
+            });
+        });
     }
-
-    onSnapshot(callDocRef, (snapshot) => {
-      const data = snapshot.data();
-      if (!peerConnection.currentRemoteDescription && data?.answer) {
-          const answerDescription = new RTCSessionDescription(data.answer);
-          peerConnection.setRemoteDescription(answerDescription);
-      }
-    });
-
-    onSnapshot(offerCandidatesCol, snapshot => {
-        snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-                peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-            }
-        });
-    });
-
-    onSnapshot(answerCandidatesCol, snapshot => {
-        snapshot.docChanges().forEach(change => {
-            if (change.type === 'added') {
-                peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-            }
-        });
-    });
   }, [callId, user]);
   
-  useEffect(() => {
-    if (!renegotiationNeeded || !pc.current || pc.current.signalingState !== 'stable') return;
 
-    const renegotiate = async () => {
-        setRenegotiationNeeded(false);
-        try {
-            const offer = await pc.current!.createOffer();
-            await pc.current!.setLocalDescription(offer);
-            const callDocRef = doc(dbRef.current!, 'calls', callId);
-            await updateDoc(callDocRef, { offer: { type: offer.type, sdp: offer.sdp } });
-        } catch (error) {
-            console.error("Renegotiation failed:", error);
-        }
-    };
-    renegotiate();
-  }, [renegotiationNeeded, callId]);
-
-  const handleJoinCall = async () => {
+  const setupLocalStream = useCallback(async (withVideo: boolean, withAudio: boolean): Promise<MediaStream | null> => {
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: withAudio, video: withVideo });
+        if (localStreamRef.current) {
+            // Stop old tracks before replacing
+            localStreamRef.current.getTracks().forEach(track => track.stop());
+        }
         localStreamRef.current = stream;
-        setHasMicPermission(true);
+
+        // Update local video element
         if (localVideoRef.current) {
             localVideoRef.current.srcObject = stream;
         }
+
+        // Update tracks in the peer connection
+        if (pc.current) {
+            const senders = pc.current.getSenders();
+            stream.getTracks().forEach(newTrack => {
+                const sender = senders.find(s => s.track?.kind === newTrack.kind);
+                if (sender) {
+                    sender.replaceTrack(newTrack);
+                } else {
+                    pc.current?.addTrack(newTrack, stream);
+                }
+            });
+        }
+        
+        // Update permission states
+        if (withAudio) setHasMicPermission(true);
+        if (withVideo) setHasCameraPermission(true);
+
+        return stream;
+
+    } catch (error) {
+        console.error("Error getting media stream:", error);
+        if ((error as Error).name === 'NotAllowedError' || (error as Error).name === 'PermissionDeniedError') {
+             if (withVideo) setHasCameraPermission(false);
+             if (withAudio) setHasMicPermission(false);
+             toast({
+                variant: "destructive",
+                title: t('access_required'),
+                description: t('permission_denied_instructions'),
+            });
+        }
+        // If video fails, try with audio only as a fallback for the initial join
+        if (withVideo && !withAudio) {
+            return setupLocalStream(false, true);
+        }
+        return null;
+    }
+  }, [t, toast]);
+
+
+  const handleJoinCall = async () => {
+    const stream = await setupLocalStream(false, true); // Start with audio only
+    if (stream) {
         setIsJoined(true);
         await setupCall(stream);
-    } catch (error) {
-        console.error("Could not get microphone permission:", error);
-        setHasMicPermission(false);
-        toast({
-            variant: "destructive",
-            title: t('access_required'),
-            description: t('permission_denied_instructions'),
-        });
     }
   };
   
@@ -237,7 +263,7 @@ function CallComponent() {
   };
 
   const toggleCamera = async () => {
-    if (!pc.current || !localStreamRef.current) return;
+    if (!localStreamRef.current) return;
 
     const videoTrack = localStreamRef.current.getVideoTracks()[0];
 
@@ -245,34 +271,7 @@ function CallComponent() {
         videoTrack.enabled = !videoTrack.enabled;
         setIsCameraOff(!videoTrack.enabled);
     } else {
-        try {
-            const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
-            const newVideoTrack = videoStream.getVideoTracks()[0];
-            
-            localStreamRef.current.addTrack(newVideoTrack);
-            if (localVideoRef.current) {
-                localVideoRef.current.srcObject = localStreamRef.current;
-            }
-
-            const sender = pc.current.getSenders().find(s => s.track?.kind === 'video');
-            if (sender) {
-              await sender.replaceTrack(newVideoTrack);
-            } else {
-              pc.current.addTrack(newVideoTrack, localStreamRef.current);
-            }
-            
-            setIsCameraOff(false);
-            setHasCameraPermission(true);
-
-        } catch (error) {
-            console.error("Could not get camera permission:", error);
-            setHasCameraPermission(false);
-            toast({
-                variant: "destructive",
-                title: t('access_required'),
-                description: t('permission_denied_instructions'),
-            });
-        }
+        await setupLocalStream(true, true);
     }
   };
 
