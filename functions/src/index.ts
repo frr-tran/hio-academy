@@ -1,4 +1,3 @@
-
 'use client';
 
 import admin from "firebase-admin";
@@ -256,97 +255,119 @@ export const sendNotificationOnCreate = onDocumentCreated(
 
 export const sendAppointmentNotificationToSlack = onDocumentCreated(
     {
-      document: "appointmentNotifications/{notificationId}",
-      secrets: [APPOINTMENT_SLACK_WEBHOOK_URL],
+        document: "appointmentNotifications/{notificationId}",
+        secrets: [APPOINTMENT_SLACK_WEBHOOK_URL],
     },
     async (event) => {
-      const snapshot = event.data;
-      if (!snapshot) {
-        logger.log("No data associated with the event for appointment Slack notification.");
-        return;
-      }
-  
-      const notificationData = snapshot.data();
-      const { appointmentId } = notificationData;
-  
-      const appointmentSnapshot = await db.collection('appointments').doc(appointmentId).get();
-      if (!appointmentSnapshot.exists) {
-        logger.error(`Appointment document ${appointmentId} not found.`);
-        return;
-      }
-      const appointment = appointmentSnapshot.data()!;
-  
-      const slackWebhookUrl = APPOINTMENT_SLACK_WEBHOOK_URL.value();
-      if (!slackWebhookUrl) {
-        logger.error("APPOINTMENT_SLACK_WEBHOOK_URL is not configured for appointments.");
-        return;
-      }
-  
-      const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
-      const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
-  
-      const slackMessage = {
-        blocks: [
-          {
-            type: "header",
-            text: {
-              type: "plain_text",
-              text: ":calendar: New Appointment Request",
-              emoji: true,
-            },
-          },
-          {
-            type: "section",
-            fields: [
-              { type: "mrkdwn", text: `*Student:*\n${appointment.studentName}` },
-              { type: "mrkdwn", text: `*Course:*\n${appointment.courseTitle}` },
-              { type: "mrkdwn", text: `*Requested Time:*\n${requestedDate}` },
-            ],
-          },
-          { type: "divider" },
-          {
-            type: "actions",
-            elements: [
-              {
-                type: "button",
-                text: { type: "plain_text", text: "Approve", emoji: true },
-                style: "primary",
-                value: appointmentId,
-                action_id: "approve_appointment_action",
-              },
-              {
-                type: "button",
-                text: { type: "plain_text", text: "Reject", emoji: true },
-                style: "danger",
-                value: appointmentId,
-                action_id: "reject_appointment_action",
-              },
-              {
-                type: "button",
-                text: { type: "plain_text", text: "View in App", emoji: true },
-                url: `${appUrl}/admin/appointments`,
-              },
-            ],
-          },
-        ],
-      };
-  
-      try {
-        const response = await fetch(slackWebhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(slackMessage),
-        });
-  
-        if (!response.ok) {
-          const responseText = await response.text();
-          logger.error("Error sending Slack notification for appointment:", response.status, responseText);
+        const snapshot = event.data;
+        if (!snapshot) {
+            logger.log("No data associated with the event for appointment Slack notification.");
+            return;
         }
-      } catch (error) {
-        logger.error("Exception when sending appointment to Slack:", error);
-      }
+
+        const notificationData = snapshot.data();
+        const { appointmentId } = notificationData;
+
+        const appointmentSnapshot = await db.collection('appointments').doc(appointmentId).get();
+        if (!appointmentSnapshot.exists) {
+            logger.error(`Appointment document ${appointmentId} not found.`);
+            return;
+        }
+        const appointment = appointmentSnapshot.data()!;
+
+        // Fetch the setting details
+        let appointmentSettingName = "General Appointment";
+        let appointmentType = appointment.isOffline ? 'Offline' : 'Online';
+        if (appointment.appointmentSettingId) {
+            const settingSnapshot = await db.collection('appointmentSettings').doc(appointment.appointmentSettingId).get();
+            if (settingSnapshot.exists) {
+                const settingData = settingSnapshot.data()!;
+                // Handle bilingual name
+                appointmentSettingName = typeof settingData.name === 'object' ? (settingData.name.vi || settingData.name.en) : settingData.name;
+                appointmentType = settingData.type === 'offline' ? 'Offline' : 'Online';
+            }
+        }
+
+        const slackWebhookUrl = APPOINTMENT_SLACK_WEBHOOK_URL.value();
+        if (!slackWebhookUrl) {
+            logger.error("APPOINTMENT_SLACK_WEBHOOK_URL is not configured for appointments.");
+            return;
+        }
+        
+        const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+        
+        const fields = [
+            { type: "mrkdwn", text: `*Tên cuộc hẹn:*\n${appointmentSettingName}` },
+            { type: "mrkdwn", text: `*Loại:*\n${appointmentType}` },
+            { type: "mrkdwn", text: `*Học viên:*\n${appointment.studentName}` },
+            { type: "mrkdwn", text: `*Khóa học:*\n${appointment.courseTitle}` },
+        ];
+
+        if (appointment.isOffline && appointment.address) {
+            fields.push({ type: "mrkdwn", text: `*Địa điểm đề xuất:*\n${appointment.address}` });
+        } else {
+            const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+            fields.push({ type: "mrkdwn", text: `*Thời gian yêu cầu:*\n${requestedDate}` });
+        }
+
+        const slackMessage = {
+            blocks: [
+                {
+                    type: "header",
+                    text: {
+                        type: "plain_text",
+                        text: ":calendar: Yêu cầu Lịch hẹn mới",
+                        emoji: true,
+                    },
+                },
+                {
+                    type: "section",
+                    fields: fields,
+                },
+                { type: "divider" },
+                {
+                    type: "actions",
+                    elements: [
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Duyệt", emoji: true },
+                            style: "primary",
+                            value: appointmentId,
+                            action_id: "approve_appointment_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Từ chối", emoji: true },
+                            style: "danger",
+                            value: appointmentId,
+                            action_id: "reject_appointment_action",
+                        },
+                        {
+                            type: "button",
+                            text: { type: "plain_text", text: "Xem trong App", emoji: true },
+                            url: `${appUrl}/admin/appointments`,
+                        },
+                    ],
+                },
+            ],
+        };
+
+        try {
+            const response = await fetch(slackWebhookUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(slackMessage),
+            });
+
+            if (!response.ok) {
+                const responseText = await response.text();
+                logger.error("Error sending Slack notification for appointment:", response.status, responseText);
+            }
+        } catch (error) {
+            logger.error("Exception when sending appointment to Slack:", error);
+        }
     }
-  );
+);
 
 export const sendSubmissionNotificationToSlack = onDocumentCreated(
     {
@@ -994,5 +1015,3 @@ export const onSubmissionCreate = onDocumentCreated(
         }
     }
 );
-
-    
