@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, User, ArrowLeft, RefreshCcw } from 'lucide-react';
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -32,6 +31,7 @@ const servers = {
   iceCandidatePoolSize: 10,
 };
 
+
 function CallComponent() {
   const params = useParams();
   const router = useRouter();
@@ -50,13 +50,13 @@ function CallComponent() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   
   const [callStatus, setCallStatus] = useState<'connecting' | 'connected' | 'error' | 'disconnected'>('connecting');
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const [hasMicPermission, setHasMicPermission] = useState<boolean | undefined>(undefined);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(true);
   const [isJoined, setIsJoined] = useState(false);
+  const [renegotiationNeeded, setRenegotiationNeeded] = useState(false);
 
-  // This effect ensures the remote video element is set up to receive tracks.
   useEffect(() => {
     if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remoteStreamRef.current;
@@ -75,7 +75,7 @@ function CallComponent() {
     const db = dbRef.current;
 
     pc.current = new RTCPeerConnection(servers);
-
+    
     stream.getTracks().forEach(track => {
         if(pc.current) {
             pc.current.addTrack(track, stream);
@@ -86,15 +86,18 @@ function CallComponent() {
       event.streams[0].getTracks().forEach((track) => {
         remoteStreamRef.current?.addTrack(track);
       });
+      // Explicitly re-assign the srcObject to ensure the browser picks up the new tracks
       if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = remoteStreamRef.current;
-          remoteVideoRef.current.play().catch(e => console.error("Remote play failed", e));
+          remoteVideoRef.current.play().catch(e => console.warn("Remote video play failed but might be ok:", e));
       }
     };
     
+    pc.current.onnegotiationneeded = () => {
+        setRenegotiationNeeded(true);
+    };
 
     const peerConnection = pc.current;
-
     const callDocRef = doc(db, 'calls', callId);
     const offerCandidatesCol = collection(callDocRef, 'offerCandidates');
     const answerCandidatesCol = collection(callDocRef, 'answerCandidates');
@@ -129,7 +132,6 @@ function CallComponent() {
         const answerDescription = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answerDescription);
         await updateDoc(callDocRef, { answer: { type: answerDescription.type, sdp: answerDescription.sdp } });
-
     } else {
         const offerDescription = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offerDescription);
@@ -160,7 +162,23 @@ function CallComponent() {
         });
     });
   }, [callId, user]);
+  
+  useEffect(() => {
+    if (!renegotiationNeeded || !pc.current || pc.current.signalingState !== 'stable') return;
 
+    const renegotiate = async () => {
+        setRenegotiationNeeded(false);
+        try {
+            const offer = await pc.current!.createOffer();
+            await pc.current!.setLocalDescription(offer);
+            const callDocRef = doc(dbRef.current!, 'calls', callId);
+            await updateDoc(callDocRef, { offer: { type: offer.type, sdp: offer.sdp } });
+        } catch (error) {
+            console.error("Renegotiation failed:", error);
+        }
+    };
+    renegotiate();
+  }, [renegotiationNeeded, callId]);
 
   const handleJoinCall = async () => {
     try {
@@ -184,11 +202,9 @@ function CallComponent() {
   };
   
   const handleEndCall = async () => {
-    // 1. Close local connections
     pc.current?.close();
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
 
-    // 2. Clean up Firestore documents for the call
     if (callId && dbRef.current) {
         const db = dbRef.current;
         const callDocRef = doc(db, 'calls', callId);
@@ -197,24 +213,18 @@ function CallComponent() {
 
         try {
             const batch = writeBatch(db);
-
-            // Delete subcollections
             const offerCandidatesSnap = await getDocs(offerCandidatesCol);
             offerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
 
             const answerCandidatesSnap = await getDocs(answerCandidatesCol);
             answerCandidatesSnap.forEach(doc => batch.delete(doc.ref));
 
-            // Delete the main call document
             batch.delete(callDocRef);
-
             await batch.commit();
         } catch (error) {
             console.error("Error cleaning up call documents:", error);
         }
     }
-
-    // 3. Navigate back
     router.back();
 };
 
@@ -239,16 +249,14 @@ function CallComponent() {
             const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
             const newVideoTrack = videoStream.getVideoTracks()[0];
             
-            // Add track to local stream
             localStreamRef.current.addTrack(newVideoTrack);
             if (localVideoRef.current) {
                 localVideoRef.current.srcObject = localStreamRef.current;
             }
 
-            // Replace track in peer connection to trigger renegotiation
             const sender = pc.current.getSenders().find(s => s.track?.kind === 'video');
             if (sender) {
-              sender.replaceTrack(newVideoTrack);
+              await sender.replaceTrack(newVideoTrack);
             } else {
               pc.current.addTrack(newVideoTrack, localStreamRef.current);
             }
@@ -269,7 +277,7 @@ function CallComponent() {
   };
 
 
-  if (hasMicPermission === false) {
+  if (hasMicPermission === false || hasCameraPermission === false) {
     return (
         <div className="h-screen w-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4">
               <Alert variant="destructive" className="max-w-sm">
@@ -314,10 +322,9 @@ function CallComponent() {
 
         <div className={cn(
             "absolute top-4 right-4 w-1/4 max-w-[200px] aspect-video rounded-lg border-2 border-white/30 z-20 overflow-hidden",
-            isCameraOff ? "bg-gray-900 flex items-center justify-center" : "bg-black"
+            isCameraOff && "bg-gray-900 flex items-center justify-center"
         )}>
              <video ref={localVideoRef} className={cn("w-full h-full object-cover", isCameraOff && "hidden")} autoPlay playsInline muted />
-             {isCameraOff && <User className="h-1/3 w-3/3 text-gray-500" />}
         </div>
             
         <div className="absolute bottom-0 left-0 right-0 z-30 p-4 bg-gradient-to-t from-black/70 to-transparent">
