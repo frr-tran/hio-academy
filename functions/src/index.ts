@@ -1,4 +1,3 @@
-
 'use client';
 
 import admin from "firebase-admin";
@@ -854,7 +853,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
 
         const reviewerName = userWhoClicked.name || 'An admin';
         
-        let newStatus: 'approved' | 'rejected' | '' = '';
+        let newStatusText: string = '';
         let ref: admin.firestore.DocumentReference;
         let data: admin.firestore.DocumentData;
         let courseId;
@@ -867,46 +866,14 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             if (!docSnap.exists)
                 throw new Error(`Appointment ${appointmentId} not found.`);
             data = docSnap.data()!;
-            courseId = data.courseId;
-            userId = data.studentId;
-            newStatus = actionId === "approve_appointment_action" ? 'approved' : 'rejected';
             
-            const updateData: any = {
-                status: newStatus,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            };
-
-            const settingSnap = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
-            const onlineCallType = settingSnap.exists ? settingSnap.data()!.onlineCallType : 'internal';
-
-            let postMessageText: string | null = null;
+            const status = actionId === "approve_appointment_action" ? 'approved' : 'rejected';
+            newStatusText = status;
             
-            if (newStatus === 'approved') {
-                if (onlineCallType === 'google-meet') {
-                    // Don't generate link here. Notify teacher to do it in-app.
-                    postMessageText = `:bell: Lịch hẹn Google Meet đã được duyệt. <@${userWhoClicked.id}>, vui lòng vào app để tạo link và gửi cho học viên.`;
-                } else {
-                    // Internal call, generate link as usual
-                    updateData.callLink = `/call/${appointmentId}`;
-                }
-            }
-
-            await ref.update(updateData);
-            
-            await sendStudentNotification(
-                userId,
-                newStatus === 'approved' ? 'notif_appointment_approved_title' : 'notif_appointment_rejected_title',
-                newStatus === 'approved' ? 'notif_appointment_approved_message' : 'notif_appointment_rejected_message',
-                { courseTitle: data.courseTitle },
-                `/appointment/book?courseId=${courseId}`
-            );
-
-            // Send follow-up message if needed
-             if (postMessageText) {
-                await axios.post(responseUrl, {
-                    replace_original: false,
-                    text: postMessageText,
-                });
+            if (status === 'approved') {
+                await _approveAppointment(appointmentId);
+            } else {
+                 await _rejectAppointment(appointmentId);
             }
 
         } else if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
@@ -918,7 +885,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             data = doc.data()!;
             courseId = data.courseId;
             userId = data.userId;
-            newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
+            newStatusText = newStatus;
             
             const courseDoc = await db.collection('courses').doc(courseId).get();
             const courseTitle = courseDoc.exists ? (courseDoc.data()!.title.vi || courseDoc.data()!.title.en) : 'the course';
@@ -943,12 +911,12 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             }
         }
         
-        if (newStatus) {
+        if (newStatusText) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block: any) => block.type === 'actions');
             if (actionsBlockIndex !== -1) {
                 originalMessage.blocks[actionsBlockIndex] = {
                     type: "context",
-                    elements: [{ type: "mrkdwn", text: `Status updated to *${newStatus}* by ${reviewerName}.` }],
+                    elements: [{ type: "mrkdwn", text: `Status updated to *${newStatusText}* by ${reviewerName}.` }],
                 };
             }
             await axios.post(responseUrl, {
@@ -1049,4 +1017,104 @@ export const onSubmissionCreate = onDocumentCreated(
     }
 );
 
+// --- NEW CENTRALIZED APPOINTMENT APPROVAL/REJECTION FUNCTIONS ---
 
+/**
+ * Approves an appointment, generating a Meet link if necessary.
+ * @param appointmentId The ID of the appointment to approve.
+ * @returns {Promise<void>}
+ */
+async function _approveAppointment(appointmentId: string): Promise<void> {
+    const appointmentRef = db.collection("appointments").doc(appointmentId);
+    const appointmentDoc = await appointmentRef.get();
+    if (!appointmentDoc.exists) throw new Error("Appointment not found.");
+
+    const data = appointmentDoc.data()!;
+    const updateData: { [key: string]: any } = {
+        status: 'approved',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    // Check if this is an online Google Meet appointment
+    if (!data.isOffline && data.appointmentSettingId) {
+        const settingDoc = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
+        if (settingDoc.exists && settingDoc.data()!.onlineCallType === 'google-meet') {
+            // TODO: Replace this with actual Google Calendar API call in the future
+            const mockMeetLink = `https://meet.google.com/lookup/hio-${Date.now()}`;
+            updateData.callLink = mockMeetLink;
+        } else {
+             updateData.callLink = `/call/${appointmentId}`; // Internal call
+        }
+    }
+
+    await appointmentRef.update(updateData);
+    await sendStudentNotification(
+        data.studentId,
+        'notif_appointment_approved_title',
+        'notif_appointment_approved_message',
+        { courseTitle: data.courseTitle },
+        `/appointment/book?courseId=${data.courseId}`
+    );
+}
+
+/**
+ * Rejects an appointment.
+ * @param appointmentId The ID of the appointment to reject.
+ * @returns {Promise<void>}
+ */
+async function _rejectAppointment(appointmentId: string): Promise<void> {
+    const appointmentRef = db.collection("appointments").doc(appointmentId);
+    const appointmentDoc = await appointmentRef.get();
+    if (!appointmentDoc.exists) throw new Error("Appointment not found.");
+
+    const data = appointmentDoc.data()!;
+    await appointmentRef.update({
+        status: 'rejected',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    await sendStudentNotification(
+        data.studentId,
+        'notif_appointment_rejected_title',
+        'notif_appointment_rejected_message',
+        { courseTitle: data.courseTitle },
+        `/appointment/book?courseId=${data.courseId}`
+    );
+}
+
+
+export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in.");
+    }
+    const { appointmentId } = request.data;
+    if (!appointmentId) {
+        throw new HttpsError("invalid-argument", "appointmentId is required.");
+    }
+    
+    try {
+        await _approveAppointment(appointmentId);
+        return { success: true };
+    } catch (error: any) {
+        logger.error(`Error approving appointment ${appointmentId}:`, error);
+        throw new HttpsError("internal", "Failed to approve appointment.", { details: error.message });
+    }
+});
+
+export const rejectAppointment = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in.");
+    }
+    const { appointmentId } = request.data;
+    if (!appointmentId) {
+        throw new HttpsError("invalid-argument", "appointmentId is required.");
+    }
+    
+    try {
+        await _rejectAppointment(appointmentId);
+        return { success: true };
+    } catch (error: any) {
+        logger.error(`Error rejecting appointment ${appointmentId}:`, error);
+        throw new HttpsError("internal", "Failed to reject appointment.", { details: error.message });
+    }
+});

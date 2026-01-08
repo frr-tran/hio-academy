@@ -744,7 +744,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             };
             const settingSnap = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
-            const onlineCallType = settingSnap.exists() ? settingSnap.data().onlineCallType : 'internal';
+            const onlineCallType = settingSnap.exists ? settingSnap.data().onlineCallType : 'internal';
             let postMessageText = null;
             if (newStatus === 'approved') {
                 if (onlineCallType === 'google-meet') {
