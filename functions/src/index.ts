@@ -1062,7 +1062,7 @@ async function _approveAppointment(appointmentId: string, reviewerName: string =
 
             const createdEvent = await calendar.events.insert({
                 calendarId: 'primary',
-                resource: event,
+                requestBody: event,
                 conferenceDataVersion: 1,
             });
 
