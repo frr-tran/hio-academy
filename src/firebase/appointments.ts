@@ -127,77 +127,48 @@ export async function getAppointments(): Promise<Appointment[]> {
 
 export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>, isUpdate: boolean = false): Promise<void> {
     ensureFirebaseInitialized();
-    const appointmentDoc = doc(db, 'appointments', appointmentId);
-    
-    const updateData: any = {
-        ...data,
-        updatedAt: serverTimestamp(),
-    };
-    
-    const appointmentSnap = await getDoc(appointmentDoc);
-    const appointmentData = appointmentSnap.data() as Appointment | undefined;
+    if (data.status === 'approved') {
+        const approveFunction = httpsCallable(functions, 'approveAppointmentAndCreateMeetLink');
+        await approveFunction({ appointmentId });
+    } else if (data.status === 'rejected') {
+        const rejectFunction = httpsCallable(functions, 'rejectAppointment');
+        await rejectFunction({ appointmentId });
+    } else {
+        // For other updates, like setting offline appointment details, which are not status changes.
+        // This keeps the original logic for non-approval/rejection updates.
+        const appointmentDoc = doc(db, 'appointments', appointmentId);
+        const updateData: any = {
+            ...data,
+            updatedAt: serverTimestamp(),
+        };
 
-    if (!appointmentData) {
-        throw new Error("Appointment not found");
-    }
-    
-    // Fetch appointment settings to check online call type
-    let onlineCallType = 'internal';
-    if(appointmentData.appointmentSettingId) {
-        const settingDoc = await getDoc(doc(db, 'appointmentSettings', appointmentData.appointmentSettingId));
-        if(settingDoc.exists()) {
-            onlineCallType = settingDoc.data().onlineCallType || 'internal';
+        try {
+            await updateDoc(appointmentDoc, updateData);
+             // If it is an update, we should also trigger a notification
+            if (isUpdate) {
+                const appointmentSnap = await getDoc(appointmentDoc);
+                const appointmentData = appointmentSnap.data();
+                if (appointmentData) {
+                    const notificationRef = doc(collection(db, 'notifications'));
+                    await addDoc(collection(db, 'notifications'), {
+                        userId: appointmentData.studentId,
+                        titleKey: 'notif_appointment_updated_title',
+                        messageKey: 'notif_appointment_updated_message',
+                        messageParams: { courseTitle: appointmentData.courseTitle },
+                        link: `/appointment/book?courseId=${appointmentData.courseId}&appointmentSettingId=${appointmentData.appointmentSettingId}&triggerType=${appointmentData.triggerType || ''}`,
+                        isRead: false,
+                        createdAt: serverTimestamp(),
+                    });
+                }
+            }
+        } catch (serverError: any) {
+             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: appointmentDoc.path,
+                operation: 'update',
+                requestResourceData: updateData,
+            }));
+            throw serverError;
         }
-    }
-    
-    const isOffline = appointmentData.isOffline;
-    if (data.status === 'approved' && !isOffline && onlineCallType === 'internal') {
-        updateData.callLink = `/call/${appointmentId}`;
-    }
-
-    const batch = writeBatch(db);
-    batch.update(appointmentDoc, updateData);
-
-    const wasAlreadyApproved = appointmentData.status === 'approved';
-    const link = `/appointment/book?courseId=${appointmentData.courseId}&appointmentSettingId=${appointmentData.appointmentSettingId}&triggerType=${appointmentData.triggerType || ''}`;
-    
-    if (isUpdate && wasAlreadyApproved) {
-        // This is an update to an already approved appointment, send notification
-        const notificationRef = doc(collection(db, 'notifications'));
-        batch.set(notificationRef, {
-            userId: appointmentData.studentId,
-            titleKey: 'notif_appointment_updated_title',
-            messageKey: 'notif_appointment_updated_message',
-            messageParams: { courseTitle: appointmentData.courseTitle },
-            link: link,
-            isRead: false,
-            createdAt: serverTimestamp(),
-        });
-    } else if (data.status && data.status !== 'pending') {
-        // This is a status change (e.g., initial approval or rejection)
-        const notificationRef = doc(collection(db, 'notifications'));
-        batch.set(notificationRef, {
-            userId: appointmentData.studentId,
-            titleKey: data.status === 'approved' ? 'notif_appointment_approved_title' : 'notif_appointment_rejected_title',
-            messageKey: data.status === 'approved' ? 'notif_appointment_approved_message' : 'notif_appointment_rejected_message',
-            messageParams: { courseTitle: appointmentData.courseTitle },
-            link: link,
-            isRead: false,
-            createdAt: serverTimestamp(),
-        });
-    }
-
-
-    try {
-        await batch.commit();
-    } catch (serverError: any) {
-        const permissionError = new FirestorePermissionError({
-            path: appointmentDoc.path,
-            operation: 'update',
-            requestResourceData: updateData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
     }
 }
 
@@ -284,4 +255,3 @@ export async function updateAppointmentCallStatus(data: { appointmentId: string;
 
 
     
-
