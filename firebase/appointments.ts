@@ -127,14 +127,19 @@ export async function getAppointments(): Promise<Appointment[]> {
 
 export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>): Promise<void> {
     ensureFirebaseInitialized();
+    console.log(`[CLIENT] updateAppointment called with id: ${appointmentId}, status: ${data.status}`);
+
     if (data.status === 'approved') {
         const approveFunction = httpsCallable(functions, 'approveAppointmentAndCreateMeetLink');
+        console.log(`[CLIENT] Calling 'approveAppointmentAndCreateMeetLink' for appointmentId: ${appointmentId}`);
         await approveFunction({ appointmentId });
     } else if (data.status === 'rejected') {
         const rejectFunction = httpsCallable(functions, 'rejectAppointment');
+        console.log(`[CLIENT] Calling 'rejectAppointment' for appointmentId: ${appointmentId}`);
         await rejectFunction({ appointmentId });
     } else {
-        // For other updates, like setting offline appointment details
+        // This block is for other types of updates, like editing the time/address of an offline appointment by an admin.
+        console.log(`[CLIENT] Performing direct Firestore update for appointmentId: ${appointmentId}`);
         const appointmentDoc = doc(db, 'appointments', appointmentId);
         const updateData: any = {
             ...data,
@@ -143,7 +148,9 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
 
         try {
             await updateDoc(appointmentDoc, updateData);
+             console.log(`[CLIENT] Direct Firestore update successful for appointmentId: ${appointmentId}`);
         } catch (serverError: any) {
+             console.error(`[CLIENT] Direct Firestore update FAILED for appointmentId: ${appointmentId}`, serverError);
              errorEmitter.emit('permission-error', new FirestorePermissionError({
                 path: appointmentDoc.path,
                 operation: 'update',
@@ -232,3 +239,4 @@ export async function updateAppointmentCallStatus(data: { appointmentId: string;
     const updateStatus = httpsCallable(functions, 'updateAppointmentCallStatus');
     return updateStatus(data);
 }
+    
