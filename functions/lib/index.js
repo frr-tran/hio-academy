@@ -221,30 +221,50 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated({
         return;
     }
     const appointment = appointmentSnapshot.data();
+    // Fetch the setting details
+    let appointmentSettingName = "General Appointment";
+    let appointmentType = appointment.isOffline ? 'Offline' : 'Online';
+    if (appointment.appointmentSettingId) {
+        const settingSnapshot = await db.collection('appointmentSettings').doc(appointment.appointmentSettingId).get();
+        if (settingSnapshot.exists) {
+            const settingData = settingSnapshot.data();
+            // Handle bilingual name
+            appointmentSettingName = typeof settingData.name === 'object' ? (settingData.name.vi || settingData.name.en) : settingData.name;
+            appointmentType = settingData.type === 'offline' ? 'Offline' : 'Online';
+        }
+    }
     const slackWebhookUrl = APPOINTMENT_SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
         logger.error("APPOINTMENT_SLACK_WEBHOOK_URL is not configured for appointments.");
         return;
     }
-    const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
     const appUrl = "https://studio--studio-5325256781-a97f2.us-central1.hosted.app";
+    const fields = [
+        { type: "mrkdwn", text: `*Tên cuộc hẹn:*\n${appointmentSettingName}` },
+        { type: "mrkdwn", text: `*Loại:*\n${appointmentType}` },
+        { type: "mrkdwn", text: `*Học viên:*\n${appointment.studentName}` },
+        { type: "mrkdwn", text: `*Khóa học:*\n${appointment.courseTitle}` },
+    ];
+    if (appointment.isOffline && appointment.address) {
+        fields.push({ type: "mrkdwn", text: `*Địa điểm đề xuất:*\n${appointment.address}` });
+    }
+    else {
+        const requestedDate = appointment.requestedSlot.toDate().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+        fields.push({ type: "mrkdwn", text: `*Thời gian yêu cầu:*\n${requestedDate}` });
+    }
     const slackMessage = {
         blocks: [
             {
                 type: "header",
                 text: {
                     type: "plain_text",
-                    text: ":calendar: New Appointment Request",
+                    text: ":calendar: Yêu cầu Lịch hẹn mới",
                     emoji: true,
                 },
             },
             {
                 type: "section",
-                fields: [
-                    { type: "mrkdwn", text: `*Student:*\n${appointment.studentName}` },
-                    { type: "mrkdwn", text: `*Course:*\n${appointment.courseTitle}` },
-                    { type: "mrkdwn", text: `*Requested Time:*\n${requestedDate}` },
-                ],
+                fields: fields,
             },
             { type: "divider" },
             {
@@ -252,21 +272,21 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated({
                 elements: [
                     {
                         type: "button",
-                        text: { type: "plain_text", text: "Approve", emoji: true },
+                        text: { type: "plain_text", text: "Duyệt", emoji: true },
                         style: "primary",
                         value: appointmentId,
                         action_id: "approve_appointment_action",
                     },
                     {
                         type: "button",
-                        text: { type: "plain_text", text: "Reject", emoji: true },
+                        text: { type: "plain_text", text: "Từ chối", emoji: true },
                         style: "danger",
                         value: appointmentId,
                         action_id: "reject_appointment_action",
                     },
                     {
                         type: "button",
-                        text: { type: "plain_text", text: "View in App", emoji: true },
+                        text: { type: "plain_text", text: "Xem trong App", emoji: true },
                         url: `${appUrl}/admin/appointments`,
                     },
                 ],
@@ -697,8 +717,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         const responseUrl = payload.response_url;
         const originalMessage = payload.message;
         const userWhoClicked = payload.user;
-        const userDoc = await db.collection('users').where('slackId', '==', userWhoClicked.id).limit(1).get();
-        const reviewerName = userDoc.empty ? userWhoClicked.name : userDoc.docs[0].data().name;
+        const reviewerName = userWhoClicked.name || 'An admin';
         let newStatus = '';
         let ref;
         let data;
@@ -726,6 +745,8 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         }
         else if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
             const submissionPath = action.value;
+            if (!submissionPath)
+                throw new Error("Submission path is missing from action value.");
             ref = db.doc(submissionPath);
             const doc = await ref.get();
             if (!doc.exists)
@@ -744,10 +765,10 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             // Logic to send notification to student
             await sendStudentNotification(userId, newStatus === 'approved' ? 'notif_submission_approved_title' : 'notif_submission_rejected_title', newStatus === 'approved' ? 'notif_submission_approved_message' : 'notif_submission_rejected_message', { courseTitle: courseTitle }, // Ensure courseTitle exists
             `/courses/${courseId}`);
-        }
-        // After updating the status, call the central flow checker
-        if (newStatus && courseId && userId && newStatus === 'approved') {
-            await _checkFlowStatusAndProceed(userId, courseId);
+            // After updating the status, call the central flow checker
+            if (newStatus === 'approved' && courseId && userId) {
+                await _checkFlowStatusAndProceed(userId, courseId);
+            }
         }
         if (newStatus) {
             const actionsBlockIndex = originalMessage.blocks.findIndex((block) => block.type === 'actions');
@@ -766,6 +787,19 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
     }
     catch (error) {
         logger.error("Error handling Slack interaction:", error);
+        // Safely access payload properties for error reporting
+        const payload = JSON.parse(new URLSearchParams(body).get("payload") || "{}");
+        if (payload?.response_url) {
+            try {
+                await axios.post(payload.response_url, {
+                    replace_original: false, // Send as a new message in the channel
+                    text: `An error occurred: ${error.message}`
+                });
+            }
+            catch (slackError) {
+                logger.error("Failed to send error message back to Slack:", slackError);
+            }
+        }
         res.status(500).send("Internal Server Error");
     }
 });

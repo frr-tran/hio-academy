@@ -278,13 +278,17 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
         // Fetch the setting details
         let appointmentSettingName = "General Appointment";
         let appointmentType = appointment.isOffline ? 'Offline' : 'Online';
+        let onlineCallType = 'Internal';
+
         if (appointment.appointmentSettingId) {
             const settingSnapshot = await db.collection('appointmentSettings').doc(appointment.appointmentSettingId).get();
             if (settingSnapshot.exists) {
                 const settingData = settingSnapshot.data()!;
-                // Handle bilingual name
                 appointmentSettingName = typeof settingData.name === 'object' ? (settingData.name.vi || settingData.name.en) : settingData.name;
                 appointmentType = settingData.type === 'offline' ? 'Offline' : 'Online';
+                if (settingData.type === 'online') {
+                    onlineCallType = settingData.onlineCallType === 'google-meet' ? 'Google Meet' : 'Internal Call';
+                }
             }
         }
 
@@ -299,9 +303,15 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated(
         const fields = [
             { type: "mrkdwn", text: `*Tên cuộc hẹn:*\n${appointmentSettingName}` },
             { type: "mrkdwn", text: `*Loại:*\n${appointmentType}` },
-            { type: "mrkdwn", text: `*Học viên:*\n${appointment.studentName}` },
-            { type: "mrkdwn", text: `*Khóa học:*\n${appointment.courseTitle}` },
         ];
+
+        if (appointmentType === 'Online') {
+            fields.push({ type: "mrkdwn", text: `*Nền tảng:*\n${onlineCallType}` });
+        }
+        
+        fields.push({ type: "mrkdwn", text: `*Học viên:*\n${appointment.studentName}` });
+        fields.push({ type: "mrkdwn", text: `*Khóa học:*\n${appointment.courseTitle}` });
+
 
         if (appointment.isOffline && appointment.address) {
             fields.push({ type: "mrkdwn", text: `*Địa điểm đề xuất:*\n${appointment.address}` });
@@ -852,10 +862,10 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
             const appointmentId = action.value;
             ref = db.collection("appointments").doc(appointmentId);
-            const doc = await ref.get();
-            if (!doc.exists)
+            const docSnap = await ref.get();
+            if (!docSnap.exists)
                 throw new Error(`Appointment ${appointmentId} not found.`);
-            data = doc.data()!;
+            data = docSnap.data()!;
             courseId = data.courseId;
             userId = data.studentId;
             newStatus = actionId === "approve_appointment_action" ? 'approved' : 'rejected';
@@ -864,9 +874,22 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 status: newStatus,
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             };
+
+            const settingSnap = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
+            const onlineCallType = settingSnap.exists() ? settingSnap.data()!.onlineCallType : 'internal';
+
+            let postMessageText: string | null = null;
+            
             if (newStatus === 'approved') {
-                updateData.callLink = `/call/${appointmentId}`;
+                if (onlineCallType === 'google-meet') {
+                    // Don't generate link here. Notify teacher to do it in-app.
+                    postMessageText = `:bell: Lịch hẹn Google Meet đã được duyệt. <@${userWhoClicked.id}>, vui lòng vào app để tạo link và gửi cho học viên.`;
+                } else {
+                    // Internal call, generate link as usual
+                    updateData.callLink = `/call/${appointmentId}`;
+                }
             }
+
             await ref.update(updateData);
             
             await sendStudentNotification(
@@ -876,6 +899,15 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
                 { courseTitle: data.courseTitle },
                 `/appointment/book?courseId=${courseId}`
             );
+
+            // Send follow-up message if needed
+             if (postMessageText) {
+                await axios.post(responseUrl, {
+                    replace_original: false,
+                    text: postMessageText,
+                });
+            }
+
         } else if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
             const submissionPath = action.value;
             if (!submissionPath) throw new Error("Submission path is missing from action value.");
@@ -1015,3 +1047,4 @@ export const onSubmissionCreate = onDocumentCreated(
         }
     }
 );
+

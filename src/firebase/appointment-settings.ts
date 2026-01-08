@@ -31,6 +31,7 @@ export interface AppointmentSetting {
     id: string;
     name: string | { vi: string, en: string };
     type: 'online' | 'offline';
+    onlineCallType?: 'internal' | 'google-meet';
     appointmentLength: number; // in minutes
     availableTimes: string[];
     address?: string;
@@ -135,3 +136,4 @@ export async function deleteAppointmentSetting(id: string): Promise<void> {
         throw serverError;
     }
 }
+

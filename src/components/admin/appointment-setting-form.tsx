@@ -30,6 +30,7 @@ const bilingualSchema = z.object({
 const appointmentSettingFormSchema = z.object({
   name: bilingualSchema,
   type: z.enum(['online', 'offline'], { required_error: "appointment_settings_form_error_type_required" }),
+  onlineCallType: z.enum(['internal', 'google-meet']).optional(),
   appointmentLength: z.coerce.number().min(5, "Độ dài phải ít nhất 5 phút.").default(30),
   availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")),
   address: z.string().optional(),
@@ -97,12 +98,14 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         defaultValues: setting ? {
             name: getBilingualDefault(setting.name),
             type: setting.type,
+            onlineCallType: setting.onlineCallType || 'internal',
             appointmentLength: setting.appointmentLength || 30,
             availableTimes: setting.availableTimes || ['09:00'],
             address: setting.address || '',
         } : {
             name: { vi: '', en: '' },
             type: 'online',
+            onlineCallType: 'internal',
             appointmentLength: 30,
             availableTimes: ['09:00'],
             address: '',
@@ -232,6 +235,35 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                     />
                 </div>
 
+                {appointmentType === 'online' && (
+                     <FormField
+                        control={form.control}
+                        name="onlineCallType"
+                        render={({ field }) => (
+                            <FormItem className="space-y-3">
+                            <FormLabel>Nền tảng gọi Online</FormLabel>
+                            <FormControl>
+                                <RadioGroup
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                                className="flex space-x-4"
+                                >
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="internal" /></FormControl>
+                                    <FormLabel className="font-normal">Internal Call</FormLabel>
+                                </FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="google-meet" /></FormControl>
+                                    <FormLabel className="font-normal">Google Meet</FormLabel>
+                                </FormItem>
+                                </RadioGroup>
+                            </FormControl>
+                            <FormMessage/>
+                            </FormItem>
+                        )}
+                    />
+                )}
+                
                 {appointmentType === 'offline' && (
                      <FormField
                         control={form.control}
@@ -250,42 +282,37 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
 
                 <Separator />
                 
-                {appointmentType === 'online' && (
-                    <>
-                        <div>
-                            <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
-                            <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
-                        </div>
+                <div className="space-y-4">
+                    <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
 
-                        <div className="space-y-4">
-                            {fields.map((field, index) => (
-                                <div key={field.id} className="flex items-center gap-2">
-                                    <FormField
-                                        control={form.control}
-                                        name={`availableTimes.${index}`}
-                                        render={({ field }) => (
-                                            <FormItem className="flex-1">
-                                                <FormControl>
-                                                    <Input type="time" {...field} />
-                                                </FormControl>
-                                                <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
-                                </div>
-                            ))}
-                            <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message as any)}</FormMessage>
-                            <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
-                                <PlusCircle className="mr-2 h-4 w-4" />
-                                {t('appointment_settings_form_add_slot')}
-                            </Button>
-                        </div>
-                    </>
-                )}
-
+                    <div className="space-y-4">
+                        {fields.map((field, index) => (
+                            <div key={field.id} className="flex items-center gap-2">
+                                <FormField
+                                    control={form.control}
+                                    name={`availableTimes.${index}`}
+                                    render={({ field }) => (
+                                        <FormItem className="flex-1">
+                                            <FormControl>
+                                                <Input type="time" {...field} />
+                                            </FormControl>
+                                            <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
+                                        </FormItem>
+                                    )}
+                                />
+                                <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}>
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                            </div>
+                        ))}
+                        <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message as any)}</FormMessage>
+                        <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            {t('appointment_settings_form_add_slot')}
+                        </Button>
+                    </div>
+                </div>
 
                 <div className="flex items-center gap-4">
                     <Button type="submit" disabled={isLoading}>
@@ -300,3 +327,4 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         </Form>
     );
 }
+

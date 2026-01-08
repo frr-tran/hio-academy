@@ -49,7 +49,8 @@ export interface Appointment {
     isOffline?: boolean;
     address?: string;
     triggerType?: 'before-enroll' | 'after-learning';
-    appointmentSettingId?: string; // Add this field
+    appointmentSettingId?: string;
+    onlineCallType?: 'internal' | 'google-meet';
 }
 
 export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
@@ -140,8 +141,17 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
         throw new Error("Appointment not found");
     }
     
+    // Fetch appointment settings to check online call type
+    let onlineCallType = 'internal';
+    if(appointmentData.appointmentSettingId) {
+        const settingDoc = await getDoc(doc(db, 'appointmentSettings', appointmentData.appointmentSettingId));
+        if(settingDoc.exists()) {
+            onlineCallType = settingDoc.data().onlineCallType || 'internal';
+        }
+    }
+    
     const isOffline = appointmentData.isOffline;
-    if (data.status === 'approved' && !isOffline) {
+    if (data.status === 'approved' && !isOffline && onlineCallType === 'internal') {
         updateData.callLink = `/call/${appointmentId}`;
     }
 
@@ -274,3 +284,4 @@ export async function updateAppointmentCallStatus(data: { appointmentId: string;
 
 
     
+
