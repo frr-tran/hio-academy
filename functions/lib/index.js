@@ -900,7 +900,7 @@ async function _approveAppointment(appointmentId, reviewerName = 'System') {
             };
             const createdEvent = await calendar.events.insert({
                 calendarId: 'primary',
-                resource: event,
+                requestBody: event,
                 conferenceDataVersion: 1,
             });
             updateData.callLink = createdEvent.data.hangoutLink;

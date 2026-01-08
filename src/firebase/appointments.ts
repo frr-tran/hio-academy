@@ -125,7 +125,7 @@ export async function getAppointments(): Promise<Appointment[]> {
     }
 }
 
-export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>, isUpdate: boolean = false): Promise<void> {
+export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>): Promise<void> {
     ensureFirebaseInitialized();
     if (data.status === 'approved') {
         const approveFunction = httpsCallable(functions, 'approveAppointmentAndCreateMeetLink');
@@ -134,8 +134,7 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
         const rejectFunction = httpsCallable(functions, 'rejectAppointment');
         await rejectFunction({ appointmentId });
     } else {
-        // For other updates, like setting offline appointment details, which are not status changes.
-        // This keeps the original logic for non-approval/rejection updates.
+        // Fallback for non-status updates, e.g., updating details of an offline meeting
         const appointmentDoc = doc(db, 'appointments', appointmentId);
         const updateData: any = {
             ...data,
@@ -144,23 +143,6 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
 
         try {
             await updateDoc(appointmentDoc, updateData);
-             // If it is an update, we should also trigger a notification
-            if (isUpdate) {
-                const appointmentSnap = await getDoc(appointmentDoc);
-                const appointmentData = appointmentSnap.data();
-                if (appointmentData) {
-                    const notificationRef = doc(collection(db, 'notifications'));
-                    await addDoc(collection(db, 'notifications'), {
-                        userId: appointmentData.studentId,
-                        titleKey: 'notif_appointment_updated_title',
-                        messageKey: 'notif_appointment_updated_message',
-                        messageParams: { courseTitle: appointmentData.courseTitle },
-                        link: `/appointment/book?courseId=${appointmentData.courseId}&appointmentSettingId=${appointmentData.appointmentSettingId}&triggerType=${appointmentData.triggerType || ''}`,
-                        isRead: false,
-                        createdAt: serverTimestamp(),
-                    });
-                }
-            }
         } catch (serverError: any) {
              errorEmitter.emit('permission-error', new FirestorePermissionError({
                 path: appointmentDoc.path,
@@ -251,7 +233,4 @@ export async function updateAppointmentCallStatus(data: { appointmentId: string;
     const updateStatus = httpsCallable(functions, 'updateAppointmentCallStatus');
     return updateStatus(data);
 }
-    
-
-
     

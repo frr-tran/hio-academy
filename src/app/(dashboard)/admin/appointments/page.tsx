@@ -51,8 +51,8 @@ function EditOfflineAppointmentDialog({ appointment, onUpdate, children, trigger
             await updateAppointment(appointment.id!, { 
                 requestedSlot: newRequestedSlot, 
                 address: address,
-                status: 'approved' // Also approve when saving
-            }, true); // Pass true to indicate this is an update
+                status: 'approved'
+            });
             toast({ title: t('success'), description: 'Đã cập nhật lịch hẹn thành công.' });
             onUpdate();
             setIsOpen(false);
