@@ -1,3 +1,4 @@
+
 'use client';
 
 import admin from "firebase-admin";
@@ -876,7 +877,7 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
             };
 
             const settingSnap = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
-            const onlineCallType = settingSnap.exists() ? settingSnap.data()!.onlineCallType : 'internal';
+            const onlineCallType = settingSnap.exists ? settingSnap.data()!.onlineCallType : 'internal';
 
             let postMessageText: string | null = null;
             
@@ -1047,4 +1048,5 @@ export const onSubmissionCreate = onDocumentCreated(
         }
     }
 );
+
 
