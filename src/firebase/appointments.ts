@@ -127,14 +127,18 @@ export async function getAppointments(): Promise<Appointment[]> {
 
 export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>): Promise<void> {
     ensureFirebaseInitialized();
+    console.log(`[CLIENT] updateAppointment called with id: ${appointmentId}, status: ${data.status}`);
+
     if (data.status === 'approved') {
         const approveFunction = httpsCallable(functions, 'approveAppointmentAndCreateMeetLink');
+        console.log(`[CLIENT] Calling 'approveAppointmentAndCreateMeetLink' for appointmentId: ${appointmentId}`);
         await approveFunction({ appointmentId });
     } else if (data.status === 'rejected') {
         const rejectFunction = httpsCallable(functions, 'rejectAppointment');
+        console.log(`[CLIENT] Calling 'rejectAppointment' for appointmentId: ${appointmentId}`);
         await rejectFunction({ appointmentId });
     } else {
-        // Fallback for non-status updates, e.g., updating details of an offline meeting
+        console.log(`[CLIENT] Performing direct Firestore update for appointmentId: ${appointmentId}`);
         const appointmentDoc = doc(db, 'appointments', appointmentId);
         const updateData: any = {
             ...data,
@@ -143,7 +147,9 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
 
         try {
             await updateDoc(appointmentDoc, updateData);
+             console.log(`[CLIENT] Direct Firestore update successful for appointmentId: ${appointmentId}`);
         } catch (serverError: any) {
+             console.error(`[CLIENT] Direct Firestore update FAILED for appointmentId: ${appointmentId}`, serverError);
              errorEmitter.emit('permission-error', new FirestorePermissionError({
                 path: appointmentDoc.path,
                 operation: 'update',
@@ -153,7 +159,6 @@ export async function updateAppointment(appointmentId: string, data: Partial<Omi
         }
     }
 }
-
 
 export async function getAppointmentForCourse(userId: string, courseId: string, triggerType?: string | null, appointmentSettingId?: string): Promise<Appointment | null> {
     ensureFirebaseInitialized();

@@ -1019,11 +1019,17 @@ export const onSubmissionCreate = onDocumentCreated(
  * @returns {Promise<void>}
  */
 async function _approveAppointment(appointmentId: string, reviewerName: string = 'System'): Promise<void> {
+    logger.log(`[FUNCTION] _approveAppointment started for ID: ${appointmentId}`);
     const appointmentRef = db.collection("appointments").doc(appointmentId);
     const appointmentDoc = await appointmentRef.get();
-    if (!appointmentDoc.exists) throw new Error("Appointment not found.");
+    if (!appointmentDoc.exists) {
+        logger.error(`[FUNCTION] Appointment ${appointmentId} not found.`);
+        throw new Error("Appointment not found.");
+    }
 
     const data = appointmentDoc.data()!;
+    logger.log(`[FUNCTION] Found appointment data for ${appointmentId}:`, data);
+
     const updateData: { [key: string]: any } = {
         status: 'approved',
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -1034,7 +1040,7 @@ async function _approveAppointment(appointmentId: string, reviewerName: string =
     if (!data.isOffline && data.appointmentSettingId) {
         const settingDoc = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
         if (settingDoc.exists && settingDoc.data()!.onlineCallType === 'google-meet') {
-            
+            logger.log(`[FUNCTION] Google Meet appointment detected for ${appointmentId}.`);
             const oauth2Client = new google.auth.OAuth2(
                 GOOGLE_CLIENT_ID.value(),
                 GOOGLE_CLIENT_SECRET.value()
@@ -1059,21 +1065,30 @@ async function _approveAppointment(appointmentId: string, reviewerName: string =
                     createRequest: { requestId: `${appointmentId}-${Date.now()}` },
                 },
             };
-
+            
+            logger.log(`[FUNCTION] Creating Google Calendar event for ${appointmentId}:`, { summary: event.summary, start: event.start, end: event.end });
             const createdEvent = await calendar.events.insert({
                 calendarId: 'primary',
                 requestBody: event,
                 conferenceDataVersion: 1,
             });
+            
+            logger.log(`[FUNCTION] Google Calendar event created successfully for ${appointmentId}. Event ID: ${createdEvent.data.id}`);
 
             updateData.callLink = createdEvent.data.hangoutLink;
 
         } else {
+             logger.log(`[FUNCTION] Internal call appointment detected for ${appointmentId}. Setting internal link.`);
              updateData.callLink = `/call/${appointmentId}`; // Internal call
         }
+    } else {
+        logger.log(`[FUNCTION] Offline appointment detected for ${appointmentId}. Skipping call link generation.`);
     }
-
+    
+    logger.log(`[FUNCTION] Updating appointment document ${appointmentId} with data:`, updateData);
     await appointmentRef.update(updateData);
+    
+    logger.log(`[FUNCTION] Sending notification to student ${data.studentId} for appointment ${appointmentId}.`);
     await sendStudentNotification(
         data.studentId,
         'notif_appointment_approved_title',
@@ -1081,6 +1096,7 @@ async function _approveAppointment(appointmentId: string, reviewerName: string =
         { courseTitle: data.courseTitle },
         `/appointment/book?courseId=${data.courseId}`
     );
+     logger.log(`[FUNCTION] _approveAppointment finished for ID: ${appointmentId}.`);
 }
 
 /**
@@ -1110,19 +1126,24 @@ async function _rejectAppointment(appointmentId: string): Promise<void> {
 
 
 export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1", secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN] }, async (request) => {
+    logger.log("[FUNCTION] approveAppointmentAndCreateMeetLink called with data:", request.data);
     if (!request.auth) {
+        logger.error("[FUNCTION] Unauthenticated call.");
         throw new HttpsError("unauthenticated", "You must be logged in.");
     }
     const { appointmentId } = request.data;
     if (!appointmentId) {
+        logger.error("[FUNCTION] Missing appointmentId.");
         throw new HttpsError("invalid-argument", "appointmentId is required.");
     }
     
     try {
+        logger.log(`[FUNCTION] Calling _approveAppointment for id: ${appointmentId}`);
         await _approveAppointment(appointmentId, request.auth.token.name || 'Admin');
+        logger.log(`[FUNCTION] _approveAppointment succeeded for id: ${appointmentId}.`);
         return { success: true };
     } catch (error: any) {
-        logger.error(`Error approving appointment ${appointmentId}:`, error);
+        logger.error(`[FUNCTION] Error approving appointment ${appointmentId}:`, error);
         throw new HttpsError("internal", "Failed to approve appointment.", { details: error.message });
     }
 });
