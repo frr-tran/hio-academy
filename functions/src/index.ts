@@ -7,11 +7,15 @@ import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 import * as crypto from "crypto";
 import axios from 'axios';
+import { google } from 'googleapis';
 
 
 const APPOINTMENT_SLACK_WEBHOOK_URL = defineSecret("APPOINTMENT_SLACK_WEBHOOK_URL");
 const SUBMISSION_SLACK_WEBHOOK_URL = defineSecret("SUBMISSION_SLACK_WEBHOOK_URL");
 const SLACK_SIGNING_SECRET = defineSecret("SLACK_SIGNING_SECRET");
+const GOOGLE_CLIENT_ID = defineSecret("GOOGLE_CLIENT_ID");
+const GOOGLE_CLIENT_SECRET = defineSecret("GOOGLE_CLIENT_SECRET");
+const GOOGLE_REFRESH_TOKEN = defineSecret("GOOGLE_REFRESH_TOKEN");
 
 
 // This file might be initialized multiple times if imported in different places,
@@ -854,24 +858,14 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         const reviewerName = userWhoClicked.name || 'An admin';
         
         let newStatusText: string = '';
-        let ref: admin.firestore.DocumentReference;
-        let data: admin.firestore.DocumentData;
-        let courseId;
-        let userId;
 
         if (actionId === "approve_appointment_action" || actionId === "reject_appointment_action") {
             const appointmentId = action.value;
-            ref = db.collection("appointments").doc(appointmentId);
-            const docSnap = await ref.get();
-            if (!docSnap.exists)
-                throw new Error(`Appointment ${appointmentId} not found.`);
-            data = docSnap.data()!;
-            
             const status = actionId === "approve_appointment_action" ? 'approved' : 'rejected';
             newStatusText = status;
             
             if (status === 'approved') {
-                await _approveAppointment(appointmentId);
+                await _approveAppointment(appointmentId, reviewerName);
             } else {
                  await _rejectAppointment(appointmentId);
             }
@@ -879,12 +873,12 @@ export const handleSlackInteraction = onRequest({ secrets: [SLACK_SIGNING_SECRET
         } else if (actionId === "approve_submission_action" || actionId === "reject_submission_action") {
             const submissionPath = action.value;
             if (!submissionPath) throw new Error("Submission path is missing from action value.");
-            ref = db.doc(submissionPath);
+            const ref = db.doc(submissionPath);
             const doc = await ref.get();
             if (!doc.exists) throw new Error(`Submission ${submissionPath} not found.`);
-            data = doc.data()!;
-            courseId = data.courseId;
-            userId = data.userId;
+            const data = doc.data()!;
+            const courseId = data.courseId;
+            const userId = data.userId;
             const newStatus = actionId === "approve_submission_action" ? 'approved' : 'rejected';
             newStatusText = newStatus;
             
@@ -1024,7 +1018,7 @@ export const onSubmissionCreate = onDocumentCreated(
  * @param appointmentId The ID of the appointment to approve.
  * @returns {Promise<void>}
  */
-async function _approveAppointment(appointmentId: string): Promise<void> {
+async function _approveAppointment(appointmentId: string, reviewerName: string = 'System'): Promise<void> {
     const appointmentRef = db.collection("appointments").doc(appointmentId);
     const appointmentDoc = await appointmentRef.get();
     if (!appointmentDoc.exists) throw new Error("Appointment not found.");
@@ -1033,15 +1027,47 @@ async function _approveAppointment(appointmentId: string): Promise<void> {
     const updateData: { [key: string]: any } = {
         status: 'approved',
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        reviewerName,
     };
 
     // Check if this is an online Google Meet appointment
     if (!data.isOffline && data.appointmentSettingId) {
         const settingDoc = await db.collection('appointmentSettings').doc(data.appointmentSettingId).get();
         if (settingDoc.exists && settingDoc.data()!.onlineCallType === 'google-meet') {
-            // TODO: Replace this with actual Google Calendar API call in the future
-            const mockMeetLink = `https://meet.google.com/lookup/hio-${Date.now()}`;
-            updateData.callLink = mockMeetLink;
+            
+            const oauth2Client = new google.auth.OAuth2(
+                GOOGLE_CLIENT_ID.value(),
+                GOOGLE_CLIENT_SECRET.value()
+            );
+            oauth2Client.setCredentials({ refresh_token: GOOGLE_REFRESH_TOKEN.value() });
+
+            const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+            
+            const studentDoc = await db.collection('users').doc(data.studentId).get();
+            const teacherDoc = await db.collection('users').doc(data.teacherId).get();
+
+            const event = {
+                summary: `HioAcademy: ${data.courseTitle}`,
+                description: `Consultation session for student ${data.studentName}.`,
+                start: { dateTime: data.requestedSlot.toDate().toISOString(), timeZone: 'Asia/Ho_Chi_Minh' },
+                end: { dateTime: new Date(data.requestedSlot.toDate().getTime() + 30 * 60000).toISOString(), timeZone: 'Asia/Ho_Chi_Minh' },
+                attendees: [
+                    { email: studentDoc.data()?.email, displayName: data.studentName },
+                    { email: teacherDoc.data()?.email, displayName: teacherDoc.data()?.name, organizer: true }
+                ],
+                conferenceData: {
+                    createRequest: { requestId: `${appointmentId}-${Date.now()}` },
+                },
+            };
+
+            const createdEvent = await calendar.events.insert({
+                calendarId: 'primary',
+                resource: event,
+                conferenceDataVersion: 1,
+            });
+
+            updateData.callLink = createdEvent.data.hangoutLink;
+
         } else {
              updateData.callLink = `/call/${appointmentId}`; // Internal call
         }
@@ -1083,7 +1109,7 @@ async function _rejectAppointment(appointmentId: string): Promise<void> {
 }
 
 
-export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1" }, async (request) => {
+export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1", secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN] }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "You must be logged in.");
     }
@@ -1093,7 +1119,7 @@ export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1
     }
     
     try {
-        await _approveAppointment(appointmentId);
+        await _approveAppointment(appointmentId, request.auth.token.name || 'Admin');
         return { success: true };
     } catch (error: any) {
         logger.error(`Error approving appointment ${appointmentId}:`, error);
