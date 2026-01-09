@@ -526,38 +526,25 @@ export default function CallPage() {
       const callSnapshot = await getDoc(callDoc);
 
       if (callSnapshot.exists() && callSnapshot.data()?.offer) {
-        if (peerConnection.signalingState !== 'closed') {
-          const { offer } = callSnapshot.data() as {
+        // This is the second person joining. They will create an answer.
+        const { offer } = callSnapshot.data() as {
             offer: RTCSessionDescriptionInit;
-          };
-          await peerConnection.setRemoteDescription(
-            new RTCSessionDescription(offer)
-          );
-
-          const answerDescription = await peerConnection.createAnswer();
-          await peerConnection.setLocalDescription(answerDescription);
-
-          const answer = {
-            type: answerDescription.type,
-            sdp: answerDescription.sdp,
-          };
-          await updateDoc(callDoc, { answer });
-
-          onSnapshot(offerCandidates, (snapshot) => {
+        };
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answerDescription = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answerDescription);
+        const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
+        await updateDoc(callDoc, { answer });
+        onSnapshot(offerCandidates, (snapshot) => {
             snapshot.docChanges().forEach((change) => {
-              if (
-                change.type === 'added' &&
-                peerConnection.signalingState !== 'closed'
-              ) {
-                peerConnection.addIceCandidate(
-                  new RTCIceCandidate(change.doc.data())
-                );
-              }
+                if (change.type === 'added') {
+                    peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                }
             });
-          });
-        }
+        });
       } else {
-         // This is the initiator. Clean up any old subcollections before creating a new offer.
+         // This is the first person or a reconnect. They will create an offer.
+         // First, clean up any old data from a previous call session.
         const subcollections = ['offerCandidates', 'answerCandidates'];
         for (const sub of subcollections) {
             const subCollectionRef = collection(callDoc, sub);
@@ -567,14 +554,12 @@ export default function CallPage() {
 
         const offerDescription = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offerDescription);
-
         const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
         await setDoc(callDoc, { offer });
 
         onSnapshot(callDoc, (snapshot) => {
           const data = snapshot.data();
           if (
-            peerConnection.signalingState !== 'closed' &&
             !peerConnection.currentRemoteDescription &&
             data?.answer
           ) {
@@ -585,13 +570,8 @@ export default function CallPage() {
 
         onSnapshot(answerCandidates, (snapshot) => {
           snapshot.docChanges().forEach((change) => {
-            if (
-              change.type === 'added' &&
-              peerConnection.signalingState !== 'closed'
-            ) {
-              peerConnection.addIceCandidate(
-                new RTCIceCandidate(change.doc.data())
-              );
+            if (change.type === 'added') {
+              peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
             }
           });
         });
