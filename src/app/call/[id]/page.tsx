@@ -525,6 +525,8 @@ export default function CallPage() {
 
       const callSnapshot = await getDoc(callDoc);
 
+      // --- NEW LOGIC ---
+      // If the doc exists AND it has an offer, we are the joining user.
       if (callSnapshot.exists() && callSnapshot.data()?.offer) {
         // This is the second person joining. They will create an answer.
         const { offer } = callSnapshot.data() as {
@@ -535,6 +537,7 @@ export default function CallPage() {
         await peerConnection.setLocalDescription(answerDescription);
         const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
         await updateDoc(callDoc, { answer });
+
         onSnapshot(offerCandidates, (snapshot) => {
             snapshot.docChanges().forEach((change) => {
                 if (change.type === 'added') {
@@ -543,9 +546,9 @@ export default function CallPage() {
             });
         });
       } else {
-         // This is the first person or a reconnect. They will create an offer.
+         // This is the first person OR a reconnect after both left. Create a new offer.
          // First, clean up any old data from a previous call session.
-        const subcollections = ['offerCandidates', 'answerCandidates'];
+        const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
         for (const sub of subcollections) {
             const subCollectionRef = collection(callDoc, sub);
             const snapshot = await getDocs(subCollectionRef);
