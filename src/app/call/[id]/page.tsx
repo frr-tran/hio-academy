@@ -472,38 +472,12 @@ export default function CallPage() {
     el.setAttribute('autoplay', '');
   }, []);
 
-  useEffect(() => {
-    if (!callId || !user?.uid) return;
-
-    const callDoc = doc(db, 'calls', callId);
-    const emojisCollectionRef = collection(callDoc, 'emojis');
-    const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === 'added') {
-            const emojiData = change.doc.data();
-            if (emojiData.senderId !== user.uid) {
-              setFlyingEmojis((prev) => [
-                ...prev,
-                { id: Date.now() + Math.random(), emoji: emojiData.emoji },
-              ]);
-            }
-          }
-        });
-      },
-      (error) => {
-        console.error('Error listening for emojis:', error);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [callId, user?.uid, db]);
-
   const setupCall = useCallback(
     async (stream: MediaStream) => {
+      // Close any existing connection before setting up a new one
+      if (pc.current && pc.current.signalingState !== 'closed') {
+        pc.current.close();
+      }
       pc.current = new RTCPeerConnection(servers);
 
       stream.getTracks().forEach((track) => {
@@ -512,6 +486,7 @@ export default function CallPage() {
 
       pc.current.ontrack = (event) => {
         if (remoteVideoRef.current) {
+          // Directly assign the incoming stream to the video element
           remoteVideoRef.current.srcObject = event.streams[0];
         }
       };
@@ -545,10 +520,6 @@ export default function CallPage() {
           state === 'failed'
         ) {
           setCallStatus('disconnected');
-          toast({
-            title: t('toast_call_reconnecting_title'),
-            description: t('toast_call_reconnecting_desc'),
-          });
         }
       };
 
@@ -679,14 +650,41 @@ export default function CallPage() {
   );
 
   useEffect(() => {
+    if (!callId) return;
+
+    // Listener for document deletion
+    const callDoc = doc(db, 'calls', callId);
+    const unsubscribeDoc = onSnapshot(callDoc, (docSnap) => {
+        if (!docSnap.exists() && localStreamRef.current) {
+            // Document was deleted, likely by the other user hanging up.
+            // Re-initialize the call, which will make this user the new offerer.
+            console.log("Call document deleted. Re-initializing call as offerer.");
+            setupCall(localStreamRef.current);
+        }
+    });
+
+    const unsubscribeEmojis = onSnapshot(query(collection(callDoc, 'emojis'), where('createdAt', '>', new Date())), (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+                const emojiData = change.doc.data();
+                if (emojiData.senderId !== user?.uid) {
+                    setFlyingEmojis((prev) => [...prev, { id: Date.now() + Math.random(), emoji: emojiData.emoji }]);
+                }
+            }
+        });
+    });
+    
     getCameraPermission();
+
     return () => {
-      localStreamRef.current?.getTracks().forEach((track) => track.stop());
-      if (pc.current && pc.current.signalingState !== 'closed') {
-        pc.current.close();
-      }
+        unsubscribeDoc();
+        unsubscribeEmojis();
+        localStreamRef.current?.getTracks().forEach((track) => track.stop());
+        if (pc.current && pc.current.signalingState !== 'closed') {
+            pc.current.close();
+        }
     };
-  }, [getCameraPermission]);
+}, [callId, user, db, getCameraPermission, setupCall]);
 
   const toggleMic = () => {
     localStreamRef.current?.getAudioTracks().forEach((track) => {
