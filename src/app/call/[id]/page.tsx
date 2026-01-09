@@ -505,18 +505,15 @@ export default function CallPage() {
   const setupCall = useCallback(
     async (stream: MediaStream) => {
       pc.current = new RTCPeerConnection(servers);
-      remoteStreamRef.current = new MediaStream();
 
       stream.getTracks().forEach((track) => {
         pc.current?.addTrack(track, stream);
       });
 
       pc.current.ontrack = (event) => {
-        event.streams[0].getTracks().forEach((track) => {
-          remoteStreamRef.current?.addTrack(track);
-        });
+        // This is the fix. Assign the received stream directly.
         if (remoteVideoRef.current) {
-          remoteVideoRef.current.srcObject = remoteStreamRef.current;
+          remoteVideoRef.current.srcObject = event.streams[0];
         }
       };
 
@@ -771,8 +768,8 @@ export default function CallPage() {
               key={e.id}
               className="absolute text-4xl animate-float-up"
               style={{
-                left: `${Math.random() * 80 + 10}%`,
-                animationDuration: `${Math.random() * 2 + 3}s`,
+                left: `${'Math.random() * 80 + 10'}%`,
+                animationDuration: `${'Math.random() * 2 + 3'}s`,
               }}
               onAnimationEnd={() =>
                 setFlyingEmojis((prev) => prev.filter((p) => p.id !== e.id))
