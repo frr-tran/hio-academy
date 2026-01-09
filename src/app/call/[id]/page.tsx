@@ -476,7 +476,7 @@ export default function CallPage() {
     if (!callId || !user?.uid) return;
 
     const callDocRef = doc(db, 'calls', callId);
-    const emojisCollectionRef = collection(callDocRef, 'emojis');
+    const emojisCollectionRef = collection(callDoc, 'emojis');
     const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
 
     const unsubscribe = onSnapshot(
@@ -511,7 +511,6 @@ export default function CallPage() {
       });
 
       pc.current.ontrack = (event) => {
-        // This is the fix. Assign the received stream directly.
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = event.streams[0];
         }
