@@ -475,7 +475,7 @@ export default function CallPage() {
   useEffect(() => {
     if (!callId || !user?.uid) return;
 
-    const callDocRef = doc(db, 'calls', callId);
+    const callDoc = doc(db, 'calls', callId);
     const emojisCollectionRef = collection(callDoc, 'emojis');
     const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
 
@@ -523,13 +523,6 @@ export default function CallPage() {
       const offerCandidates = collection(callDoc, 'offerCandidates');
       const answerCandidates = collection(callDoc, 'answerCandidates');
 
-      const bookingDoc = await getDoc(doc(db, 'appointments', callId));
-      if (!bookingDoc.exists()) {
-        console.error('Booking not found');
-        setCallStatus('error');
-        return;
-      }
-      
       peerConnection.onicecandidate = (event) => {
         if (event.candidate) {
           getDoc(callDoc).then((docSnap) => {
@@ -593,6 +586,14 @@ export default function CallPage() {
           });
         }
       } else {
+         // This is the initiator. Clean up any old subcollections before creating a new offer.
+        const subcollections = ['offerCandidates', 'answerCandidates'];
+        for (const sub of subcollections) {
+            const subCollectionRef = collection(callDoc, sub);
+            const snapshot = await getDocs(subCollectionRef);
+            snapshot.forEach(async (doc) => await deleteDoc(doc.ref));
+        }
+
         const offerDescription = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offerDescription);
 
@@ -718,8 +719,8 @@ export default function CallPage() {
     try {
       const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
       for (const sub of subcollections) {
-        const subCollection = collection(callDoc, sub);
-        const snapshot = await getDocs(subCollection);
+        const subCollectionRef = collection(callDoc, sub);
+        const snapshot = await getDocs(subCollectionRef);
         snapshot.forEach(async (doc) => await deleteDoc(doc.ref));
       }
       await deleteDoc(callDoc);
