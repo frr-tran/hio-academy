@@ -54,7 +54,8 @@ export default function LessonDetailPage() {
 
   const getViTitle = useCallback((m?: Module): string => {
     if (!m || !m.title) return '';
-    return typeof m.title === 'object' ? m.title.vi : m.title;
+    if (typeof m.title === 'string') return m.title;
+    return m.title.vi || m.title.en || '';
   }, []);
 
   const lessonId = useMemo(() => {
