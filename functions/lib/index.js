@@ -228,7 +228,7 @@ export const sendAppointmentNotificationToSlack = onDocumentCreated({
     // Fetch the setting details
     let appointmentSettingName = "General Appointment";
     let appointmentType = appointment.isOffline ? 'Offline' : 'Online';
-    let onlineCallType = 'Internal';
+    let onlineCallType = 'Internal Call';
     if (appointment.appointmentSettingId) {
         const settingSnapshot = await db.collection('appointmentSettings').doc(appointment.appointmentSettingId).get();
         if (settingSnapshot.exists) {
@@ -868,13 +868,19 @@ export const onSubmissionCreate = onDocumentCreated("courses/{courseId}/submissi
 async function _approveAppointment(appointmentId, reviewerName = 'System') {
     logger.log(`[FUNCTION] _approveAppointment started for ID: ${appointmentId}`);
     const appointmentRef = db.collection("appointments").doc(appointmentId);
+    logger.log(`[FUNCTION] Getting appointment doc: ${appointmentId}`);
     const appointmentDoc = await appointmentRef.get();
     if (!appointmentDoc.exists) {
         logger.error(`[FUNCTION] Appointment ${appointmentId} not found.`);
         throw new Error("Appointment not found.");
     }
     const data = appointmentDoc.data();
-    logger.log(`[FUNCTION] Found appointment data for ${appointmentId}:`, data);
+    logger.log(`[FUNCTION] Found appointment data for ${appointmentId}:`, {
+        studentName: data.studentName,
+        courseTitle: data.courseTitle,
+        isOffline: data.isOffline,
+        appointmentSettingId: data.appointmentSettingId,
+    });
     const updateData = {
         status: 'approved',
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -904,13 +910,19 @@ async function _approveAppointment(appointmentId, reviewerName = 'System') {
                 },
             };
             logger.log(`[FUNCTION] Creating Google Calendar event for ${appointmentId}:`, { summary: event.summary, start: event.start, end: event.end });
-            const createdEvent = await calendar.events.insert({
-                calendarId: 'primary',
-                requestBody: event,
-                conferenceDataVersion: 1,
-            });
-            logger.log(`[FUNCTION] Google Calendar event created successfully for ${appointmentId}. Event ID: ${createdEvent.data.id}`);
-            updateData.callLink = createdEvent.data.hangoutLink;
+            try {
+                const createdEvent = await calendar.events.insert({
+                    calendarId: 'primary',
+                    requestBody: event,
+                    conferenceDataVersion: 1,
+                });
+                logger.log(`[FUNCTION] Google Calendar event created successfully for ${appointmentId}. Event ID: ${createdEvent.data.id}`);
+                updateData.callLink = createdEvent.data.hangoutLink;
+            }
+            catch (calendarError) {
+                logger.error(`[FUNCTION] FAILED to create Google Calendar event for ${appointmentId}:`, calendarError.message);
+                throw new Error(`Failed to create calendar event: ${calendarError.message}`);
+            }
         }
         else {
             logger.log(`[FUNCTION] Internal call appointment detected for ${appointmentId}. Setting internal link.`);
@@ -943,11 +955,11 @@ async function _rejectAppointment(appointmentId) {
     });
     await sendStudentNotification(data.studentId, 'notif_appointment_rejected_title', 'notif_appointment_rejected_message', { courseTitle: data.courseTitle }, `/appointment/book?courseId=${data.courseId}`);
 }
-export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1", secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN] }, async (request) => {
-    logger.log("[FUNCTION] approveAppointmentAndCreateMeetLink called with data:", request.data);
+export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1", secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN], cors: true }, async (request) => {
+    logger.log("[FUNCTION] approveAppointmentAndCreateMeetLink received request", { data: request.data, auth: request.auth ? 'Authenticated' : 'Unauthenticated' });
     if (!request.auth) {
-        logger.error("[FUNCTION] Unauthenticated call.");
-        throw new HttpsError("unauthenticated", "You must be logged in.");
+        logger.error("[FUNCTION] Unauthenticated call to approveAppointmentAndCreateMeetLink.");
+        throw new HttpsError("unauthenticated", "You must be logged in to approve appointments.");
     }
     const { appointmentId } = request.data;
     if (!appointmentId) {
@@ -961,13 +973,14 @@ export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1
         return { success: true };
     }
     catch (error) {
-        logger.error(`[FUNCTION] Error approving appointment ${appointmentId}:`, error);
-        throw new HttpsError("internal", "Failed to approve appointment.", { details: error.message });
+        logger.error(`[FUNCTION] Error in approveAppointmentAndCreateMeetLink for ${appointmentId}:`, error);
+        throw new HttpsError("internal", error.message || "Failed to approve appointment.", { details: error.message });
     }
 });
-export const rejectAppointment = onCall({ region: "us-central1" }, async (request) => {
+export const rejectAppointment = onCall({ region: "us-central1", cors: true }, async (request) => {
     if (!request.auth) {
-        throw new HttpsError("unauthenticated", "You must be logged in.");
+        logger.error("[FUNCTION] Unauthenticated call to rejectAppointment.");
+        throw new HttpsError("unauthenticated", "You must be logged in to reject appointments.");
     }
     const { appointmentId } = request.data;
     if (!appointmentId) {
