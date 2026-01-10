@@ -673,7 +673,7 @@ export default function CallPage() {
         console.error('Error during call setup:', error);
       }
     },
-    [callId, user, toast, t, addLog, db]
+    [callId, user, addLog, db]
   );
 
   const getCameraPermission = useCallback(
@@ -1018,3 +1018,5 @@ export default function CallPage() {
     </div>
   );
 }
+
+```
