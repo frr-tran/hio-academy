@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Phone, Mic, MicOff, Video, VideoOff, Loader2, RefreshCcw, Smile, Gamepad2, BrainCircuit, Check, X, Award, Timer, Undo, Eraser, Settings, LogOut, Edit } from 'lucide-react';
+import { Phone, Mic, MicOff, Video, VideoOff, Loader2, RefreshCcw, Smile, Gamepad2, BrainCircuit, Check, X, Award, Timer, Undo, Eraser, Settings, LogOut, Edit, MessageSquare } from 'lucide-react';
 import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, serverTimestamp, query, where, increment } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
@@ -17,28 +17,39 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { format } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React from 'react';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import Link from 'next/link';
 
-const servers = {
-  iceServers: [
-    {
-      urls: [
-        'stun:stun1.l.google.com:19302',
-        'stun:stun2.l.google.com:19302',
+
+async function getIceServers(): Promise<RTCConfiguration> {
+  try {
+    const res = await fetch('/api/turn', { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch TURN credentials. Status: ${res.status}`);
+    }
+    const data = await res.json();
+    if (data.error) {
+      throw new Error(`API returned an error: ${data.error}`);
+    }
+    return {
+      iceServers: [
+        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+        { urls: data.urls, username: data.username, credential: data.credential },
       ],
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-  ],
-  iceCandidatePoolSize: 10,
-};
+      iceCandidatePoolSize: 10,
+    };
+  } catch (error: any) {
+    console.error(`FATAL Exception in getIceServers: ${error.message}`);
+    // Fallback to STUN only if TURN fails
+    return {
+      iceServers: [
+        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+      ],
+    };
+  }
+}
+
 
 interface EmojiEvent {
   id: string;
@@ -136,6 +147,7 @@ interface SudokuGameState {
   score: number;
   timer: number;
   history: { board: (number | null)[], cell: { row: number; col: number } }[];
+  playerSelections: { [userId: string]: { row: number, col: number } | null };
 }
 
 interface FirestoreSudokuState {
@@ -148,6 +160,7 @@ interface FirestoreSudokuState {
   score: number;
   timer: number;
   history: { board: (number | null)[], cell: { row: number; col: number } }[];
+  playerSelections: { [userId: string]: { row: number, col: number } | null };
 }
 
 
@@ -177,6 +190,17 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
     const [isCorrect, setIsCorrect] = useState(false);
     const [timerActive, setTimerActive] = useState(false);
     const [incorrectCell, setIncorrectCell] = useState<{ row: number, col: number} | null>(null);
+    const [lastUpdatedCell, setLastUpdatedCell] = useState<{row: number, col: number} | null>(null);
+
+    const otherPlayerId = useMemo(() => {
+        if (!user || !gameState?.playerSelections) return null;
+        return Object.keys(gameState.playerSelections).find(id => id !== user.uid);
+    }, [user, gameState]);
+
+    const otherPlayerSelection = useMemo(() => {
+        if (!otherPlayerId || !gameState?.playerSelections) return null;
+        return gameState.playerSelections[otherPlayerId];
+    }, [otherPlayerId, gameState]);
     
     useEffect(() => {
         const unsubscribe = onSnapshot(gameDocRef, (docSnap) => {
@@ -187,8 +211,24 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
                   board: unflattenBoard(data.board),
                   solution: unflattenBoard(data.solution),
                   initialBoard: unflattenBoard(data.initialBoard),
-                  history: (data.history || []).map(h => ({ ...h, board: h.board })) // Keep history board flat
+                  history: (data.history || []).map(h => ({ ...h, board: h.board })),
+                  playerSelections: data.playerSelections || {},
                 };
+                
+                // Track last updated cell
+                if (gameState) {
+                    for (let r = 0; r < 9; r++) {
+                        for (let c = 0; c < 9; c++) {
+                            if (gameState.board[r][c] !== unflattenedState.board[r][c]) {
+                                setLastUpdatedCell({row: r, col: c});
+                                setTimeout(() => setLastUpdatedCell(null), 1000);
+                                break;
+                            }
+                        }
+                         if (lastUpdatedCell) break;
+                    }
+                }
+                
                 setGameState(unflattenedState);
                 
                 const boardIsFull = unflattenedState.board.flat().every(cell => cell !== EMPTY_CELL);
@@ -209,7 +249,7 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
             }
         });
         return unsubscribe;
-    }, [gameDocRef]);
+    }, [gameDocRef, gameState, lastUpdatedCell]);
 
 
     useEffect(() => {
@@ -242,6 +282,7 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
             score: 0,
             timer: 0,
             history: [],
+            playerSelections: {},
         };
         await setDoc(gameDocRef, newState);
         setIsFinished(false);
@@ -250,13 +291,19 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
         setSelectedCell(null);
     };
     
-    const handleCellClick = (row: number, col: number) => {
+    const handleCellClick = async (row: number, col: number) => {
         if (isFinished || (gameState?.initialBoard && gameState.initialBoard[row][col] !== EMPTY_CELL)) {
             setSelectedCell(null);
             return;
         };
         setIncorrectCell(null);
         setSelectedCell({ row, col });
+
+        if (user?.uid) {
+            await updateDoc(gameDocRef, {
+                [`playerSelections.${user.uid}`]: { row, col }
+            });
+        }
     };
 
     const handleNumberInput = async (num: number) => {
@@ -388,7 +435,9 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
                     row.map((cell, colIndex) => {
                       const isInitial = gameState.initialBoard?.[rowIndex][colIndex] !== EMPTY_CELL;
                       const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
+                      const isOtherSelected = otherPlayerSelection?.row === rowIndex && otherPlayerSelection?.col === colIndex;
                       const isIncorrectInput = incorrectCell?.row === rowIndex && incorrectCell?.col === colIndex;
+                      const isLastUpdated = lastUpdatedCell?.row === rowIndex && lastUpdatedCell?.col === colIndex;
 
                       return (
                         <button
@@ -399,7 +448,9 @@ function SudokuGame({ callId, onClose }: { callId: string; onClose: () => void; 
                             "focus:outline-none focus:ring-1 focus:ring-primary focus:z-10",
                             (rowIndex === 2 || rowIndex === 5) && "border-b-2 border-b-foreground/50",
                             (colIndex === 2 || colIndex === 5) && "border-r-2 border-r-foreground/50",
+                            isOtherSelected && "bg-amber-200",
                             isSelected && "bg-blue-200",
+                            isLastUpdated && "bg-green-200 transition-colors duration-500",
                             isInitial ? "text-foreground font-bold" : "text-blue-600",
                             isIncorrectInput && "bg-red-200 text-red-700"
                           )}
@@ -463,6 +514,7 @@ export default function CallPage() {
   const notificationSentRef = useRef(false);
   const [isGameActive, setIsGameActive] = useState(false);
 
+
   // Ensure inline attributes are present immediately after ref mounts
   useEffect(() => {
     const el = localVideoRef.current;
@@ -478,7 +530,9 @@ export default function CallPage() {
       if (pc.current && pc.current.signalingState !== 'closed') {
         pc.current.close();
       }
-      pc.current = new RTCPeerConnection(servers);
+      
+      const rtcConfig = await getIceServers();
+      pc.current = new RTCPeerConnection(rtcConfig);
 
       stream.getTracks().forEach((track) => {
         pc.current?.addTrack(track, stream);
@@ -525,7 +579,6 @@ export default function CallPage() {
 
       const callSnapshot = await getDoc(callDoc);
 
-      // --- NEW LOGIC ---
       // If the doc exists AND it has an offer, we are the joining user.
       if (callSnapshot.exists() && callSnapshot.data()?.offer) {
         // This is the second person joining. They will create an answer.
@@ -633,8 +686,6 @@ export default function CallPage() {
   );
 
   useEffect(() => {
-    if (!callId) return;
-
     // Listener for document deletion
     const callDoc = doc(db, 'calls', callId);
     const unsubscribeDoc = onSnapshot(callDoc, (docSnap) => {
@@ -646,7 +697,9 @@ export default function CallPage() {
         }
     });
 
-    const unsubscribeEmojis = onSnapshot(query(collection(callDoc, 'emojis'), where('createdAt', '>', new Date())), (snapshot) => {
+    const emojisCollectionRef = collection(callDoc, 'emojis');
+    const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
+    const unsubscribeEmojis = onSnapshot(q, (snapshot) => {
         snapshot.docChanges().forEach((change) => {
             if (change.type === 'added') {
                 const emojiData = change.doc.data();
@@ -749,8 +802,8 @@ export default function CallPage() {
               key={e.id}
               className="absolute text-4xl animate-float-up"
               style={{
-                left: `${'Math.random() * 80 + 10'}%`,
-                animationDuration: `${'Math.random() * 2 + 3'}s`,
+                left: `${Math.random() * 80 + 10}%`,
+                animationDuration: `${Math.random() * 2 + 3}s`,
               }}
               onAnimationEnd={() =>
                 setFlyingEmojis((prev) => prev.filter((p) => p.id !== e.id))
