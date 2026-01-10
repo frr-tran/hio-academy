@@ -641,9 +641,14 @@ export default function CallPage() {
           addLog('   - Local description (offer) created and set.');
     
           const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
-          addLog('   - Setting new call document with offer...');
-          await setDoc(callDoc, { offer });
-          addLog('   - New offer created successfully.');
+          addLog(`   - Setting new call document for user ${user.uid}...`);
+          try {
+            await setDoc(callDoc, { offer });
+            addLog('   - New offer created successfully.');
+          } catch (e: any) {
+            addLog(`   - ERROR during setDoc: ${e.message}`);
+            throw e;
+          }
     
           onSnapshot(callDoc, (snapshot) => {
             const data = snapshot.data();
@@ -762,7 +767,7 @@ export default function CallPage() {
             pc.current.close();
         }
     };
-  }, [user]);
+  }, [user, getCameraPermission, callId, db, addLog, setupCall]);
 
   const toggleMic = () => {
     localStreamRef.current?.getAudioTracks().forEach((track) => {
@@ -794,12 +799,17 @@ export default function CallPage() {
 
     const callDoc = doc(db, 'calls', callId);
     try {
+      addLog('   - Cleaning up subcollections...');
       const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
       for (const sub of subcollections) {
         const subCollectionRef = collection(callDoc, sub);
         const snapshot = await getDocs(subCollectionRef);
-        snapshot.forEach(async (doc) => await deleteDoc(doc.ref));
+        snapshot.forEach(async (doc) => {
+          addLog(`     - Deleting doc ${doc.id} from ${sub}`);
+          await deleteDoc(doc.ref);
+        });
       }
+      addLog('   - Deleting main call document...');
       await deleteDoc(callDoc);
       addLog('   - Call document and subcollections deleted.');
     } catch (error: any) {
