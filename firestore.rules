@@ -359,13 +359,13 @@ service cloud.firestore {
 
     /* ---------- CALLS (WebRTC Signaling) ---------- */
     match /calls/{callId} {
-      allow read, write, create: if isSignedIn();
+      allow read, write, create, delete: if isSignedIn();
       
       match /offerCandidates/{candidateId} {
-         allow read, write, create: if isSignedIn();
+         allow read, write, create, delete: if isSignedIn();
       }
        match /answerCandidates/{candidateId} {
-         allow read, write, create: if isSignedIn();
+         allow read, write, create, delete: if isSignedIn();
       }
     }
 
