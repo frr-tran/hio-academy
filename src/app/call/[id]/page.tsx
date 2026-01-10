@@ -564,7 +564,7 @@ export default function CallPage() {
         };
     
         if (!callId || !pc.current || !user) {
-          addLog('Error: callId, pc, or user is missing. Aborting.');
+          addLog(`Error: callId, pc, or user is missing. Aborting. user: ${!!user}, callId: ${!!callId}, pc: ${!!pc.current}`);
           return;
         }
 
@@ -1018,3 +1018,4 @@ export default function CallPage() {
     </div>
   );
 }
+
