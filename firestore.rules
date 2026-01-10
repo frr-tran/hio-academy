@@ -360,13 +360,13 @@ service cloud.firestore {
 
     /* ---------- CALLS (WebRTC Signaling) ---------- */
     match /calls/{callId} {
-      allow read, write: if isSignedIn();
+      allow read, write, create: if isSignedIn();
       
       match /offerCandidates/{candidateId} {
-         allow read, write: if isSignedIn();
+         allow read, write, create: if isSignedIn();
       }
        match /answerCandidates/{candidateId} {
-         allow read, write: if isSignedIn();
+         allow read, write, create: if isSignedIn();
       }
     }
 
@@ -377,3 +377,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
