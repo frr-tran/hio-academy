@@ -1180,3 +1180,12 @@ export const rejectAppointment = onCall({ region: "us-central1", cors: true }, a
         throw new HttpsError("internal", "Failed to reject appointment.", { details: error.message });
     }
 });
+
+/**
+ * Dummy Cloud Function to force deployment of other resources like Firestore rules.
+ * This can be removed later if the deployment mechanism becomes more reliable.
+ */
+export const forceDeployTrigger = onCall({ region: "us-central1" }, (request) => {
+  logger.log("forceDeployTrigger was called. This indicates a successful deployment.");
+  return { status: "success", message: "Deployment trigger function executed." };
+});

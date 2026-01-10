@@ -371,4 +371,7 @@ service cloud.firestore {
 
     /* ---------- FCM TOKENS ---------- */
     match /fcmTokens/{token} {
-      allow read
+      allow read, write: if isSignedIn();
+    }
+  }
+}
