@@ -1181,11 +1181,69 @@ export const rejectAppointment = onCall({ region: "us-central1", cors: true }, a
     }
 });
 
-/**
- * Dummy Cloud Function to force deployment of other resources like Firestore rules.
- * This can be removed later if the deployment mechanism becomes more reliable.
- */
-export const forceDeployTrigger = onCall({ region: "us-central1" }, (request) => {
-  logger.log("forceDeployTrigger was called. This indicates a successful deployment.");
-  return { status: "success", message: "Deployment trigger function executed." };
+export const handleSignaling = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "You must be logged in to perform this action.");
+    }
+  
+    const { action, callId, payload } = request.data;
+    if (!action || !callId) {
+      throw new HttpsError("invalid-argument", "Action and callId are required.");
+    }
+  
+    const callDocRef = db.collection("calls").doc(callId);
+  
+    try {
+      switch (action) {
+        case 'create_offer': {
+            // Clean up old call data first
+            const subcollections = ['offerCandidates', 'answerCandidates'];
+            for (const sub of subcollections) {
+                const subCollectionRef = callDocRef.collection(sub);
+                const snapshot = await subCollectionRef.get();
+                const batch = db.batch();
+                snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+            }
+            await callDocRef.set({ offer: payload });
+            return { success: true, message: "Offer created." };
+        }
+  
+        case 'create_answer': {
+            await callDocRef.update({ answer: payload });
+            return { success: true, message: "Answer created." };
+        }
+  
+        case 'add_ice_candidate': {
+          const { candidate, type } = payload;
+          if (!candidate || !type) {
+            throw new HttpsError("invalid-argument", "Candidate and type (offer/answer) are required.");
+          }
+          const collectionName = type === 'offer' ? 'offerCandidates' : 'answerCandidates';
+          await callDocRef.collection(collectionName).add(candidate);
+          return { success: true, message: "Candidate added." };
+        }
+        
+        case 'hang_up': {
+            const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
+            for (const sub of subcollections) {
+              const subCollectionRef = callDocRef.collection(sub);
+              const snapshot = await subCollectionRef.get();
+              if (!snapshot.empty) {
+                const batch = db.batch();
+                snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+              }
+            }
+            await callDocRef.delete();
+            return { success: true, message: "Call documents cleaned up." };
+        }
+  
+        default:
+          throw new HttpsError("invalid-argument", "Invalid action specified.");
+      }
+    } catch (error: any) {
+      logger.error(`Error in handleSignaling for action ${action} on call ${callId}:`, error);
+      throw new HttpsError("internal", `Failed to handle action: ${action}.`, error.message);
+    }
 });

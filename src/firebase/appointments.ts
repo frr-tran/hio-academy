@@ -15,6 +15,7 @@ import {
     limit,
     getDoc,
     writeBatch,
+    onSnapshot,
 } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
@@ -32,6 +33,61 @@ function ensureFirebaseInitialized() {
         functions = getFunctions(services.firebaseApp, 'us-central1');
     }
 }
+
+// --- New Signaling Function Wrapper ---
+async function callSignalingFunction(action: string, callId: string, payload?: any) {
+    ensureFirebaseInitialized();
+    const handleSignaling = httpsCallable(functions, 'handleSignaling');
+    try {
+        const result = await handleSignaling({ action, callId, payload });
+        return result.data;
+    } catch (error) {
+        console.error(`Cloud function 'handleSignaling' failed for action '${action}':`, error);
+        throw error;
+    }
+}
+
+// --- Signaling Logic using Cloud Function ---
+
+export async function createOffer(callId: string, offer: RTCSessionDescriptionInit) {
+    return callSignalingFunction('create_offer', callId, offer);
+}
+
+export async function createAnswer(callId: string, answer: RTCSessionDescriptionInit) {
+    return callSignalingFunction('create_answer', callId, answer);
+}
+
+export async function addIceCandidate(callId: string, candidate: RTCIceCandidateInit, type: 'offer' | 'answer') {
+    return callSignalingFunction('add_ice_candidate', callId, { candidate, type });
+}
+
+export async function hangUp(callId: string) {
+    return callSignalingFunction('hang_up', callId);
+}
+
+// You can still use onSnapshot for real-time listening on the client side
+export function listenToCallDoc(callId: string, callback: (data: any) => void) {
+    ensureFirebaseInitialized();
+    const callDoc = doc(db, 'calls', callId);
+    return onSnapshot(callDoc, (snapshot) => {
+        callback(snapshot.data());
+    });
+}
+
+export function listenToIceCandidates(callId: string, type: 'offer' | 'answer', callback: (candidate: RTCIceCandidateInit) => void) {
+    ensureFirebaseInitialized();
+    const collectionName = type === 'offer' ? 'offerCandidates' : 'answerCandidates';
+    const candidatesCollection = collection(doc(db, 'calls', callId), collectionName);
+    return onSnapshot(candidatesCollection, (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+                callback(change.doc.data());
+            }
+        });
+    });
+}
+
+// --- Existing Appointment Logic (mostly unchanged) ---
 
 export interface Appointment {
     id?: string;
@@ -238,4 +294,3 @@ export async function updateAppointmentCallStatus(data: { appointmentId: string;
     const updateStatus = httpsCallable(functions, 'updateAppointmentCallStatus');
     return updateStatus(data);
 }
-    

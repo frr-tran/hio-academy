@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Phone, Mic, MicOff, Video, VideoOff, Loader2, RefreshCcw, Smile, Gamepad2, BrainCircuit, Check, X, Award, Timer, Undo, Eraser, Settings, LogOut, Edit, MessageSquare } from 'lucide-react';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, serverTimestamp, query, where, increment, Firestore } from 'firebase/firestore';
+import { doc, onSnapshot, addDoc, collection, serverTimestamp, getDoc, updateDoc, query, where, increment, Firestore, getDocs, deleteDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -22,6 +21,15 @@ import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import Link from 'next/link';
 
+// Import the new signaling functions
+import { 
+    createOffer, 
+    createAnswer, 
+    addIceCandidate, 
+    hangUp, 
+    listenToCallDoc, 
+    listenToIceCandidates 
+} from '@/firebase/appointments';
 
 async function getIceServers(): Promise<RTCConfiguration> {
   try {
@@ -533,8 +541,11 @@ export default function CallPage() {
 
   const setupCall = useCallback(
     async (stream: MediaStream) => {
-      const { firestore: db } = initializeFirebase();
       addLog('1. `setupCall` invoked.');
+      if (!user) {
+        addLog('   - User not available yet. Aborting `setupCall`.');
+        return;
+      }
       
       if (pc.current && pc.current.connectionState !== 'closed') {
         addLog('   - Closing existing peer connection.');
@@ -564,23 +575,15 @@ export default function CallPage() {
           }
         };
     
-        if (!callId || !pc.current || !user) {
-          addLog(`Error: callId, pc, or user is missing. Aborting. user: ${!!user?.uid}, callId: ${!!callId}, pc: ${!!pc.current}`);
-          return;
-        }
-
         const peerConnection = pc.current;
-    
-        const callDoc = doc(db, 'calls', callId);
-        const offerCandidates = collection(callDoc, 'offerCandidates');
-        const answerCandidates = collection(callDoc, 'answerCandidates');
     
         peerConnection.onicecandidate = (event) => {
           if (event.candidate) {
             addLog('`onicecandidate` event fired. Sending candidate.');
-            getDoc(callDoc).then((docSnap) => {
-              const collectionRef = docSnap.exists() && docSnap.data()?.answer ? answerCandidates : offerCandidates;
-              addDoc(collectionRef, event.candidate!.toJSON());
+            const callDocRef = doc(db, 'calls', callId);
+            getDoc(callDocRef).then((docSnap) => {
+                const type = docSnap.exists() && docSnap.data()?.answer ? 'answer' : 'offer';
+                addIceCandidate(callId, event.candidate.toJSON(), type);
             });
           }
         };
@@ -594,80 +597,34 @@ export default function CallPage() {
         };
     
         addLog('5. Checking for existing call document...');
-        const callSnapshot = await getDoc(callDoc);
+        const callDocRef = doc(db, 'calls', callId);
+        const callSnapshot = await getDoc(callDocRef);
     
         if (callSnapshot.exists() && callSnapshot.data()?.offer) {
           addLog('   - Call document with offer found. Joining as answerer.');
-          if (peerConnection.signalingState === 'closed') {
-              addLog('   - Peer connection closed. Aborting join.');
-              return;
-          }
           const { offer } = callSnapshot.data() as { offer: RTCSessionDescriptionInit };
           await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
           addLog('   - Remote description (offer) set.');
     
-          if (peerConnection.signalingState === 'closed') return;
           const answerDescription = await peerConnection.createAnswer();
-          if (peerConnection.signalingState === 'closed') return;
           await peerConnection.setLocalDescription(answerDescription);
           addLog('   - Local description (answer) created and set.');
     
           const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
-          addLog('   - Updating document with answer...');
-          await updateDoc(callDoc, { answer });
-          addLog('   - Answer sent.');
+          addLog('   - Calling Cloud Function to create answer...');
+          await createAnswer(callId, answer);
+          addLog('   - Answer sent via Cloud Function.');
     
-          onSnapshot(offerCandidates, (snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-              if (change.type === 'added' && peerConnection.signalingState !== 'closed') {
-                  addLog('   - Added offer ICE candidate.');
-                  peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-              }
-            });
-          });
         } else { 
-          addLog('   - No offer found. Cleaning up and creating a new offer.');
-          const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
-          for (const sub of subcollections) {
-              const subCollectionRef = collection(callDoc, sub);
-              const snapshot = await getDocs(subCollectionRef);
-              snapshot.forEach(async (doc) => await deleteDoc(doc.ref));
-          }
-          addLog('   - Old subcollections cleared.');
-
-          if (peerConnection.signalingState === 'closed') return;
+          addLog('   - No offer found. Creating a new offer.');
           const offerDescription = await peerConnection.createOffer();
-          if (peerConnection.signalingState === 'closed') return;
           await peerConnection.setLocalDescription(offerDescription);
           addLog('   - Local description (offer) created and set.');
     
           const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
-          addLog(`   - Setting new call document for user ${user.uid}...`);
-          try {
-            await setDoc(callDoc, { offer });
-            addLog('   - New offer created successfully.');
-          } catch (e: any) {
-            addLog(`   - ERROR during setDoc: ${e.message}`);
-            throw e;
-          }
-    
-          onSnapshot(callDoc, (snapshot) => {
-            const data = snapshot.data();
-            if (peerConnection.signalingState !== 'closed' && !peerConnection.currentRemoteDescription && data?.answer) {
-              addLog('   - Received answer. Setting remote description.');
-              const answerDescription = new RTCSessionDescription(data.answer);
-              peerConnection.setRemoteDescription(answerDescription);
-            }
-          });
-    
-          onSnapshot(answerCandidates, (snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-              if (change.type === 'added' && peerConnection.signalingState !== 'closed') {
-                addLog('   - Added answer ICE candidate.');
-                peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-              }
-            });
-          });
+          addLog(`   - Calling Cloud Function to create new offer for user ${user.uid}...`);
+          await createOffer(callId, offer);
+          addLog('   - New offer created successfully via Cloud Function.');
         }
       } catch (error: any) {
         addLog(`ERROR in setupCall: ${error.message}`);
@@ -736,18 +693,32 @@ export default function CallPage() {
     if (!user) return; // Wait for user object to be available
 
     getCameraPermission();
-
-    const callDocRef = doc(db, 'calls', callId);
-    const unsubscribe = onSnapshot(callDocRef, (docSnap) => {
-        if (!docSnap.exists() && pc.current?.connectionState === 'connected') {
-            addLog('Call document deleted by other user. Re-initializing call...');
-            if (localStreamRef.current) {
-                setupCall(localStreamRef.current);
-            }
+    
+    // --- Firestore Listeners using client SDK ---
+    const unsubCallDoc = listenToCallDoc(callId, (data) => {
+        if (pc.current && !pc.current.currentRemoteDescription && data?.answer) {
+            addLog('   - Received answer. Setting remote description.');
+            const answerDescription = new RTCSessionDescription(data.answer);
+            pc.current.setRemoteDescription(answerDescription);
         }
     });
 
-    const emojisCollectionRef = collection(callDocRef, 'emojis');
+    const unsubOfferCandidates = listenToIceCandidates(callId, 'offer', (candidate) => {
+        if (pc.current) {
+            addLog('   - Added offer ICE candidate from listener.');
+            pc.current.addIceCandidate(new RTCIceCandidate(candidate));
+        }
+    });
+    
+    const unsubAnswerCandidates = listenToIceCandidates(callId, 'answer', (candidate) => {
+        if (pc.current) {
+            addLog('   - Added answer ICE candidate from listener.');
+            pc.current.addIceCandidate(new RTCIceCandidate(candidate));
+        }
+    });
+
+
+    const emojisCollectionRef = collection(doc(db, 'calls', callId), 'emojis');
     const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
     const unsubscribeEmojis = onSnapshot(q, (snapshot) => {
         snapshot.docChanges().forEach((change) => {
@@ -761,7 +732,9 @@ export default function CallPage() {
     });
 
     return () => {
-        unsubscribe();
+        unsubCallDoc();
+        unsubOfferCandidates();
+        unsubAnswerCandidates();
         unsubscribeEmojis();
         localStreamRef.current?.getTracks().forEach((track) => track.stop());
         if (pc.current && pc.current.signalingState !== 'closed') {
@@ -798,24 +771,11 @@ export default function CallPage() {
     }
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
 
-    const callDoc = doc(db, 'calls', callId);
     try {
-      addLog('   - Cleaning up subcollections...');
-      const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
-      for (const sub of subcollections) {
-        const subCollectionRef = collection(callDoc, sub);
-        const snapshot = await getDocs(subCollectionRef);
-        snapshot.forEach(async (doc) => {
-          addLog(`     - Deleting doc ${doc.id} from ${sub}`);
-          await deleteDoc(doc.ref);
-        });
-      }
-      addLog('   - Deleting main call document...');
-      await deleteDoc(callDoc);
-      addLog('   - Call document and subcollections deleted.');
-    } catch (error: any) {
-      addLog(`   - Error cleaning up call documents: ${error.message}`);
-      console.error('Error cleaning up call documents:', error);
+        await hangUp(callId);
+        addLog('   - Call cleanup via Cloud Function successful.');
+    } catch(error) {
+        addLog(`   - Error cleaning up call documents via Cloud Function: ${error}`);
     }
 
     router.back();
@@ -909,9 +869,11 @@ export default function CallPage() {
       {/* Debug UI */}
       <div className="absolute top-4 left-4 bg-black/50 p-2 rounded-lg max-w-sm max-h-48 overflow-y-auto text-xs z-30">
           <h4 className="font-bold border-b mb-1 pb-1">Debug Log</h4>
-          <pre className="whitespace-pre-wrap">
-            {debugLog.join('\n')}
-          </pre>
+          <ScrollArea className="h-40">
+            <pre className="whitespace-pre-wrap">
+                {debugLog.join('\n')}
+            </pre>
+          </ScrollArea>
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 py-4 px-6 bg-slate-900/80 backdrop-blur-sm flex justify-center items-center gap-2 sm:gap-4 flex-wrap">
