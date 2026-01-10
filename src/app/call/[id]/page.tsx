@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Phone, Mic, MicOff, Video, VideoOff, Loader2, RefreshCcw, Smile, Gamepad2, BrainCircuit, Check, X, Award, Timer, Undo, Eraser, Settings, LogOut, Edit, MessageSquare } from 'lucide-react';
-import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, serverTimestamp, query, where, increment } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot, updateDoc, deleteDoc, getDocs, serverTimestamp, query, where, increment, Firestore } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -496,6 +496,7 @@ export default function CallPage() {
   const { toast } = useToast();
   const { t } = useTranslation();
   const callId = params.id as string;
+  const { firestore: db } = initializeFirebase();
 
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -517,7 +518,7 @@ export default function CallPage() {
 
   const addLog = useCallback((message: string) => {
     console.log(`[CALL DEBUG] ${message}`);
-    setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
+    setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev].slice(0, 100));
   }, []);
 
 
@@ -532,7 +533,6 @@ export default function CallPage() {
 
   const setupCall = useCallback(
     async (stream: MediaStream) => {
-      const { firestore: db } = initializeFirebase();
       addLog('1. `setupCall` invoked.');
       
       if (pc.current && pc.current.connectionState !== 'closed') {
@@ -557,11 +557,8 @@ export default function CallPage() {
     
         pc.current.ontrack = (event) => {
           addLog('`ontrack` event fired. Receiving remote stream.');
-          event.streams[0].getTracks().forEach((track) => {
-            remoteStreamRef.current?.addTrack(track);
-          });
           if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = remoteStreamRef.current;
+            remoteVideoRef.current.srcObject = event.streams[0];
             addLog('   - Remote stream attached to video element.');
           }
         };
@@ -671,7 +668,7 @@ export default function CallPage() {
         console.error('Error during call setup:', error);
       }
     },
-    [callId, user, toast, t, addLog]
+    [callId, user, toast, t, addLog, db]
   );
 
   const getCameraPermission = useCallback(
@@ -732,7 +729,6 @@ export default function CallPage() {
   useEffect(() => {
     getCameraPermission();
 
-    const { firestore: db } = initializeFirebase();
     const callDocRef = doc(db, 'calls', callId);
     const unsubscribe = onSnapshot(callDocRef, (docSnap) => {
         if (!docSnap.exists() && pc.current?.connectionState === 'connected') {
@@ -794,7 +790,6 @@ export default function CallPage() {
     }
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
 
-    const { firestore: db } = initializeFirebase();
     const callDoc = doc(db, 'calls', callId);
     try {
       const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
@@ -805,8 +800,8 @@ export default function CallPage() {
       }
       await deleteDoc(callDoc);
       addLog('   - Call document and subcollections deleted.');
-    } catch (error) {
-      addLog(`   - Error cleaning up call documents: ${error}`);
+    } catch (error: any) {
+      addLog(`   - Error cleaning up call documents: ${error.message}`);
       console.error('Error cleaning up call documents:', error);
     }
 
@@ -821,7 +816,6 @@ export default function CallPage() {
       { id: Date.now() + Math.random(), emoji: emoji },
     ]);
     
-    const { firestore: db } = initializeFirebase();
     const emojisCollection = collection(doc(db, 'calls', callId), 'emojis');
     await addDoc(emojisCollection, {
       emoji,
@@ -1012,5 +1006,3 @@ export default function CallPage() {
     </div>
   );
 }
-
-```
