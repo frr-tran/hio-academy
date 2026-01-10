@@ -727,6 +727,8 @@ export default function CallPage() {
   );
 
   useEffect(() => {
+    if (!user) return; // Wait for user object to be available
+
     getCameraPermission();
 
     const callDocRef = doc(db, 'calls', callId);
@@ -760,7 +762,7 @@ export default function CallPage() {
             pc.current.close();
         }
     };
-  }, []);
+  }, [user]);
 
   const toggleMic = () => {
     localStreamRef.current?.getAudioTracks().forEach((track) => {
