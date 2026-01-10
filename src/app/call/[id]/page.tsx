@@ -495,7 +495,6 @@ export default function CallPage() {
   const { toast } = useToast();
   const { t } = useTranslation();
   const callId = params.id as string;
-  const { firestore: db } = initializeFirebase();
 
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -531,6 +530,7 @@ export default function CallPage() {
         pc.current.close();
       }
       
+      const { firestore: db } = initializeFirebase();
       const rtcConfig = await getIceServers();
       pc.current = new RTCPeerConnection(rtcConfig);
 
@@ -633,7 +633,7 @@ export default function CallPage() {
         });
       }
     },
-    [callId, user, toast, t, db]
+    [callId, user, toast, t]
   );
 
   const getCameraPermission = useCallback(
@@ -687,6 +687,7 @@ export default function CallPage() {
 
   useEffect(() => {
     // Listener for document deletion
+    const { firestore: db } = initializeFirebase();
     const callDoc = doc(db, 'calls', callId);
     const unsubscribeDoc = onSnapshot(callDoc, (docSnap) => {
         if (!docSnap.exists() && localStreamRef.current) {
@@ -720,7 +721,7 @@ export default function CallPage() {
             pc.current.close();
         }
     };
-}, [callId, user, db, getCameraPermission, setupCall]);
+}, [callId, user, getCameraPermission, setupCall]);
 
   const toggleMic = () => {
     localStreamRef.current?.getAudioTracks().forEach((track) => {
@@ -749,6 +750,7 @@ export default function CallPage() {
     }
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
 
+    const { firestore: db } = initializeFirebase();
     const callDoc = doc(db, 'calls', callId);
     try {
       const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
@@ -772,7 +774,8 @@ export default function CallPage() {
       ...prev,
       { id: Date.now() + Math.random(), emoji: emoji },
     ]);
-
+    
+    const { firestore: db } = initializeFirebase();
     const emojisCollection = collection(doc(db, 'calls', callId), 'emojis');
     await addDoc(emojisCollection, {
       emoji,
