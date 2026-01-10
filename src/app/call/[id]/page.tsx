@@ -533,6 +533,7 @@ export default function CallPage() {
 
   const setupCall = useCallback(
     async (stream: MediaStream) => {
+      const { firestore: db } = initializeFirebase();
       addLog('1. `setupCall` invoked.');
       
       if (pc.current && pc.current.connectionState !== 'closed') {
@@ -673,7 +674,7 @@ export default function CallPage() {
         console.error('Error during call setup:', error);
       }
     },
-    [callId, user, addLog, db]
+    [callId, user, addLog]
   );
 
   const getCameraPermission = useCallback(
@@ -1018,5 +1019,3 @@ export default function CallPage() {
     </div>
   );
 }
-
-```
