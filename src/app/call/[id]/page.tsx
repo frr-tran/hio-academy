@@ -853,7 +853,7 @@ export default function CallPage() {
             onClick={() => setIsGameActive(!isGameActive)}
             variant="secondary"
             size="icon"
-            className={cn('rounded-full h-12 w-12 sm:h-14 sm:w-14 hidden', isGameActive && "bg-blue-600 hover:bg-blue-700")}
+            className={cn('rounded-full h-12 w-12 sm:h-14 sm:w-14', isGameActive && "bg-blue-600 hover:bg-blue-700")}
         >
             <Gamepad2 className="h-6 w-6" />
         </Button>
