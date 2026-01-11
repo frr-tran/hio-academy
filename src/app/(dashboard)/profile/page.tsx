@@ -24,7 +24,7 @@ import { OnboardingForm } from '@/components/auth/onboarding-form';
 
 
 export default function ProfilePage() {
-    const { user, profile, role, loading } = useAuth();
+    const { user, profile, role, loading, forceRefreshUserProfile } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
     const { t, language, setLanguage } = useTranslation();
@@ -84,35 +84,6 @@ export default function ProfilePage() {
     
     const handleLanguageChange = (lang: 'vi' | 'en') => {
         setLanguage(lang);
-    }
-
-    const handleSendTestNotification = async () => {
-        if (!user) return;
-        console.log(`[ProfilePage] Attempting to send test notification for user ${user.uid}...`);
-        try {
-            const { firestore } = initializeFirebase();
-            await addDoc(collection(firestore, 'notifications'), {
-                userId: user.uid,
-                titleKey: 'notif_test_title',
-                messageKey: 'notif_test_message',
-                messageParams: { userName: user.displayName || 'User' },
-                link: '/profile',
-                isRead: false,
-                createdAt: serverTimestamp(),
-            });
-            console.log(`[ProfilePage] Test notification created for user ${user.uid}.`);
-            toast({
-                title: 'Gửi thông báo thành công',
-                description: 'Thông báo thử nghiệm đã được tạo.',
-            });
-        } catch (error) {
-            console.error("[ProfilePage] Send test notification error:", error);
-            toast({
-                variant: 'destructive',
-                title: 'Lỗi',
-                description: 'Không thể tạo thông báo thử nghiệm.',
-            });
-        }
     }
 
     if (loading || !user) {
@@ -209,7 +180,7 @@ export default function ProfilePage() {
                                 <DialogHeader>
                                     <DialogTitle>Cập nhật thông tin của bạn</DialogTitle>
                                 </DialogHeader>
-                                <OnboardingForm onSuccess={() => setOnboardingOpen(false)} />
+                                <OnboardingForm onSuccess={() => { forceRefreshUserProfile(); setOnboardingOpen(false); }} />
                             </DialogContent>
                         </Dialog>
 
@@ -234,10 +205,6 @@ export default function ProfilePage() {
                         <Button variant="outline" className="w-full" onClick={handleSignOut}>
                             <LogOut className="mr-2 h-4 w-4" />
                             {t('signOut')}
-                        </Button>
-                        <Button variant="secondary" className="w-full" onClick={handleSendTestNotification}>
-                            <Bell className="mr-2 h-4 w-4" />
-                            Gửi thông báo thử
                         </Button>
                     </div>
                 </CardContent>
