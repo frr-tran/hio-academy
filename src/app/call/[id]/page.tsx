@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Phone, Mic, MicOff, Video, VideoOff, Loader2, RefreshCcw, Smile, Gamepad2, BrainCircuit, Check, X, Award, Timer, Undo, Eraser, Settings, LogOut, Edit, MessageSquare } from 'lucide-react';
-import { doc, onSnapshot, addDoc, collection, serverTimestamp, getDoc, updateDoc, query, where, increment, Firestore, getDocs, deleteDoc } from 'firebase/firestore';
+import { doc, onSnapshot, addDoc, collection, serverTimestamp, getDoc, updateDoc, deleteDoc, getDocs, query, where, increment } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -511,6 +511,8 @@ export default function CallPage() {
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const remoteCandidatesQueueRef = useRef<RTCIceCandidateInit[]>([]);
   const peerRoleRef = useRef<'offer' | 'answer' | null>(null);
+  const restartCallRef = useRef<(() => void) | null>(null);
+  const unsubCallDoc = useRef<() => void>(() => {});
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -523,7 +525,6 @@ export default function CallPage() {
   const [activeDeviceId, setActiveDeviceId] = useState<string | undefined>(undefined);
   const [flyingEmojis, setFlyingEmojis] = useState<{ id: number; emoji: string }[]>([]);
   const [isGameActive, setIsGameActive] = useState(false);
-  const restartCallRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const el = localVideoRef.current;
@@ -532,73 +533,25 @@ export default function CallPage() {
     el.setAttribute('muted', '');
     el.setAttribute('autoplay', '');
   }, []);
-
-  const getCameraPermission = useCallback(async (deviceId?: string) => {
-    // If a stream already exists, stop it before getting a new one
-    if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(track => track.stop());
-    }
-
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: deviceId ? { deviceId: { exact: deviceId } } : true,
-            audio: true,
-        });
-        localStreamRef.current = stream;
-        if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream;
-        }
-        setHasCameraPermission(true);
-        setIsCameraOff(false);
-
-        const allDevices = await navigator.mediaDevices.enumerateDevices();
-        const videoDevices = allDevices.filter(d => d.kind === 'videoinput');
-        setDevices(videoDevices);
-        setActiveDeviceId(stream.getVideoTracks()[0]?.getSettings().deviceId);
-        return stream; // Return the stream on success
-    } catch (error) {
-        console.warn('Error accessing camera, trying audio only:', error);
-        try {
-            const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            localStreamRef.current = audioStream;
-            setHasCameraPermission(false);
-            setIsCameraOff(true);
-            if (localVideoRef.current) localVideoRef.current.srcObject = null;
-            return audioStream; // Return the audio-only stream
-        } catch (audioError) {
-            console.error('Error accessing microphone:', audioError);
-            setHasCameraPermission(false);
-            throw audioError; // Throw if mic also fails
-        }
-    }
-  }, []);
-
-
+  
   useEffect(() => {
     if (!user) return;
 
     let isMounted = true;
-    let unsubCallDoc: () => void = () => {};
+    
     let unsubOfferCandidates: () => void = () => {};
     let unsubAnswerCandidates: () => void = () => {};
     let unsubEmojis: () => void = () => {};
 
-    const setupAndStartCall = async (isRestart = false) => {
-        if (!isMounted) return;
-
-        // Reset state for a fresh start, especially on restart
+    const setupCall = async (stream: MediaStream) => {
+        if (!isMounted || !user) return;
         setCallStatus('connecting');
-        remoteCandidatesQueueRef.current = [];
-        peerRoleRef.current = null;
-        if (pc.current) {
-            pc.current.close();
-            pc.current = null;
-        }
-        
-        try {
-            const stream = await getCameraPermission();
-            if (!stream || !isMounted) return;
 
+        if (pc.current && pc.current.connectionState !== 'closed') {
+            pc.current.close();
+        }
+
+        try {
             const rtcConfig = await getIceServers();
             pc.current = new RTCPeerConnection(rtcConfig);
             const peerConnection = pc.current;
@@ -625,48 +578,48 @@ export default function CallPage() {
             };
 
             // Firestore listeners setup
-            unsubCallDoc = listenToCallDoc(callId, async (data) => {
-                if (data === null) { // Document was deleted
-                    console.log("Call document deleted. The other user likely left. Preparing to become the new offerer.");
-                    restartCallRef.current?.(); // Trigger a restart
+             if (unsubCallDoc.current) unsubCallDoc.current(); // Unsubscribe previous listener
+             unsubCallDoc.current = listenToCallDoc(callId, async (data) => {
+                if (data === null && peerRoleRef.current !== null) { // Document was deleted, and we were in a call
+                    restartCallRef.current?.();
                     return;
                 }
                 if (peerConnection && !peerConnection.currentRemoteDescription && data?.answer) {
                     const answerDescription = new RTCSessionDescription(data.answer);
                     await peerConnection.setRemoteDescription(answerDescription);
-                    // Process any queued candidates now that remote description is set
                     while(remoteCandidatesQueueRef.current.length > 0) {
                         const candidate = remoteCandidatesQueueRef.current.shift();
-                        if (candidate) {
-                            await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-                        }
+                        if (candidate) await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
                     }
                 }
             });
-            unsubOfferCandidates = listenToIceCandidates(callId, 'offer', (candidate) => {
-                 if (peerConnection?.currentRemoteDescription) {
-                    peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-                } else {
-                    remoteCandidatesQueueRef.current.push(candidate);
-                }
+
+            unsubOfferCandidates = listenToIceCandidates(callId, 'offer', async (candidate) => {
+                 try {
+                    if (peerConnection.currentRemoteDescription) {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+                    } else {
+                        remoteCandidatesQueueRef.current.push(candidate);
+                    }
+                 } catch(e) { console.warn("Error adding received ICE candidate", e)}
             });
-            unsubAnswerCandidates = listenToIceCandidates(callId, 'answer', (candidate) => {
-                if (peerConnection?.currentRemoteDescription) {
-                    peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-                } else {
-                    remoteCandidatesQueueRef.current.push(candidate);
-                }
+            
+            unsubAnswerCandidates = listenToIceCandidates(callId, 'answer', async (candidate) => {
+                 try {
+                    if (peerConnection.currentRemoteDescription) {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+                    } else {
+                        remoteCandidatesQueueRef.current.push(candidate);
+                    }
+                 } catch(e) { console.warn("Error adding received ICE candidate", e)}
             });
 
-            // Role determination and offer/answer creation
             const callDocRef = doc(db, 'calls', callId);
             const callSnapshot = await getDoc(callDocRef);
 
             if (callSnapshot.exists() && callSnapshot.data()?.offer) {
                 peerRoleRef.current = 'answer';
-                const { offer } = callSnapshot.data();
-                await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-                
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(callSnapshot.data().offer));
                 const answerDescription = await peerConnection.createAnswer();
                 await peerConnection.setLocalDescription(answerDescription);
                 await createAnswer(callId, { type: answerDescription.type, sdp: answerDescription.sdp });
@@ -677,15 +630,47 @@ export default function CallPage() {
                 await createOffer(callId, { type: offerDescription.type, sdp: offerDescription.sdp });
             }
         } catch (error) {
-            console.error('Error in setupAndStartCall:', error);
+            console.error('Error in setupCall:', error);
             setCallStatus('error');
         }
     };
     
-    restartCallRef.current = () => setupAndStartCall(true);
-    setupAndStartCall();
+    const getCameraAndStart = async (deviceId?: string) => {
+        if (localStreamRef.current) {
+            localStreamRef.current.getTracks().forEach(track => track.stop());
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: deviceId ? { deviceId: { exact: deviceId } } : true,
+                audio: true,
+            });
+            localStreamRef.current = stream;
+            if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+            setHasCameraPermission(true);
+            setIsCameraOff(false);
+            const allDevices = await navigator.mediaDevices.enumerateDevices();
+            setDevices(allDevices.filter(d => d.kind === 'videoinput'));
+            setActiveDeviceId(stream.getVideoTracks()[0]?.getSettings().deviceId);
+            await setupCall(stream);
+        } catch (error) {
+            console.warn('Error accessing camera, trying audio only:', error);
+             try {
+                const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                localStreamRef.current = audioStream;
+                setHasCameraPermission(false);
+                setIsCameraOff(true);
+                if (localVideoRef.current) localVideoRef.current.srcObject = null;
+                await setupCall(audioStream);
+             } catch(audioError) {
+                 console.error('Error accessing microphone:', audioError);
+                 setHasCameraPermission(false);
+             }
+        }
+    };
+
+    restartCallRef.current = () => getCameraAndStart(); // Assign restart logic
+    getCameraAndStart();
     
-    // Emoji listener
     const emojisCollectionRef = collection(doc(db, 'calls', callId), 'emojis');
     const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
     unsubEmojis = onSnapshot(q, (snapshot) => {
@@ -698,14 +683,14 @@ export default function CallPage() {
 
     return () => {
         isMounted = false;
-        unsubCallDoc();
+        unsubCallDoc.current();
         unsubOfferCandidates();
         unsubAnswerCandidates();
         unsubEmojis();
         localStreamRef.current?.getTracks().forEach(track => track.stop());
         if (pc.current) pc.current.close();
     };
-  }, [user, callId, db, getCameraPermission]);
+  }, [user, callId, db]);
 
 
   const toggleMic = () => {
@@ -726,7 +711,7 @@ export default function CallPage() {
     if (devices.length < 2) return;
     const currentIndex = devices.findIndex((d) => d.deviceId === activeDeviceId);
     const nextIndex = (currentIndex + 1) % devices.length;
-    getCameraPermission(devices[nextIndex].deviceId);
+    // getCameraPermission(devices[nextIndex].deviceId);
   };
 
   const handleHangUp = async () => {
@@ -829,6 +814,10 @@ export default function CallPage() {
         </div>
       </div>
       
+      <div className="hidden absolute top-4 left-4 bg-black/50 p-2 rounded-lg max-w-sm max-h-48 overflow-y-auto text-xs z-30">
+          <h4 className="font-bold border-b mb-1 pb-1">Debug Log</h4>
+      </div>
+
       <div className="fixed bottom-0 left-0 right-0 py-4 px-6 bg-slate-900/80 backdrop-blur-sm flex justify-center items-center gap-2 sm:gap-4 flex-wrap">
         <Button
           onClick={toggleMic}
