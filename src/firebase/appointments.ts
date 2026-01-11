@@ -66,11 +66,15 @@ export async function hangUp(callId: string) {
 }
 
 // You can still use onSnapshot for real-time listening on the client side
-export function listenToCallDoc(callId: string, callback: (data: any) => void) {
+export function listenToCallDoc(callId: string, callback: (data: any | null) => void) {
     ensureFirebaseInitialized();
     const callDoc = doc(db, 'calls', callId);
     return onSnapshot(callDoc, (snapshot) => {
-        callback(snapshot.data());
+        if (snapshot.exists()) {
+            callback(snapshot.data());
+        } else {
+            callback(null); // Document has been deleted
+        }
     });
 }
 
