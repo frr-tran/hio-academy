@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { signOut, updateUserRole } from '@/firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { Loader2, Mail, User, Shield, LogOut, Languages, Bell } from 'lucide-react';
+import { Loader2, Mail, User, Shield, LogOut, Languages, Bell, Briefcase, UserRound, History } from 'lucide-react';
 import {
     Select,
     SelectContent,
@@ -22,7 +22,7 @@ import { initializeFirebase } from '@/firebase';
 
 
 export default function ProfilePage() {
-    const { user, role, loading } = useAuth();
+    const { user, profile, role, loading } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
     const { t, language, setLanguage } = useTranslation();
@@ -168,6 +168,33 @@ export default function ProfilePage() {
                                 <span className="text-sm capitalize">{t(role || 'user')}</span>
                             )}
                         </div>
+                        {profile?.ageRange && (
+                            <div className="py-4 flex items-center justify-between">
+                                <div className="flex items-center text-muted-foreground">
+                                    <UserRound className="mr-3 h-5 w-5" />
+                                    <span className="text-sm font-medium">{t('lp_form_age_label')}</span>
+                                </div>
+                                <span className="text-sm capitalize">{t(profile.ageRange)}</span>
+                            </div>
+                        )}
+                         {profile?.experience && (
+                            <div className="py-4 flex items-center justify-between">
+                                <div className="flex items-center text-muted-foreground">
+                                    <History className="mr-3 h-5 w-5" />
+                                    <span className="text-sm font-medium">{t('lp_form_exp_label')}</span>
+                                </div>
+                                <span className="text-sm capitalize">{t(profile.experience)}</span>
+                            </div>
+                        )}
+                        {profile?.profession && (
+                             <div className="py-4 flex items-center justify-between">
+                                <div className="flex items-center text-muted-foreground">
+                                    <Briefcase className="mr-3 h-5 w-5" />
+                                    <span className="text-sm font-medium">{t('lp_form_prof_label')}</span>
+                                </div>
+                                <span className="text-sm capitalize">{t(profile.profession)}</span>
+                            </div>
+                        )}
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <Languages className="mr-3 h-5 w-5" />

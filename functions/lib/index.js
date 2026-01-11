@@ -935,7 +935,15 @@ async function _approveAppointment(appointmentId, reviewerName = 'System') {
     logger.log(`[FUNCTION] Updating appointment document ${appointmentId} with data:`, updateData);
     await appointmentRef.update(updateData);
     logger.log(`[FUNCTION] Sending notification to student ${data.studentId} for appointment ${appointmentId}.`);
-    await sendStudentNotification(data.studentId, 'notif_appointment_approved_title', 'notif_appointment_approved_message', { courseTitle: data.courseTitle }, `/appointment/book?courseId=${data.courseId}`);
+    // Construct the full link for the notification
+    let notificationLink = `/appointment/book?courseId=${data.courseId}`;
+    if (data.triggerType) {
+        notificationLink += `&triggerType=${data.triggerType}`;
+    }
+    if (data.appointmentSettingId) {
+        notificationLink += `&appointmentSettingId=${data.appointmentSettingId}`;
+    }
+    await sendStudentNotification(data.studentId, 'notif_appointment_approved_title', 'notif_appointment_approved_message', { courseTitle: data.courseTitle }, notificationLink);
     logger.log(`[FUNCTION] _approveAppointment finished for ID: ${appointmentId}.`);
 }
 /**
@@ -953,7 +961,15 @@ async function _rejectAppointment(appointmentId) {
         status: 'rejected',
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
-    await sendStudentNotification(data.studentId, 'notif_appointment_rejected_title', 'notif_appointment_rejected_message', { courseTitle: data.courseTitle }, `/appointment/book?courseId=${data.courseId}`);
+    // Construct the full link for the notification
+    let notificationLink = `/appointment/book?courseId=${data.courseId}`;
+    if (data.triggerType) {
+        notificationLink += `&triggerType=${data.triggerType}`;
+    }
+    if (data.appointmentSettingId) {
+        notificationLink += `&appointmentSettingId=${data.appointmentSettingId}`;
+    }
+    await sendStudentNotification(data.studentId, 'notif_appointment_rejected_title', 'notif_appointment_rejected_message', { courseTitle: data.courseTitle }, notificationLink);
 }
 export const approveAppointmentAndCreateMeetLink = onCall({ region: "us-central1", secrets: [GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN], cors: true }, async (request) => {
     logger.log("[FUNCTION] approveAppointmentAndCreateMeetLink received request", { data: request.data, auth: request.auth ? 'Authenticated' : 'Unauthenticated' });
@@ -993,6 +1009,66 @@ export const rejectAppointment = onCall({ region: "us-central1", cors: true }, a
     catch (error) {
         logger.error(`Error rejecting appointment ${appointmentId}:`, error);
         throw new HttpsError("internal", "Failed to reject appointment.", { details: error.message });
+    }
+});
+export const handleSignaling = onCall({ region: "us-central1" }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "You must be logged in to perform this action.");
+    }
+    const { action, callId, payload } = request.data;
+    if (!action || !callId) {
+        throw new HttpsError("invalid-argument", "Action and callId are required.");
+    }
+    const callDocRef = db.collection("calls").doc(callId);
+    try {
+        switch (action) {
+            case 'create_offer': {
+                // Clean up old call data first
+                const subcollections = ['offerCandidates', 'answerCandidates'];
+                for (const sub of subcollections) {
+                    const subCollectionRef = callDocRef.collection(sub);
+                    const snapshot = await subCollectionRef.get();
+                    const batch = db.batch();
+                    snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                    await batch.commit();
+                }
+                await callDocRef.set({ offer: payload });
+                return { success: true, message: "Offer created." };
+            }
+            case 'create_answer': {
+                await callDocRef.update({ answer: payload });
+                return { success: true, message: "Answer created." };
+            }
+            case 'add_ice_candidate': {
+                const { candidate, type } = payload;
+                if (!candidate || !type) {
+                    throw new HttpsError("invalid-argument", "Candidate and type (offer/answer) are required.");
+                }
+                const collectionName = type === 'offer' ? 'offerCandidates' : 'answerCandidates';
+                await callDocRef.collection(collectionName).add(candidate);
+                return { success: true, message: "Candidate added." };
+            }
+            case 'hang_up': {
+                const subcollections = ['offerCandidates', 'answerCandidates', 'emojis', 'sudokuGame'];
+                for (const sub of subcollections) {
+                    const subCollectionRef = callDocRef.collection(sub);
+                    const snapshot = await subCollectionRef.get();
+                    if (!snapshot.empty) {
+                        const batch = db.batch();
+                        snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                        await batch.commit();
+                    }
+                }
+                await callDocRef.delete();
+                return { success: true, message: "Call documents cleaned up." };
+            }
+            default:
+                throw new HttpsError("invalid-argument", "Invalid action specified.");
+        }
+    }
+    catch (error) {
+        logger.error(`Error in handleSignaling for action ${action} on call ${callId}:`, error);
+        throw new HttpsError("internal", `Failed to handle action: ${action}.`, error.message);
     }
 });
 //# sourceMappingURL=index.js.map
