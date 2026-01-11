@@ -4,13 +4,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -18,9 +17,10 @@ import {
 } from '@/components/ui/form';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
-import { updateUserOnboarding } from '@/firebase/auth';
+import { updateUserOnboarding, OnboardingData, UserProfile } from '@/firebase/auth';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { useTranslation } from '@/hooks/use-translation';
 
 const formSchema = z.object({
   ageRange: z.enum(['under-25', '25-35', 'over-35'], {
@@ -34,15 +34,36 @@ const formSchema = z.object({
   }),
 });
 
-export function OnboardingForm() {
+interface OnboardingFormProps {
+  onSuccess?: () => void;
+}
+
+export function OnboardingForm({ onSuccess }: OnboardingFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const { user, forceRefreshUserProfile } = useAuth();
+  const { user, profile, forceRefreshUserProfile } = useAuth();
+  const { t } = useTranslation();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+        ageRange: profile?.ageRange || undefined,
+        experience: profile?.experience || undefined,
+        profession: profile?.profession || undefined,
+    }
   });
+
+  useEffect(() => {
+    if(profile) {
+        form.reset({
+            ageRange: profile.ageRange,
+            experience: profile.experience,
+            profession: profile.profession,
+        });
+    }
+  }, [profile, form]);
+
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user) {
@@ -54,7 +75,6 @@ export function OnboardingForm() {
     try {
       await updateUserOnboarding(user.uid, values);
       
-      // Force refresh the user profile in the context
       await forceRefreshUserProfile();
       
       toast({
@@ -62,7 +82,12 @@ export function OnboardingForm() {
         description: 'Thông tin của bạn đã được lưu lại.',
       });
 
-      router.push('/dashboard');
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        router.push('/dashboard');
+      }
+
     } catch (error: any) {
       console.error('Lỗi cập nhật onboarding:', error);
       toast({
@@ -216,7 +241,7 @@ export function OnboardingForm() {
           disabled={isLoading}
         >
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Hoàn thành
+          {onSuccess ? 'Lưu thay đổi' : 'Hoàn thành'}
         </Button>
       </form>
     </Form>

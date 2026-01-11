@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { signOut, updateUserRole } from '@/firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { Loader2, Mail, User, Shield, LogOut, Languages, Bell, Briefcase, UserRound, History } from 'lucide-react';
+import { Loader2, Mail, User, Shield, LogOut, Languages, Bell, Briefcase, UserRound, History, Edit } from 'lucide-react';
 import {
     Select,
     SelectContent,
@@ -19,6 +19,8 @@ import { useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { OnboardingForm } from '@/components/auth/onboarding-form';
 
 
 export default function ProfilePage() {
@@ -27,6 +29,7 @@ export default function ProfilePage() {
     const router = useRouter();
     const { t, language, setLanguage } = useTranslation();
     const [selectedRole, setSelectedRole] = useState(role);
+    const [isOnboardingOpen, setOnboardingOpen] = useState(false);
 
     const getInitials = (name?: string | null) => {
         if (!name) return <User className="h-10 w-10" />;
@@ -168,33 +171,48 @@ export default function ProfilePage() {
                                 <span className="text-sm capitalize">{t(role || 'user')}</span>
                             )}
                         </div>
-                        {profile?.ageRange && (
-                            <div className="py-4 flex items-center justify-between">
-                                <div className="flex items-center text-muted-foreground">
-                                    <UserRound className="mr-3 h-5 w-5" />
-                                    <span className="text-sm font-medium">{t('lp_form_age_label')}</span>
+
+                        <Dialog open={isOnboardingOpen} onOpenChange={setOnboardingOpen}>
+                            <DialogTrigger asChild>
+                                <div className="py-4 flex items-center justify-between cursor-pointer hover:bg-muted/50 -mx-6 px-6">
+                                    <div className="flex items-center text-muted-foreground">
+                                        <UserRound className="mr-3 h-5 w-5" />
+                                        <span className="text-sm font-medium">{t('lp_form_age_label')}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-sm capitalize">{profile?.ageRange ? t(profile.ageRange) : "Chưa cung cấp"}</span>
+                                        <Edit className="h-4 w-4 text-muted-foreground"/>
+                                    </div>
                                 </div>
-                                <span className="text-sm capitalize">{t(profile.ageRange)}</span>
-                            </div>
-                        )}
-                         {profile?.experience && (
-                            <div className="py-4 flex items-center justify-between">
+                            </DialogTrigger>
+                             <div className="py-4 flex items-center justify-between cursor-pointer hover:bg-muted/50 -mx-6 px-6" onClick={() => setOnboardingOpen(true)}>
                                 <div className="flex items-center text-muted-foreground">
                                     <History className="mr-3 h-5 w-5" />
                                     <span className="text-sm font-medium">{t('lp_form_exp_label')}</span>
                                 </div>
-                                <span className="text-sm capitalize">{t(profile.experience)}</span>
+                                 <div className="flex items-center gap-2">
+                                    <span className="text-sm capitalize">{profile?.experience ? t(profile.experience) : "Chưa cung cấp"}</span>
+                                    <Edit className="h-4 w-4 text-muted-foreground"/>
+                                </div>
                             </div>
-                        )}
-                        {profile?.profession && (
-                             <div className="py-4 flex items-center justify-between">
+                            <div className="py-4 flex items-center justify-between cursor-pointer hover:bg-muted/50 -mx-6 px-6" onClick={() => setOnboardingOpen(true)}>
                                 <div className="flex items-center text-muted-foreground">
                                     <Briefcase className="mr-3 h-5 w-5" />
                                     <span className="text-sm font-medium">{t('lp_form_prof_label')}</span>
                                 </div>
-                                <span className="text-sm capitalize">{t(profile.profession)}</span>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm capitalize">{profile?.profession ? t(profile.profession) : "Chưa cung cấp"}</span>
+                                    <Edit className="h-4 w-4 text-muted-foreground"/>
+                                </div>
                             </div>
-                        )}
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Cập nhật thông tin của bạn</DialogTitle>
+                                </DialogHeader>
+                                <OnboardingForm onSuccess={() => setOnboardingOpen(false)} />
+                            </DialogContent>
+                        </Dialog>
+
                         <div className="py-4 flex items-center justify-between">
                             <div className="flex items-center text-muted-foreground">
                                 <Languages className="mr-3 h-5 w-5" />
