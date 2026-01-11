@@ -1101,12 +1101,22 @@ async function _approveAppointment(appointmentId: string, reviewerName: string =
     await appointmentRef.update(updateData);
     
     logger.log(`[FUNCTION] Sending notification to student ${data.studentId} for appointment ${appointmentId}.`);
+    
+    // Construct the full link for the notification
+    let notificationLink = `/appointment/book?courseId=${data.courseId}`;
+    if (data.triggerType) {
+        notificationLink += `&triggerType=${data.triggerType}`;
+    }
+    if (data.appointmentSettingId) {
+        notificationLink += `&appointmentSettingId=${data.appointmentSettingId}`;
+    }
+
     await sendStudentNotification(
         data.studentId,
         'notif_appointment_approved_title',
         'notif_appointment_approved_message',
         { courseTitle: data.courseTitle },
-        `/appointment/book?courseId=${data.courseId}`
+        notificationLink
     );
      logger.log(`[FUNCTION] _approveAppointment finished for ID: ${appointmentId}.`);
 }
@@ -1128,12 +1138,21 @@ async function _rejectAppointment(appointmentId: string): Promise<void> {
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
+    // Construct the full link for the notification
+    let notificationLink = `/appointment/book?courseId=${data.courseId}`;
+    if (data.triggerType) {
+        notificationLink += `&triggerType=${data.triggerType}`;
+    }
+    if (data.appointmentSettingId) {
+        notificationLink += `&appointmentSettingId=${data.appointmentSettingId}`;
+    }
+
     await sendStudentNotification(
         data.studentId,
         'notif_appointment_rejected_title',
         'notif_appointment_rejected_message',
         { courseTitle: data.courseTitle },
-        `/appointment/book?courseId=${data.courseId}`
+        notificationLink
     );
 }
 
