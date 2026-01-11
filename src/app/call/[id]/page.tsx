@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -509,6 +510,8 @@ export default function CallPage() {
   const pc = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
+  const remoteCandidatesQueueRef = useRef<RTCIceCandidateInit[]>([]);
+  const peerRoleRef = useRef<'offer' | 'answer' | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -522,15 +525,7 @@ export default function CallPage() {
   const [flyingEmojis, setFlyingEmojis] = useState<{ id: number; emoji: string }[]>([]);
   const notificationSentRef = useRef(false);
   const [isGameActive, setIsGameActive] = useState(false);
-  const [debugLog, setDebugLog] = useState<string[]>([]);
 
-  const addLog = useCallback((message: string) => {
-    console.log(`[CALL DEBUG] ${message}`);
-    setDebugLog(prev => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev].slice(0, 100));
-  }, []);
-
-
-  // Ensure inline attributes are present immediately after ref mounts
   useEffect(() => {
     const el = localVideoRef.current;
     if (!el) return;
@@ -539,184 +534,137 @@ export default function CallPage() {
     el.setAttribute('autoplay', '');
   }, []);
 
-  const setupCall = useCallback(
-    async (stream: MediaStream) => {
-      addLog('1. `setupCall` invoked.');
-      if (!user) {
-        addLog('   - User not available yet. Aborting `setupCall`.');
-        return;
-      }
-      
-      if (pc.current && pc.current.connectionState !== 'closed') {
-        addLog('   - Closing existing peer connection.');
+  const setupCall = useCallback(async (stream: MediaStream) => {
+    if (!user) return;
+
+    if (pc.current) {
         pc.current.close();
-      }
+    }
+    
+    try {
+      const rtcConfig = await getIceServers();
+      pc.current = new RTCPeerConnection(rtcConfig);
       
-      try {
-        addLog('2. Fetching ICE servers from /api/turn...');
-        const rtcConfig = await getIceServers();
-        addLog('   - ICE servers fetched successfully.');
-        
-        pc.current = new RTCPeerConnection(rtcConfig);
-        addLog('3. New RTCPeerConnection created.');
+      remoteStreamRef.current = new MediaStream();
   
-        remoteStreamRef.current = new MediaStream();
-    
-        stream.getTracks().forEach((track) => {
-          if (pc.current) pc.current.addTrack(track, stream);
-        });
-        addLog('4. Local stream tracks added to peer connection.');
-    
-        pc.current.ontrack = (event) => {
-          addLog('`ontrack` event fired. Receiving remote stream.');
-          if (remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = event.streams[0];
-            addLog('   - Remote stream attached to video element.');
-          }
-        };
-    
-        const peerConnection = pc.current;
-    
-        peerConnection.onicecandidate = (event) => {
-          if (event.candidate) {
-            addLog('`onicecandidate` event fired. Sending candidate.');
-            const callDocRef = doc(db, 'calls', callId);
-            getDoc(callDocRef).then((docSnap) => {
-                const type = docSnap.exists() && docSnap.data()?.answer ? 'answer' : 'offer';
-                addIceCandidate(callId, event.candidate.toJSON(), type);
-            });
-          }
-        };
-    
-        peerConnection.onconnectionstatechange = async () => {
-          if (!peerConnection) return;
-          const state = peerConnection.connectionState;
-          addLog(`Connection state changed: ${state}`);
-          if (state === 'connected') setCallStatus('connected');
-          else if (state === 'disconnected' || state === 'closed' || state === 'failed') setCallStatus('disconnected');
-        };
-    
-        addLog('5. Checking for existing call document...');
-        const callDocRef = doc(db, 'calls', callId);
-        const callSnapshot = await getDoc(callDocRef);
-    
-        if (callSnapshot.exists() && callSnapshot.data()?.offer) {
-          addLog('   - Call document with offer found. Joining as answerer.');
-          const { offer } = callSnapshot.data() as { offer: RTCSessionDescriptionInit };
-          await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-          addLog('   - Remote description (offer) set.');
-    
-          const answerDescription = await peerConnection.createAnswer();
-          await peerConnection.setLocalDescription(answerDescription);
-          addLog('   - Local description (answer) created and set.');
-    
-          const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
-          addLog('   - Calling Cloud Function to create answer...');
-          await createAnswer(callId, answer);
-          addLog('   - Answer sent via Cloud Function.');
-    
-        } else { 
-          addLog('   - No offer found. Creating a new offer.');
-          const offerDescription = await peerConnection.createOffer();
-          await peerConnection.setLocalDescription(offerDescription);
-          addLog('   - Local description (offer) created and set.');
-    
-          const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
-          addLog(`   - Calling Cloud Function to create new offer for user ${user.uid}...`);
-          await createOffer(callId, offer);
-          addLog('   - New offer created successfully via Cloud Function.');
+      stream.getTracks().forEach((track) => {
+        pc.current?.addTrack(track, stream);
+      });
+  
+      pc.current.ontrack = (event) => {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = event.streams[0];
         }
-      } catch (error: any) {
-        addLog(`ERROR in setupCall: ${error.message}`);
-        console.error('Error during call setup:', error);
-      }
-    },
-    [callId, user, addLog]
-  );
+      };
 
-  const getCameraPermission = useCallback(
-    async (deviceId?: string) => {
-      addLog(`Requesting camera permission... (Device ID: ${deviceId || 'default'})`);
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((track) => track.stop());
-      }
+      pc.current.onicecandidate = async (event) => {
+        if (event.candidate && peerRoleRef.current) {
+            await addIceCandidate(callId, event.candidate.toJSON(), peerRoleRef.current);
+        }
+      };
 
+      pc.current.onconnectionstatechange = () => {
+        const state = pc.current?.connectionState;
+        if (state === 'connected') setCallStatus('connected');
+        else if (['disconnected', 'closed', 'failed'].includes(state || '')) setCallStatus('disconnected');
+      };
+  
+      const callDocRef = doc(db, 'calls', callId);
+      const callSnapshot = await getDoc(callDocRef);
+  
+      if (callSnapshot.exists() && callSnapshot.data()?.offer) {
+        peerRoleRef.current = 'answer';
+        const { offer } = callSnapshot.data() as { offer: RTCSessionDescriptionInit };
+        await pc.current.setRemoteDescription(new RTCSessionDescription(offer));
+
+        remoteCandidatesQueueRef.current.forEach(candidate => pc.current?.addIceCandidate(new RTCIceCandidate(candidate)));
+        remoteCandidatesQueueRef.current = [];
+
+        const answerDescription = await pc.current.createAnswer();
+        await pc.current.setLocalDescription(answerDescription);
+        const answer = { type: answerDescription.type, sdp: answerDescription.sdp };
+        await createAnswer(callId, answer);
+      } else {
+        peerRoleRef.current = 'offer';
+        const offerDescription = await pc.current.createOffer();
+        await pc.current.setLocalDescription(offerDescription);
+        const offer = { sdp: offerDescription.sdp, type: offerDescription.type };
+        await createOffer(callId, offer);
+      }
+    } catch (error: any) {
+      console.error('Error during call setup:', error);
+    }
+  }, [callId, user, db]);
+
+  const getCameraPermission = useCallback(async (deviceId?: string) => {
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((track) => track.stop());
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: deviceId ? { deviceId: { exact: deviceId } } : true,
+        audio: true,
+      });
+      localStreamRef.current = stream;
+
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
+      setHasCameraPermission(true);
+      setIsCameraOff(false);
+
+      const allDevices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = allDevices.filter((d) => d.kind === 'videoinput');
+      setDevices(videoDevices);
+      setActiveDeviceId(stream.getVideoTracks()[0]?.getSettings().deviceId);
+
+      await setupCall(stream);
+    } catch (error) {
+      console.warn('Error accessing camera, trying audio only:', error);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: deviceId ? { deviceId: { exact: deviceId } } : true,
-          audio: true,
-        });
-        localStreamRef.current = stream;
-
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
-        }
-        setHasCameraPermission(true);
-        setIsCameraOff(false);
-        addLog('   - Camera and Mic permission GRANTED.');
-
-        const allDevices = await navigator.mediaDevices.enumerateDevices();
-        const videoDevices = allDevices.filter((d) => d.kind === 'videoinput');
-        setDevices(videoDevices);
-        setActiveDeviceId(stream.getVideoTracks()[0]?.getSettings().deviceId);
-        addLog(`   - Found ${videoDevices.length} video devices.`);
-
-        await setupCall(stream);
-      } catch (error) {
-        addLog('   - Error accessing camera. Trying audio only.');
-        console.warn('Error accessing camera, trying audio only:', error);
-        try {
-          const audioStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
-          });
-          localStreamRef.current = audioStream;
-          setHasCameraPermission(false);
-          setIsCameraOff(true);
-          addLog('   - Mic permission GRANTED. Camera is off.');
-
-          if (localVideoRef.current) {
-            localVideoRef.current.srcObject = null;
-          }
-
-          await setupCall(audioStream);
-        } catch (audioError) {
-          addLog('   - ERROR: Mic permission denied.');
-          console.error('Error accessing microphone:', audioError);
-          setHasCameraPermission(false);
-        }
+        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        localStreamRef.current = audioStream;
+        setHasCameraPermission(false);
+        setIsCameraOff(true);
+        if (localVideoRef.current) localVideoRef.current.srcObject = null;
+        await setupCall(audioStream);
+      } catch (audioError) {
+        console.error('Error accessing microphone:', audioError);
+        setHasCameraPermission(false);
       }
-    },
-    [setupCall, addLog]
-  );
-
+    }
+  }, [setupCall]);
+  
   useEffect(() => {
-    if (!user) return; // Wait for user object to be available
-
+    if (!user) return;
+  
     getCameraPermission();
-    
-    // --- Firestore Listeners using client SDK ---
-    const unsubCallDoc = listenToCallDoc(callId, (data) => {
+  
+    const unsubCallDoc = listenToCallDoc(callId, async (data) => {
         if (pc.current && !pc.current.currentRemoteDescription && data?.answer) {
-            addLog('   - Received answer. Setting remote description.');
             const answerDescription = new RTCSessionDescription(data.answer);
-            pc.current.setRemoteDescription(answerDescription);
+            await pc.current.setRemoteDescription(answerDescription);
+            remoteCandidatesQueueRef.current.forEach(candidate => pc.current?.addIceCandidate(new RTCIceCandidate(candidate)));
+            remoteCandidatesQueueRef.current = [];
         }
     });
-
+  
     const unsubOfferCandidates = listenToIceCandidates(callId, 'offer', (candidate) => {
-        if (pc.current) {
-            addLog('   - Added offer ICE candidate from listener.');
+        if (pc.current?.remoteDescription) {
             pc.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } else {
+            remoteCandidatesQueueRef.current.push(candidate);
         }
     });
     
     const unsubAnswerCandidates = listenToIceCandidates(callId, 'answer', (candidate) => {
-        if (pc.current) {
-            addLog('   - Added answer ICE candidate from listener.');
+        if (pc.current?.remoteDescription) {
             pc.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } else {
+            remoteCandidatesQueueRef.current.push(candidate);
         }
     });
-
 
     const emojisCollectionRef = collection(doc(db, 'calls', callId), 'emojis');
     const q = query(emojisCollectionRef, where('createdAt', '>', new Date()));
@@ -730,18 +678,17 @@ export default function CallPage() {
             }
         });
     });
-
+  
     return () => {
-        unsubCallDoc();
-        unsubOfferCandidates();
-        unsubAnswerCandidates();
-        unsubscribeEmojis();
-        localStreamRef.current?.getTracks().forEach((track) => track.stop());
-        if (pc.current && pc.current.signalingState !== 'closed') {
-            pc.current.close();
-        }
+      unsubCallDoc();
+      unsubOfferCandidates();
+      unsubAnswerCandidates();
+      unsubscribeEmojis();
+      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      if (pc.current) pc.current.close();
     };
-  }, [user, getCameraPermission, callId, db, addLog, setupCall]);
+  }, [user, callId, db, getCameraPermission]);
+
 
   const toggleMic = () => {
     localStreamRef.current?.getAudioTracks().forEach((track) => {
@@ -765,7 +712,6 @@ export default function CallPage() {
   };
 
   const handleHangUp = async () => {
-    addLog('Hang up initiated.');
     if (pc.current) {
       pc.current.close();
     }
@@ -773,9 +719,8 @@ export default function CallPage() {
 
     try {
         await hangUp(callId);
-        addLog('   - Call cleanup via Cloud Function successful.');
     } catch(error) {
-        addLog(`   - Error cleaning up call documents via Cloud Function: ${error}`);
+        console.error(`Error cleaning up call documents via Cloud Function: ${error}`);
     }
 
     router.back();
@@ -866,16 +811,6 @@ export default function CallPage() {
         </div>
       </div>
       
-      {/* Debug UI */}
-      <div className="absolute top-4 left-4 bg-black/50 p-2 rounded-lg max-w-sm max-h-48 overflow-y-auto text-xs z-30">
-          <h4 className="font-bold border-b mb-1 pb-1">Debug Log</h4>
-          <ScrollArea className="h-40">
-            <pre className="whitespace-pre-wrap">
-                {debugLog.join('\n')}
-            </pre>
-          </ScrollArea>
-      </div>
-
       <div className="fixed bottom-0 left-0 right-0 py-4 px-6 bg-slate-900/80 backdrop-blur-sm flex justify-center items-center gap-2 sm:gap-4 flex-wrap">
         <Button
           onClick={toggleMic}
@@ -911,7 +846,7 @@ export default function CallPage() {
             onClick={() => setIsGameActive(!isGameActive)}
             variant="secondary"
             size="icon"
-            className={cn('rounded-full h-12 w-12 sm:h-14 sm:w-14', isGameActive && "bg-blue-600 hover:bg-blue-700")}
+            className={cn('rounded-full h-12 w-12 sm:h-14 sm:w-14 hidden', isGameActive && "bg-blue-600 hover:bg-blue-700")}
         >
             <Gamepad2 className="h-6 w-6" />
         </Button>
