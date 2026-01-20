@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -24,14 +23,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { updateAppointmentCallStatus } from '@/firebase/appointments';
-import { getAllAppointmentSettings, getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointment-settings';
-import { SubmissionTemplate, getSubmissionTemplateById, Submission, getSubmissions, createSubmission } from '@/firebase/submissions';
-import { useForm } from 'react-hook-form';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Textarea } from '@/components/ui/textarea';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { File as FileIcon } from 'lucide-react';
-
+import { getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
+import { Submission, getSubmissions } from '@/firebase/submissions';
 
 function EditOfflineAppointmentDialog({ appointment, onUpdate, children, triggerButton }: { appointment: Appointment, onUpdate: () => void, children: React.ReactNode, triggerButton?: React.ReactNode }) {
     const { t } = useTranslation();
@@ -115,178 +108,6 @@ function EditOfflineAppointmentDialog({ appointment, onUpdate, children, trigger
     );
 }
 
-
-function EvaluationDialog({ open, onOpenChange, appointment, onSubmitted }: { open: boolean; onOpenChange: (open: boolean) => void; appointment: Appointment | null; onSubmitted: () => void }) {
-    const { t, language } = useTranslation();
-    const { user: reviewer } = useAuth();
-    const { toast } = useToast();
-    const [setting, setSetting] = useState<AppointmentSetting | null>(null);
-    const [template, setTemplate] = useState<SubmissionTemplate | null>(null);
-    const [existingSubmission, setExistingSubmission] = useState<Submission | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    const form = useForm();
-
-    const getDisplayValue = useCallback((field: any) => {
-        if (typeof field === 'object' && field !== null) {
-            return field[language] || field.vi;
-        }
-        return field;
-    }, [language]);
-    
-    useEffect(() => {
-        if (!open || !appointment) {
-            // Reset state when dialog is closed or no appointment is selected
-            setSetting(null);
-            setTemplate(null);
-            setExistingSubmission(null);
-            form.reset();
-            return;
-        }
-
-        async function fetchData() {
-            setIsLoading(true);
-            try {
-                const fetchedSetting = await getAppointmentSettingById(appointment!.appointmentSettingId!);
-                setSetting(fetchedSetting || null);
-                
-                if (fetchedSetting?.requiresEvaluation && fetchedSetting.evaluationTemplateId) {
-                    const fetchedTemplate = await getSubmissionTemplateById(fetchedSetting.evaluationTemplateId);
-                    setTemplate(fetchedTemplate || null);
-
-                    // Check for existing submission for this appointment
-                    const allSubmissions = await getSubmissions('all'); // This could be optimized if needed
-                    const submission = allSubmissions.find(sub => sub.appointmentId === appointment.id);
-                    setExistingSubmission(submission || null);
-                    if (submission) {
-                        form.reset(submission.answers);
-                    }
-                }
-            } catch (error) {
-                console.error("Error fetching evaluation data:", error);
-                toast({ variant: 'destructive', title: t('error'), description: "Could not load evaluation data." });
-            } finally {
-                setIsLoading(false);
-            }
-        }
-        
-        fetchData();
-    }, [open, appointment, form, toast, t]);
-
-    const onSubmit = async (data: any) => {
-        if (!reviewer || !template || !appointment) return;
-        setIsSubmitting(true);
-        try {
-            await createSubmission({
-                userId: appointment.studentId, // The submission is FOR the student
-                courseId: appointment.courseId,
-                templateId: template.id,
-                appointmentId: appointment.id,
-                answers: data,
-                reviewerId: reviewer.uid, // The person filling the form is the reviewer
-            });
-            toast({ title: "Thành công!", description: "Đánh giá đã được lưu." });
-            onSubmitted();
-            onOpenChange(false);
-        } catch (error) {
-            console.error("Error submitting evaluation:", error);
-            toast({ variant: 'destructive', title: t('error'), description: "Không thể lưu đánh giá." });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const allFields = useMemo(() => {
-        if (!template) return [];
-        return [...(template.fields || []), ...(template.fieldGroups || []).flatMap(g => g.fields)];
-    }, [template]);
-
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>Đánh giá buổi hẹn</DialogTitle>
-                    <DialogDescription>
-                        Đánh giá cho học viên {appointment?.studentName} sau buổi hẹn khóa học "{appointment?.courseTitle}".
-                    </DialogDescription>
-                </DialogHeader>
-                {isLoading ? (
-                    <div className="flex items-center justify-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
-                ) : !template ? (
-                    <p className="text-muted-foreground text-center py-8">Không tìm thấy mẫu đánh giá cho loại lịch hẹn này.</p>
-                ) : existingSubmission ? (
-                    <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                        <h4 className="font-semibold">Nội dung đã nộp:</h4>
-                         <div className="space-y-4 rounded-md border p-4">
-                            {Object.entries(existingSubmission.answers).map(([fieldId, answer]) => {
-                                const fieldDef = allFields.find(f => f.id === fieldId);
-                                const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
-                                return (
-                                    <div key={fieldId} className="text-sm">
-                                        <p className="font-medium text-muted-foreground">{getDisplayValue(fieldDef?.label) || fieldId}</p>
-                                        {isUrl ? (
-                                            <a href={answer} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                                                <FileIcon className="h-4 w-4" /> {t('view_file')}
-                                            </a>
-                                        ) : (
-                                            <p className="p-2 bg-background rounded-md">{answer || 'N/A'}</p>
-                                        )}
-                                    </div>
-                                )
-                            })}
-                         </div>
-                    </div>
-                ) : (
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                            {allFields.map(field => (
-                                 <FormField
-                                    key={field.id}
-                                    control={form.control}
-                                    name={field.id}
-                                    rules={{ required: field.required ? "This field is required" : false }}
-                                    render={({ field: formField }) => (
-                                        <FormItem>
-                                            <FormLabel className={field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}>{getDisplayValue(field.label)}</FormLabel>
-                                            <FormControl>
-                                                {field.type === 'textarea' ? (
-                                                    <Textarea {...formField} />
-                                                ) : field.type === 'radio' ? (
-                                                    <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2">
-                                                        {(field.options || []).map(option => (
-                                                            <FormItem key={option.id} className="flex items-center space-x-3 space-y-0">
-                                                                <FormControl>
-                                                                    <RadioGroupItem value={getDisplayValue(option.text)} />
-                                                                </FormControl>
-                                                                <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
-                                                            </FormItem>
-                                                        ))}
-                                                    </RadioGroup>
-                                                ) : (
-                                                    <Input type={field.type} {...formField} />
-                                                )}
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            ))}
-                            <DialogFooter className="pt-4 sticky bottom-0 bg-background">
-                                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>Hủy</Button>
-                                <Button type="submit" disabled={isSubmitting}>
-                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                    Nộp đánh giá
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                )}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 export default function AppointmentsPage() {
   const { t, language } = useTranslation();
   const { user, role } = useAuth();
@@ -308,8 +129,6 @@ export default function AppointmentsPage() {
   // States for evaluation dialog
   const [allSettings, setAllSettings] = useState<AppointmentSetting[]>([]);
   const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
-  const [isEvalDialogOpen, setEvalDialogOpen] = useState(false);
-  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -458,7 +277,6 @@ export default function AppointmentsPage() {
   }
 
   return (
-    <>
     <Card>
       <CardHeader>
         <CardTitle>{t('appointment_manage_title')}</CardTitle>
@@ -616,16 +434,11 @@ export default function AppointmentsPage() {
                             const existingEval = submissionsByAppointmentId.get(appointment.id!);
 
                             return (
-                                <Button
-                                    variant={existingEval ? "outline" : "default"}
-                                    size="sm"
-                                    onClick={() => {
-                                        setSelectedAppointment(appointment);
-                                        setEvalDialogOpen(true);
-                                    }}
-                                >
-                                    <MessageSquare className="mr-2 h-4 w-4" />
-                                    {existingEval ? "Xem Đánh giá" : "Đánh giá"}
+                                <Button asChild variant={existingEval ? "outline" : "default"} size="sm">
+                                    <Link href={`/admin/appointments/${appointment.id}/evaluate`}>
+                                        <MessageSquare className="mr-2 h-4 w-4" />
+                                        {existingEval ? "Xem Đánh giá" : "Đánh giá"}
+                                    </Link>
                                 </Button>
                             );
                         })()}
@@ -740,13 +553,5 @@ export default function AppointmentsPage() {
         </div>
       </CardFooter>
     </Card>
-     <EvaluationDialog 
-        open={isEvalDialogOpen} 
-        onOpenChange={setEvalDialogOpen}
-        appointment={selectedAppointment}
-        onSubmitted={fetchData}
-     />
-    </>
   );
 }
-

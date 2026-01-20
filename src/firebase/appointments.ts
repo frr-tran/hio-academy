@@ -21,7 +21,6 @@ import { initializeFirebase } from '@/firebase';
 import { errorEmitter } from './error-emitter';
 import { FirestorePermissionError } from './errors';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { AppointmentSetting } from './appointment-settings';
 
 let db: Firestore;
 let functions: any;
@@ -184,6 +183,33 @@ export async function getAppointments(): Promise<Appointment[]> {
         throw serverError;
     }
 }
+
+export async function getAppointmentById(appointmentId: string): Promise<Appointment | null> {
+    ensureFirebaseInitialized();
+    const appointmentDoc = doc(db, 'appointments', appointmentId);
+    try {
+        const docSnap = await getDoc(appointmentDoc);
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                ...data,
+                requestedSlot: (data.requestedSlot as Timestamp)?.toDate(),
+                createdAt: data.createdAt,
+                updatedAt: data.updatedAt,
+            } as Appointment;
+        }
+        return null;
+    } catch (serverError: any) {
+        const permissionError = new FirestorePermissionError({
+            path: appointmentDoc.path,
+            operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
 
 export async function updateAppointment(appointmentId: string, data: Partial<Omit<Appointment, 'id'>>): Promise<void> {
     ensureFirebaseInitialized();
