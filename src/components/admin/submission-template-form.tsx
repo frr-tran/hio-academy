@@ -48,6 +48,8 @@ const fieldSchema = z.object({
     type: z.enum(['text', 'textarea', 'file', 'date', 'tel', 'email', 'radio']),
     required: z.boolean().default(false),
     options: z.array(optionSchema).optional(),
+    note: bilingualSchema.optional(),
+    evaluation: bilingualSchema.optional(),
 });
 
 const fieldGroupSchema = z.object({
@@ -100,6 +102,8 @@ const createDefaultField = (): z.infer<typeof fieldSchema> => ({
     type: 'text',
     required: false,
     options: [],
+    note: { vi: '', en: '' },
+    evaluation: { vi: '', en: '' },
 });
 
 const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
@@ -128,13 +132,13 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
             type: template.type || 'normal',
-            fields: template.fields?.map(f => ({ ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})) })) || [],
+            fields: template.fields?.map(f => ({ ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})), note: getBilingualDefault(f.note), evaluation: getBilingualDefault(f.evaluation) })) || [],
             fieldGroups: template.fieldGroups?.map(g => ({
                 ...g,
                 id: g.id || uuidv4(),
                 title: getBilingualDefault(g.title),
-                fields: g.fields.map(f => ({...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})) })),
-                summary: g.summary ? {...g.summary, id: g.summary.id || uuidv4(), label: getBilingualDefault(g.summary.label), options: g.summary.options?.map(o => ({...o, id: o.id || uuidv4()}))} : undefined,
+                fields: g.fields.map(f => ({...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})), note: getBilingualDefault(f.note), evaluation: getBilingualDefault(f.evaluation) })),
+                summary: g.summary ? {...g.summary, id: g.summary.id || uuidv4(), label: getBilingualDefault(g.summary.label), options: g.summary.options?.map(o => ({...o, id: o.id || uuidv4()})), note: getBilingualDefault(g.summary.note), evaluation: getBilingualDefault(g.summary.evaluation)} : undefined,
             })) || [],
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' },
@@ -504,6 +508,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
     const basePath = groupIndex !== undefined ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
     const fieldId = form.getValues(basePath).id;
     const fieldType = form.watch(`${basePath}.type`);
+    const templateType = form.watch('type');
 
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: fieldId});
     const style = { transform: CSS.Transform.toString(transform), transition };
@@ -565,6 +570,36 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
             
             {fieldType === 'radio' && (
                 <OptionsEditor form={form} fieldPath={basePath} />
+            )}
+
+            {templateType === 'evaluation' && (
+                <div className="space-y-4 pt-4 border-t">
+                     <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                            <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4">
+                            <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4">
+                            <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                    </Tabs>
+
+                    <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Tiêu chí đánh giá (VI)</TabsTrigger>
+                            <TabsTrigger value="en">Evaluation Criteria (EN)</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4">
+                             <FormField control={form.control} name={`${basePath}.evaluation.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Nhập tiêu chí để đánh giá câu trả lời này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4">
+                             <FormField control={form.control} name={`${basePath}.evaluation.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Enter the criteria to evaluate this answer..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                    </Tabs>
+                </div>
             )}
 
             <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Bắt buộc</FormLabel></FormItem>)} />
@@ -709,6 +744,7 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
     const { t } = useTranslation();
     const basePath = `fieldGroups.${groupIndex}.summary`;
     const fieldType = form.watch(`${basePath}.type`);
+    const templateType = form.watch('type');
   
     return (
       <div className="p-4 border rounded-lg bg-background/50 space-y-4">
@@ -782,6 +818,35 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
         
         {fieldType === 'radio' && (
           <OptionsEditor form={form} fieldPath={basePath} />
+        )}
+        {templateType === 'evaluation' && (
+            <div className="space-y-4 pt-4 border-t mt-4">
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                        <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
+
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Tiêu chí đánh giá (VI)</TabsTrigger>
+                        <TabsTrigger value="en">Evaluation Criteria (EN)</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.evaluation.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Nhập tiêu chí để đánh giá phần tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.evaluation.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Enter criteria for evaluating the summary..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
+            </div>
         )}
       </div>
     );

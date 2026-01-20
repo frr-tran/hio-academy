@@ -48,6 +48,8 @@ export interface SubmissionTemplateField {
     type: 'text' | 'textarea' | 'file' | 'date' | 'tel' | 'email' | 'radio';
     required: boolean;
     options?: SubmissionTemplateFieldOption[];
+    note?: string | { vi: string; en: string };
+    evaluation?: string | { vi: string; en: string };
 }
 
 export interface SubmissionTemplateFieldGroup {

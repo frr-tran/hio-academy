@@ -409,8 +409,10 @@
             "properties": {
               "id": { "type": "string" },
               "label": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
-              "type": { "type": "string", "enum": ["text", "textarea", "file"] },
-              "required": { "type": "boolean" }
+              "type": { "type": "string", "enum": ["text", "textarea", "file", "date", "tel", "email", "radio"] },
+              "required": { "type": "boolean" },
+              "note": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+              "evaluation": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
             },
             "required": ["id", "label", "type"]
           }
