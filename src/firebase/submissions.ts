@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -53,6 +54,7 @@ export interface SubmissionTemplateFieldGroup {
     id: string;
     title: string | { vi: string, en: string };
     fields: SubmissionTemplateField[];
+    summary?: SubmissionTemplateField;
 }
 
 export interface SubmissionTemplate {

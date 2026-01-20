@@ -425,6 +425,9 @@
                     "fields": {
                         "type": "array",
                         "items": { "$ref": "#/entities/SubmissionTemplate/properties/fields/items" }
+                    },
+                    "summary": {
+                       "$ref": "#/entities/SubmissionTemplate/properties/fields/items"
                     }
                 }
             }

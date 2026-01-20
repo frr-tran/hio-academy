@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -52,7 +53,8 @@ const fieldSchema = z.object({
 const fieldGroupSchema = z.object({
     id: z.string(),
     title: bilingualSchema,
-    fields: z.array(fieldSchema).min(1, 'template_form_error_fields_in_group_min')
+    fields: z.array(fieldSchema).min(1, 'template_form_error_fields_in_group_min'),
+    summary: fieldSchema.optional(),
 });
 
 const templateFormSchema = z.object({
@@ -126,12 +128,13 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
             type: template.type || 'normal',
-            fields: template.fields?.map(f => ({ ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label) })) || [],
+            fields: template.fields?.map(f => ({ ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})) })) || [],
             fieldGroups: template.fieldGroups?.map(g => ({
                 ...g,
                 id: g.id || uuidv4(),
                 title: getBilingualDefault(g.title),
-                fields: g.fields.map(f => ({...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label)}))
+                fields: g.fields.map(f => ({...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})) })),
+                summary: g.summary ? {...g.summary, id: g.summary.id || uuidv4(), label: getBilingualDefault(g.summary.label), options: g.summary.options?.map(o => ({...o, id: o.id || uuidv4()}))} : undefined,
             })) || [],
             approvalType: template.approvalType || 'manual',
             autoApprovalCriteria: template.autoApprovalCriteria || { type: 'on-submit' },
@@ -618,6 +621,10 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
           coordinateGetter: sortableKeyboardCoordinates,
         })
     );
+
+    const templateType = form.watch('type');
+    const summaryFieldPath = `fieldGroups.${groupIndex}.summary`;
+    const summaryField = form.watch(summaryFieldPath);
     
     function handleGroupDragEnd(event: DragEndEvent) {
         const { active, over } = event;
@@ -662,6 +669,120 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
                     </div>
                 </SortableContext>
             </DndContext>
+            
+            {templateType === 'evaluation' && (
+                <div className="pt-4 mt-4 border-t-2 border-dashed">
+                    {!summaryField ? (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="w-full text-blue-600 hover:text-blue-700"
+                            onClick={() => form.setValue(summaryFieldPath, createDefaultField(), { shouldValidate: true })}
+                        >
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Thêm trường tổng kết cho Mục này
+                        </Button>
+                    ) : (
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center">
+                                <h4 className="font-semibold text-md">Trường Tổng kết Mục</h4>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    onClick={() => form.setValue(summaryFieldPath, undefined)}
+                                >
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                            </div>
+                            <SummaryFieldEditor form={form} groupIndex={groupIndex} />
+                        </div>
+                    )}
+                </div>
+            )}
          </div>
     );
 }
+
+function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: number }) {
+    const { t } = useTranslation();
+    const basePath = `fieldGroups.${groupIndex}.summary`;
+    const fieldType = form.watch(`${basePath}.type`);
+  
+    return (
+      <div className="p-4 border rounded-lg bg-background/50 space-y-4">
+        <FormField
+          control={form.control}
+          name={`${basePath}.type`}
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Loại trường</FormLabel>
+              <Select
+                onValueChange={(value) => {
+                  field.onChange(value);
+                  if (value !== 'radio') {
+                    form.setValue(`${basePath}.options`, []);
+                  } else if (!form.getValues(`${basePath}.options`) || form.getValues(`${basePath}.options`)?.length === 0) {
+                    form.setValue(`${basePath}.options`, [createDefaultOption()]);
+                  }
+                }}
+                defaultValue={field.value}
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
+                  <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                  <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Tabs defaultValue="vi" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="vi">Nhãn (VI)</TabsTrigger>
+            <TabsTrigger value="en">Label (EN)</TabsTrigger>
+          </TabsList>
+          <TabsContent value="vi" className="mt-4">
+            <FormField
+              control={form.control}
+              name={`${basePath}.label.vi`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <Input placeholder="Ví dụ: Tổng kết mục 1" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </TabsContent>
+          <TabsContent value="en" className="mt-4">
+            <FormField
+              control={form.control}
+              name={`${basePath}.label.en`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <Input placeholder="e.g., Section 1 Summary" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </TabsContent>
+        </Tabs>
+        <FormMessage>{(form.formState.errors as any)?.fieldGroups?.[groupIndex]?.summary?.label?.root?.message}</FormMessage>
+        
+        {fieldType === 'radio' && (
+          <OptionsEditor form={form} fieldPath={basePath} />
+        )}
+      </div>
+    );
+  }
