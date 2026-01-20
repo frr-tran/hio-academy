@@ -202,88 +202,88 @@ function EvaluationDialog({ open, onOpenChange, appointment, onSubmitted }: { op
         return [...(template.fields || []), ...(template.fieldGroups || []).flatMap(g => g.fields)];
     }, [template]);
 
-    if (!appointment) return null;
-
     return (
-        <DialogContent className="sm:max-w-2xl">
-            <DialogHeader>
-                <DialogTitle>Đánh giá buổi hẹn</DialogTitle>
-                <DialogDescription>
-                    Đánh giá cho học viên {appointment.studentName} sau buổi hẹn khóa học "{appointment.courseTitle}".
-                </DialogDescription>
-            </DialogHeader>
-            {isLoading ? (
-                <div className="flex items-center justify-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
-            ) : !template ? (
-                <p className="text-muted-foreground text-center py-8">Không tìm thấy mẫu đánh giá cho loại lịch hẹn này.</p>
-            ) : existingSubmission ? (
-                <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                    <h4 className="font-semibold">Nội dung đã nộp:</h4>
-                     <div className="space-y-4 rounded-md border p-4">
-                        {Object.entries(existingSubmission.answers).map(([fieldId, answer]) => {
-                            const fieldDef = allFields.find(f => f.id === fieldId);
-                            const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
-                            return (
-                                <div key={fieldId} className="text-sm">
-                                    <p className="font-medium text-muted-foreground">{getDisplayValue(fieldDef?.label) || fieldId}</p>
-                                    {isUrl ? (
-                                        <a href={answer} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                                            <FileIcon className="h-4 w-4" /> {t('view_file')}
-                                        </a>
-                                    ) : (
-                                        <p className="p-2 bg-background rounded-md">{answer || 'N/A'}</p>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Đánh giá buổi hẹn</DialogTitle>
+                    <DialogDescription>
+                        Đánh giá cho học viên {appointment?.studentName} sau buổi hẹn khóa học "{appointment?.courseTitle}".
+                    </DialogDescription>
+                </DialogHeader>
+                {isLoading ? (
+                    <div className="flex items-center justify-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                ) : !template ? (
+                    <p className="text-muted-foreground text-center py-8">Không tìm thấy mẫu đánh giá cho loại lịch hẹn này.</p>
+                ) : existingSubmission ? (
+                    <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+                        <h4 className="font-semibold">Nội dung đã nộp:</h4>
+                         <div className="space-y-4 rounded-md border p-4">
+                            {Object.entries(existingSubmission.answers).map(([fieldId, answer]) => {
+                                const fieldDef = allFields.find(f => f.id === fieldId);
+                                const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
+                                return (
+                                    <div key={fieldId} className="text-sm">
+                                        <p className="font-medium text-muted-foreground">{getDisplayValue(fieldDef?.label) || fieldId}</p>
+                                        {isUrl ? (
+                                            <a href={answer} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                                                <FileIcon className="h-4 w-4" /> {t('view_file')}
+                                            </a>
+                                        ) : (
+                                            <p className="p-2 bg-background rounded-md">{answer || 'N/A'}</p>
+                                        )}
+                                    </div>
+                                )
+                            })}
+                         </div>
+                    </div>
+                ) : (
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                            {allFields.map(field => (
+                                 <FormField
+                                    key={field.id}
+                                    control={form.control}
+                                    name={field.id}
+                                    rules={{ required: field.required ? "This field is required" : false }}
+                                    render={({ field: formField }) => (
+                                        <FormItem>
+                                            <FormLabel className={field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}>{getDisplayValue(field.label)}</FormLabel>
+                                            <FormControl>
+                                                {field.type === 'textarea' ? (
+                                                    <Textarea {...formField} />
+                                                ) : field.type === 'radio' ? (
+                                                    <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2">
+                                                        {(field.options || []).map(option => (
+                                                            <FormItem key={option.id} className="flex items-center space-x-3 space-y-0">
+                                                                <FormControl>
+                                                                    <RadioGroupItem value={getDisplayValue(option.text)} />
+                                                                </FormControl>
+                                                                <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
+                                                            </FormItem>
+                                                        ))}
+                                                    </RadioGroup>
+                                                ) : (
+                                                    <Input type={field.type} {...formField} />
+                                                )}
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
                                     )}
-                                </div>
-                            )
-                        })}
-                     </div>
-                </div>
-            ) : (
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                        {allFields.map(field => (
-                             <FormField
-                                key={field.id}
-                                control={form.control}
-                                name={field.id}
-                                rules={{ required: field.required ? "This field is required" : false }}
-                                render={({ field: formField }) => (
-                                    <FormItem>
-                                        <FormLabel className={field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}>{getDisplayValue(field.label)}</FormLabel>
-                                        <FormControl>
-                                            {field.type === 'textarea' ? (
-                                                <Textarea {...formField} />
-                                            ) : field.type === 'radio' ? (
-                                                <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2">
-                                                    {(field.options || []).map(option => (
-                                                        <FormItem key={option.id} className="flex items-center space-x-3 space-y-0">
-                                                            <FormControl>
-                                                                <RadioGroupItem value={getDisplayValue(option.text)} />
-                                                            </FormControl>
-                                                            <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
-                                                        </FormItem>
-                                                    ))}
-                                                </RadioGroup>
-                                            ) : (
-                                                <Input type={field.type} {...formField} />
-                                            )}
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        ))}
-                        <DialogFooter className="pt-4 sticky bottom-0 bg-background">
-                            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>Hủy</Button>
-                            <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                Nộp đánh giá
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
-            )}
-        </DialogContent>
+                                />
+                            ))}
+                            <DialogFooter className="pt-4 sticky bottom-0 bg-background">
+                                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>Hủy</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                    Nộp đánh giá
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                )}
+            </DialogContent>
+        </Dialog>
     );
 }
 
