@@ -24,7 +24,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { updateAppointmentCallStatus } from '@/firebase/appointments';
-import { getAllAppointmentSettings, AppointmentSetting } from '@/firebase/appointment-settings';
+import { getAllAppointmentSettings, getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointment-settings';
 import { SubmissionTemplate, getSubmissionTemplateById, Submission, getSubmissions, createSubmission } from '@/firebase/submissions';
 import { useForm } from 'react-hook-form';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
