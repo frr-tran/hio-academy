@@ -352,15 +352,18 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
 
-        const dataToSave: Omit<SubmissionTemplate, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'> & { createdBy?: string } = {
+        const dataToSave: UpdateSubmissionTemplateData & { createdBy?: string } = {
             title: values.title,
             description: values.description,
             type: values.type,
             fields: values.fields || [],
             fieldGroups: values.fieldGroups || [],
             approvalType: values.type === 'evaluation' ? 'manual' : values.approvalType || 'manual',
-            autoApprovalCriteria: values.type === 'normal' && values.approvalType === 'auto' ? values.autoApprovalCriteria : undefined,
         };
+        
+        if (values.type === 'normal' && values.approvalType === 'auto') {
+            dataToSave.autoApprovalCriteria = values.autoApprovalCriteria;
+        }
 
         try {
             if (template) {
