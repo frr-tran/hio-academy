@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -13,7 +12,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks, Sparkles } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
-import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate } from '@/firebase/submissions';
+import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate, UpdateSubmissionTemplateData, CreateSubmissionTemplateData } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -72,7 +71,7 @@ const templateFormSchema = z.object({
   type: z.enum(['normal', 'evaluation']).default('normal'),
   fields: z.array(fieldSchema).optional(),
   fieldGroups: z.array(fieldGroupSchema).optional(),
-  approvalType: z.enum(['manual', 'auto']).default('manual'),
+  approvalType: z.enum(['manual', 'auto']).optional(),
   autoApprovalCriteria: z.object({
     type: z.enum(['on-submit', 'score']).default('on-submit'),
     minPercentage: z.coerce.number().min(0).max(100).optional(),
@@ -80,6 +79,14 @@ const templateFormSchema = z.object({
 }).refine(data => (data.fields?.length || 0) + (data.fieldGroups?.length || 0) > 0, {
     message: 'template_form_error_fields',
     path: ['fields'],
+}).superRefine((data, ctx) => {
+    if (data.type === 'normal' && !data.approvalType) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['approvalType'],
+            message: 'Approval type is required for "Normal" submissions.',
+        });
+    }
 });
 
 type TemplateFormValues = z.infer<typeof templateFormSchema>;
@@ -345,18 +352,23 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
 
-        const finalValues = {
-            ...values,
+        const dataToSave: Omit<SubmissionTemplate, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'> & { createdBy?: string } = {
+            title: values.title,
+            description: values.description,
+            type: values.type,
             fields: values.fields || [],
-            fieldGroups: values.fieldGroups || []
+            fieldGroups: values.fieldGroups || [],
+            approvalType: values.type === 'evaluation' ? 'manual' : values.approvalType || 'manual',
+            autoApprovalCriteria: values.type === 'normal' && values.approvalType === 'auto' ? values.autoApprovalCriteria : undefined,
         };
 
         try {
             if (template) {
-                await updateSubmissionTemplate(template.id, finalValues);
+                await updateSubmissionTemplate(template.id, dataToSave);
                 toast({ title: t('template_save_success'), description: "Mẫu đã được cập nhật." });
             } else {
-                await createSubmissionTemplate({ ...finalValues, createdBy: user.uid });
+                dataToSave.createdBy = user.uid;
+                await createSubmissionTemplate(dataToSave as CreateSubmissionTemplateData);
                 toast({ title: t('template_save_success'), description: "Mẫu mới đã được tạo." });
             }
             router.push('/admin/submission-templates');
@@ -583,13 +595,23 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                     }} defaultValue={field.value}>
                         <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
-                            <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
-                            <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
-                            <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
-                            <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
-                            <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
-                            <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
-                            <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
+                             {templateType === 'evaluation' ? (
+                                <>
+                                    <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
+                                    <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                                    <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
+                                </>
+                            ) : (
+                                <>
+                                    <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
+                                    <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                                    <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
+                                    <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
+                                    <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
+                                    <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
+                                    <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
+                                </>
+                             )}
                         </SelectContent>
                     </Select>
                     <FormMessage />
