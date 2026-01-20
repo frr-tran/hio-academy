@@ -346,6 +346,10 @@ export const sendSubmissionNotificationToSlack = onDocumentCreated({
     const templateSnapshot = await db.collection('submissionTemplates').doc(submission.templateId).get();
     const templateTitle = templateSnapshot.exists ? (templateSnapshot.data().title.vi || templateSnapshot.data().title.en) : 'Unknown Template';
     const templateData = templateSnapshot.data();
+    if (templateData?.type === 'evaluation') {
+        logger.log(`Submission is for an evaluation form. Skipping Slack notification for submission: ${submissionPath}`);
+        return;
+    }
     const slackWebhookUrl = SUBMISSION_SLACK_WEBHOOK_URL.value();
     if (!slackWebhookUrl) {
         logger.error("SUBMISSION_SLACK_WEBHOOK_URL is not configured.");
