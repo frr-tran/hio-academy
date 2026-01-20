@@ -412,7 +412,23 @@
               "type": { "type": "string", "enum": ["text", "textarea", "file", "date", "tel", "email", "radio"] },
               "required": { "type": "boolean" },
               "note": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
-              "evaluation": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+              "evaluation": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["text", "radio"] },
+                  "criteria": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string" },
+                        "text": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } }
+                      }
+                    }
+                  }
+                }
+              }
             },
             "required": ["id", "label", "type"]
           }
@@ -676,7 +692,7 @@
         "path": "/submissionTemplates/{templateId}",
         "definition": {
           "entityName": "SubmissionTemplate",
-          "schema": { "$ref": "#/backend/entities/SubmissionTemplate" },
+          "schema": { "$ref": "#/entities/SubmissionTemplate" },
           "description": "Stores reusable submission templates created by admins/teachers."
         }
       },

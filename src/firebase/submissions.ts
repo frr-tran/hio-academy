@@ -42,6 +42,13 @@ export interface SubmissionTemplateFieldOption {
     id: string;
     text: string | { vi: string, en: string };
 }
+
+export interface EvaluationCriteria {
+    type: 'text' | 'radio';
+    criteria?: string | { vi: string; en: string };
+    options?: SubmissionTemplateFieldOption[];
+}
+
 export interface SubmissionTemplateField {
     id: string;
     label: string | { vi: string, en: string };
@@ -49,7 +56,7 @@ export interface SubmissionTemplateField {
     required: boolean;
     options?: SubmissionTemplateFieldOption[];
     note?: string | { vi: string; en: string };
-    evaluation?: string | { vi: string; en: string };
+    evaluation?: EvaluationCriteria;
 }
 
 export interface SubmissionTemplateFieldGroup {
