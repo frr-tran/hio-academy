@@ -157,6 +157,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
     });
 
     const approvalType = form.watch('approvalType');
+    const templateType = form.watch('type');
     
     const sensors = useSensors(
         useSensor(PointerSensor),
@@ -366,55 +367,92 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     )}
                 />
                  
-                 <Separator />
-
-                <FormItem>
-                    <FormLabel>Loại tạo</FormLabel>
-                    <FormControl>
-                        <RadioGroup onValueChange={(v) => setCreationMode(v as 'manual' | 'auto')} defaultValue={creationMode} className="flex space-x-4">
-                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="manual" /></FormControl><FormLabel className="font-normal">Tạo thủ công</FormLabel></FormItem>
-                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="auto" /></FormControl><FormLabel className="font-normal">Tạo tự động từ khóa học</FormLabel></FormItem>
-                        </RadioGroup>
-                    </FormControl>
-                </FormItem>
-
-                 {creationMode === 'auto' && (
-                    <Card className="bg-muted/30">
-                        <CardContent className="p-4 space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <FormItem>
-                                    <Label htmlFor="course-id-input">ID Khóa học</Label>
-                                    <Input id="course-id-input" value={autoCreateCourseId} onChange={(e) => setAutoCreateCourseId(e.target.value)} placeholder="Dán ID khóa học vào đây..."/>
-                                </FormItem>
-                                <FormItem>
-                                    <Label htmlFor="num-questions">Số lượng câu hỏi</Label>
-                                    <Input id="num-questions" type="number" value={autoCreateNumQuestions} onChange={(e) => setAutoCreateNumQuestions(Number(e.target.value))} min="1" max="10"/>
-                                </FormItem>
-                            </div>
-                            <FormItem>
-                                <Label>Loại câu hỏi</Label>
-                                <RadioGroup onValueChange={(v) => setAutoCreateQuestionType(v as 'mixed' | 'selection')} defaultValue={autoCreateQuestionType} className="flex space-x-4 pt-2">
-                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="mixed" /></FormControl><FormLabel className="font-normal">Hỗn hợp</FormLabel></FormItem>
-                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="selection" /></FormControl><FormLabel className="font-normal">Chỉ lựa chọn</FormLabel></FormItem>
+                {templateType !== 'evaluation' && (
+                    <>
+                        <Separator />
+                        <FormItem>
+                            <FormLabel>Loại tạo</FormLabel>
+                            <FormControl>
+                                <RadioGroup onValueChange={(v) => setCreationMode(v as 'manual' | 'auto')} defaultValue={creationMode} className="flex space-x-4">
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="manual" /></FormControl><FormLabel className="font-normal">Tạo thủ công</FormLabel></FormItem>
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="auto" /></FormControl><FormLabel className="font-normal">Tạo tự động từ khóa học</FormLabel></FormItem>
                                 </RadioGroup>
-                            </FormItem>
-                            
-                             <Button type="button" onClick={handleGenerateFromCourse} disabled={isAiLoading}>
-                                {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
-                                Tạo trường bằng AI
-                             </Button>
-                             {debugLog.length > 0 && (
-                                <div className="mt-4 p-4 bg-black text-white rounded-md max-h-60 overflow-y-auto">
-                                    <p className="font-semibold text-sm mb-2">Debug Console:</p>
-                                    <pre className="text-xs whitespace-pre-wrap">
-                                        {debugLog.join('\n')}
-                                    </pre>
-                                </div>
-                             )}
-                        </CardContent>
-                    </Card>
-                 )}
+                            </FormControl>
+                        </FormItem>
 
+                        {creationMode === 'auto' && (
+                            <Card className="bg-muted/30">
+                                <CardContent className="p-4 space-y-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <FormItem>
+                                            <Label htmlFor="course-id-input">ID Khóa học</Label>
+                                            <Input id="course-id-input" value={autoCreateCourseId} onChange={(e) => setAutoCreateCourseId(e.target.value)} placeholder="Dán ID khóa học vào đây..."/>
+                                        </FormItem>
+                                        <FormItem>
+                                            <Label htmlFor="num-questions">Số lượng câu hỏi</Label>
+                                            <Input id="num-questions" type="number" value={autoCreateNumQuestions} onChange={(e) => setAutoCreateNumQuestions(Number(e.target.value))} min="1" max="10"/>
+                                        </FormItem>
+                                    </div>
+                                    <FormItem>
+                                        <Label>Loại câu hỏi</Label>
+                                        <RadioGroup onValueChange={(v) => setAutoCreateQuestionType(v as 'mixed' | 'selection')} defaultValue={autoCreateQuestionType} className="flex space-x-4 pt-2">
+                                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="mixed" /></FormControl><FormLabel className="font-normal">Hỗn hợp</FormLabel></FormItem>
+                                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="selection" /></FormControl><FormLabel className="font-normal">Chỉ lựa chọn</FormLabel></FormItem>
+                                        </RadioGroup>
+                                    </FormItem>
+                                    
+                                    <Button type="button" onClick={handleGenerateFromCourse} disabled={isAiLoading}>
+                                        {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                                        Tạo trường bằng AI
+                                    </Button>
+                                    {debugLog.length > 0 && (
+                                        <div className="mt-4 p-4 bg-black text-white rounded-md max-h-60 overflow-y-auto">
+                                            <p className="font-semibold text-sm mb-2">Debug Console:</p>
+                                            <pre className="text-xs whitespace-pre-wrap">
+                                                {debugLog.join('\n')}
+                                            </pre>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                        <Separator />
+                        <FormField
+                            control={form.control}
+                            name="approvalType"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                <FormLabel>{t('template_form_approval_type_label')}</FormLabel>
+                                <FormControl>
+                                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                        <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="manual" /></FormControl><FormLabel className="font-normal">{t('template_form_approval_manual')}</FormLabel></FormItem>
+                                        <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="auto" /></FormControl><FormLabel className="font-normal">{t('template_form_approval_auto')}</FormLabel></FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        {approvalType === 'auto' && (
+                            <FormField
+                                control={form.control}
+                                name="autoApprovalCriteria.type"
+                                render={({ field }) => (
+                                    <FormItem className="space-y-3">
+                                    <FormLabel>Điều kiện tự động duyệt</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                            <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="on-submit" /></FormControl><FormLabel className="font-normal">Duyệt ngay khi nộp</FormLabel></FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        )}
+                    </>
+                )}
+                
                 <Separator />
                 
                 <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -449,43 +487,6 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                 </div>
                  <FormMessage>{form.formState.errors.fields?.root?.message && t(form.formState.errors.fields.root.message as any)}</FormMessage>
                 
-                <Separator />
-
-                <FormField
-                    control={form.control}
-                    name="approvalType"
-                    render={({ field }) => (
-                        <FormItem className="space-y-3">
-                        <FormLabel>{t('template_form_approval_type_label')}</FormLabel>
-                        <FormControl>
-                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
-                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="manual" /></FormControl><FormLabel className="font-normal">{t('template_form_approval_manual')}</FormLabel></FormItem>
-                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="auto" /></FormControl><FormLabel className="font-normal">{t('template_form_approval_auto')}</FormLabel></FormItem>
-                            </RadioGroup>
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-
-                {approvalType === 'auto' && (
-                    <FormField
-                        control={form.control}
-                        name="autoApprovalCriteria.type"
-                        render={({ field }) => (
-                            <FormItem className="space-y-3">
-                            <FormLabel>Điều kiện tự động duyệt</FormLabel>
-                            <FormControl>
-                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
-                                    <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="on-submit" /></FormControl><FormLabel className="font-normal">Duyệt ngay khi nộp</FormLabel></FormItem>
-                                </RadioGroup>
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                )}
-
                 <div className="flex items-center gap-4">
                     <Button type="submit" disabled={isLoading}>{isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{template ? t('template_form_update_button') : t('template_form_save_button')}</Button>
                     <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isLoading}>{t('cancel')}</Button>
