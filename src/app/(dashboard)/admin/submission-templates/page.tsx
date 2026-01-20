@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -106,6 +105,7 @@ export default function SubmissionTemplatesPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>{t('template_table_header_title')}</TableHead>
+                                <TableHead>{t('template_table_header_type')}</TableHead>
                                 <TableHead>{t('template_table_header_fields')}</TableHead>
                                 <TableHead>{t('template_table_header_groups')}</TableHead>
                                 <TableHead>{t('template_table_header_approval')}</TableHead>
@@ -117,7 +117,8 @@ export default function SubmissionTemplatesPage() {
                             {loading ? (
                                 Array.from({ length: 3 }).map((_, i) => (
                                     <TableRow key={i}>
-                                        <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                                        <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                                        <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                                         <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                                         <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                                         <TableCell><Skeleton className="h-6 w-20" /></TableCell>
@@ -129,6 +130,11 @@ export default function SubmissionTemplatesPage() {
                                 templates.map(template => (
                                     <TableRow key={template.id}>
                                         <TableCell className="font-medium">{getDisplayTitle(template.title)}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={template.type === 'evaluation' ? 'secondary' : 'default'}>
+                                                {template.type === 'evaluation' ? t('template_type_evaluation_short') : t('template_type_normal_short')}
+                                            </Badge>
+                                        </TableCell>
                                         <TableCell>{template.fields?.length || 0}</TableCell>
                                         <TableCell>{template.fieldGroups?.length || 0}</TableCell>
                                         <TableCell>
@@ -184,7 +190,7 @@ export default function SubmissionTemplatesPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
+                                    <TableCell colSpan={7} className="h-24 text-center">
                                         {t('template_not_found')}
                                     </TableCell>
                                 </TableRow>
@@ -196,5 +202,3 @@ export default function SubmissionTemplatesPage() {
         </Card>
     );
 }
-
-    

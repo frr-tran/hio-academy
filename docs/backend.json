@@ -397,6 +397,11 @@
         "id": { "type": "string" },
         "title": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
         "description": { "type": "object", "properties": { "vi": { "type": "string" }, "en": { "type": "string" } } },
+        "type": {
+          "type": "string",
+          "enum": ["normal", "evaluation"],
+          "description": "The type of the submission template, either for general submissions or for post-appointment evaluations."
+        },
         "fields": {
           "type": "array",
           "items": {
@@ -444,7 +449,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "createdBy", "approvalType"]
+      "required": ["title", "createdBy", "approvalType", "type"]
     },
     "Submission": {
       "$schema": "http://json-schema.org/draft-07/schema#",

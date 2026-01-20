@@ -656,8 +656,6 @@
     "quiz_save_fail_desc": "Đã xảy ra lỗi khi lưu bài kiểm tra. Vui lòng thử lại.",
     "option_content_required": "Nội dung lựa chọn không được để trống.",
     "question_content_required": "Nội dung câu hỏi không được để trống.",
-    "quiz_title_min_chars": "Tiêu đề phải có ít nhất 3 ký tự.",
-    "quiz_min_one_question": "Một bài kiểm tra phải có ít nhất một câu hỏi.",
     "submissions_load_error": "Không thể tải danh sách bài nộp.",
     "submission_status_updated": "Bài nộp đã được {status}.",
     "submission_status_update_error": "Không thể cập nhật trạng thái bài nộp.",
@@ -844,5 +842,11 @@
     "submission_not_found": "Không thể tìm thấy bài nộp này.",
     "submission_load_error": "Lỗi tải chi tiết bài nộp.",
     "req_dialog_step_complete_desc": "Bạn đã hoàn thành tất cả các bài học. Hoàn thành các bước dưới đây để nhận chứng chỉ của bạn.",
-    "req_dialog_view_requirements": "Xem các yêu cầu"
+    "req_dialog_view_requirements": "Xem các yêu cầu",
+    "template_form_type_label": "Loại Mẫu",
+    "template_type_normal": "Bài nộp Thông thường",
+    "template_type_evaluation": "Mẫu Đánh giá (cho Buổi hẹn)",
+    "template_table_header_type": "Loại",
+    "template_type_normal_short": "Thông thường",
+    "template_type_evaluation_short": "Đánh giá"
 }

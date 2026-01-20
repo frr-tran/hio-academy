@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -59,6 +58,7 @@ const fieldGroupSchema = z.object({
 const templateFormSchema = z.object({
   title: bilingualSchema,
   description: bilingualSchema,
+  type: z.enum(['normal', 'evaluation']).default('normal'),
   fields: z.array(fieldSchema).optional(),
   fieldGroups: z.array(fieldGroupSchema).optional(),
   approvalType: z.enum(['manual', 'auto']).default('manual'),
@@ -125,6 +125,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         defaultValues: template ? {
             title: getBilingualDefault(template.title),
             description: getBilingualDefault(template.description),
+            type: template.type || 'normal',
             fields: template.fields?.map(f => ({ ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label) })) || [],
             fieldGroups: template.fieldGroups?.map(g => ({
                 ...g,
@@ -137,6 +138,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         } : {
             title: { vi: '', en: '' },
             description: { vi: '', en: '' },
+            type: 'normal',
             fields: [createDefaultField()],
             fieldGroups: [],
             approvalType: 'manual',
@@ -340,6 +342,29 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     </TabsContent>
                 </Tabs>
                  <FormMessage>{form.formState.errors.title?.root?.message}</FormMessage>
+
+                 <FormField
+                    control={form.control}
+                    name="type"
+                    render={({ field }) => (
+                        <FormItem className="space-y-3">
+                            <FormLabel>{t('template_form_type_label')}</FormLabel>
+                            <FormControl>
+                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl><RadioGroupItem value="normal" /></FormControl>
+                                        <FormLabel className="font-normal">{t('template_type_normal')}</FormLabel>
+                                    </FormItem>
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl><RadioGroupItem value="evaluation" /></FormControl>
+                                        <FormLabel className="font-normal">{t('template_type_evaluation')}</FormLabel>
+                                    </FormItem>
+                                </RadioGroup>
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
                  
                  <Separator />
 

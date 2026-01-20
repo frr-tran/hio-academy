@@ -795,7 +795,7 @@
     "submission_templates": "Submission Templates",
     "notif_submission_approved_title": "Your submission has been approved",
     "notif_submission_approved_message": "Your submission for course '{courseTitle}' has been approved.",
-    "notif_submission_rejected_title": "Your submission has been rejected",
+    "notif_submission_rejected_title": "Your submission needs review",
     "notif_submission_rejected_message": "Your submission for course '{courseTitle}' has been rejected. Please check and try again.",
     "cf_form_action_type_submission": "Submit Work",
     "cf_form_action_select_submission_template": "Select Submission Template",
@@ -843,5 +843,11 @@
     "submission_not_found": "This submission could not be found.",
     "submission_load_error": "Error loading submission details.",
     "req_dialog_step_complete_desc": "You have finished all the lessons. Complete the steps below to receive your certificate.",
-    "req_dialog_view_requirements": "View Requirements"
+    "req_dialog_view_requirements": "View Requirements",
+    "template_form_type_label": "Template Type",
+    "template_type_normal": "Normal Submission",
+    "template_type_evaluation": "Evaluation Form (for Appointments)",
+    "template_table_header_type": "Type",
+    "template_type_normal_short": "Normal",
+    "template_type_evaluation_short": "Evaluation"
 }

@@ -1,4 +1,3 @@
-
 'use client';
 import {
     getFirestore,
@@ -60,6 +59,7 @@ export interface SubmissionTemplate {
     id: string;
     title: string | { vi: string, en: string };
     description: string | { vi: string, en: string };
+    type: 'normal' | 'evaluation';
     fields?: SubmissionTemplateField[];
     fieldGroups?: SubmissionTemplateFieldGroup[];
     approvalType: 'manual' | 'auto';
