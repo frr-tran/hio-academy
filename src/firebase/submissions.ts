@@ -1,3 +1,4 @@
+
 'use client';
 import {
     getFirestore,
@@ -175,16 +176,21 @@ export interface Submission {
     reviewedAt?: Timestamp;
     reviewerId?: string;
     triggerType?: 'before-enroll' | 'after-learning';
+    appointmentId?: string;
 }
 
-export type CreateSubmissionData = Omit<Submission, 'id' | 'submittedAt' | 'reviewedAt' | 'reviewerId' | 'status' | 'score' | 'maxScore'> & {
+export type CreateSubmissionData = Omit<Submission, 'id' | 'submittedAt' | 'reviewedAt' | 'status' | 'score' | 'maxScore'> & {
     answers: { [fieldId: string]: string | File };
 };
 
 export async function createSubmission(data: CreateSubmissionData): Promise<string> {
     ensureFirebaseInitialized();
     const { storage } = initializeFirebase();
-    const submissionId = `${data.userId}_${data.templateId}`;
+    // For appointment evaluations, create a unique ID. Otherwise, use the user+template composite key.
+    const submissionId = data.appointmentId
+        ? doc(collection(db, `courses/${data.courseId}/submissions`)).id
+        : `${data.userId}_${data.templateId}`;
+        
     const submissionRef = doc(db, `courses/${data.courseId}/submissions`, submissionId);
 
     const answersToSave: { [key: string]: string } = {};
@@ -195,49 +201,66 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
         const answer = data.answers[fieldId];
         if (answer instanceof File) {
             filesToUpload.push({ fieldId, file: answer });
-        } else {
+        } else if (typeof answer === 'string') {
             answersToSave[fieldId] = answer;
         }
     }
     
     // Upload files and get their URLs
-    const fileUrls = await Promise.all(
-        filesToUpload.map(async ({ fieldId, file }) => {
-            const filePath = `submissions/${data.userId}/${data.courseId}/${submissionId}/${fieldId}-${file.name}`;
-            const fileRef = ref(storage, filePath);
-            const uploadTask = uploadBytesResumable(fileRef, file);
-            await uploadTask;
-            const url = await getDownloadURL(uploadTask.snapshot.ref);
-            return { fieldId, url };
-        })
-    );
-
-    // Add uploaded file URLs to the answers object
-    fileUrls.forEach(({ fieldId, url }) => {
-        answersToSave[fieldId] = url;
-    });
+    if (filesToUpload.length > 0) {
+        const fileUrls = await Promise.all(
+            filesToUpload.map(async ({ fieldId, file }) => {
+                const filePath = `submissions/${data.userId}/${data.courseId}/${submissionId}/${fieldId}-${file.name}`;
+                const fileRef = ref(storage, filePath);
+                const uploadTask = uploadBytesResumable(fileRef, file);
+                await uploadTask;
+                const url = await getDownloadURL(uploadTask.snapshot.ref);
+                return { fieldId, url };
+            })
+        );
+    
+        fileUrls.forEach(({ fieldId, url }) => {
+            answersToSave[fieldId] = url;
+        });
+    }
 
     const template = await getSubmissionTemplateById(data.templateId);
     let status: Submission['status'] = 'pending';
-    if (template?.approvalType === 'auto' && template.autoApprovalCriteria?.type === 'on-submit') {
+    if (template?.approvalType === 'auto' && template.autoApprovalCriteria?.type === 'on-submit' && !data.appointmentId) {
         status = 'auto-passed';
+    } else if (data.appointmentId) {
+        // Evaluations submitted by teachers are auto-approved.
+        status = 'approved';
     }
 
-    const finalData = {
+    const finalData: any = {
         userId: data.userId,
         courseId: data.courseId,
         templateId: data.templateId,
         answers: answersToSave,
         status: status,
         submittedAt: serverTimestamp(),
-        triggerType: data.triggerType,
     };
+
+    if (data.triggerType) finalData.triggerType = data.triggerType;
+    if (data.appointmentId) finalData.appointmentId = data.appointmentId;
+    if (data.reviewerId) finalData.reviewerId = data.reviewerId;
 
     try {
         await setDoc(submissionRef, finalData, { merge: true });
         
-        if(data.triggerType === 'before-enroll') {
+        if(data.triggerType === 'before-enroll' && status === 'auto-passed') {
             await checkAndEnrollUserAfterSubmission(data.userId, data.courseId);
+        }
+
+        // Only trigger Slack notification for student submissions, not teacher evaluations
+        if (!data.appointmentId) {
+            const notificationTriggerRef = doc(collection(db, 'submissionNotifications'));
+            await setDoc(notificationTriggerRef, {
+                submissionPath: submissionRef.path,
+                createdAt: serverTimestamp(),
+                source: 'createSubmission_client'
+            });
         }
 
         return submissionId;
@@ -245,7 +268,7 @@ export async function createSubmission(data: CreateSubmissionData): Promise<stri
     } catch (serverError: any) {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: submissionRef.path,
-            operation: 'create', // or update
+            operation: 'create',
             requestResourceData: finalData
         }));
         throw serverError;
@@ -276,8 +299,6 @@ export async function getSubmissionStatus(userId: string, courseId: string, temp
         const submission = await getSubmission(courseId, submissionId);
         return submission?.status || null;
     } catch (error) {
-        // If permission is denied trying to get the doc (because it doesn't exist),
-        // we can safely assume the status is "not submitted" and return null.
         console.warn('Could not check submission status (likely does not exist yet):', error);
         return null;
     }
