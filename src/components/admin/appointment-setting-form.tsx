@@ -18,6 +18,9 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { translateText } from '@/ai/flows/translate-text-flow';
+import { Switch } from '../ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
 
 const bilingualSchema = z.object({
   vi: z.string().optional(),
@@ -34,6 +37,8 @@ const appointmentSettingFormSchema = z.object({
   appointmentLength: z.coerce.number().min(5, "Độ dài phải ít nhất 5 phút.").default(30),
   availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")),
   address: z.string().optional(),
+  requiresEvaluation: z.boolean().optional(),
+  evaluationTemplateId: z.string().optional(),
 }).refine(data => {
     if (data.type === 'offline') {
         return !!data.address && data.address.length > 5;
@@ -50,6 +55,14 @@ const appointmentSettingFormSchema = z.object({
 }, {
     message: "appointment_settings_form_error_times_min",
     path: ['availableTimes'],
+}).refine(data => {
+    if (data.requiresEvaluation) {
+        return !!data.evaluationTemplateId;
+    }
+    return true;
+}, {
+    message: "Vui lòng chọn một mẫu đánh giá.",
+    path: ['evaluationTemplateId'],
 });
 
 
@@ -90,8 +103,22 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     const { user } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const [isLoading, setIsLoading] = useState(false);
+    const [submissionTemplates, setSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
+
+    useEffect(() => {
+        async function fetchTemplates() {
+            try {
+                const templates = await getAllSubmissionTemplates();
+                setSubmissionTemplates(templates);
+            } catch (error) {
+                console.error("Failed to fetch submission templates:", error);
+                toast({ variant: 'destructive', title: t('error'), description: 'Failed to load submission templates.' });
+            }
+        }
+        fetchTemplates();
+    }, [toast, t]);
 
     const form = useForm<AppointmentSettingFormValues>({
         resolver: zodResolver(appointmentSettingFormSchema),
@@ -102,6 +129,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             appointmentLength: setting.appointmentLength || 30,
             availableTimes: setting.availableTimes || ['09:00'],
             address: setting.address || '',
+            requiresEvaluation: setting.requiresEvaluation || false,
+            evaluationTemplateId: setting.evaluationTemplateId || '',
         } : {
             name: { vi: '', en: '' },
             type: 'online',
@@ -109,6 +138,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             appointmentLength: 30,
             availableTimes: ['09:00'],
             address: '',
+            requiresEvaluation: false,
+            evaluationTemplateId: '',
         },
     });
     
@@ -118,6 +149,7 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     });
 
     const appointmentType = form.watch('type');
+    const requiresEvaluation = form.watch('requiresEvaluation');
 
     async function onSubmit(values: AppointmentSettingFormValues) {
         if (!user) {
@@ -127,7 +159,12 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         setIsLoading(true);
         try {
             const translatedName = await autoTranslateBilingualField(values.name);
-            const finalValues = { ...values, name: translatedName };
+            
+            const finalValues = {
+                ...values,
+                name: translatedName,
+                evaluationTemplateId: values.requiresEvaluation ? values.evaluationTemplateId : '',
+            };
 
             if (setting) {
                 await updateAppointmentSetting(setting.id, finalValues);
@@ -149,6 +186,13 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             setIsLoading(false);
         }
     }
+    
+    const getDisplayTitle = (title: any) => {
+        if (typeof title === 'object' && title !== null) {
+          return title[language] || title.vi || title.en || '';
+        }
+        return title || '';
+    };
 
     return (
         <Form {...form}>
@@ -314,6 +358,53 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                     </div>
                 </div>
 
+                <Separator />
+
+                 <div className="space-y-4">
+                    <FormField
+                        control={form.control}
+                        name="requiresEvaluation"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <div className="space-y-0.5">
+                                    <FormLabel>Yêu cầu Bình luận/Đánh giá</FormLabel>
+                                    <p className="text-sm text-muted-foreground">Bật nếu buổi hẹn này cần giáo viên điền vào một form đánh giá sau khi kết thúc.</p>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                    {requiresEvaluation && (
+                        <FormField
+                            control={form.control}
+                            name="evaluationTemplateId"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Mẫu Đánh giá</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Chọn một mẫu bài nộp để đánh giá..." />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {submissionTemplates.map(template => (
+                                                <SelectItem key={template.id} value={template.id}>{getDisplayTitle(template.title)}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    )}
+                 </div>
+
                 <div className="flex items-center gap-4">
                     <Button type="submit" disabled={isLoading}>
                         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -327,4 +418,3 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
         </Form>
     );
 }
-

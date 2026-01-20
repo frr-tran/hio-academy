@@ -38,6 +38,8 @@ export interface AppointmentSetting {
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
+    requiresEvaluation?: boolean;
+    evaluationTemplateId?: string;
 }
 
 export type CreateAppointmentSettingData = Omit<AppointmentSetting, 'id' | 'createdAt' | 'updatedAt'>;
@@ -136,4 +138,3 @@ export async function deleteAppointmentSetting(id: string): Promise<void> {
         throw serverError;
     }
 }
-
