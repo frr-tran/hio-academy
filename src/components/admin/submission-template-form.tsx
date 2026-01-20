@@ -29,46 +29,52 @@ import { Label } from '../ui/label';
 import { getCourseById } from '@/firebase/courses';
 import type { Module } from '@/firebase/courses';
 
-const bilingualSchema = z.object({
+const requiredBilingualSchema = z.object({
   vi: z.string().optional(),
   en: z.string().optional(),
-}).refine(data => data.vi || data.en, {
+}).refine(data => (data.vi && data.vi.trim() !== '') || (data.en && data.en.trim() !== ''), {
     message: "Phải có ít nhất một ngôn ngữ được điền.",
     path: ["vi"],
 });
 
+const optionalBilingualSchema = z.object({
+  vi: z.string().optional(),
+  en: z.string().optional(),
+});
+
+
 const optionSchema = z.object({
   id: z.string(),
-  text: bilingualSchema,
+  text: requiredBilingualSchema,
 });
 
 const evaluationFieldSchema = z.object({
   type: z.enum(['text', 'radio']).default('text'),
-  criteria: bilingualSchema.optional(),
+  criteria: optionalBilingualSchema,
   options: z.array(optionSchema).optional(),
 });
 
 
 const fieldSchema = z.object({
     id: z.string(),
-    label: bilingualSchema,
+    label: requiredBilingualSchema,
     type: z.enum(['text', 'textarea', 'file', 'date', 'tel', 'email', 'radio']),
     required: z.boolean().default(false),
     options: z.array(optionSchema).optional(),
-    note: bilingualSchema.optional(),
+    note: optionalBilingualSchema,
     evaluation: evaluationFieldSchema.optional(),
 });
 
 const fieldGroupSchema = z.object({
     id: z.string(),
-    title: bilingualSchema,
+    title: requiredBilingualSchema,
     fields: z.array(fieldSchema).min(1, 'template_form_error_fields_in_group_min'),
     summary: fieldSchema.optional(),
 });
 
 const templateFormSchema = z.object({
-  title: bilingualSchema,
-  description: bilingualSchema,
+  title: requiredBilingualSchema,
+  description: optionalBilingualSchema,
   type: z.enum(['normal', 'evaluation']).default('normal'),
   fields: z.array(fieldSchema).optional(),
   fieldGroups: z.array(fieldGroupSchema).optional(),
@@ -364,6 +370,9 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         
         if (values.type === 'normal' && values.approvalType === 'auto') {
             dataToSave.autoApprovalCriteria = values.autoApprovalCriteria;
+        } else {
+            // Explicitly remove it if not applicable to prevent 'undefined' error
+            delete (dataToSave as any).autoApprovalCriteria;
         }
 
         try {
@@ -952,5 +961,3 @@ function EvaluationEditor({ form, basePath }: { form: any, basePath: string }) {
         </div>
     )
 }
-
-    
