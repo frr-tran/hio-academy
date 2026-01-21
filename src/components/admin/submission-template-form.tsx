@@ -135,19 +135,39 @@ const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
 
 // Helper function to recursively find a key with an `undefined` value.
 function findUndefined(obj: any, path = ''): string | null {
-  if (obj === undefined) {
-    return path;
-  }
-  if (obj && typeof obj === 'object') {
-    for (const key in obj) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        const newPath = path ? `${path}.${key}` : key;
-        const result = findUndefined(obj[key], newPath);
-        if (result) return result;
+    if (obj === undefined) {
+      return path;
+    }
+    if (obj && typeof obj === 'object' && !(obj instanceof Date) && !(obj instanceof File)) {
+      for (const key in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, key)) {
+          const newPath = path ? `${path}.${key}` : key;
+          const result = findUndefined(obj[key], newPath);
+          if (result) return result;
+        }
       }
     }
-  }
-  return null;
+    return null;
+}
+  
+function cleanData(data: any) {
+    if (Array.isArray(data)) {
+      return data.map(cleanData);
+    }
+    if (data && typeof data === 'object' && !(data instanceof Date) && !(data instanceof File)) {
+      const newData: any = {};
+      for (const key in data) {
+        if (data[key] !== undefined) {
+          newData[key] = cleanData(data[key]);
+        }
+      }
+      // Remove summary if it's an empty object after cleaning
+      if (newData.summary && Object.keys(newData.summary).length === 0) {
+        delete newData.summary;
+      }
+      return newData;
+    }
+    return data;
 }
 
 export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps) {
@@ -375,7 +395,9 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
 
-        const dataToSave: Partial<TemplateFormValues> = { ...values };
+        const cleanedValues = cleanData(values);
+
+        const dataToSave: Partial<TemplateFormValues> = { ...cleanedValues };
 
         if (dataToSave.type === 'evaluation') {
             dataToSave.approvalType = 'manual';
@@ -605,8 +627,9 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
     const basePath = groupIndex !== undefined ? `fieldGroups.${groupIndex}.fields.${fieldIndex}` : `fields.${fieldIndex}`;
     const fieldId = form.getValues(basePath).id;
     const fieldType = form.watch(`${basePath}.type`);
-    const templateType = form.watch('type');
     const isRequired = form.watch(`${basePath}.required`);
+    const [showNote, setShowNote] = useState(!!form.getValues(`${basePath}.note.vi`) || !!form.getValues(`${basePath}.note.en`));
+    const [showEvaluation, setShowEvaluation] = useState(!!form.getValues(`${basePath}.evaluation`));
 
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: fieldId});
     const style = { transform: CSS.Transform.toString(transform), transition };
@@ -640,23 +663,13 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                     }} defaultValue={field.value}>
                         <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
-                             {templateType === 'evaluation' ? (
-                                <>
-                                    <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
-                                    <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
-                                    <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
-                                </>
-                            ) : (
-                                <>
-                                    <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
-                                    <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
-                                    <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
-                                    <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
-                                    <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
-                                    <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
-                                    <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
-                                </>
-                             )}
+                            <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
+                            <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
+                            <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
+                            <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
+                            <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
+                            <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
+                            <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
                         </SelectContent>
                     </Select>
                     <FormMessage />
@@ -692,26 +705,68 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 <OptionsEditor form={form} fieldPath={basePath} />
             )}
 
-            {templateType === 'evaluation' && (
-                <div className="space-y-4 pt-4 border-t">
-                    <h4 className="font-medium text-sm text-muted-foreground mt-2">Ghi chú & Đánh giá (Tùy chọn)</h4>
-                    <Tabs defaultValue="vi" className="w-full">
-                        <TabsList className="grid w-full grid-cols-2">
-                            <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                            <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                        </TabsList>
-                        <TabsContent value="vi" className="mt-4">
-                            <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        </TabsContent>
-                        <TabsContent value="en" className="mt-4">
-                            <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        </TabsContent>
-                    </Tabs>
-                    <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
+            <Separator />
+            
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                    <FormLabel>Thêm Ghi chú</FormLabel>
+                    <FormDescription>Thêm gợi ý hoặc hướng dẫn cho trường này.</FormDescription>
                 </div>
+                <FormControl>
+                    <Switch
+                        checked={showNote}
+                        onCheckedChange={(checked) => {
+                            setShowNote(checked);
+                            if (!checked) {
+                                form.setValue(`${basePath}.note`, { vi: '', en: '' });
+                            }
+                        }}
+                    />
+                </FormControl>
+            </FormItem>
+
+            {showNote && (
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                        <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
             )}
 
-            <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Bắt buộc</FormLabel></FormItem>)} />
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                 <div className="space-y-0.5">
+                    <FormLabel>Thêm Đánh giá</FormLabel>
+                    <FormDescription>Thêm tiêu chí để giáo viên đánh giá câu trả lời.</FormDescription>
+                </div>
+                <FormControl>
+                    <Switch
+                        checked={showEvaluation}
+                        onCheckedChange={(checked) => {
+                            setShowEvaluation(checked);
+                            if (!checked) {
+                                form.setValue(`${basePath}.evaluation`, undefined);
+                            } else {
+                                form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
+                            }
+                        }}
+                    />
+                </FormControl>
+            </FormItem>
+
+            {showEvaluation && (
+                <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
+            )}
+
+
+            <Separator />
+            <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><div><FormLabel>Bắt buộc</FormLabel><FormDescription>Học viên phải điền trường này.</FormDescription></div></FormItem>)} />
         </div>
     );
 }
@@ -766,7 +821,6 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
         })
     );
 
-    const templateType = form.watch('type');
     const summaryFieldPath = `fieldGroups.${groupIndex}.summary`;
     const summaryField = form.watch(summaryFieldPath);
     
@@ -814,45 +868,44 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
                 </SortableContext>
             </DndContext>
             
-            {templateType === 'evaluation' && (
-                <div className="pt-4 mt-4 border-t-2 border-dashed">
-                    {!summaryField ? (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            className="w-full text-blue-600 hover:text-blue-700"
-                            onClick={() => form.setValue(summaryFieldPath, createDefaultField(), { shouldValidate: true })}
-                        >
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Thêm trường tổng kết cho Mục này
-                        </Button>
-                    ) : (
-                        <div className="space-y-4">
-                            <div className="flex justify-between items-center">
-                                <h4 className="font-semibold text-md">Trường Tổng kết Mục</h4>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => form.setValue(summaryFieldPath, undefined)}
-                                >
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                            </div>
-                            <SummaryFieldEditor form={form} groupIndex={groupIndex} />
+            <div className="pt-4 mt-4 border-t-2 border-dashed">
+                {!summaryField ? (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        className="w-full text-blue-600 hover:text-blue-700"
+                        onClick={() => form.setValue(summaryFieldPath, createDefaultField(), { shouldValidate: true })}
+                    >
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Thêm trường tổng kết cho Mục này
+                    </Button>
+                ) : (
+                    <div className="space-y-4">
+                        <div className="flex justify-between items-center">
+                            <h4 className="font-semibold text-md">Trường Tổng kết Mục</h4>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => form.setValue(summaryFieldPath, undefined)}
+                            >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
                         </div>
-                    )}
-                </div>
-            )}
+                        <SummaryFieldEditor form={form} groupIndex={groupIndex} />
+                    </div>
+                )}
+            </div>
          </div>
     );
 }
 
 function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: number }) {
     const basePath = `fieldGroups.${groupIndex}.summary`;
-    const templateType = form.watch('type');
     const isRequired = form.watch(`${basePath}.required`);
+    const [showNote, setShowNote] = useState(!!form.getValues(`${basePath}.note.vi`) || !!form.getValues(`${basePath}.note.en`));
+    const [showEvaluation, setShowEvaluation] = useState(!!form.getValues(`${basePath}.evaluation`));
   
     return (
       <div className="p-4 border rounded-lg bg-background/50 space-y-4">
@@ -894,23 +947,61 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
         </Tabs>
         <FormMessage>{(form.formState.errors as any)?.fieldGroups?.[groupIndex]?.summary?.label?.root?.message}</FormMessage>
         
-        {templateType === 'evaluation' && (
-            <div className="space-y-4 pt-4 border-t mt-4">
-                <h4 className="font-medium text-sm text-muted-foreground">Ghi chú & Đánh giá (Tùy chọn)</h4>
-                <Tabs defaultValue="vi" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                        <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="vi" className="mt-4">
-                        <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    </TabsContent>
-                    <TabsContent value="en" className="mt-4">
-                        <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    </TabsContent>
-                </Tabs>
-                <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
+        <Separator/>
+
+        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+            <div className="space-y-0.5">
+                <FormLabel>Thêm Ghi chú</FormLabel>
             </div>
+            <FormControl>
+                <Switch
+                    checked={showNote}
+                    onCheckedChange={(checked) => {
+                        setShowNote(checked);
+                        if (!checked) {
+                            form.setValue(`${basePath}.note`, { vi: '', en: '' });
+                        }
+                    }}
+                />
+            </FormControl>
+        </FormItem>
+
+        {showNote && (
+            <Tabs defaultValue="vi" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                    <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                </TabsList>
+                <TabsContent value="vi" className="mt-4">
+                    <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </TabsContent>
+                <TabsContent value="en" className="mt-4">
+                    <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                </TabsContent>
+            </Tabs>
+        )}
+
+        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+            <div className="space-y-0.5">
+                <FormLabel>Thêm Đánh giá</FormLabel>
+            </div>
+            <FormControl>
+                <Switch
+                    checked={showEvaluation}
+                    onCheckedChange={(checked) => {
+                        setShowEvaluation(checked);
+                        if (!checked) {
+                            form.setValue(`${basePath}.evaluation`, undefined);
+                        } else {
+                            form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
+                        }
+                    }}
+                />
+            </FormControl>
+        </FormItem>
+
+        {showEvaluation && (
+            <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
         )}
       </div>
     );
