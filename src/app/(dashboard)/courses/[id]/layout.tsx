@@ -287,7 +287,7 @@ export default function CourseLayout({ children }: { children: ReactNode }) {
     hasAccess,
   };
   
-  if (loading || authLoading) {
+  if (isLoading || authLoading || !user) {
     return (
         <div className="max-w-4xl mx-auto space-y-6">
             <Skeleton className="h-8 w-1/3" />
