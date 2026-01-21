@@ -143,15 +143,19 @@ function findUndefined(obj: any, path = ''): string | null {
   
 function cleanData(data: any) {
     if (Array.isArray(data)) {
-      return data.map(cleanData);
+      return data.map(cleanData).filter(item => item !== undefined);
     }
     if (data && typeof data === 'object' && !(data instanceof Date) && !(data instanceof File)) {
       const newData: any = {};
       for (const key in data) {
         if (data[key] !== undefined) {
-          newData[key] = cleanData(data[key]);
+          const cleanedValue = cleanData(data[key]);
+          if (cleanedValue !== undefined) {
+              newData[key] = cleanedValue;
+          }
         }
       }
+      // Specifically remove empty summary object
       if (newData.summary && Object.keys(newData.summary).length === 0) {
         delete newData.summary;
       }
@@ -1040,42 +1044,44 @@ function EvaluationEditor({ form, basePath }: { form: any, basePath: string }) {
                 )}
             />
 
-            {evaluationType === 'text' ? (
-                <Tabs defaultValue="vi" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="vi">Tiêu chí (VI)</TabsTrigger>
-                        <TabsTrigger value="en">Criteria (EN)</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="vi" className="mt-4">
-                        <FormField
-                            control={form.control}
-                            name={`${basePath}.criteria.vi`}
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea placeholder="Nhập tiêu chí để đánh giá câu trả lời này..." {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </TabsContent>
-                    <TabsContent value="en" className="mt-4">
-                        <FormField
-                            control={form.control}
-                            name={`${basePath}.criteria.en`}
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea placeholder="Enter the criteria to evaluate this answer..." {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </TabsContent>
-                </Tabs>
-            ) : (
+            <Tabs defaultValue="vi" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="vi">Ghi chú/Tiêu chí (VI)</TabsTrigger>
+                    <TabsTrigger value="en">Note/Criteria (EN)</TabsTrigger>
+                </TabsList>
+                <TabsContent value="vi" className="mt-4">
+                    <FormField
+                        control={form.control}
+                        name={`${basePath}.criteria.vi`}
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Nội dung hướng dẫn đánh giá (VI)</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Nhập tiêu chí hoặc ghi chú để hướng dẫn giáo viên cách đánh giá..." {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </TabsContent>
+                <TabsContent value="en" className="mt-4">
+                    <FormField
+                        control={form.control}
+                        name={`${basePath}.criteria.en`}
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Evaluation Guide Content (EN)</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Enter criteria or a note to guide the teacher on how to evaluate..." {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </TabsContent>
+            </Tabs>
+            
+            {evaluationType === 'radio' && (
                 <OptionsEditor form={form} fieldPath={basePath} />
             )}
         </div>
