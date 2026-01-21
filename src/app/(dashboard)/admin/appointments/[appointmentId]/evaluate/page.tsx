@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -23,50 +24,65 @@ import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
 // Reusable component to render a single form field
-const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => (
-    <FormField
-        key={field.id}
-        control={control}
-        name={field.id}
-        rules={{ required: field.required ? "This field is required" : false }}
-        render={({ field: formField }) => (
-            <FormItem className="space-y-2">
-                <FormLabel className={`font-medium ${field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}`}>{getDisplayValue(field.label)}</FormLabel>
-                {field.note && getDisplayValue(field.note) && (
-                    <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>
-                )}
-                {field.evaluation?.criteria && getDisplayValue(field.evaluation.criteria) && (
-                    <div className="!mt-2 p-2 bg-amber-50 border border-amber-200 rounded-md text-sm text-amber-900 flex items-start gap-2">
-                        <Info className="h-4 w-4 mt-0.5 flex-shrink-0"/>
-                        <div>
-                            <span className="font-semibold">Tiêu chí đánh giá:</span>
-                            <p className="whitespace-pre-wrap">{getDisplayValue(field.evaluation.criteria)}</p>
-                        </div>
-                    </div>
-                )}
-                <FormControl>
-                    {field.type === 'textarea' ? (
-                        <Textarea {...formField} />
-                    ) : field.type === 'radio' ? (
-                        <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
-                            {(field.options || []).map(option => (
-                                <FormItem key={option.id} className="flex items-center space-x-3 space-y-0">
-                                    <FormControl>
-                                        <RadioGroupItem value={getDisplayValue(option.text)} />
-                                    </FormControl>
-                                    <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
-                                </FormItem>
-                            ))}
-                        </RadioGroup>
-                    ) : (
-                        <Input type={field.type} {...formField} />
+const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
+    // If a field has no evaluation part, it shouldn't be rendered on this form.
+    if (!field.evaluation) {
+        return null;
+    }
+
+    const evaluationType = field.evaluation.type;
+    const evaluationOptions = field.evaluation.options || [];
+
+    return (
+        <FormField
+            key={field.id}
+            control={control}
+            name={field.id}
+            rules={{ required: field.required ? "This field is required" : false }}
+            render={({ field: formField }) => (
+                <FormItem className="space-y-2">
+                    {/* The label is the question being evaluated */}
+                    <FormLabel className={`font-medium ${field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}`}>{getDisplayValue(field.label)}</FormLabel>
+                    
+                    {/* The note for the original question */}
+                    {field.note && getDisplayValue(field.note) && (
+                        <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>
                     )}
-                </FormControl>
-                <FormMessage />
-            </FormItem>
-        )}
-    />
-);
+
+                    {/* The criteria for evaluation */}
+                    {field.evaluation?.criteria && getDisplayValue(field.evaluation.criteria) && (
+                        <div className="!mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md text-sm text-blue-900 flex items-start gap-2">
+                            <Info className="h-4 w-4 mt-0.5 flex-shrink-0"/>
+                            <div>
+                                <span className="font-semibold">Tiêu chí đánh giá:</span>
+                                <p className="whitespace-pre-wrap">{getDisplayValue(field.evaluation.criteria)}</p>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* The actual input for the teacher's evaluation */}
+                    <FormControl>
+                        {evaluationType === 'radio' ? (
+                            <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
+                                {evaluationOptions.map(option => (
+                                    <FormItem key={option.id} className="flex items-center space-x-3 space-y-0">
+                                        <FormControl>
+                                            <RadioGroupItem value={getDisplayValue(option.text)} />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
+                                    </FormItem>
+                                ))}
+                            </RadioGroup>
+                        ) : ( // Default to 'text'
+                            <Textarea {...formField} placeholder="Nhập đánh giá của bạn..."/>
+                        )}
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    );
+};
 
 const RenderSubmittedAnswer = ({ field, answer, getDisplayValue, t }: { field: SubmissionTemplateField, answer: string | undefined, getDisplayValue: (f: any) => string, t: (key: string) => string }) => {
     if (!answer) return null;
@@ -288,3 +304,5 @@ export default function EvaluateAppointmentPage() {
         </Card>
     )
 }
+
+    
