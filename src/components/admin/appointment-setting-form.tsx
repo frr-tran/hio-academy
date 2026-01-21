@@ -107,6 +107,9 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     const { t, language } = useTranslation();
     const [isLoading, setIsLoading] = useState(false);
     const [submissionTemplates, setSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
+    
+    // New state for the switch
+    const [showTimeFields, setShowTimeFields] = useState(!!setting?.startTime || !!setting?.endTime);
 
     useEffect(() => {
         async function fetchTemplates() {
@@ -171,8 +174,9 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                 evaluationTemplateId: values.requiresEvaluation ? values.evaluationTemplateId : '',
                 availableTimes: values.type === 'offline' ? [] : values.availableTimes,
                 address: values.type === 'online' ? '' : values.address,
-                startTime: values.type === 'online' ? '' : values.startTime,
-                endTime: values.type === 'online' ? '' : values.endTime,
+                // Only save time if the fields are shown
+                startTime: values.type === 'online' || !showTimeFields ? '' : values.startTime,
+                endTime: values.type === 'online' || !showTimeFields ? '' : values.endTime,
             };
 
             if (setting) {
@@ -332,36 +336,54 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                                 </FormItem>
                             )}
                         />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="startTime"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Thời gian bắt đầu (Tùy chọn)</FormLabel>
-                                        <FormDescription>Giờ hoạt động đề xuất cho lịch hẹn này.</FormDescription>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="endTime"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Thời gian kết thúc (Tùy chọn)</FormLabel>
-                                        <FormDescription>Chỉ mang tính thông tin cho quản trị viên.</FormDescription>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                                <FormLabel>Thiết lập khung giờ hoạt động</FormLabel>
+                                <FormDescription>Tùy chọn đặt thời gian bắt đầu và kết thúc cho các buổi hẹn offline.</FormDescription>
+                            </div>
+                            <FormControl>
+                                <Switch
+                                    checked={showTimeFields}
+                                    onCheckedChange={(checked) => {
+                                        setShowTimeFields(checked);
+                                        if (!checked) {
+                                            form.setValue('startTime', '');
+                                            form.setValue('endTime', '');
+                                        }
+                                    }}
+                                />
+                            </FormControl>
+                        </FormItem>
+                        {showTimeFields && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="startTime"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Thời gian bắt đầu (Tùy chọn)</FormLabel>
+                                            <FormControl>
+                                                <Input type="time" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="endTime"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Thời gian kết thúc (Tùy chọn)</FormLabel>
+                                            <FormControl>
+                                                <Input type="time" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                        )}
                     </div>
                 )}
 
