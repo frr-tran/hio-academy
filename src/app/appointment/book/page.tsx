@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Suspense, use } from 'react';
@@ -282,7 +281,7 @@ function AppointmentBooking() {
         <CardDescription className="text-center">
           {existingAppointment?.status === 'rejected' && <span className="text-destructive font-semibold">{t('appointment_rejected_prompt')}</span>}
           <br/>
-          {t('appointment_select_slot_for_course')} {course ? (typeof course.title === 'string' ? course.title : course.title.vi) : <Loader2 className="inline-block h-4 w-4 animate-spin"/>}
+          {isOffline ? 'Xác nhận tham gia buổi hẹn trực tiếp cho khóa học' : t('appointment_select_slot_for_course')} {course ? (typeof course.title === 'string' ? course.title : course.title.vi) : <Loader2 className="inline-block h-4 w-4 animate-spin"/>}
         </CardDescription>
       </CardHeader>
       <CardContent className={isOffline ? "" : "grid md:grid-cols-2 gap-8"}>
@@ -331,15 +330,26 @@ function AppointmentBooking() {
                         <p>{appointmentSetting?.address}</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
+                
+                 <div className="flex items-center gap-2">
                     <Clock className="h-5 w-5 text-muted-foreground" />
                     <div>
-                        <p className="font-medium">Các khung giờ có thể diễn ra:</p>
-                        <div className="flex flex-wrap gap-2 mt-1">
-                            {availableTimes.map(time => <Badge key={time} variant="secondary">{time}</Badge>)}
-                        </div>
+                        {appointmentSetting?.startTime && appointmentSetting?.endTime ? (
+                            <>
+                                <p className="font-medium">Thời gian hoạt động đề xuất:</p>
+                                <p>{appointmentSetting.startTime} - {appointmentSetting.endTime}</p>
+                            </>
+                        ) : (
+                            <>
+                                <p className="font-medium">Các khung giờ có thể diễn ra:</p>
+                                <div className="flex flex-wrap gap-2 mt-1">
+                                    {availableTimes.map(time => <Badge key={time} variant="secondary">{time}</Badge>)}
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
+
                 <p className="text-sm text-muted-foreground pt-2">Lưu ý: Bạn chỉ cần xác nhận tham gia. Thời gian và địa điểm cụ thể sẽ được giáo viên sắp xếp và thông báo sau.</p>
             </div>
         )}
