@@ -247,7 +247,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
     }
 
-    const getCourseContentForAI = async (courseId: string, addLog: (msg: string) => addLog) => {
+    const getCourseContentForAI = async (courseId: string, addLog: (msg: string) => void) => {
         addLog(`Fetching course content for ID: ${courseId}`);
         const course = await getCourseById(courseId);
         if (!course) {
@@ -266,8 +266,8 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             moduleContent = getBilingualDefault(module.content);
           }
       
-          if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\\nNội dung:\\n${moduleContent.vi}\\n\\n---\\n\\n`;
-          if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\\nContent:\\n${moduleContent.en}\\n\\n---\\n\\n`;
+          if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
+          if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
         });
         addLog(`Extracted content. VI length: ${content.vi.length}, EN length: ${content.en.length}`);
         return content;
@@ -316,7 +316,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     break;
                 }
     
-                const lines = value.split('\\n\\n');
+                const lines = value.split('\n\n');
                 for (const line of lines) {
                     if (line.startsWith('data: ')) {
                         const jsonString = line.substring(6);
@@ -371,7 +371,6 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         if (values.type === 'normal' && values.approvalType === 'auto') {
             dataToSave.autoApprovalCriteria = values.autoApprovalCriteria;
         } else {
-            // Explicitly remove it if not applicable to prevent 'undefined' error
             delete (dataToSave as any).autoApprovalCriteria;
         }
 
@@ -397,10 +396,19 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             setIsLoading(false);
         }
     }
+    
+    const onInvalid = (errors: any) => {
+        console.error("Validation errors:", errors);
+        toast({
+            variant: "destructive",
+            title: "Lỗi xác thực",
+            description: "Một số trường bắt buộc đang bị thiếu. Vui lòng kiểm tra console để biết chi tiết.",
+        });
+    };
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-8">
                 <Tabs defaultValue="vi" className="w-full">
                     <TabsList className="grid w-full grid-cols-2">
                         <TabsTrigger value="vi">Tiếng Việt</TabsTrigger>
@@ -482,7 +490,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                                         <div className="mt-4 p-4 bg-black text-white rounded-md max-h-60 overflow-y-auto">
                                             <p className="font-semibold text-sm mb-2">Debug Console:</p>
                                             <pre className="text-xs whitespace-pre-wrap">
-                                                {debugLog.join('\\n')}
+                                                {debugLog.join('\n')}
                                             </pre>
                                         </div>
                                     )}
@@ -639,7 +647,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 <TabsContent value="vi" className="mt-4">
                     <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Nhãn (VI) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
+                             <FormLabel>Nhãn (VI) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
                             <FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
@@ -648,7 +656,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 <TabsContent value="en" className="mt-4">
                     <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Label (EN) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
+                             <FormLabel>Label (EN) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
                             <FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
@@ -836,7 +844,7 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
               name={`${basePath}.label.vi`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nhãn tổng kết (VI) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
+                  <FormLabel>Nhãn tổng kết (VI) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
                   <FormControl>
                     <Input placeholder="Ví dụ: Tổng kết mục 1" {...field} />
                   </FormControl>
@@ -851,7 +859,7 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
               name={`${basePath}.label.en`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Summary Label (EN) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
+                  <FormLabel>Summary Label (EN) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g., Section 1 Summary" {...field} />
                   </FormControl>
