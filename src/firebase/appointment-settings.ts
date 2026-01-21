@@ -35,6 +35,8 @@ export interface AppointmentSetting {
     appointmentLength: number; // in minutes
     availableTimes: string[];
     address?: string;
+    startTime?: string;
+    endTime?: string;
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;

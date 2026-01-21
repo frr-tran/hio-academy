@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
@@ -36,6 +36,8 @@ const appointmentSettingFormSchema = z.object({
   appointmentLength: z.coerce.number().min(5, "Độ dài phải ít nhất 5 phút.").default(30),
   availableTimes: z.array(z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "appointment_settings_form_error_time_invalid")),
   address: z.string().optional(),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: "Định dạng thời gian không hợp lệ (HH:mm)" }).optional().or(z.literal('')),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: "Định dạng thời gian không hợp lệ (HH:mm)" }).optional().or(z.literal('')),
   requiresEvaluation: z.boolean().optional(),
   evaluationTemplateId: z.string().optional(),
 }).refine(data => {
@@ -128,6 +130,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             appointmentLength: setting.appointmentLength || 30,
             availableTimes: setting.availableTimes || [],
             address: setting.address || '',
+            startTime: setting.startTime || '',
+            endTime: setting.endTime || '',
             requiresEvaluation: setting.requiresEvaluation || false,
             evaluationTemplateId: setting.evaluationTemplateId || '',
         } : {
@@ -137,6 +141,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             appointmentLength: 30,
             availableTimes: ['09:00'],
             address: '',
+            startTime: '',
+            endTime: '',
             requiresEvaluation: false,
             evaluationTemplateId: '',
         },
@@ -164,6 +170,9 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                 name: translatedName,
                 evaluationTemplateId: values.requiresEvaluation ? values.evaluationTemplateId : '',
                 availableTimes: values.type === 'offline' ? [] : values.availableTimes,
+                address: values.type === 'online' ? '' : values.address,
+                startTime: values.type === 'online' ? '' : values.startTime,
+                endTime: values.type === 'online' ? '' : values.endTime,
             };
 
             if (setting) {
@@ -309,19 +318,51 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                 )}
                 
                 {appointmentType === 'offline' && (
-                     <FormField
-                        control={form.control}
-                        name="address"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>{t('appointment_settings_form_address_label')}</FormLabel>
-                            <FormControl>
-                                <Input placeholder={t('appointment_settings_form_address_placeholder')} {...field} />
-                            </FormControl>
-                            <FormMessage>{form.formState.errors.address?.message && t(form.formState.errors.address.message as any)}</FormMessage>
-                            </FormItem>
-                        )}
-                    />
+                    <div className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="address"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>{t('appointment_settings_form_address_label')}</FormLabel>
+                                <FormControl>
+                                    <Input placeholder={t('appointment_settings_form_address_placeholder')} {...field} />
+                                </FormControl>
+                                <FormMessage>{form.formState.errors.address?.message && t(form.formState.errors.address.message as any)}</FormMessage>
+                                </FormItem>
+                            )}
+                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="startTime"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Thời gian bắt đầu (Tùy chọn)</FormLabel>
+                                        <FormDescription>Giờ hoạt động đề xuất cho lịch hẹn này.</FormDescription>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="endTime"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Thời gian kết thúc (Tùy chọn)</FormLabel>
+                                        <FormDescription>Chỉ mang tính thông tin cho quản trị viên.</FormDescription>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+                    </div>
                 )}
 
                 {appointmentType === 'online' && (
