@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -116,7 +117,6 @@ const createDefaultField = (): z.infer<typeof fieldSchema> => ({
     required: false,
     options: [],
     note: { vi: '', en: '' },
-    evaluation: { type: 'text', criteria: { vi: '', en: '' }, options: [] },
 });
 
 const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
@@ -150,15 +150,16 @@ function cleanData(data: any) {
         for (const key in data) {
             if (data[key] !== undefined) {
                 const cleanedValue = cleanData(data[key]);
+                // Special check for summary: if it becomes an empty object after cleaning, remove it
+                if (key === 'summary' && cleanedValue && Object.keys(cleanedValue).length === 0) {
+                   continue;
+                }
                 if (cleanedValue !== undefined) {
-                    if (key === 'summary' && Object.keys(cleanedValue).length === 0) {
-                        continue; 
-                    }
                     newData[key] = cleanedValue;
                 }
             }
         }
-        if (Object.keys(newData).length === 0) {
+        if (Object.keys(newData).length === 0 && !Array.isArray(data)) {
             return undefined;
         }
         return newData;
@@ -501,10 +502,10 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
 
             const cleanedValues = cleanData(valuesWithTranslations);
             
+            console.log("Submitting cleaned data:", cleanedValues);
             const undefinedFieldPath = findUndefined(cleanedValues);
             if (undefinedFieldPath) {
-                console.error('Found undefined value in submission data at path:', undefinedFieldPath);
-                console.error('Full data object:', cleanedValues);
+                console.error('Found undefined value in submission data at path:', undefinedFieldPath, 'Full data object:', cleanedValues);
                 toast({
                     variant: 'destructive',
                     title: 'Lỗi Dữ liệu Không hợp lệ',
@@ -524,7 +525,6 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                 delete dataToSave.autoApprovalCriteria;
             }
 
-            console.log("Submitting cleaned data:", dataToSave);
 
             if (template) {
                 await updateSubmissionTemplate(template.id, dataToSave as UpdateSubmissionTemplateData);
@@ -713,8 +713,8 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                 </DndContext>
 
                 <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_field')}</Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_group')}</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4 animate-spin" />{t('template_form_add_field')}</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}><PlusCircle className="mr-2 h-4 w-4 animate-spin" />{t('template_form_add_group')}</Button>
                 </div>
                  <FormMessage>{form.formState.errors.fields?.root?.message && t(form.formState.errors.fields.root.message as any)}</FormMessage>
                 
