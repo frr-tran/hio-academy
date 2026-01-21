@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Loader2, ArrowLeft, File as FileIcon, Info } from 'lucide-react';
@@ -23,64 +24,112 @@ import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
 const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
-    // Part 1: Render the primary input for note-taking. It's always a textarea for the teacher.
-    const primaryInput = (
-        <FormField
-            control={control}
-            name={field.id}
-            render={({ field: formField }) => (
-                <FormItem>
-                    <FormLabel className="font-semibold text-base">{getDisplayValue(field.label)}</FormLabel>
-                    {field.note && getDisplayValue(field.note) && <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>}
-                    <FormControl>
-                        <Textarea {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50" />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
-    );
+    const hasEvaluation = !!field.evaluation;
 
-    // Part 2: Render the evaluation input, if it exists.
-    const evaluationInput = field.evaluation && (
-        <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 rounded-md space-y-3">
-            <h4 className="font-semibold text-blue-900 dark:text-blue-200">Đánh giá của Giáo viên</h4>
-            {field.evaluation.criteria && getDisplayValue(field.evaluation.criteria) && (
-                <div className="text-sm text-blue-800 dark:text-blue-300 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: getDisplayValue(field.evaluation.criteria).replace(/\n/g, '<br/>') }} />
-            )}
-
+    if (hasEvaluation) {
+        // SCENARIO 1: Field WITH evaluation
+        const notesInput = (
             <FormField
                 control={control}
-                name={`${field.id}_evaluation`}
+                name={field.id}
                 render={({ field: formField }) => (
                     <FormItem>
-                         <FormControl>
-                            {field.evaluation?.type === 'radio' && field.evaluation.options ? (
-                                <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
-                                    {field.evaluation.options.map(option => (
-                                        <FormItem key={option.id} className="flex items-center space-x-3">
-                                            <FormControl><RadioGroupItem value={getDisplayValue(option.text)} /></FormControl>
-                                            <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
-                                        </FormItem>
-                                    ))}
-                                </RadioGroup>
-                            ) : (
-                                <Textarea {...formField} placeholder="Nhập đánh giá chi tiết..." />
-                            )}
+                        <FormLabel className="font-semibold text-base">{getDisplayValue(field.label)}</FormLabel>
+                        {field.note && getDisplayValue(field.note) && <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>}
+                        <FormControl>
+                            <Textarea {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50" />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
                 )}
             />
-        </div>
-    );
+        );
 
-    return (
-        <div className="p-4 border rounded-lg bg-background">
-            {primaryInput}
-            {evaluationInput}
-        </div>
-    );
+        const evaluationInput = (
+            <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 rounded-md space-y-3">
+                <h4 className="font-semibold text-blue-900 dark:text-blue-200">Đánh giá của Giáo viên</h4>
+                {field.evaluation!.criteria && getDisplayValue(field.evaluation!.criteria) && (
+                    <div className="text-sm text-blue-800 dark:text-blue-300 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: getDisplayValue(field.evaluation!.criteria).replace(/\n/g, '<br/>') }} />
+                )}
+                <FormField
+                    control={control}
+                    name={`${field.id}_evaluation`}
+                    render={({ field: formField }) => (
+                        <FormItem>
+                            <FormControl>
+                                {field.evaluation!.type === 'radio' && field.evaluation!.options ? (
+                                    <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
+                                        {field.evaluation!.options.map(option => (
+                                            <FormItem key={option.id} className="flex items-center space-x-3">
+                                                <FormControl><RadioGroupItem value={getDisplayValue(option.text)} /></FormControl>
+                                                <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
+                                            </FormItem>
+                                        ))}
+                                    </RadioGroup>
+                                ) : (
+                                    <Textarea {...formField} placeholder="Nhập đánh giá chi tiết..." />
+                                )}
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            </div>
+        );
+
+        return (
+            <div className="p-4 border rounded-lg bg-background">
+                {notesInput}
+                {evaluationInput}
+            </div>
+        );
+    } else {
+        // SCENARIO 2: Field WITHOUT evaluation
+        return (
+             <div className="p-4 border rounded-lg bg-background">
+                <FormField
+                    control={control}
+                    name={field.id}
+                    render={({ field: formField }) => (
+                        <FormItem>
+                            <FormLabel className="font-semibold text-base">{getDisplayValue(field.label)}</FormLabel>
+                            {field.note && getDisplayValue(field.note) && <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>}
+                            <FormControl>
+                                {(() => {
+                                    switch(field.type) {
+                                        case 'textarea':
+                                            return <Textarea {...formField} placeholder="Nhập câu trả lời..."/>;
+                                        case 'radio':
+                                            return (
+                                                <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
+                                                    {field.options?.map(option => (
+                                                        <FormItem key={option.id} className="flex items-center space-x-3">
+                                                            <FormControl><RadioGroupItem value={getDisplayValue(option.text)} /></FormControl>
+                                                            <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
+                                                        </FormItem>
+                                                    ))}
+                                                </RadioGroup>
+                                            );
+                                        case 'file':
+                                            // File inputs are complex to handle here without state management for the file itself.
+                                            // For this evaluation form, we'll render a disabled text input.
+                                            return <Input type="text" value="File upload fields are not editable here." disabled />;
+                                        case 'date':
+                                        case 'tel':
+                                        case 'email':
+                                        case 'text':
+                                        default:
+                                            return <Input type={field.type} {...formField} placeholder="Nhập câu trả lời..."/>;
+                                    }
+                                })()}
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            </div>
+        );
+    }
 };
 
 
@@ -89,21 +138,36 @@ const RenderSubmittedAnswer = ({ field, answers, getDisplayValue, t }: { field: 
     const evaluationAnswer = answers[`${field.id}_evaluation`];
 
     if (!primaryAnswer && !evaluationAnswer) return null;
+    
+    const hasEvaluation = !!field.evaluation;
 
     return (
         <div className="text-sm space-y-3 p-4 border rounded-md">
             <p className="font-semibold text-foreground">{getDisplayValue(field.label) || field.id}</p>
-            {primaryAnswer && (
-                 <div>
-                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Ghi chú câu trả lời:</p>
-                    <p className="mt-1 p-2 bg-gray-100 dark:bg-gray-800 rounded-md whitespace-pre-wrap">{primaryAnswer}</p>
-                 </div>
-            )}
-             {evaluationAnswer && (
-                 <div>
-                    <p className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Đánh giá của giáo viên:</p>
-                    <p className="mt-1 p-2 bg-blue-50 dark:bg-blue-900/30 rounded-md text-blue-900 dark:text-blue-200">{evaluationAnswer}</p>
-                 </div>
+            {hasEvaluation ? (
+                <>
+                    {primaryAnswer && (
+                         <div>
+                            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Ghi chú câu trả lời:</p>
+                            <p className="mt-1 p-2 bg-gray-100 dark:bg-gray-800 rounded-md whitespace-pre-wrap">{primaryAnswer}</p>
+                         </div>
+                    )}
+                     {evaluationAnswer && (
+                         <div>
+                            <p className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Đánh giá của giáo viên:</p>
+                            <p className="mt-1 p-2 bg-blue-50 dark:bg-blue-900/30 rounded-md text-blue-900 dark:text-blue-200">{evaluationAnswer}</p>
+                         </div>
+                    )}
+                </>
+            ) : (
+                 <>
+                    {primaryAnswer && (
+                        <div>
+                            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Giá trị:</p>
+                            <p className="mt-1 p-2 bg-gray-100 dark:bg-gray-800 rounded-md whitespace-pre-wrap">{primaryAnswer}</p>
+                        </div>
+                    )}
+                </>
             )}
         </div>
     )
@@ -323,5 +387,3 @@ export default function EvaluateAppointmentPage() {
         </Card>
     )
 }
-
-    
