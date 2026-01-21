@@ -77,7 +77,7 @@ const EvaluationSummary = ({ template, values, getDisplayValue }: { template: Su
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead className="w-3/5">Mục</TableHead>
+                                        <TableHead className="w-3/4">Mục</TableHead>
                                         <TableHead>Đánh giá</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -99,7 +99,7 @@ const EvaluationSummary = ({ template, values, getDisplayValue }: { template: Su
 }
 
 const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
-    const hasEvaluation = field.evaluation && (Object.keys(field.evaluation).length > 0 && field.evaluation.type);
+    const hasEvaluation = field.evaluation && field.evaluation.type && (field.evaluation.criteria?.vi || field.evaluation.criteria?.en || field.evaluation.options?.length);
 
     if (hasEvaluation) {
         const notesInput = (
@@ -111,7 +111,7 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                         <FormLabel className="font-semibold text-base">{getDisplayValue(field.label)}</FormLabel>
                         {field.note && getDisplayValue(field.note) && <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>}
                         <FormControl>
-                            {(() => {
+                             {(() => {
                                 switch(field.type) {
                                     case 'textarea':
                                         return <Textarea {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50"/>;
@@ -183,7 +183,6 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
             </div>
         );
     } else {
-        // SCENARIO 2: Field WITHOUT evaluation - Renders the direct input for the teacher.
         return (
              <div className="p-4 border rounded-lg bg-background">
                 <FormField
@@ -235,7 +234,7 @@ const RenderSubmittedAnswer = ({ field, answers, getDisplayValue }: { field: Sub
     const primaryAnswer = answers[field.id];
     const evaluationAnswer = answers[`${field.id}_evaluation`];
 
-    const hasEvaluation = field.evaluation && (Object.keys(field.evaluation).length > 0 && field.evaluation.type);
+    const hasEvaluation = field.evaluation && field.evaluation.type && (field.evaluation.criteria?.vi || field.evaluation.criteria?.en || field.evaluation.options?.length);
 
     // Only render if there's some data to show
     if (!primaryAnswer && !evaluationAnswer) return null;
@@ -504,3 +503,5 @@ export default function EvaluateAppointmentPage() {
         </Card>
     )
 }
+
+    
