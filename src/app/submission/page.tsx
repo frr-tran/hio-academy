@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Suspense, useState, useEffect, useCallback } from 'react';
@@ -234,7 +235,9 @@ function SubmissionForm() {
 
         return (
             <div key={field.id} className="space-y-2">
-                <Label htmlFor={field.id} className={`font-medium ${field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}`}>{label}</Label>
+                <Label htmlFor={field.id} className="font-medium">
+                    {label}{field.required && <span className="text-destructive ml-1">*</span>}
+                </Label>
                 {field.type === 'textarea' ? (
                     <Textarea id={field.id} value={value} onChange={(e) => handleInputChange(field.id, e.target.value)} />
                 ) : field.type === 'file' ? (
@@ -302,3 +305,5 @@ export default function SubmissionPage() {
         </Suspense>
     );
 }
+
+    

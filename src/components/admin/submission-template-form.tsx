@@ -266,8 +266,8 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             moduleContent = getBilingualDefault(module.content);
           }
       
-          if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\nNội dung:\n${moduleContent.vi}\n\n---\n\n`;
-          if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\nContent:\n${moduleContent.en}\n\n---\n\n`;
+          if (moduleContent.vi) content.vi += `Tiêu đề bài học: ${moduleTitle.vi}\\nNội dung:\\n${moduleContent.vi}\\n\\n---\\n\\n`;
+          if (moduleContent.en) content.en += `Lesson Title: ${moduleTitle.en}\\nContent:\\n${moduleContent.en}\\n\\n---\\n\\n`;
         });
         addLog(`Extracted content. VI length: ${content.vi.length}, EN length: ${content.en.length}`);
         return content;
@@ -316,7 +316,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     break;
                 }
     
-                const lines = value.split('\n\n');
+                const lines = value.split('\\n\\n');
                 for (const line of lines) {
                     if (line.startsWith('data: ')) {
                         const jsonString = line.substring(6);
@@ -482,7 +482,7 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                                         <div className="mt-4 p-4 bg-black text-white rounded-md max-h-60 overflow-y-auto">
                                             <p className="font-semibold text-sm mb-2">Debug Console:</p>
                                             <pre className="text-xs whitespace-pre-wrap">
-                                                {debugLog.join('\n')}
+                                                {debugLog.join('\\n')}
                                             </pre>
                                         </div>
                                     )}
@@ -575,7 +575,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
     const fieldId = form.getValues(basePath).id;
     const fieldType = form.watch(`${basePath}.type`);
     const templateType = form.watch('type');
-    const [isAdvancedVisible, setIsAdvancedVisible] = useState(false);
+    const isRequired = form.watch(`${basePath}.required`);
 
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: fieldId});
     const style = { transform: CSS.Transform.toString(transform), transition };
@@ -637,10 +637,22 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                     <TabsTrigger value="en">Label (EN)</TabsTrigger>
                 </TabsList>
                 <TabsContent value="vi" className="mt-4">
-                    <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (<FormItem><FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Nhãn (VI) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
+                            <FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                 </TabsContent>
                 <TabsContent value="en" className="mt-4">
-                    <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (<FormItem><FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Label (EN) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
+                            <FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                 </TabsContent>
             </Tabs>
              <FormMessage>{(form.formState.errors as any)?.[basePath]?.label?.root?.message}</FormMessage>
@@ -651,27 +663,20 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
 
             {templateType === 'evaluation' && (
                 <div className="space-y-4 pt-4 border-t">
-                     <Button type="button" variant="link" size="sm" onClick={() => setIsAdvancedVisible(prev => !prev)} className="px-0 text-muted-foreground">
-                        <Settings2 className="mr-2 h-4 w-4" />
-                        {isAdvancedVisible ? 'Ẩn ghi chú & đánh giá' : 'Thêm ghi chú & đánh giá'}
-                    </Button>
-                    {isAdvancedVisible && (
-                        <div className="space-y-4 pt-2 animate-in fade-in-0">
-                            <Tabs defaultValue="vi" className="w-full">
-                                <TabsList className="grid w-full grid-cols-2">
-                                    <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                                    <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                                </TabsList>
-                                <TabsContent value="vi" className="mt-4">
-                                    <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                </TabsContent>
-                                <TabsContent value="en" className="mt-4">
-                                    <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                </TabsContent>
-                            </Tabs>
-                            <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
-                        </div>
-                    )}
+                    <h4 className="font-medium text-sm text-muted-foreground mt-2">Ghi chú & Đánh giá (Tùy chọn)</h4>
+                    <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                            <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4">
+                            <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4">
+                            <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                    </Tabs>
+                    <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
                 </div>
             )}
 
@@ -816,7 +821,7 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
 function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: number }) {
     const basePath = `fieldGroups.${groupIndex}.summary`;
     const templateType = form.watch('type');
-    const [isAdvancedVisible, setIsAdvancedVisible] = useState(false);
+    const isRequired = form.watch(`${basePath}.required`);
   
     return (
       <div className="p-4 border rounded-lg bg-background/50 space-y-4">
@@ -831,6 +836,7 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
               name={`${basePath}.label.vi`}
               render={({ field }) => (
                 <FormItem>
+                  <FormLabel>Nhãn tổng kết (VI) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
                   <FormControl>
                     <Input placeholder="Ví dụ: Tổng kết mục 1" {...field} />
                   </FormControl>
@@ -845,6 +851,7 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
               name={`${basePath}.label.en`}
               render={({ field }) => (
                 <FormItem>
+                  <FormLabel>Summary Label (EN) {isRequired && <span className="text-red-500">*</span>}</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g., Section 1 Summary" {...field} />
                   </FormControl>
@@ -858,27 +865,20 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
         
         {templateType === 'evaluation' && (
             <div className="space-y-4 pt-4 border-t mt-4">
-                <Button type="button" variant="link" size="sm" onClick={() => setIsAdvancedVisible(prev => !prev)} className="px-0 text-muted-foreground">
-                    <Settings2 className="mr-2 h-4 w-4" />
-                    {isAdvancedVisible ? 'Ẩn ghi chú & đánh giá' : 'Thêm ghi chú & đánh giá'}
-                </Button>
-                {isAdvancedVisible && (
-                     <div className="space-y-4 pt-2 animate-in fade-in-0">
-                        <Tabs defaultValue="vi" className="w-full">
-                            <TabsList className="grid w-full grid-cols-2">
-                                <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                                <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                            </TabsList>
-                            <TabsContent value="vi" className="mt-4">
-                                <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                            </TabsContent>
-                            <TabsContent value="en" className="mt-4">
-                                <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                            </TabsContent>
-                        </Tabs>
-                        <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
-                    </div>
-                )}
+                <h4 className="font-medium text-sm text-muted-foreground">Ghi chú & Đánh giá (Tùy chọn)</h4>
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                        <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
+                <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
             </div>
         )}
       </div>
@@ -961,3 +961,5 @@ function EvaluationEditor({ form, basePath }: { form: any, basePath: string }) {
         </div>
     )
 }
+
+    
