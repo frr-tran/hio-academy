@@ -46,6 +46,13 @@ export default function SubmissionTemplatesPage() {
     const [flows, setFlows] = useState<CourseFlow[]>([]);
     const [loading, setLoading] = useState(true);
 
+    const getDisplayTitle = (name: any) => {
+        if (typeof name === 'object' && name !== null) {
+          return name[language] || name.vi;
+        }
+        return name;
+    };
+
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
@@ -93,17 +100,33 @@ export default function SubmissionTemplatesPage() {
         return map;
     }, [flows]);
 
+    const settingsByTemplateId = useMemo(() => {
+        const map = new Map<string, string[]>();
+        if (!settings) return map;
+
+        settings.forEach(setting => {
+            if (setting.requiresEvaluation && setting.evaluationTemplateId) {
+                const templateId = setting.evaluationTemplateId;
+                if (!map.has(templateId)) {
+                    map.set(templateId, []);
+                }
+                map.get(templateId)!.push(getDisplayTitle(setting.name));
+            }
+        });
+        return map;
+    }, [settings, language]);
+
 
     const handleDelete = async (templateId: string) => {
-        const isUsedInSettings = settings.some(s => s.requiresEvaluation && s.evaluationTemplateId === templateId);
+        const usedInSettingsList = settings.filter(s => s.requiresEvaluation && s.evaluationTemplateId === templateId).map(s => getDisplayTitle(s.name));
         const usedInFlows = flowsByTemplateId.get(templateId) || [];
 
         let inUseError = '';
-        if (isUsedInSettings) {
-            inUseError += "Mẫu này đang được sử dụng bởi một hoặc nhiều Cài đặt Lịch hẹn. ";
+        if (usedInSettingsList.length > 0) {
+            inUseError += `Mẫu này đang được sử dụng trong Cài đặt Lịch hẹn: ${usedInSettingsList.join(', ')}. `;
         }
         if (usedInFlows.length > 0) {
-            inUseError += `Mẫu này đang được sử dụng trong các luồng: ${usedInFlows.join(', ')}.`;
+            inUseError += `Mẫu này đang được sử dụng trong Luồng khóa học: ${usedInFlows.join(', ')}.`;
         }
 
         if (inUseError) {
@@ -131,12 +154,6 @@ export default function SubmissionTemplatesPage() {
         }
     };
     
-    const getDisplayTitle = (name: any) => {
-        if (typeof name === 'object' && name !== null) {
-          return name[language] || name.vi;
-        }
-        return name;
-    };
 
     return (
         <Card>
@@ -161,7 +178,7 @@ export default function SubmissionTemplatesPage() {
                             <TableRow>
                                 <TableHead>{t('template_table_header_title')}</TableHead>
                                 <TableHead>{t('template_table_header_type')}</TableHead>
-                                <TableHead>Sử dụng trong Flow</TableHead>
+                                <TableHead>Sử dụng trong Flow / Lịch hẹn</TableHead>
                                 <TableHead>{t('template_table_header_fields')}</TableHead>
                                 <TableHead>{t('template_table_header_groups')}</TableHead>
                                 <TableHead>{t('template_table_header_approval')}</TableHead>
@@ -185,9 +202,10 @@ export default function SubmissionTemplatesPage() {
                                 ))
                             ) : templates.length > 0 ? (
                                 templates.map(template => {
-                                    const isUsedInSettings = settings.some(s => s.requiresEvaluation && s.evaluationTemplateId === template.id);
                                     const usedInFlows = flowsByTemplateId.get(template.id) || [];
-                                    const isUsed = isUsedInSettings || usedInFlows.length > 0;
+                                    const usedInSettings = settingsByTemplateId.get(template.id) || [];
+                                    const totalUsages = usedInFlows.length + usedInSettings.length;
+                                    const isUsed = totalUsages > 0;
                                     
                                     return (
                                     <TableRow key={template.id}>
@@ -198,15 +216,30 @@ export default function SubmissionTemplatesPage() {
                                             </Badge>
                                         </TableCell>
                                         <TableCell>
-                                            {usedInFlows.length > 0 ? (
+                                            {totalUsages > 0 ? (
                                                 <Popover>
                                                     <PopoverTrigger asChild>
-                                                        <Badge variant="outline" className="cursor-pointer">{usedInFlows.length} luồng</Badge>
+                                                        <Badge variant="outline" className="cursor-pointer">{totalUsages} nơi sử dụng</Badge>
                                                     </PopoverTrigger>
-                                                    <PopoverContent className="w-auto p-2">
-                                                        <ul className="list-disc pl-5 space-y-1">
-                                                            {usedInFlows.map((flowName, i) => <li key={i} className="text-sm">{flowName}</li>)}
-                                                        </ul>
+                                                    <PopoverContent className="w-auto p-3 max-w-sm">
+                                                        <div className="space-y-3">
+                                                            {usedInFlows.length > 0 && (
+                                                                <div>
+                                                                    <p className="text-xs font-semibold text-muted-foreground">Luồng khóa học:</p>
+                                                                    <ul className="list-disc pl-5 space-y-1 mt-1">
+                                                                        {usedInFlows.map((flowName, i) => <li key={`flow-${i}`} className="text-sm">{flowName}</li>)}
+                                                                    </ul>
+                                                                </div>
+                                                            )}
+                                                            {usedInSettings.length > 0 && (
+                                                                <div>
+                                                                    <p className="text-xs font-semibold text-muted-foreground">Cài đặt lịch hẹn:</p>
+                                                                    <ul className="list-disc pl-5 space-y-1 mt-1">
+                                                                        {usedInSettings.map((settingName, i) => <li key={`setting-${i}`} className="text-sm">{settingName}</li>)}
+                                                                    </ul>
+                                                                </div>
+                                                            )}
+                                                        </div>
                                                     </PopoverContent>
                                                 </Popover>
                                             ) : (
