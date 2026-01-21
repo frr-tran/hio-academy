@@ -320,6 +320,7 @@ export interface SubmissionWithDetails extends Submission {
     studentName: string;
     courseTitle: string | { vi: string, en: string };
     templateTitle: string | { vi: string, en: string };
+    templateType: 'normal' | 'evaluation';
 }
 
 export async function getSubmissions(filter: 'all' | 'pending' | 'approved' | 'rejected' = 'all'): Promise<SubmissionWithDetails[]> {
@@ -337,6 +338,8 @@ export async function getSubmissions(filter: 'all' | 'pending' | 'approved' | 'r
         const snapshot = await getDocs(q);
         const submissions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Submission));
         
+        if (submissions.length === 0) return [];
+        
         const userIds = [...new Set(submissions.map(s => s.userId))];
         const courseIds = [...new Set(submissions.map(s => s.courseId))];
         const templateIds = [...new Set(submissions.map(s => s.templateId))];
@@ -349,13 +352,14 @@ export async function getSubmissions(filter: 'all' | 'pending' | 'approved' | 'r
 
         const usersMap = new Map(users.map(doc => [doc.id, doc.data()?.name || 'Unknown User']));
         const coursesMap = new Map(courses.map(doc => [doc.id, doc.data()?.title || 'Unknown Course']));
-        const templatesMap = new Map(templates.map(doc => [doc.id, doc.data()?.title || 'Unknown Template']));
+        const templatesMap = new Map(templates.map(doc => [doc.id, doc.data()]));
         
         return submissions.map(sub => ({
             ...sub,
             studentName: usersMap.get(sub.userId)!,
             courseTitle: coursesMap.get(sub.courseId) || 'Unknown Course',
-            templateTitle: templatesMap.get(sub.templateId)!,
+            templateTitle: templatesMap.get(sub.templateId)?.title || 'Unknown Template',
+            templateType: templatesMap.get(sub.templateId)?.type || 'normal',
         }));
     } catch (serverError: any) {
         errorEmitter.emit('permission-error', new FirestorePermissionError({

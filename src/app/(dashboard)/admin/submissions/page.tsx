@@ -39,6 +39,7 @@ export default function SubmissionsPage() {
 
     const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
     const [courseFilter, setCourseFilter] = useState('all');
+    const [typeFilter, setTypeFilter] = useState<'all' | 'normal' | 'evaluation'>('all');
 
     const [selectedSubmission, setSelectedSubmission] = useState<SubmissionWithDetails | null>(null);
     const [selectedTemplate, setSelectedTemplate] = useState<SubmissionTemplate | null>(null);
@@ -79,9 +80,10 @@ export default function SubmissionsPage() {
     const filteredSubmissions = useMemo(() => {
         return allSubmissions.filter(submission => {
             const courseMatch = courseFilter === 'all' || submission.courseId === courseFilter;
-            return courseMatch;
+            const typeMatch = typeFilter === 'all' || submission.templateType === typeFilter;
+            return courseMatch && typeMatch;
         });
-    }, [allSubmissions, courseFilter]);
+    }, [allSubmissions, courseFilter, typeFilter]);
     
     const handleUpdateStatus = async (submission: SubmissionWithDetails, newStatus: 'approved' | 'rejected', reviewerId: string) => {
         setUpdatingStatus(submission.id);
@@ -162,6 +164,16 @@ export default function SubmissionsPage() {
                                 <SelectItem value="pending">{t('status_pending_approval')}</SelectItem>
                                 <SelectItem value="approved">{t('status_approved')}</SelectItem>
                                 <SelectItem value="rejected">{t('status_rejected')}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={typeFilter} onValueChange={(value) => setTypeFilter(value as any)}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Lọc theo loại form" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Tất cả các loại</SelectItem>
+                                <SelectItem value="normal">Bài nộp thường</SelectItem>
+                                <SelectItem value="evaluation">Form đánh giá</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
