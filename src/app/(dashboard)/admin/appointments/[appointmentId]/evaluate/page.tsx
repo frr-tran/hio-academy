@@ -68,7 +68,7 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
     />
 );
 
-const RenderSubmittedAnswer = ({ field, answer, getDisplayValue }: { field: SubmissionTemplateField, answer: string | undefined, getDisplayValue: (f: any) => string }) => {
+const RenderSubmittedAnswer = ({ field, answer, getDisplayValue, t }: { field: SubmissionTemplateField, answer: string | undefined, getDisplayValue: (f: any) => string, t: (key: string) => string }) => {
     if (!answer) return null;
     const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
     return (
@@ -99,6 +99,8 @@ export default function EvaluateAppointmentPage() {
     const [existingSubmission, setExistingSubmission] = useState<Submission | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [settingId, setSettingId] = useState<string | null>(null);
+    const [templateId, setTemplateId] = useState<string | null>(null);
 
     const form = useForm();
 
@@ -124,11 +126,14 @@ export default function EvaluateAppointmentPage() {
                 setAppointment(currentAppointment);
                 
                 const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId!);
+                setSettingId(setting?.id || null);
+
                 if (!setting || !setting.requiresEvaluation || !setting.evaluationTemplateId) {
                      toast({ variant: 'destructive', title: t('error'), description: "This appointment does not require evaluation." });
                      router.push('/admin/appointments');
                      return;
                 }
+                setTemplateId(setting.evaluationTemplateId);
 
                 const fetchedTemplate = await getSubmissionTemplateById(setting.evaluationTemplateId);
                 setTemplate(fetchedTemplate || null);
@@ -178,7 +183,30 @@ export default function EvaluateAppointmentPage() {
     }
 
     if (!template || !appointment) {
-        return <Card><CardContent className="text-center p-8">Không tìm thấy thông tin cần thiết để đánh giá.</CardContent></Card>
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-center text-destructive">Lỗi tải dữ liệu</CardTitle>
+                </CardHeader>
+                <CardContent className="text-center p-8 space-y-4">
+                    <p>Không thể tải tất cả thông tin cần thiết để hiển thị trang đánh giá này.</p>
+                    {!appointment && <p className="text-sm text-muted-foreground">Không tìm thấy lịch hẹn.</p>}
+                    {appointment && !template && (
+                        <div className="text-sm text-muted-foreground bg-muted p-3 rounded-md text-left">
+                            <p className="font-semibold text-foreground">Không tìm thấy mẫu đánh giá được liên kết.</p>
+                            <p>ID Lịch hẹn: <code className="font-mono">{appointmentId}</code></p>
+                            {settingId && <p>ID Cài đặt Lịch hẹn: <code className="font-mono">{settingId}</code></p>}
+                            {templateId && <p>ID Mẫu cần tìm: <code className="font-mono">{templateId}</code></p>}
+                            <p className="mt-2">Mẫu này có thể đã bị xóa hoặc chưa bao giờ tồn tại. Vui lòng kiểm tra lại cấu hình của "Cài đặt Lịch hẹn".</p>
+                        </div>
+                    )}
+                     <Button onClick={() => router.push('/admin/appointments')}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Quay lại danh sách lịch hẹn
+                    </Button>
+                </CardContent>
+            </Card>
+        );
     }
 
     return (
@@ -195,20 +223,20 @@ export default function EvaluateAppointmentPage() {
                         <h4 className="font-semibold text-lg">Nội dung đã nộp:</h4>
                          <div className="space-y-6 rounded-md border p-4">
                             {template.fields && template.fields.map(field => (
-                                <RenderSubmittedAnswer key={field.id} field={field} answer={existingSubmission.answers[field.id]} getDisplayValue={getDisplayValue} />
+                                <RenderSubmittedAnswer key={field.id} field={field} answer={existingSubmission.answers[field.id]} getDisplayValue={getDisplayValue} t={t} />
                             ))}
                             {template.fieldGroups && template.fieldGroups.map(group => (
                                 <div key={group.id} className="space-y-4">
                                     <h5 className="font-bold text-base border-b pb-2">{getDisplayValue(group.title)}</h5>
                                     <div className="pl-4 space-y-4">
                                         {group.fields.map(field => (
-                                            <RenderSubmittedAnswer key={field.id} field={field} answer={existingSubmission.answers[field.id]} getDisplayValue={getDisplayValue} />
+                                            <RenderSubmittedAnswer key={field.id} field={field} answer={existingSubmission.answers[field.id]} getDisplayValue={getDisplayValue} t={t} />
                                         ))}
                                         {group.summary && (
                                              <>
                                                 <Separator />
                                                 <h6 className="font-semibold text-md">Tổng kết mục</h6>
-                                                <RenderSubmittedAnswer field={group.summary} answer={existingSubmission.answers[group.summary.id]} getDisplayValue={getDisplayValue} />
+                                                <RenderSubmittedAnswer field={group.summary} answer={existingSubmission.answers[group.summary.id]} getDisplayValue={getDisplayValue} t={t} />
                                              </>
                                         )}
                                     </div>

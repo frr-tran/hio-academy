@@ -30,6 +30,7 @@ import { vi, enUS } from 'date-fns/locale';
 import { useTranslation } from '@/hooks/use-translation';
 import { SubmissionTemplate, getAllSubmissionTemplates, deleteSubmissionTemplate } from '@/firebase/submissions';
 import { Badge } from '@/components/ui/badge';
+import { AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointment-settings';
 
 export default function SubmissionTemplatesPage() {
     const { t, language } = useTranslation();
@@ -37,13 +38,18 @@ export default function SubmissionTemplatesPage() {
     const locale = language === 'vi' ? vi : enUS;
 
     const [templates, setTemplates] = useState<SubmissionTemplate[]>([]);
+    const [settings, setSettings] = useState<AppointmentSetting[]>([]);
     const [loading, setLoading] = useState(true);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            const fetchedTemplates = await getAllSubmissionTemplates();
+            const [fetchedTemplates, fetchedSettings] = await Promise.all([
+                getAllSubmissionTemplates(),
+                getAllAppointmentSettings()
+            ]);
             setTemplates(fetchedTemplates);
+            setSettings(fetchedSettings);
         } catch (error) {
             console.error("Failed to fetch submission templates:", error);
             toast({
@@ -61,6 +67,17 @@ export default function SubmissionTemplatesPage() {
     }, [fetchData]);
 
     const handleDelete = async (templateId: string) => {
+        const isUsed = settings.some(s => s.requiresEvaluation && s.evaluationTemplateId === templateId);
+        if (isUsed) {
+            toast({
+                variant: "destructive",
+                title: "Không thể xóa",
+                description: "Mẫu này đang được sử dụng bởi một hoặc nhiều Cài đặt Lịch hẹn. Vui lòng gỡ bỏ liên kết trước khi xóa.",
+                duration: 7000,
+            });
+            return;
+        }
+
         try {
             await deleteSubmissionTemplate(templateId);
             toast({
