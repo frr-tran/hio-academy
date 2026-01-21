@@ -133,6 +133,22 @@ const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
     fields: [createDefaultField()],
 });
 
+// Helper function to recursively find a key with an `undefined` value.
+function findUndefined(obj: any, path = ''): string | null {
+  if (obj === undefined) {
+    return path;
+  }
+  if (obj && typeof obj === 'object') {
+    for (const key in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        const newPath = path ? `${path}.${key}` : key;
+        const result = findUndefined(obj[key], newPath);
+        if (result) return result;
+      }
+    }
+  }
+  return null;
+}
 
 export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps) {
     const { user } = useAuth();
@@ -359,31 +375,35 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
 
-        const dataToSave: any = {
-            title: values.title,
-            description: values.description,
-            type: values.type,
-            fields: values.fields || [],
-            fieldGroups: values.fieldGroups || [],
-        };
-    
-        if (values.type === 'evaluation') {
+        const dataToSave: Partial<TemplateFormValues> = { ...values };
+
+        if (dataToSave.type === 'evaluation') {
             dataToSave.approvalType = 'manual';
-        } else {
-            dataToSave.approvalType = values.approvalType;
-            if (values.approvalType === 'auto') {
-                dataToSave.autoApprovalCriteria = values.autoApprovalCriteria;
-            }
+            delete dataToSave.autoApprovalCriteria;
+        } else if (dataToSave.approvalType !== 'auto') {
+            delete dataToSave.autoApprovalCriteria;
         }
         
-        console.log("Data being sent to Firestore:", JSON.stringify(dataToSave, null, 2));
+        const undefinedField = findUndefined(dataToSave);
+        if (undefinedField) {
+          console.error('Found undefined value in submission data at path:', undefinedField);
+          console.error('Full data object:', dataToSave);
+          toast({
+            variant: 'destructive',
+            title: 'Lỗi Dữ liệu Không hợp lệ',
+            description: `Một trường có giá trị không hợp lệ tại: ${undefinedField}. Vui lòng kiểm tra console để biết chi tiết.`,
+            duration: 10000,
+          });
+          setIsLoading(false);
+          return;
+        }
 
         try {
             if (template) {
-                await updateSubmissionTemplate(template.id, dataToSave);
+                await updateSubmissionTemplate(template.id, dataToSave as UpdateSubmissionTemplateData);
                 toast({ title: t('template_save_success'), description: "Mẫu đã được cập nhật." });
             } else {
-                await createSubmissionTemplate({ ...dataToSave, createdBy: user.uid });
+                await createSubmissionTemplate({ ...dataToSave, createdBy: user.uid } as CreateSubmissionTemplateData);
                 toast({ title: t('template_save_success'), description: "Mẫu mới đã được tạo." });
             }
             router.push('/admin/submission-templates');
@@ -650,7 +670,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 <TabsContent value="vi" className="mt-4">
                     <FormField control={form.control} name={`${basePath}.label.vi`} render={({ field }) => (
                         <FormItem>
-                             <FormLabel>Nhãn (VI) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
+                            <FormLabel>Nhãn (VI) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
                             <FormControl><Input placeholder="Ví dụ: Họ và tên" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
@@ -659,14 +679,14 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 <TabsContent value="en" className="mt-4">
                     <FormField control={form.control} name={`${basePath}.label.en`} render={({ field }) => (
                         <FormItem>
-                             <FormLabel>Label (EN) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
+                            <FormLabel>Label (EN) {isRequired && <span className="text-destructive">*</span>}</FormLabel>
                             <FormControl><Input placeholder="e.g., Full Name" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
                 </TabsContent>
             </Tabs>
-             <FormMessage>{(form.formState.errors as any)?.[basePath]?.label?.root?.message}</FormMessage>
+            <FormMessage>{(form.formState.errors as any)?.[basePath]?.label?.root?.message}</FormMessage>
             
             {fieldType === 'radio' && (
                 <OptionsEditor form={form} fieldPath={basePath} />
