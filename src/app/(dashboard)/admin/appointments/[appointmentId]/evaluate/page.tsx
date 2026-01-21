@@ -77,7 +77,7 @@ const EvaluationSummary = ({ template, values, getDisplayValue }: { template: Su
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead className="w-2/5">Mục</TableHead>
+                                        <TableHead className="w-3/5">Mục</TableHead>
                                         <TableHead>Đánh giá</TableHead>
                                     </TableRow>
                                 </TableHeader>
