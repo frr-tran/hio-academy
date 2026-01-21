@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -22,6 +21,7 @@ import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '@/components/ui/select';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
@@ -143,23 +143,25 @@ function findUndefined(obj: any, path = ''): string | null {
   
 function cleanData(data: any) {
     if (Array.isArray(data)) {
-      return data.map(cleanData).filter(item => item !== undefined);
+        return data.map(cleanData).filter(item => item !== undefined);
     }
     if (data && typeof data === 'object' && !(data instanceof Date) && !(data instanceof File)) {
-      const newData: any = {};
-      for (const key in data) {
-        if (data[key] !== undefined) {
-          const cleanedValue = cleanData(data[key]);
-          if (cleanedValue !== undefined) {
-              // Special check for empty summary object inside a fieldGroup
-              if (key === 'summary' && Object.keys(cleanedValue).length === 0) {
-                  continue;
-              }
-              newData[key] = cleanedValue;
-          }
+        const newData: any = {};
+        for (const key in data) {
+            if (data[key] !== undefined) {
+                const cleanedValue = cleanData(data[key]);
+                if (cleanedValue !== undefined) {
+                    if (key === 'summary' && Object.keys(cleanedValue).length === 0) {
+                        continue; 
+                    }
+                    newData[key] = cleanedValue;
+                }
+            }
         }
-      }
-      return newData;
+        if (Object.keys(newData).length === 0) {
+            return undefined;
+        }
+        return newData;
     }
     return data;
 }
@@ -499,18 +501,18 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
 
             const cleanedValues = cleanData(valuesWithTranslations);
             
-            const undefinedField = findUndefined(cleanedValues);
-            if (undefinedField) {
-              console.error('Found undefined value in submission data at path:', undefinedField);
-              console.error('Full data object:', cleanedValues);
-              toast({
-                variant: 'destructive',
-                title: 'Lỗi Dữ liệu Không hợp lệ',
-                description: `Một trường có giá trị không hợp lệ tại: ${undefinedField}. Vui lòng kiểm tra console để biết chi tiết.`,
-                duration: 10000,
-              });
-              setIsLoading(false);
-              return;
+            const undefinedFieldPath = findUndefined(cleanedValues);
+            if (undefinedFieldPath) {
+                console.error('Found undefined value in submission data at path:', undefinedFieldPath);
+                console.error('Full data object:', cleanedValues);
+                toast({
+                    variant: 'destructive',
+                    title: 'Lỗi Dữ liệu Không hợp lệ',
+                    description: `Một trường có giá trị không hợp lệ tại: ${undefinedFieldPath}. Vui lòng kiểm tra console để biết chi tiết.`,
+                    duration: 10000,
+                });
+                setIsLoading(false);
+                return;
             }
             
             const dataToSave: Partial<TemplateFormValues> = { ...cleanedValues };
@@ -735,7 +737,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
     const [showEvaluation, setShowEvaluation] = useState(!!form.getValues(`${basePath}.evaluation`));
 
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: fieldId});
-    const style = { transform: CSS.Transform.toString(transform), transition };
+    const style = { transform: transform ? CSS.Transform.toString(transform) : undefined, transition };
 
     return (
         <div ref={setNodeRef} style={style} className="p-4 border rounded-lg bg-background space-y-4 relative">
@@ -919,7 +921,7 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
     });
     
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({id: groupId});
-    const style = { transform: CSS.Transform.toString(transform), transition };
+    const style = { transform: transform ? CSS.Transform.toString(transform) : undefined, transition };
 
     const sensors = useSensors(
         useSensor(PointerSensor),
