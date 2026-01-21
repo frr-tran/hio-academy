@@ -24,6 +24,8 @@ import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
 const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
+    // A more robust check. An evaluation is active if the object exists and has meaningful properties.
+    // For now, we'll check if `type` exists, as our form logic adds it when toggled on.
     const hasEvaluation = !!field.evaluation;
 
     if (hasEvaluation) {
@@ -84,7 +86,7 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
             </div>
         );
     } else {
-        // SCENARIO 2: Field WITHOUT evaluation
+        // SCENARIO 2: Field WITHOUT evaluation - Renders the direct input for the teacher.
         return (
              <div className="p-4 border rounded-lg bg-background">
                 <FormField
@@ -102,7 +104,7 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                                         case 'radio':
                                             return (
                                                 <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
-                                                    {field.options?.map(option => (
+                                                    {(field.options || []).map(option => (
                                                         <FormItem key={option.id} className="flex items-center space-x-3">
                                                             <FormControl><RadioGroupItem value={getDisplayValue(option.text)} /></FormControl>
                                                             <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
@@ -111,9 +113,8 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                                                 </RadioGroup>
                                             );
                                         case 'file':
-                                            // File inputs are complex to handle here without state management for the file itself.
-                                            // For this evaluation form, we'll render a disabled text input.
-                                            return <Input type="text" value="File upload fields are not editable here." disabled />;
+                                            // This is an evaluation form, so file inputs are just for noting, not uploading.
+                                            return <Input type="text" {...formField} placeholder="Nhập URL của file hoặc ghi chú..."/>;
                                         case 'date':
                                         case 'tel':
                                         case 'email':

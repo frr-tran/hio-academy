@@ -117,6 +117,7 @@ const createDefaultField = (): z.infer<typeof fieldSchema> => ({
     required: false,
     options: [],
     note: { vi: '', en: '' },
+    evaluation: undefined,
 });
 
 const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
@@ -215,26 +216,20 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
             description: getBilingualDefault(template.description),
             type: template.type || 'normal',
             fields: template.fields?.map(f => {
-                const evalData = f.evaluation;
-                let newEval: any = { type: 'text', criteria: { vi: '', en: '' }, options: [] };
-                if (typeof evalData === 'object' && evalData !== null) {
-                    if ('type' in evalData) { // New structure
-                        newEval = { ...evalData, criteria: getBilingualDefault((evalData as any).criteria), options: (evalData as any).options?.map((o: any) => ({...o, id: o.id || uuidv4()})) || [] };
-                    } else { // Old bilingualSchema structure
-                        newEval.criteria = getBilingualDefault(evalData);
-                    }
+                let newEval: any = undefined;
+                if (f.evaluation && Object.keys(f.evaluation).length > 0) {
+                   newEval = { type: 'text', criteria: { vi: '', en: '' }, options: [], ...f.evaluation };
+                   newEval.criteria = getBilingualDefault(newEval.criteria);
+                   newEval.options = newEval.options?.map((o: any) => ({...o, id: o.id || uuidv4(), text: getBilingualDefault(o.text)})) || [];
                 }
                 return { ...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})), note: getBilingualDefault(f.note), evaluation: newEval };
             }) || [],
             fieldGroups: template.fieldGroups?.map(g => {
-                const summaryEvalData = g.summary?.evaluation;
                 let newSummaryEval: any = undefined;
-                 if (typeof summaryEvalData === 'object' && summaryEvalData !== null) {
-                    if ('type' in summaryEvalData) {
-                        newSummaryEval = { ...summaryEvalData, criteria: getBilingualDefault((summaryEvalData as any).criteria), options: (summaryEvalData as any).options?.map((o: any) => ({...o, id: o.id || uuidv4()})) || [] };
-                    } else {
-                        newSummaryEval = { type: 'text', criteria: getBilingualDefault(summaryEvalData) };
-                    }
+                if (g.summary?.evaluation && Object.keys(g.summary.evaluation).length > 0) {
+                    newSummaryEval = { type: 'text', criteria: { vi: '', en: '' }, options: [], ...g.summary.evaluation };
+                    newSummaryEval.criteria = getBilingualDefault(newSummaryEval.criteria);
+                    newSummaryEval.options = newSummaryEval.options?.map((o: any) => ({...o, id: o.id || uuidv4(), text: getBilingualDefault(o.text)})) || [];
                 }
 
                 return {
@@ -242,14 +237,11 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                     id: g.id || uuidv4(),
                     title: getBilingualDefault(g.title),
                     fields: g.fields.map(f => {
-                         const evalData = f.evaluation;
-                        let newEval: any = { type: 'text', criteria: { vi: '', en: '' }, options: [] };
-                        if (typeof evalData === 'object' && evalData !== null) {
-                           if ('type' in evalData) {
-                               newEval = { ...evalData, criteria: getBilingualDefault((evalData as any).criteria), options: (evalData as any).options?.map((o: any) => ({...o, id: o.id || uuidv4()})) || [] };
-                           } else {
-                               newEval.criteria = getBilingualDefault(evalData);
-                           }
+                        let newEval: any = undefined;
+                        if (f.evaluation && Object.keys(f.evaluation).length > 0) {
+                            newEval = { type: 'text', criteria: { vi: '', en: '' }, options: [], ...f.evaluation };
+                            newEval.criteria = getBilingualDefault(newEval.criteria);
+                            newEval.options = newEval.options?.map((o: any) => ({...o, id: o.id || uuidv4(), text: getBilingualDefault(o.text)})) || [];
                         }
                         return {...f, id: f.id || uuidv4(), label: getBilingualDefault(f.label), options: f.options?.map(o => ({...o, id: o.id || uuidv4()})), note: getBilingualDefault(f.note), evaluation: newEval };
                     }),
@@ -713,8 +705,8 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
                 </DndContext>
 
                 <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4 animate-spin" />{t('template_form_add_field')}</Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}><PlusCircle className="mr-2 h-4 w-4 animate-spin" />{t('template_form_add_group')}</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_field')}</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => appendGroup(createDefaultGroup())}><PlusCircle className="mr-2 h-4 w-4" />{t('template_form_add_group')}</Button>
                 </div>
                  <FormMessage>{form.formState.errors.fields?.root?.message && t(form.formState.errors.fields.root.message as any)}</FormMessage>
                 
@@ -771,7 +763,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                             <SelectItem value="text"><TextCursor className="inline-block mr-2 h-4 w-4" />Văn bản ngắn</SelectItem>
                             <SelectItem value="textarea"><FileText className="inline-block mr-2 h-4 w-4" />Văn bản dài</SelectItem>
                             <SelectItem value="file"><FileText className="inline-block mr-2 h-4 w-4" />Tải file</SelectItem>
-                            <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày sinh</SelectItem>
+                            <SelectItem value="date"><Calendar className="inline-block mr-2 h-4 w-4" />Ngày tháng</SelectItem>
                             <SelectItem value="tel"><Phone className="inline-block mr-2 h-4 w-4" />Số điện thoại</SelectItem>
                             <SelectItem value="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</SelectItem>
                             <SelectItem value="radio"><ListChecks className="inline-block mr-2 h-4 w-4" />Lựa chọn đơn</SelectItem>
@@ -811,66 +803,47 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
             )}
 
             <Separator />
-
             <div className="space-y-4">
-                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                     <div className="space-y-0.5">
                         <FormLabel>Thêm Ghi chú</FormLabel>
                         <FormDescription>Thêm gợi ý hoặc hướng dẫn cho trường này.</FormDescription>
                     </div>
                     <FormControl>
-                        <Switch
-                            checked={showNote}
-                            onCheckedChange={(checked) => {
-                                setShowNote(checked);
-                                if (!checked) {
-                                    form.setValue(`${basePath}.note`, { vi: '', en: '' });
-                                }
-                            }}
-                        />
+                        <Switch checked={showNote} onCheckedChange={(checked) => {
+                            setShowNote(checked);
+                            if (!checked) form.setValue(`${basePath}.note`, { vi: '', en: '' });
+                        }}/>
                     </FormControl>
                 </FormItem>
 
                 {showNote && (
                     <Tabs defaultValue="vi" className="w-full">
-                        <TabsList className="grid w-full grid-cols-2">
-                            <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                            <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                        </TabsList>
-                        <TabsContent value="vi" className="mt-4">
-                            <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        </TabsContent>
-                        <TabsContent value="en" className="mt-4">
-                            <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        </TabsContent>
+                        <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger><TabsTrigger value="en">Note (EN)</TabsTrigger></TabsList>
+                        <TabsContent value="vi" className="mt-4"><FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} /></TabsContent>
+                        <TabsContent value="en" className="mt-4"><FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} /></TabsContent>
                     </Tabs>
                 )}
             </div>
-
+            
             <div className="space-y-4">
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                     <div className="space-y-0.5">
+                    <div className="space-y-0.5">
                         <FormLabel>Thêm Đánh giá</FormLabel>
                         <FormDescription>Thêm tiêu chí để giáo viên đánh giá câu trả lời.</FormDescription>
                     </div>
                     <FormControl>
-                        <Switch
-                            checked={showEvaluation}
-                            onCheckedChange={(checked) => {
-                                setShowEvaluation(checked);
-                                if (!checked) {
-                                    form.setValue(`${basePath}.evaluation`, undefined);
-                                } else {
-                                    form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
-                                }
-                            }}
-                        />
+                        <Switch checked={showEvaluation} onCheckedChange={(checked) => {
+                            setShowEvaluation(checked);
+                            if (!checked) {
+                                form.setValue(`${basePath}.evaluation`, undefined);
+                            } else {
+                                form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
+                            }
+                        }}/>
                     </FormControl>
                 </FormItem>
-
-                {showEvaluation && (
-                    <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
-                )}
+                {showEvaluation && (<EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />)}
             </div>
 
             <Separator />
