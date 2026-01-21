@@ -55,6 +55,7 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                                     case 'file':
                                         return <Input type="text" {...formField} placeholder="Ghi chú về file đã nộp (VD: URL)..." className="bg-muted/50"/>;
                                     case 'date':
+                                         return <Input type="date" {...formField} />;
                                     case 'tel':
                                     case 'email':
                                     case 'text':
@@ -187,7 +188,6 @@ const RenderSubmittedAnswer = ({ field, answers, getDisplayValue, t }: { field: 
                  <>
                     {primaryAnswer && (
                         <div>
-                            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Giá trị:</p>
                             <p className="mt-1 p-2 bg-gray-100 dark:bg-gray-800 rounded-md whitespace-pre-wrap">{primaryAnswer}</p>
                         </div>
                     )}
