@@ -182,6 +182,22 @@ function AppointmentBooking() {
     }
   };
 
+  const formatTime12h = (time24h?: string) => {
+    if (!time24h) return '';
+    const [hours, minutes] = time24h.split(':').map(Number);
+    if (isNaN(hours) || isNaN(minutes)) return time24h;
+    
+    if (language === 'vi') {
+        const period = hours < 12 ? 'Sáng' : 'Chiều';
+        return `${time24h} ${period}`;
+    }
+
+    // English formatting
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    const hour12 = hours % 12 || 12; // Convert 0 and 12 to 12
+    return `${String(hour12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${ampm}`;
+  };
+
   if (isLoading) {
     return (
         <Card>
@@ -337,7 +353,7 @@ function AppointmentBooking() {
                         {appointmentSetting?.startTime && appointmentSetting?.endTime ? (
                             <>
                                 <p className="font-medium">Thời gian hoạt động đề xuất:</p>
-                                <p>{appointmentSetting.startTime} - {appointmentSetting.endTime}</p>
+                                <p><strong>{formatTime12h(appointmentSetting.startTime)} - {formatTime12h(appointmentSetting.endTime)}</strong></p>
                             </>
                         ) : (
                             <>
