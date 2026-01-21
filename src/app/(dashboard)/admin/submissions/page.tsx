@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useTranslation } from '@/hooks/use-translation';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -45,6 +45,10 @@ export default function SubmissionsPage() {
     const [selectedTemplate, setSelectedTemplate] = useState<SubmissionTemplate | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
+
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
@@ -84,6 +88,14 @@ export default function SubmissionsPage() {
             return courseMatch && typeMatch;
         });
     }, [allSubmissions, courseFilter, typeFilter]);
+
+    const paginatedSubmissions = useMemo(() => {
+        const startIndex = (currentPage - 1) * rowsPerPage;
+        const endIndex = startIndex + rowsPerPage;
+        return filteredSubmissions.slice(startIndex, endIndex);
+    }, [filteredSubmissions, currentPage, rowsPerPage]);
+
+    const totalPages = Math.ceil(filteredSubmissions.length / rowsPerPage);
     
     const handleUpdateStatus = async (submission: SubmissionWithDetails, newStatus: 'approved' | 'rejected', reviewerId: string) => {
         setUpdatingStatus(submission.id);
@@ -144,7 +156,7 @@ export default function SubmissionsPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-wrap items-center gap-4 mb-6">
-                        <Select value={courseFilter} onValueChange={setCourseFilter}>
+                        <Select value={courseFilter} onValueChange={(value) => { setCourseFilter(value); setCurrentPage(1); }}>
                             <SelectTrigger className="w-full sm:w-[240px]">
                                 <SelectValue placeholder={t('filter_by_course')} />
                             </SelectTrigger>
@@ -155,7 +167,7 @@ export default function SubmissionsPage() {
                                 ))}
                             </SelectContent>
                         </Select>
-                        <Select value={statusFilter} onValueChange={setStatusFilter as any}>
+                        <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value as any); setCurrentPage(1); }}>
                             <SelectTrigger className="w-full sm:w-[180px]">
                                 <SelectValue placeholder={t('filter_by_status')} />
                             </SelectTrigger>
@@ -166,7 +178,7 @@ export default function SubmissionsPage() {
                                 <SelectItem value="rejected">{t('status_rejected')}</SelectItem>
                             </SelectContent>
                         </Select>
-                        <Select value={typeFilter} onValueChange={(value) => setTypeFilter(value as any)}>
+                        <Select value={typeFilter} onValueChange={(value) => { setTypeFilter(value as any); setCurrentPage(1); }}>
                             <SelectTrigger className="w-full sm:w-[180px]">
                                 <SelectValue placeholder="Lọc theo loại form" />
                             </SelectTrigger>
@@ -200,8 +212,8 @@ export default function SubmissionsPage() {
                                             <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                                         </TableRow>
                                     ))
-                                ) : filteredSubmissions.length > 0 ? (
-                                    filteredSubmissions.map(submission => (
+                                ) : paginatedSubmissions.length > 0 ? (
+                                    paginatedSubmissions.map(submission => (
                                         <TableRow key={submission.id}>
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
@@ -233,6 +245,34 @@ export default function SubmissionsPage() {
                         </Table>
                     </div>
                 </CardContent>
+                <CardFooter>
+                    <div className="flex items-center justify-between w-full">
+                        <div className="text-xs text-muted-foreground">
+                            Hiển thị từ {filteredSubmissions.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} đến {Math.min(currentPage * rowsPerPage, filteredSubmissions.length)} trên {filteredSubmissions.length} kết quả
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                disabled={currentPage === 1}
+                            >
+                                Trang trước
+                            </Button>
+                             <span className="text-sm font-medium">
+                                Trang {currentPage} / {totalPages > 0 ? totalPages : 1}
+                             </span>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                disabled={currentPage === totalPages || totalPages === 0}
+                            >
+                                Trang sau
+                            </Button>
+                        </div>
+                    </div>
+                </CardFooter>
             </Card>
 
              <AlertDialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
@@ -255,7 +295,7 @@ export default function SubmissionsPage() {
                                         <div key={fieldId} className="space-y-1">
                                             <p className="font-semibold text-sm">{questionLabel}</p>
                                             {isUrl ? (
-                                                 <a href={answer} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline inline-flex items-center gap-1">
+                                                 <a href={answer} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
                                                     <FileIcon className="h-4 w-4" /> {t('view_file')}
                                                  </a>
                                             ) : (
