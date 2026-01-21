@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -183,7 +182,6 @@ export default function LessonDetailPage() {
     const lessonSlugForProgress = lessonId.split('_').slice(1).join('_');
 
     let hasAutoCompleted = false;
-    const watchedSecondsSet = new Set<number>();
     let isPlaying = false;
     
     const markCompletedSafely = async () => {
@@ -192,13 +190,13 @@ export default function LessonDetailPage() {
         hasAutoCompleted = true;
         
         try {
-            await markLessonProgress(user.uid, courseId, lessonSlugForProgress, 'complete', { videoTimestamp: video.currentTime });
+            await markLessonProgress(user.uid, courseId, lessonSlugForProgress, 'complete', { videoTimestamp: video.duration });
             
             const newProgressMap = new Map(allProgress);
             const currentProgress = newProgressMap.get(lessonId) || { completed: false, lessonId: lessonSlugForProgress, userId: user.uid, courseId: courseId, updatedAt: new Date() };
             newProgressMap.set(lessonId, { ...currentProgress, completed: true, updatedAt: new Date() });
             
-            updateProgressState(lessonId, { completed: true, videoTimestamp: video.currentTime });
+            updateProgressState(lessonId, { completed: true, videoTimestamp: video.duration });
 
             const newlyCompletedCount = Array.from(newProgressMap.values()).filter(p => p.completed).length;
             
@@ -230,30 +228,8 @@ export default function LessonDetailPage() {
     const handlePause = () => { isPlaying = false; };
   
     const saveVideoTimestamp = () => {
-      if (!video || isCompleted || !isPlaying || video.currentTime === 0) return;
+      if (!video || isCompleted || !isPlaying || video.currentTime === 0 || video.currentTime === video.duration) return;
       markLessonProgress(user.uid, courseId, lessonSlugForProgress, 'view', { videoTimestamp: video.currentTime });
-    };
-    
-    const shouldComplete = (watchedSeconds: number, duration: number) => {
-        const threshold = 0.8;
-        return duration > 0 && (watchedSeconds / duration) >= threshold;
-    }
-
-    const handleTimeUpdate = () => {
-      if (!isPlaying || !video.duration) return;
-      
-      const roundedTime = Math.floor(video.currentTime);
-      if (roundedTime >= 0) {
-        watchedSecondsSet.add(roundedTime);
-      }
-      
-      if (
-        !isCompleted &&
-        !hasAutoCompleted &&
-        shouldComplete(watchedSecondsSet.size, video.duration)
-      ) {
-        markCompletedSafely();
-      }
     };
 
     const handleEnded = () => {
@@ -267,7 +243,6 @@ export default function LessonDetailPage() {
     video.addEventListener('loadedmetadata', handleMetadata);
     video.addEventListener('play', handlePlay);
     video.addEventListener('pause', handlePause);
-    video.addEventListener('timeupdate', handleTimeUpdate);
     video.addEventListener('ended', handleEnded);
   
     return () => {
@@ -278,7 +253,6 @@ export default function LessonDetailPage() {
       video.removeEventListener('loadedmetadata', handleMetadata);
       video.removeEventListener('play', handlePlay);
       video.removeEventListener('pause', handlePause);
-      video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
     };
   }, [lesson, user, courseId, isCompleted, allProgress, t, course, getViTitle, updateProgressState, lessonId, showCompletionNotification, lessonProgress]);
