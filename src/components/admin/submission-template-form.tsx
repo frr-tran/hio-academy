@@ -22,12 +22,12 @@ import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '@/components/ui/select';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
 import { getCourseById } from '@/firebase/courses';
 import type { Module } from '@/firebase/courses';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 const requiredBilingualSchema = z.object({
   vi: z.string().optional(),
@@ -151,18 +151,46 @@ function cleanData(data: any) {
         if (data[key] !== undefined) {
           const cleanedValue = cleanData(data[key]);
           if (cleanedValue !== undefined) {
+              // Special check for empty summary object inside a fieldGroup
+              if (key === 'summary' && Object.keys(cleanedValue).length === 0) {
+                  continue;
+              }
               newData[key] = cleanedValue;
           }
         }
-      }
-      // Specifically remove empty summary object
-      if (newData.summary && Object.keys(newData.summary).length === 0) {
-        delete newData.summary;
       }
       return newData;
     }
     return data;
 }
+
+const autoTranslateBilingualField = async (field: { vi?: string; en?: string }): Promise<{ vi: string; en: string }> => {
+    const viText = field.vi || '';
+    const enText = field.en || '';
+
+    if (!viText && !enText) return { vi: '', en: '' };
+
+    if (viText && !enText) {
+        try {
+            const { translatedText } = await translateText({ textToTranslate: viText, targetLanguage: 'English' });
+            return { vi: viText, en: translatedText };
+        } catch (e) {
+            console.warn(`AI translation from VI to EN failed for: "${viText}"`, e);
+            return { vi: viText, en: viText }; // Fallback to source
+        }
+    }
+    if (enText && !viText) {
+         try {
+            const { translatedText } = await translateText({ textToTranslate: enText, targetLanguage: 'Vietnamese' });
+            return { vi: translatedText, en: enText };
+        } catch (e) {
+            console.warn(`AI translation from EN to VI failed for: "${enText}"`, e);
+            return { vi: enText, en: enText }; // Fallback to source
+        }
+    }
+    return { vi: viText, en: enText };
+};
+
 
 export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps) {
     const { user } = useAuth();
@@ -389,33 +417,113 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
 
-        const cleanedValues = cleanData(values);
-        const dataToSave: Partial<TemplateFormValues> = { ...cleanedValues };
-
-        if (dataToSave.type === 'evaluation') {
-            dataToSave.approvalType = 'manual';
-            delete dataToSave.autoApprovalCriteria;
-        } else if (dataToSave.approvalType !== 'auto') {
-            delete dataToSave.autoApprovalCriteria;
-        }
-        
-        const undefinedField = findUndefined(dataToSave);
-        if (undefinedField) {
-          console.error('Found undefined value in submission data at path:', undefinedField);
-          console.error('Full data object:', dataToSave);
-          toast({
-            variant: 'destructive',
-            title: 'Lỗi Dữ liệu Không hợp lệ',
-            description: `Một trường có giá trị không hợp lệ tại: ${undefinedField}. Vui lòng kiểm tra console để biết chi tiết.`,
-            duration: 10000,
-          });
-          setIsLoading(false);
-          return;
-        }
-
-        console.log("Submitting cleaned data:", dataToSave);
-
         try {
+            toast({ description: "Đang tự động dịch các trường..." });
+            const translatedTitle = await autoTranslateBilingualField(values.title);
+            const translatedDescription = await autoTranslateBilingualField(values.description || {});
+
+            const translatedFields = values.fields ? await Promise.all(
+                values.fields.map(async (field) => {
+                    const translatedLabel = await autoTranslateBilingualField(field.label);
+                    const translatedNote = await autoTranslateBilingualField(field.note || {});
+                    const translatedOptions = field.options ? await Promise.all(
+                        field.options.map(async opt => ({ ...opt, text: await autoTranslateBilingualField(opt.text) }))
+                    ) : undefined;
+                    
+                    let translatedEvaluation: typeof field.evaluation | undefined = undefined;
+                    if (field.evaluation) {
+                        const translatedCriteria = await autoTranslateBilingualField(field.evaluation.criteria || {});
+                        const translatedEvalOptions = field.evaluation.options ? await Promise.all(
+                            field.evaluation.options.map(async opt => ({ ...opt, text: await autoTranslateBilingualField(opt.text) }))
+                        ) : undefined;
+                        translatedEvaluation = { ...field.evaluation, criteria: translatedCriteria, options: translatedEvalOptions };
+                    }
+
+                    return { ...field, label: translatedLabel, note: translatedNote, options: translatedOptions, evaluation: translatedEvaluation };
+                })
+            ) : undefined;
+            
+            const translatedFieldGroups = values.fieldGroups ? await Promise.all(
+                values.fieldGroups.map(async (group) => {
+                    const translatedGroupTitle = await autoTranslateBilingualField(group.title);
+                    
+                    const translatedGroupFields = await Promise.all(
+                        group.fields.map(async (field) => {
+                            const translatedLabel = await autoTranslateBilingualField(field.label);
+                            const translatedNote = await autoTranslateBilingualField(field.note || {});
+                            const translatedOptions = field.options ? await Promise.all(
+                                field.options.map(async opt => ({ ...opt, text: await autoTranslateBilingualField(opt.text) }))
+                            ) : undefined;
+                            
+                            let translatedEvaluation: typeof field.evaluation | undefined = undefined;
+                            if (field.evaluation) {
+                                const translatedCriteria = await autoTranslateBilingualField(field.evaluation.criteria || {});
+                                const translatedEvalOptions = field.evaluation.options ? await Promise.all(
+                                    field.evaluation.options.map(async opt => ({ ...opt, text: await autoTranslateBilingualField(opt.text) }))
+                                ) : undefined;
+                                translatedEvaluation = { ...field.evaluation, criteria: translatedCriteria, options: translatedEvalOptions };
+                            }
+
+                            return { ...field, label: translatedLabel, note: translatedNote, options: translatedOptions, evaluation: translatedEvaluation };
+                        })
+                    );
+
+                    let translatedSummary: typeof group.summary | undefined = undefined;
+                    if (group.summary) {
+                        const translatedLabel = await autoTranslateBilingualField(group.summary.label);
+                        const translatedNote = await autoTranslateBilingualField(group.summary.note || {});
+                        
+                        let translatedEvaluation: typeof group.summary.evaluation | undefined = undefined;
+                        if (group.summary.evaluation) {
+                            const translatedCriteria = await autoTranslateBilingualField(group.summary.evaluation.criteria || {});
+                             const translatedEvalOptions = group.summary.evaluation.options ? await Promise.all(
+                                group.summary.evaluation.options.map(async opt => ({ ...opt, text: await autoTranslateBilingualField(opt.text) }))
+                            ) : undefined;
+                            translatedEvaluation = { ...group.summary.evaluation, criteria: translatedCriteria, options: translatedEvalOptions };
+                        }
+                        
+                        translatedSummary = { ...group.summary, label: translatedLabel, note: translatedNote, evaluation: translatedEvaluation };
+                    }
+
+                    return { ...group, title: translatedGroupTitle, fields: translatedGroupFields, summary: translatedSummary };
+                })
+            ) : undefined;
+
+            const valuesWithTranslations: TemplateFormValues = {
+                ...values,
+                title: translatedTitle,
+                description: translatedDescription,
+                fields: translatedFields,
+                fieldGroups: translatedFieldGroups,
+            };
+
+            const cleanedValues = cleanData(valuesWithTranslations);
+            
+            const undefinedField = findUndefined(cleanedValues);
+            if (undefinedField) {
+              console.error('Found undefined value in submission data at path:', undefinedField);
+              console.error('Full data object:', cleanedValues);
+              toast({
+                variant: 'destructive',
+                title: 'Lỗi Dữ liệu Không hợp lệ',
+                description: `Một trường có giá trị không hợp lệ tại: ${undefinedField}. Vui lòng kiểm tra console để biết chi tiết.`,
+                duration: 10000,
+              });
+              setIsLoading(false);
+              return;
+            }
+            
+            const dataToSave: Partial<TemplateFormValues> = { ...cleanedValues };
+
+            if (dataToSave.type === 'evaluation') {
+                dataToSave.approvalType = 'manual';
+                delete dataToSave.autoApprovalCriteria;
+            } else if (dataToSave.approvalType !== 'auto') {
+                delete dataToSave.autoApprovalCriteria;
+            }
+
+            console.log("Submitting cleaned data:", dataToSave);
+
             if (template) {
                 await updateSubmissionTemplate(template.id, dataToSave as UpdateSubmissionTemplateData);
                 toast({ title: t('template_save_success'), description: "Mẫu đã được cập nhật." });
@@ -701,63 +809,67 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
             )}
 
             <Separator />
-            
-             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                <div className="space-y-0.5">
-                    <FormLabel>Thêm Ghi chú</FormLabel>
-                    <FormDescription>Thêm gợi ý hoặc hướng dẫn cho trường này.</FormDescription>
-                </div>
-                <FormControl>
-                    <Switch
-                        checked={showNote}
-                        onCheckedChange={(checked) => {
-                            setShowNote(checked);
-                            if (!checked) {
-                                form.setValue(`${basePath}.note`, { vi: '', en: '' });
-                            }
-                        }}
-                    />
-                </FormControl>
-            </FormItem>
 
-            {showNote && (
-                <Tabs defaultValue="vi" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                        <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="vi" className="mt-4">
-                        <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    </TabsContent>
-                    <TabsContent value="en" className="mt-4">
-                        <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                    </TabsContent>
-                </Tabs>
-            )}
+            <div className="space-y-4">
+                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                    <div className="space-y-0.5">
+                        <FormLabel>Thêm Ghi chú</FormLabel>
+                        <FormDescription>Thêm gợi ý hoặc hướng dẫn cho trường này.</FormDescription>
+                    </div>
+                    <FormControl>
+                        <Switch
+                            checked={showNote}
+                            onCheckedChange={(checked) => {
+                                setShowNote(checked);
+                                if (!checked) {
+                                    form.setValue(`${basePath}.note`, { vi: '', en: '' });
+                                }
+                            }}
+                        />
+                    </FormControl>
+                </FormItem>
 
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                 <div className="space-y-0.5">
-                    <FormLabel>Thêm Đánh giá</FormLabel>
-                    <FormDescription>Thêm tiêu chí để giáo viên đánh giá câu trả lời.</FormDescription>
-                </div>
-                <FormControl>
-                    <Switch
-                        checked={showEvaluation}
-                        onCheckedChange={(checked) => {
-                            setShowEvaluation(checked);
-                            if (!checked) {
-                                form.setValue(`${basePath}.evaluation`, undefined);
-                            } else {
-                                form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
-                            }
-                        }}
-                    />
-                </FormControl>
-            </FormItem>
+                {showNote && (
+                    <Tabs defaultValue="vi" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                            <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="vi" className="mt-4">
+                            <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường này..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                        <TabsContent value="en" className="mt-4">
+                            <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                        </TabsContent>
+                    </Tabs>
+                )}
+            </div>
 
-            {showEvaluation && (
-                <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
-            )}
+            <div className="space-y-4">
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                     <div className="space-y-0.5">
+                        <FormLabel>Thêm Đánh giá</FormLabel>
+                        <FormDescription>Thêm tiêu chí để giáo viên đánh giá câu trả lời.</FormDescription>
+                    </div>
+                    <FormControl>
+                        <Switch
+                            checked={showEvaluation}
+                            onCheckedChange={(checked) => {
+                                setShowEvaluation(checked);
+                                if (!checked) {
+                                    form.setValue(`${basePath}.evaluation`, undefined);
+                                } else {
+                                    form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
+                                }
+                            }}
+                        />
+                    </FormControl>
+                </FormItem>
+
+                {showEvaluation && (
+                    <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
+                )}
+            </div>
 
             <Separator />
             <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><div><FormLabel>Bắt buộc</FormLabel><FormDescription>Học viên phải điền trường này.</FormDescription></div></FormItem>)} />
@@ -951,60 +1063,64 @@ function SummaryFieldEditor({ form, groupIndex }: { form: any; groupIndex: numbe
         
         <Separator/>
 
-        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-            <div className="space-y-0.5">
-                <FormLabel>Thêm Ghi chú</FormLabel>
-            </div>
-            <FormControl>
-                <Switch
-                    checked={showNote}
-                    onCheckedChange={(checked) => {
-                        setShowNote(checked);
-                        if (!checked) {
-                            form.setValue(`${basePath}.note`, { vi: '', en: '' });
-                        }
-                    }}
-                />
-            </FormControl>
-        </FormItem>
+        <div className="space-y-4">
+             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                    <FormLabel>Thêm Ghi chú</FormLabel>
+                </div>
+                <FormControl>
+                    <Switch
+                        checked={showNote}
+                        onCheckedChange={(checked) => {
+                            setShowNote(checked);
+                            if (!checked) {
+                                form.setValue(`${basePath}.note`, { vi: '', en: '' });
+                            }
+                        }}
+                    />
+                </FormControl>
+            </FormItem>
 
-        {showNote && (
-            <Tabs defaultValue="vi" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
-                    <TabsTrigger value="en">Note (EN)</TabsTrigger>
-                </TabsList>
-                <TabsContent value="vi" className="mt-4">
-                    <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                </TabsContent>
-                <TabsContent value="en" className="mt-4">
-                    <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                </TabsContent>
-            </Tabs>
-        )}
+            {showNote && (
+                <Tabs defaultValue="vi" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="vi">Ghi chú (VI)</TabsTrigger>
+                        <TabsTrigger value="en">Note (EN)</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="vi" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.vi`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Thêm ghi chú hoặc hướng dẫn cho trường tổng kết..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                    <TabsContent value="en" className="mt-4">
+                        <FormField control={form.control} name={`${basePath}.note.en`} render={({ field }) => (<FormItem><FormControl><Textarea placeholder="Add a note or hint for this summary field..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                    </TabsContent>
+                </Tabs>
+            )}
+        </div>
 
-        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-            <div className="space-y-0.5">
-                <FormLabel>Thêm Đánh giá</FormLabel>
-            </div>
-            <FormControl>
-                <Switch
-                    checked={showEvaluation}
-                    onCheckedChange={(checked) => {
-                        setShowEvaluation(checked);
-                        if (!checked) {
-                            form.setValue(`${basePath}.evaluation`, undefined);
-                        } else {
-                            form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
-                        }
-                    }}
-                />
-            </FormControl>
-        </FormItem>
+        <div className="space-y-4">
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                    <FormLabel>Thêm Đánh giá</FormLabel>
+                </div>
+                <FormControl>
+                    <Switch
+                        checked={showEvaluation}
+                        onCheckedChange={(checked) => {
+                            setShowEvaluation(checked);
+                            if (!checked) {
+                                form.setValue(`${basePath}.evaluation`, undefined);
+                            } else {
+                                form.setValue(`${basePath}.evaluation`, { type: 'text', criteria: { vi: '', en: '' }, options: [] });
+                            }
+                        }}
+                    />
+                </FormControl>
+            </FormItem>
 
-        {showEvaluation && (
-            <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
-        )}
+            {showEvaluation && (
+                <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
+            )}
+        </div>
       </div>
     );
 }
