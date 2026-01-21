@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -31,6 +32,9 @@ import { useTranslation } from '@/hooks/use-translation';
 import { SubmissionTemplate, getAllSubmissionTemplates, deleteSubmissionTemplate } from '@/firebase/submissions';
 import { Badge } from '@/components/ui/badge';
 import { AppointmentSetting, getAllAppointmentSettings } from '@/firebase/appointment-settings';
+import { CourseFlow, getAllCourseFlows } from '@/firebase/course-flows';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
 
 export default function SubmissionTemplatesPage() {
     const { t, language } = useTranslation();
@@ -39,23 +43,26 @@ export default function SubmissionTemplatesPage() {
 
     const [templates, setTemplates] = useState<SubmissionTemplate[]>([]);
     const [settings, setSettings] = useState<AppointmentSetting[]>([]);
+    const [flows, setFlows] = useState<CourseFlow[]>([]);
     const [loading, setLoading] = useState(true);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            const [fetchedTemplates, fetchedSettings] = await Promise.all([
+            const [fetchedTemplates, fetchedSettings, fetchedFlows] = await Promise.all([
                 getAllSubmissionTemplates(),
-                getAllAppointmentSettings()
+                getAllAppointmentSettings(),
+                getAllCourseFlows()
             ]);
             setTemplates(fetchedTemplates);
             setSettings(fetchedSettings);
+            setFlows(fetchedFlows);
         } catch (error) {
-            console.error("Failed to fetch submission templates:", error);
+            console.error("Failed to fetch page data:", error);
             toast({
                 variant: 'destructive',
                 title: t('error'),
-                description: t('template_load_error')
+                description: 'Could not load all necessary data for this page.'
             });
         } finally {
             setLoading(false);
@@ -66,13 +73,44 @@ export default function SubmissionTemplatesPage() {
         fetchData();
     }, [fetchData]);
 
+    const flowsByTemplateId = useMemo(() => {
+        const map = new Map<string, string[]>();
+        if (!flows) return map;
+
+        flows.forEach(flow => {
+            flow.triggerGroups.forEach(group => {
+                group.actions.forEach(action => {
+                    if (action.type === 'submit-work' && action.config?.submissionTemplateId) {
+                        const templateId = action.config.submissionTemplateId;
+                        if (!map.has(templateId)) {
+                            map.set(templateId, []);
+                        }
+                        map.get(templateId)!.push(flow.name);
+                    }
+                });
+            });
+        });
+        return map;
+    }, [flows]);
+
+
     const handleDelete = async (templateId: string) => {
-        const isUsed = settings.some(s => s.requiresEvaluation && s.evaluationTemplateId === templateId);
-        if (isUsed) {
+        const isUsedInSettings = settings.some(s => s.requiresEvaluation && s.evaluationTemplateId === templateId);
+        const usedInFlows = flowsByTemplateId.get(templateId) || [];
+
+        let inUseError = '';
+        if (isUsedInSettings) {
+            inUseError += "Mẫu này đang được sử dụng bởi một hoặc nhiều Cài đặt Lịch hẹn. ";
+        }
+        if (usedInFlows.length > 0) {
+            inUseError += `Mẫu này đang được sử dụng trong các luồng: ${usedInFlows.join(', ')}.`;
+        }
+
+        if (inUseError) {
             toast({
                 variant: "destructive",
                 title: "Không thể xóa",
-                description: "Mẫu này đang được sử dụng bởi một hoặc nhiều Cài đặt Lịch hẹn. Vui lòng gỡ bỏ liên kết trước khi xóa.",
+                description: inUseError + " Vui lòng gỡ bỏ các liên kết trước khi xóa.",
                 duration: 7000,
             });
             return;
@@ -123,6 +161,7 @@ export default function SubmissionTemplatesPage() {
                             <TableRow>
                                 <TableHead>{t('template_table_header_title')}</TableHead>
                                 <TableHead>{t('template_table_header_type')}</TableHead>
+                                <TableHead>Sử dụng trong Flow</TableHead>
                                 <TableHead>{t('template_table_header_fields')}</TableHead>
                                 <TableHead>{t('template_table_header_groups')}</TableHead>
                                 <TableHead>{t('template_table_header_approval')}</TableHead>
@@ -136,6 +175,7 @@ export default function SubmissionTemplatesPage() {
                                     <TableRow key={i}>
                                         <TableCell><Skeleton className="h-4 w-32" /></TableCell>
                                         <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                                        <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                                         <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                                         <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                                         <TableCell><Skeleton className="h-6 w-20" /></TableCell>
@@ -144,13 +184,34 @@ export default function SubmissionTemplatesPage() {
                                     </TableRow>
                                 ))
                             ) : templates.length > 0 ? (
-                                templates.map(template => (
+                                templates.map(template => {
+                                    const isUsedInSettings = settings.some(s => s.requiresEvaluation && s.evaluationTemplateId === template.id);
+                                    const usedInFlows = flowsByTemplateId.get(template.id) || [];
+                                    const isUsed = isUsedInSettings || usedInFlows.length > 0;
+                                    
+                                    return (
                                     <TableRow key={template.id}>
                                         <TableCell className="font-medium">{getDisplayTitle(template.title)}</TableCell>
                                         <TableCell>
                                             <Badge variant={template.type === 'evaluation' ? 'secondary' : 'default'}>
                                                 {template.type === 'evaluation' ? t('template_type_evaluation_short') : t('template_type_normal_short')}
                                             </Badge>
+                                        </TableCell>
+                                        <TableCell>
+                                            {usedInFlows.length > 0 ? (
+                                                <Popover>
+                                                    <PopoverTrigger asChild>
+                                                        <Badge variant="outline" className="cursor-pointer">{usedInFlows.length} luồng</Badge>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent className="w-auto p-2">
+                                                        <ul className="list-disc pl-5 space-y-1">
+                                                            {usedInFlows.map((flowName, i) => <li key={i} className="text-sm">{flowName}</li>)}
+                                                        </ul>
+                                                    </PopoverContent>
+                                                </Popover>
+                                            ) : (
+                                                <span className="text-xs text-muted-foreground">Không</span>
+                                            )}
                                         </TableCell>
                                         <TableCell>{template.fields?.length || 0}</TableCell>
                                         <TableCell>{template.fieldGroups?.length || 0}</TableCell>
@@ -178,7 +239,10 @@ export default function SubmissionTemplatesPage() {
                                                             </Link>
                                                         </DropdownMenuItem>
                                                         <AlertDialogTrigger asChild>
-                                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                                                            <DropdownMenuItem
+                                                                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                                                disabled={isUsed}
+                                                            >
                                                                 <Trash2 className="mr-2 h-4 w-4" /> {t('delete')}
                                                             </DropdownMenuItem>
                                                         </AlertDialogTrigger>
@@ -204,10 +268,10 @@ export default function SubmissionTemplatesPage() {
                                             </AlertDialog>
                                         </TableCell>
                                     </TableRow>
-                                ))
+                                )})
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="h-24 text-center">
+                                    <TableCell colSpan={8} className="h-24 text-center">
                                         {t('template_not_found')}
                                     </TableCell>
                                 </TableRow>
