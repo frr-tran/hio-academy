@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -127,7 +126,7 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             type: setting.type,
             onlineCallType: setting.onlineCallType || 'internal',
             appointmentLength: setting.appointmentLength || 30,
-            availableTimes: setting.availableTimes || ['09:00'],
+            availableTimes: setting.availableTimes || [],
             address: setting.address || '',
             requiresEvaluation: setting.requiresEvaluation || false,
             evaluationTemplateId: setting.evaluationTemplateId || '',
@@ -164,6 +163,7 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                 ...values,
                 name: translatedName,
                 evaluationTemplateId: values.requiresEvaluation ? values.evaluationTemplateId : '',
+                availableTimes: values.type === 'offline' ? [] : values.availableTimes,
             };
 
             if (setting) {
@@ -189,9 +189,9 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     
     const getDisplayTitle = (title: any) => {
         if (typeof title === 'object' && title !== null) {
-          return title[language] || title.vi || title.en || '';
+          return title[language] || title.vi;
         }
-        return title || '';
+        return title;
     };
 
     return (
@@ -324,39 +324,42 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                     />
                 )}
 
-                <Separator />
-                
-                <div className="space-y-4">
-                    <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
+                {appointmentType === 'online' && (
+                    <>
+                        <Separator />
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-medium">{t('appointment_settings_form_times_title')}</h3>
+                            <p className="text-sm text-muted-foreground">{t('appointment_settings_form_times_desc')}</p>
 
-                    <div className="space-y-4">
-                        {fields.map((field, index) => (
-                            <div key={field.id} className="flex items-center gap-2">
-                                <FormField
-                                    control={form.control}
-                                    name={`availableTimes.${index}`}
-                                    render={({ field }) => (
-                                        <FormItem className="flex-1">
-                                            <FormControl>
-                                                <Input type="time" {...field} />
-                                            </FormControl>
-                                            <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
-                                        </FormItem>
-                                    )}
-                                />
-                                <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
+                            <div className="space-y-4">
+                                {fields.map((field, index) => (
+                                    <div key={field.id} className="flex items-center gap-2">
+                                        <FormField
+                                            control={form.control}
+                                            name={`availableTimes.${index}`}
+                                            render={({ field }) => (
+                                                <FormItem className="flex-1">
+                                                    <FormControl>
+                                                        <Input type="time" {...field} />
+                                                    </FormControl>
+                                                    <FormMessage>{form.formState.errors.availableTimes?.[index]?.message && t(form.formState.errors.availableTimes?.[index]?.message || '')}</FormMessage>
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </div>
+                                ))}
+                                <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message as any)}</FormMessage>
+                                <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    {t('appointment_settings_form_add_slot')}
                                 </Button>
                             </div>
-                        ))}
-                        <FormMessage>{form.formState.errors.availableTimes?.root?.message && t(form.formState.errors.availableTimes.root.message as any)}</FormMessage>
-                        <Button type="button" variant="outline" size="sm" onClick={() => append('10:00')}>
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            {t('appointment_settings_form_add_slot')}
-                        </Button>
-                    </div>
-                </div>
+                        </div>
+                    </>
+                )}
 
                 <Separator />
 
