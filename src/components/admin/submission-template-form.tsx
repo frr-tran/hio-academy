@@ -50,7 +50,7 @@ const optionSchema = z.object({
 
 const evaluationFieldSchema = z.object({
   type: z.enum(['text', 'radio']).default('text'),
-  criteria: optionalBilingualSchema,
+  criteria: optionalBilingualSchema.optional(),
   options: z.array(optionSchema).optional(),
 });
 
@@ -61,7 +61,7 @@ const fieldSchema = z.object({
     type: z.enum(['text', 'textarea', 'file', 'date', 'tel', 'email', 'radio']),
     required: z.boolean().default(false),
     options: z.array(optionSchema).optional(),
-    note: optionalBilingualSchema,
+    note: optionalBilingualSchema.optional(),
     evaluation: evaluationFieldSchema.optional(),
 });
 
@@ -359,28 +359,31 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         }
         setIsLoading(true);
 
-        const dataToSave: UpdateSubmissionTemplateData & { createdBy?: string } = {
+        const dataToSave: any = {
             title: values.title,
             description: values.description,
             type: values.type,
             fields: values.fields || [],
             fieldGroups: values.fieldGroups || [],
-            approvalType: values.type === 'evaluation' ? 'manual' : values.approvalType,
         };
-        
-        if (values.type === 'normal' && values.approvalType === 'auto') {
-            dataToSave.autoApprovalCriteria = values.autoApprovalCriteria;
+    
+        if (values.type === 'evaluation') {
+            dataToSave.approvalType = 'manual';
         } else {
-            delete (dataToSave as any).autoApprovalCriteria;
+            dataToSave.approvalType = values.approvalType;
+            if (values.approvalType === 'auto') {
+                dataToSave.autoApprovalCriteria = values.autoApprovalCriteria;
+            }
         }
+        
+        console.log("Data being sent to Firestore:", JSON.stringify(dataToSave, null, 2));
 
         try {
             if (template) {
                 await updateSubmissionTemplate(template.id, dataToSave);
                 toast({ title: t('template_save_success'), description: "Mẫu đã được cập nhật." });
             } else {
-                dataToSave.createdBy = user.uid;
-                await createSubmissionTemplate(dataToSave as CreateSubmissionTemplateData);
+                await createSubmissionTemplate({ ...dataToSave, createdBy: user.uid });
                 toast({ title: t('template_save_success'), description: "Mẫu mới đã được tạo." });
             }
             router.push('/admin/submission-templates');
@@ -969,5 +972,3 @@ function EvaluationEditor({ form, basePath }: { form: any, basePath: string }) {
         </div>
     )
 }
-
-    
