@@ -354,7 +354,7 @@ export async function getSubmissions(filter: 'all' | 'pending' | 'approved' | 'r
         return submissions.map(sub => ({
             ...sub,
             studentName: usersMap.get(sub.userId)!,
-            courseTitle: coursesMap.get(sub.courseTitle) || 'Unknown Course',
+            courseTitle: coursesMap.get(sub.courseId) || 'Unknown Course',
             templateTitle: templatesMap.get(sub.templateId)!,
         }));
     } catch (serverError: any) {
