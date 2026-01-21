@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { Loader2, ArrowLeft, File as FileIcon, Info } from 'lucide-react';
+import { Loader2, ArrowLeft, File as FileIcon, Info, Edit } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -138,6 +138,7 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                                             // This is an evaluation form, so file inputs are just for noting, not uploading.
                                             return <Input type="text" {...formField} placeholder="Nhập URL của file hoặc ghi chú..."/>;
                                         case 'date':
+                                            return <Input type="date" {...formField} />;
                                         case 'tel':
                                         case 'email':
                                         case 'text':
@@ -210,6 +211,7 @@ export default function EvaluateAppointmentPage() {
     const [existingSubmission, setExistingSubmission] = useState<Submission | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
     const [settingId, setSettingId] = useState<string | null>(null);
     const [templateId, setTemplateId] = useState<string | null>(null);
 
@@ -221,56 +223,59 @@ export default function EvaluateAppointmentPage() {
         }
         return field;
     }, [language]);
+    
+    const fetchData = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const currentAppointment = await getAppointmentById(appointmentId);
+            if (!currentAppointment) {
+                toast({ variant: 'destructive', title: t('error'), description: "Appointment not found." });
+                router.push('/admin/appointments');
+                return;
+            }
+            setAppointment(currentAppointment);
+            
+            if (!currentAppointment.appointmentSettingId) {
+                 toast({ variant: 'destructive', title: t('error'), description: "This appointment is not linked to any setting." });
+                 router.push('/admin/appointments');
+                 return;
+            }
+            const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId);
+            setSettingId(setting?.id || null);
+
+            if (!setting || !setting.requiresEvaluation || !setting.evaluationTemplateId) {
+                 toast({ variant: 'destructive', title: t('error'), description: "This appointment does not require evaluation." });
+                 router.push('/admin/appointments');
+                 return;
+            }
+            setTemplateId(setting.evaluationTemplateId);
+
+            const fetchedTemplate = await getSubmissionTemplateById(setting.evaluationTemplateId);
+            setTemplate(fetchedTemplate || null);
+
+            const allSubmissions = await getSubmissions('all'); 
+            const existingSub = allSubmissions.find(sub => sub.appointmentId === appointmentId);
+            setExistingSubmission(existingSub || null);
+            if (existingSub) {
+                form.reset(existingSub.answers);
+                setIsEditing(false); // Start in view mode
+            } else {
+                setIsEditing(true); // Start in create mode
+            }
+
+        } catch (error) {
+            console.error("Error fetching evaluation data:", error);
+            toast({ variant: 'destructive', title: t('error'), description: "Could not load evaluation data." });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [appointmentId, router, t, toast, form]);
+
 
     useEffect(() => {
         if (!appointmentId || !reviewer) return;
-
-        async function fetchData() {
-            setIsLoading(true);
-            try {
-                const currentAppointment = await getAppointmentById(appointmentId);
-                if (!currentAppointment) {
-                    toast({ variant: 'destructive', title: t('error'), description: "Appointment not found." });
-                    router.push('/admin/appointments');
-                    return;
-                }
-                setAppointment(currentAppointment);
-                
-                if (!currentAppointment.appointmentSettingId) {
-                     toast({ variant: 'destructive', title: t('error'), description: "This appointment is not linked to any setting." });
-                     router.push('/admin/appointments');
-                     return;
-                }
-                const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId);
-                setSettingId(setting?.id || null);
-
-                if (!setting || !setting.requiresEvaluation || !setting.evaluationTemplateId) {
-                     toast({ variant: 'destructive', title: t('error'), description: "This appointment does not require evaluation." });
-                     router.push('/admin/appointments');
-                     return;
-                }
-                setTemplateId(setting.evaluationTemplateId);
-
-                const fetchedTemplate = await getSubmissionTemplateById(setting.evaluationTemplateId);
-                setTemplate(fetchedTemplate || null);
-
-                const allSubmissions = await getSubmissions('all'); 
-                const existingSub = allSubmissions.find(sub => sub.appointmentId === appointmentId);
-                setExistingSubmission(existingSub || null);
-                if (existingSub) {
-                    form.reset(existingSub.answers);
-                }
-
-            } catch (error) {
-                console.error("Error fetching evaluation data:", error);
-                toast({ variant: 'destructive', title: t('error'), description: "Could not load evaluation data." });
-            } finally {
-                setIsLoading(false);
-            }
-        }
-        
         fetchData();
-    }, [appointmentId, reviewer, form, toast, t, router]);
+    }, [appointmentId, reviewer, fetchData]);
 
     const onSubmit = async (data: any) => {
         if (!reviewer || !template || !appointment) return;
@@ -285,7 +290,8 @@ export default function EvaluateAppointmentPage() {
                 reviewerId: reviewer.uid,
             });
             toast({ title: "Thành công!", description: "Đánh giá đã được lưu." });
-            router.push('/admin/appointments');
+            setIsEditing(false); // Switch back to view mode
+            fetchData(); // Refetch to show the latest submission
         } catch (error) {
             console.error("Error submitting evaluation:", error);
             toast({ variant: 'destructive', title: t('error'), description: "Không thể lưu đánh giá." });
@@ -325,7 +331,6 @@ export default function EvaluateAppointmentPage() {
         );
     }
 
-    // Helper to get all fields from groups and top-level
     const allTemplateFields = [
         ...(template.fields || []),
         ...(template.fieldGroups || []).flatMap(group => [...group.fields, ...(group.summary ? [group.summary] : [])])
@@ -334,13 +339,23 @@ export default function EvaluateAppointmentPage() {
     return (
         <Card className="w-full max-w-4xl mx-auto">
             <CardHeader>
-                <CardTitle>Đánh giá buổi hẹn</CardTitle>
-                <CardDescription>
-                    Đánh giá cho học viên {appointment.studentName} sau buổi hẹn khóa học "{getDisplayValue(appointment.courseTitle)}".
-                </CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle>Đánh giá buổi hẹn</CardTitle>
+                        <CardDescription>
+                            Đánh giá cho học viên {appointment.studentName} sau buổi hẹn khóa học "{getDisplayValue(appointment.courseTitle)}".
+                        </CardDescription>
+                    </div>
+                    {existingSubmission && !isEditing && (
+                        <Button onClick={() => setIsEditing(true)}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Chỉnh sửa
+                        </Button>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
-                {existingSubmission ? (
+                {existingSubmission && !isEditing ? (
                     <div className="space-y-6">
                         <h4 className="font-semibold text-lg">Nội dung đã nộp:</h4>
                          <div className="space-y-4">
@@ -399,9 +414,14 @@ export default function EvaluateAppointmentPage() {
                             <div className="flex gap-4 pt-4">
                                 <Button type="submit" disabled={isSubmitting}>
                                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                    Nộp đánh giá
+                                    {existingSubmission ? 'Cập nhật đánh giá' : 'Nộp đánh giá'}
                                 </Button>
-                                <Button type="button" variant="ghost" onClick={() => router.push('/admin/appointments')} disabled={isSubmitting}>Hủy</Button>
+                                {existingSubmission && (
+                                     <Button type="button" variant="ghost" onClick={() => setIsEditing(false)} disabled={isSubmitting}>Hủy</Button>
+                                )}
+                                {!existingSubmission && (
+                                     <Button type="button" variant="ghost" onClick={() => router.push('/admin/appointments')} disabled={isSubmitting}>Hủy</Button>
+                                )}
                             </div>
                         </form>
                     </Form>
