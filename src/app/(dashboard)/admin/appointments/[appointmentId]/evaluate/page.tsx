@@ -1,11 +1,10 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
@@ -23,82 +22,91 @@ import { getAppointmentSettingById } from '@/firebase/appointment-settings';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
-// Reusable component to render a single form field
 const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
-    // If a field has no evaluation part, it shouldn't be rendered on this form.
-    if (!field.evaluation) {
-        return null;
-    }
-
-    const evaluationType = field.evaluation.type;
-    const evaluationOptions = field.evaluation.options || [];
-
-    return (
+    // Part 1: Render the primary input for note-taking. It's always a textarea for the teacher.
+    const primaryInput = (
         <FormField
-            key={field.id}
             control={control}
             name={field.id}
-            rules={{ required: field.required ? "This field is required" : false }}
             render={({ field: formField }) => (
-                <FormItem className="space-y-2">
-                    {/* The label is the question being evaluated */}
-                    <FormLabel className={`font-medium ${field.required ? "after:content-['*'] after:ml-0.5 after:text-red-500" : ""}`}>{getDisplayValue(field.label)}</FormLabel>
-                    
-                    {/* The note for the original question */}
-                    {field.note && getDisplayValue(field.note) && (
-                        <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>
-                    )}
-
-                    {/* The criteria for evaluation */}
-                    {field.evaluation?.criteria && getDisplayValue(field.evaluation.criteria) && (
-                        <div className="!mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md text-sm text-blue-900 flex items-start gap-2">
-                            <Info className="h-4 w-4 mt-0.5 flex-shrink-0"/>
-                            <div>
-                                <span className="font-semibold">Tiêu chí đánh giá:</span>
-                                <p className="whitespace-pre-wrap">{getDisplayValue(field.evaluation.criteria)}</p>
-                            </div>
-                        </div>
-                    )}
-                    
-                    {/* The actual input for the teacher's evaluation */}
+                <FormItem>
+                    <FormLabel className="font-semibold text-base">{getDisplayValue(field.label)}</FormLabel>
+                    {field.note && getDisplayValue(field.note) && <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>}
                     <FormControl>
-                        {evaluationType === 'radio' ? (
-                            <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
-                                {evaluationOptions.map(option => (
-                                    <FormItem key={option.id} className="flex items-center space-x-3 space-y-0">
-                                        <FormControl>
-                                            <RadioGroupItem value={getDisplayValue(option.text)} />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
-                                    </FormItem>
-                                ))}
-                            </RadioGroup>
-                        ) : ( // Default to 'text'
-                            <Textarea {...formField} placeholder="Nhập đánh giá của bạn..."/>
-                        )}
+                        <Textarea {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50" />
                     </FormControl>
                     <FormMessage />
                 </FormItem>
             )}
         />
     );
-};
 
-const RenderSubmittedAnswer = ({ field, answer, getDisplayValue, t }: { field: SubmissionTemplateField, answer: string | undefined, getDisplayValue: (f: any) => string, t: (key: string) => string }) => {
-    if (!answer) return null;
-    const isUrl = typeof answer === 'string' && (answer.startsWith('http://') || answer.startsWith('https://'));
-    return (
-        <div key={field.id} className="text-sm">
-            <p className="font-medium text-muted-foreground">{getDisplayValue(field.label) || field.id}</p>
-            {isUrl ? (
-                <a href={answer} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                    <FileIcon className="h-4 w-4" /> {t('view_file')}
-                </a>
-            ) : (
-                <p className="p-2 bg-background rounded-md">{answer || 'N/A'}</p>
+    // Part 2: Render the evaluation input, if it exists.
+    const evaluationInput = field.evaluation && (
+        <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 rounded-md space-y-3">
+            <h4 className="font-semibold text-blue-900 dark:text-blue-200">Đánh giá của Giáo viên</h4>
+            {field.evaluation.criteria && getDisplayValue(field.evaluation.criteria) && (
+                <div className="text-sm text-blue-800 dark:text-blue-300 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: getDisplayValue(field.evaluation.criteria).replace(/\n/g, '<br/>') }} />
             )}
+
+            <FormField
+                control={control}
+                name={`${field.id}_evaluation`}
+                render={({ field: formField }) => (
+                    <FormItem>
+                         <FormControl>
+                            {field.evaluation?.type === 'radio' && field.evaluation.options ? (
+                                <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
+                                    {field.evaluation.options.map(option => (
+                                        <FormItem key={option.id} className="flex items-center space-x-3">
+                                            <FormControl><RadioGroupItem value={getDisplayValue(option.text)} /></FormControl>
+                                            <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
+                                        </FormItem>
+                                    ))}
+                                </RadioGroup>
+                            ) : (
+                                <Textarea {...formField} placeholder="Nhập đánh giá chi tiết..." />
+                            )}
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
         </div>
     );
+
+    return (
+        <div className="p-4 border rounded-lg bg-background">
+            {primaryInput}
+            {evaluationInput}
+        </div>
+    );
+};
+
+
+const RenderSubmittedAnswer = ({ field, answers, getDisplayValue, t }: { field: SubmissionTemplateField, answers: Record<string, string>, getDisplayValue: (f: any) => string, t: (key: string) => string }) => {
+    const primaryAnswer = answers[field.id];
+    const evaluationAnswer = answers[`${field.id}_evaluation`];
+
+    if (!primaryAnswer && !evaluationAnswer) return null;
+
+    return (
+        <div className="text-sm space-y-3 p-4 border rounded-md">
+            <p className="font-semibold text-foreground">{getDisplayValue(field.label) || field.id}</p>
+            {primaryAnswer && (
+                 <div>
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Ghi chú câu trả lời:</p>
+                    <p className="mt-1 p-2 bg-gray-100 dark:bg-gray-800 rounded-md whitespace-pre-wrap">{primaryAnswer}</p>
+                 </div>
+            )}
+             {evaluationAnswer && (
+                 <div>
+                    <p className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Đánh giá của giáo viên:</p>
+                    <p className="mt-1 p-2 bg-blue-50 dark:bg-blue-900/30 rounded-md text-blue-900 dark:text-blue-200">{evaluationAnswer}</p>
+                 </div>
+            )}
+        </div>
+    )
 };
 
 
@@ -141,7 +149,12 @@ export default function EvaluateAppointmentPage() {
                 }
                 setAppointment(currentAppointment);
                 
-                const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId!);
+                if (!currentAppointment.appointmentSettingId) {
+                     toast({ variant: 'destructive', title: t('error'), description: "This appointment is not linked to any setting." });
+                     router.push('/admin/appointments');
+                     return;
+                }
+                const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId);
                 setSettingId(setting?.id || null);
 
                 if (!setting || !setting.requiresEvaluation || !setting.evaluationTemplateId) {
@@ -177,12 +190,12 @@ export default function EvaluateAppointmentPage() {
         setIsSubmitting(true);
         try {
             await createSubmission({
-                userId: appointment.studentId, // The submission is FOR the student
+                userId: appointment.studentId,
                 courseId: appointment.courseId,
                 templateId: template.id,
                 appointmentId: appointment.id,
                 answers: data,
-                reviewerId: reviewer.uid, // The person filling the form is the reviewer
+                reviewerId: reviewer.uid,
             });
             toast({ title: "Thành công!", description: "Đánh giá đã được lưu." });
             router.push('/admin/appointments');
@@ -225,34 +238,40 @@ export default function EvaluateAppointmentPage() {
         );
     }
 
+    // Helper to get all fields from groups and top-level
+    const allTemplateFields = [
+        ...(template.fields || []),
+        ...(template.fieldGroups || []).flatMap(group => [...group.fields, ...(group.summary ? [group.summary] : [])])
+    ];
+
     return (
         <Card className="w-full max-w-4xl mx-auto">
             <CardHeader>
                 <CardTitle>Đánh giá buổi hẹn</CardTitle>
                 <CardDescription>
-                    Đánh giá cho học viên {appointment.studentName} sau buổi hẹn khóa học "{appointment.courseTitle}".
+                    Đánh giá cho học viên {appointment.studentName} sau buổi hẹn khóa học "{getDisplayValue(appointment.courseTitle)}".
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 {existingSubmission ? (
                     <div className="space-y-6">
                         <h4 className="font-semibold text-lg">Nội dung đã nộp:</h4>
-                         <div className="space-y-6 rounded-md border p-4">
+                         <div className="space-y-4">
                             {template.fields && template.fields.map(field => (
-                                <RenderSubmittedAnswer key={field.id} field={field} answer={existingSubmission.answers[field.id]} getDisplayValue={getDisplayValue} t={t} />
+                                <RenderSubmittedAnswer key={field.id} field={field} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} t={t} />
                             ))}
                             {template.fieldGroups && template.fieldGroups.map(group => (
-                                <div key={group.id} className="space-y-4">
+                                <div key={group.id} className="space-y-4 p-4 border-2 border-dashed rounded-lg">
                                     <h5 className="font-bold text-base border-b pb-2">{getDisplayValue(group.title)}</h5>
-                                    <div className="pl-4 space-y-4">
+                                    <div className="space-y-4">
                                         {group.fields.map(field => (
-                                            <RenderSubmittedAnswer key={field.id} field={field} answer={existingSubmission.answers[field.id]} getDisplayValue={getDisplayValue} t={t} />
+                                            <RenderSubmittedAnswer key={field.id} field={field} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} t={t} />
                                         ))}
                                         {group.summary && (
                                              <>
                                                 <Separator />
-                                                <h6 className="font-semibold text-md">Tổng kết mục</h6>
-                                                <RenderSubmittedAnswer field={group.summary} answer={existingSubmission.answers[group.summary.id]} getDisplayValue={getDisplayValue} t={t} />
+                                                <h6 className="font-semibold text-md mt-4">Tổng kết mục</h6>
+                                                <RenderSubmittedAnswer field={group.summary} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} t={t} />
                                              </>
                                         )}
                                     </div>
@@ -272,21 +291,21 @@ export default function EvaluateAppointmentPage() {
                             ))}
 
                             {template.fieldGroups && template.fieldGroups.map(group => (
-                                <Card key={group.id} className="p-4 bg-muted/50">
-                                    <h3 className="font-semibold text-lg mb-4">{getDisplayValue(group.title)}</h3>
+                                <div key={group.id} className="p-4 border-2 border-dashed rounded-lg space-y-6">
+                                     <h3 className="font-bold text-xl mb-4">{getDisplayValue(group.title)}</h3>
                                     <div className="space-y-6">
                                         {group.fields.map(field => (
                                             <RenderFormField key={field.id} field={field} control={form.control} getDisplayValue={getDisplayValue} />
                                         ))}
                                         {group.summary && (
                                             <>
-                                                <Separator className="my-4"/>
-                                                <h4 className="font-semibold text-md">Tổng kết mục</h4>
+                                                <Separator className="my-6"/>
+                                                <h4 className="font-semibold text-lg">Tổng kết mục</h4>
                                                 <RenderFormField field={group.summary} control={form.control} getDisplayValue={getDisplayValue} />
                                             </>
                                         )}
                                     </div>
-                                </Card>
+                                </div>
                             ))}
 
 
