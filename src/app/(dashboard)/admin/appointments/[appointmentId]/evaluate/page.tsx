@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { Loader2, ArrowLeft, File as FileIcon, Info, Edit } from 'lucide-react';
+import { Loader2, ArrowLeft, File as FileIcon, Edit } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/hooks/use-translation';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -21,13 +21,87 @@ import { getSubmissionTemplateById, SubmissionTemplate, Submission, getSubmissio
 import { getAppointmentSettingById } from '@/firebase/appointment-settings';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+
+
+const EvaluationSummary = ({ template, values, getDisplayValue }: { template: SubmissionTemplate, values: Record<string, any>, getDisplayValue: (f: any) => string }) => {
+    if (!values) return null;
+
+    const allFields = [
+        ...(template.fields || []),
+        ...(template.fieldGroups || []).flatMap(g => [
+            ...g.fields,
+            ...(g.summary ? [{...g.summary, isSummary: true}] : [])
+        ])
+    ];
+
+    const evaluationEntries = allFields
+        .filter(field => field.evaluation && values[`${field.id}_evaluation`])
+        .map(field => {
+            const group = template.fieldGroups?.find(g => g.fields.some(f => f.id === field.id) || g.summary?.id === field.id);
+            return {
+                groupTitle: group ? getDisplayValue(group.title) : null,
+                label: getDisplayValue(field.label),
+                value: values[`${field.id}_evaluation`],
+                isSummary: !!(field as any).isSummary,
+            }
+        });
+
+    if (evaluationEntries.length === 0) {
+        return null;
+    }
+
+    // Group by groupTitle
+    const groupedEntries = evaluationEntries.reduce((acc, entry) => {
+        const key = entry.groupTitle || 'general';
+        if (!acc[key]) {
+            acc[key] = [];
+        }
+        acc[key].push(entry);
+        return acc;
+    }, {} as Record<string, typeof evaluationEntries>);
+
+    return (
+        <Card className="mb-6 bg-blue-50 dark:bg-blue-900/20 border-blue-200">
+            <CardHeader>
+                <CardTitle className="text-blue-900 dark:text-blue-200">Bản tóm tắt đánh giá</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    {Object.keys(groupedEntries).map(groupTitle => (
+                        <div key={groupTitle}>
+                            {groupTitle !== 'general' && (
+                                <h4 className="font-semibold text-base mb-2 border-b pb-1">{groupTitle}</h4>
+                            )}
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-2/5">Mục</TableHead>
+                                        <TableHead>Đánh giá</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {groupedEntries[groupTitle].map((entry, index) => (
+                                        <TableRow key={index} className={entry.isSummary ? 'bg-muted/50' : ''}>
+                                            <TableCell className={cn("font-medium", entry.isSummary && "pl-4 font-bold")}>{entry.label}</TableCell>
+                                            <TableCell>{entry.value}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
 
 const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
-    // A field has evaluation if the `evaluation` object exists and has meaningful properties.
-    const hasEvaluation = field.evaluation && Object.keys(field.evaluation).length > 0;
+    const hasEvaluation = field.evaluation && (Object.keys(field.evaluation).length > 0 && field.evaluation.type);
 
     if (hasEvaluation) {
-        // SCENARIO 1: Field WITH evaluation
         const notesInput = (
             <FormField
                 control={control}
@@ -136,7 +210,6 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                                                 </RadioGroup>
                                             );
                                         case 'file':
-                                            // This is an evaluation form, so file inputs are just for noting, not uploading.
                                             return <Input type="text" {...formField} placeholder="Nhập URL của file hoặc ghi chú..."/>;
                                         case 'date':
                                             return <Input type="date" {...formField} />;
@@ -158,13 +231,14 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
 };
 
 
-const RenderSubmittedAnswer = ({ field, answers, getDisplayValue, t }: { field: SubmissionTemplateField, answers: Record<string, string>, getDisplayValue: (f: any) => string, t: (key: string) => string }) => {
+const RenderSubmittedAnswer = ({ field, answers, getDisplayValue }: { field: SubmissionTemplateField, answers: Record<string, string>, getDisplayValue: (f: any) => string }) => {
     const primaryAnswer = answers[field.id];
     const evaluationAnswer = answers[`${field.id}_evaluation`];
 
+    const hasEvaluation = field.evaluation && (Object.keys(field.evaluation).length > 0 && field.evaluation.type);
+
+    // Only render if there's some data to show
     if (!primaryAnswer && !evaluationAnswer) return null;
-    
-    const hasEvaluation = field.evaluation && Object.keys(field.evaluation).length > 0;
 
     return (
         <div className="text-sm space-y-3 p-4 border rounded-md">
@@ -216,6 +290,7 @@ export default function EvaluateAppointmentPage() {
     const [templateId, setTemplateId] = useState<string | null>(null);
 
     const form = useForm();
+    const watchedValues = form.watch();
 
     const getDisplayValue = useCallback((field: any) => {
         if (typeof field === 'object' && field !== null) {
@@ -331,11 +406,6 @@ export default function EvaluateAppointmentPage() {
         );
     }
 
-    const allTemplateFields = [
-        ...(template.fields || []),
-        ...(template.fieldGroups || []).flatMap(group => [...group.fields, ...(group.summary ? [group.summary] : [])])
-    ];
-
     return (
         <Card className="w-full max-w-4xl mx-auto">
             <CardHeader>
@@ -346,34 +416,35 @@ export default function EvaluateAppointmentPage() {
                             Đánh giá cho học viên {appointment.studentName} sau buổi hẹn khóa học "{getDisplayValue(appointment.courseTitle)}".
                         </CardDescription>
                     </div>
-                    {existingSubmission && !isEditing && (
-                        <Button onClick={() => setIsEditing(true)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Chỉnh sửa
-                        </Button>
-                    )}
                 </div>
             </CardHeader>
             <CardContent>
                 {existingSubmission && !isEditing ? (
                     <div className="space-y-6">
-                        <h4 className="font-semibold text-lg">Nội dung đã nộp:</h4>
+                        <EvaluationSummary template={template} values={existingSubmission.answers} getDisplayValue={getDisplayValue} />
+                        <div className="flex justify-between items-center">
+                            <h4 className="font-semibold text-lg">Chi tiết đã nộp:</h4>
+                            <Button onClick={() => setIsEditing(true)}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Chỉnh sửa
+                            </Button>
+                        </div>
                          <div className="space-y-4">
                             {template.fields && template.fields.map(field => (
-                                <RenderSubmittedAnswer key={field.id} field={field} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} t={t} />
+                                <RenderSubmittedAnswer key={field.id} field={field} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} />
                             ))}
                             {template.fieldGroups && template.fieldGroups.map(group => (
                                 <div key={group.id} className="space-y-4 p-4 border-2 border-dashed rounded-lg">
                                     <h5 className="font-bold text-base border-b pb-2">{getDisplayValue(group.title)}</h5>
                                     <div className="space-y-4">
                                         {group.fields.map(field => (
-                                            <RenderSubmittedAnswer key={field.id} field={field} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} t={t} />
+                                            <RenderSubmittedAnswer key={field.id} field={field} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} />
                                         ))}
                                         {group.summary && (
                                              <>
                                                 <Separator />
                                                 <h6 className="font-semibold text-md mt-4">Tổng kết mục</h6>
-                                                <RenderSubmittedAnswer field={group.summary} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} t={t} />
+                                                <RenderSubmittedAnswer field={group.summary} answers={existingSubmission.answers} getDisplayValue={getDisplayValue} />
                                              </>
                                         )}
                                     </div>
@@ -385,6 +456,8 @@ export default function EvaluateAppointmentPage() {
                          </Button>
                     </div>
                 ) : (
+                    <>
+                    <EvaluationSummary template={template} values={watchedValues} getDisplayValue={getDisplayValue} />
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                             
@@ -425,6 +498,7 @@ export default function EvaluateAppointmentPage() {
                             </div>
                         </form>
                     </Form>
+                    </>
                 )}
             </CardContent>
         </Card>
