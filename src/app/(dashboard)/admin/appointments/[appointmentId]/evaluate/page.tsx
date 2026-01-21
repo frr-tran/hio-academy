@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -24,9 +23,8 @@ import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
 const RenderFormField = ({ field, control, getDisplayValue }: { field: SubmissionTemplateField, control: any, getDisplayValue: (f: any) => string }) => {
-    // A more robust check. An evaluation is active if the object exists and has meaningful properties.
-    // For now, we'll check if `type` exists, as our form logic adds it when toggled on.
-    const hasEvaluation = !!field.evaluation;
+    // A field has evaluation if the `evaluation` object exists and has meaningful properties.
+    const hasEvaluation = field.evaluation && Object.keys(field.evaluation).length > 0;
 
     if (hasEvaluation) {
         // SCENARIO 1: Field WITH evaluation
@@ -39,7 +37,31 @@ const RenderFormField = ({ field, control, getDisplayValue }: { field: Submissio
                         <FormLabel className="font-semibold text-base">{getDisplayValue(field.label)}</FormLabel>
                         {field.note && getDisplayValue(field.note) && <FormDescription className="italic !mt-1">{getDisplayValue(field.note)}</FormDescription>}
                         <FormControl>
-                            <Textarea {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50" />
+                            {(() => {
+                                switch(field.type) {
+                                    case 'textarea':
+                                        return <Textarea {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50"/>;
+                                    case 'radio':
+                                        return (
+                                            <RadioGroup onValueChange={formField.onChange} defaultValue={formField.value} className="space-y-2 pt-1">
+                                                {(field.options || []).map(option => (
+                                                    <FormItem key={option.id} className="flex items-center space-x-3">
+                                                        <FormControl><RadioGroupItem value={getDisplayValue(option.text)} /></FormControl>
+                                                        <FormLabel className="font-normal">{getDisplayValue(option.text)}</FormLabel>
+                                                    </FormItem>
+                                                ))}
+                                            </RadioGroup>
+                                        );
+                                    case 'file':
+                                        return <Input type="text" {...formField} placeholder="Ghi chú về file đã nộp (VD: URL)..." className="bg-muted/50"/>;
+                                    case 'date':
+                                    case 'tel':
+                                    case 'email':
+                                    case 'text':
+                                    default:
+                                        return <Input type={field.type} {...formField} placeholder="Ghi chú câu trả lời của ứng viên..." className="bg-muted/50"/>;
+                                }
+                            })()}
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -140,7 +162,7 @@ const RenderSubmittedAnswer = ({ field, answers, getDisplayValue, t }: { field: 
 
     if (!primaryAnswer && !evaluationAnswer) return null;
     
-    const hasEvaluation = !!field.evaluation;
+    const hasEvaluation = field.evaluation && Object.keys(field.evaluation).length > 0;
 
     return (
         <div className="text-sm space-y-3 p-4 border rounded-md">
