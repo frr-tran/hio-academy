@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks, Sparkles, Settings2 } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, GripVertical, FileText, Calendar, Phone, Mail, TextCursor, ArrowUp, ArrowDown, ListChecks, Sparkles, Settings2, Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from '@/hooks/use-translation';
 import { createSubmissionTemplate, updateSubmissionTemplate, SubmissionTemplate, UpdateSubmissionTemplateData, CreateSubmissionTemplateData } from '@/firebase/submissions';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -86,14 +86,6 @@ const templateFormSchema = z.object({
 }).refine(data => (data.fields?.length || 0) + (data.fieldGroups?.length || 0) > 0, {
     message: 'template_form_error_fields',
     path: ['fields'],
-}).superRefine((data, ctx) => {
-    if (data.type === 'normal' && !data.approvalType) {
-        ctx.addIssue({
-            code: 'custom',
-            path: ['approvalType'],
-            message: 'Approval type is required for "Normal" submissions.',
-        });
-    }
 });
 
 type TemplateFormValues = z.infer<typeof templateFormSchema>;
@@ -133,7 +125,6 @@ const createDefaultGroup = (): z.infer<typeof fieldGroupSchema> => ({
     fields: [createDefaultField()],
 });
 
-// Helper function to recursively find a key with an `undefined` value.
 function findUndefined(obj: any, path = ''): string | null {
     if (obj === undefined) {
       return path;
@@ -161,7 +152,6 @@ function cleanData(data: any) {
           newData[key] = cleanData(data[key]);
         }
       }
-      // Remove summary if it's an empty object after cleaning
       if (newData.summary && Object.keys(newData.summary).length === 0) {
         delete newData.summary;
       }
@@ -396,7 +386,6 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
         setIsLoading(true);
 
         const cleanedValues = cleanData(values);
-
         const dataToSave: Partial<TemplateFormValues> = { ...cleanedValues };
 
         if (dataToSave.type === 'evaluation') {
@@ -419,6 +408,8 @@ export function SubmissionTemplateForm({ template }: SubmissionTemplateFormProps
           setIsLoading(false);
           return;
         }
+
+        console.log("Submitting cleaned data:", dataToSave);
 
         try {
             if (template) {
@@ -707,7 +698,7 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
 
             <Separator />
             
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                 <div className="space-y-0.5">
                     <FormLabel>Thêm Ghi chú</FormLabel>
                     <FormDescription>Thêm gợi ý hoặc hướng dẫn cho trường này.</FormDescription>
@@ -764,7 +755,6 @@ function FieldEditor({ form, fieldIndex, remove, move, totalFields, groupIndex }
                 <EvaluationEditor form={form} basePath={`${basePath}.evaluation`} />
             )}
 
-
             <Separator />
             <FormField control={form.control} name={`${basePath}.required`} render={({ field }) => (<FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3"><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl><div><FormLabel>Bắt buộc</FormLabel><FormDescription>Học viên phải điền trường này.</FormDescription></div></FormItem>)} />
         </div>
@@ -805,6 +795,7 @@ function OptionsEditor({ form, fieldPath }: { form: any, fieldPath: string }) {
 }
 
 function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroups }: { form: any, groupIndex: number, removeGroup: (index: number) => void, moveGroup: (from: number, to: number) => void, totalGroups: number }) {
+    const [isCollapsed, setIsCollapsed] = useState(false);
     const groupId = form.getValues(`fieldGroups.${groupIndex}`).id;
     const { fields, append, remove, move } = useFieldArray({
         control: form.control,
@@ -854,49 +845,56 @@ function FieldGroupEditor({ form, groupIndex, removeGroup, moveGroup, totalGroup
                     <div {...listeners} {...attributes} className="cursor-grab p-2"><GripVertical className="h-4 w-4 text-muted-foreground" /></div>
                      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveGroup(groupIndex, groupIndex - 1)} disabled={groupIndex === 0}><ArrowUp className="h-4 w-4" /></Button>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveGroup(groupIndex, groupIndex + 1)} disabled={groupIndex === totalGroups - 1}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsCollapsed(!isCollapsed)}>
+                        {isCollapsed ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </Button>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeGroup(groupIndex)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
              </div>
              <FormMessage>{(form.formState.errors.fieldGroups as any)?.[groupIndex]?.title?.root?.message}</FormMessage>
 
-             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupDragEnd}>
-                <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
-                    <div className="pl-4 space-y-4 border-l-2">
-                        {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} move={move} totalFields={fields.length} groupIndex={groupIndex} />)}
-                         <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
-                    </div>
-                </SortableContext>
-            </DndContext>
-            
-            <div className="pt-4 mt-4 border-t-2 border-dashed">
-                {!summaryField ? (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        className="w-full text-blue-600 hover:text-blue-700"
-                        onClick={() => form.setValue(summaryFieldPath, createDefaultField(), { shouldValidate: true })}
-                    >
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Thêm trường tổng kết cho Mục này
-                    </Button>
-                ) : (
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <h4 className="font-semibold text-md">Trường Tổng kết Mục</h4>
+             {!isCollapsed && (
+                <>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupDragEnd}>
+                        <SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
+                            <div className="pl-4 space-y-4 border-l-2">
+                                {fields.map((item, index) => <FieldEditor key={item.id} form={form} fieldIndex={index} remove={remove} move={move} totalFields={fields.length} groupIndex={groupIndex} />)}
+                                 <Button type="button" variant="outline" size="sm" onClick={() => append(createDefaultField())}><PlusCircle className="mr-2 h-4 w-4" />Thêm trường vào nhóm</Button>
+                            </div>
+                        </SortableContext>
+                    </DndContext>
+                    
+                    <div className="pt-4 mt-4 border-t-2 border-dashed">
+                        {!summaryField ? (
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => form.setValue(summaryFieldPath, undefined)}
+                                className="w-full text-blue-600 hover:text-blue-700"
+                                onClick={() => form.setValue(summaryFieldPath, createDefaultField(), { shouldValidate: true })}
                             >
-                                <Trash2 className="h-4 w-4 text-destructive" />
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Thêm trường tổng kết cho Mục này
                             </Button>
-                        </div>
-                        <SummaryFieldEditor form={form} groupIndex={groupIndex} />
+                        ) : (
+                            <div className="space-y-4">
+                                <div className="flex justify-between items-center">
+                                    <h4 className="font-semibold text-md">Trường Tổng kết Mục</h4>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8"
+                                        onClick={() => form.setValue(summaryFieldPath, undefined)}
+                                    >
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
+                                <SummaryFieldEditor form={form} groupIndex={groupIndex} />
+                            </div>
+                        )}
                     </div>
-                )}
-            </div>
+                </>
+             )}
          </div>
     );
 }
