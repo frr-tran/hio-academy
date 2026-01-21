@@ -1,4 +1,3 @@
-
 'use client';
 import {
   getAuth,
@@ -46,6 +45,7 @@ export interface UserProfile {
   experience?: 'under-1' | '1-2' | '3' | 'over-3';
   profession?: 'nursing' | 'companion' | 'nanny' | 'doctor' | 'other';
   activeLearningPath?: ActiveLearningPathState | null;
+  pendingRole?: 'teacher' | null;
 }
 
 export async function signUpWithEmail(name: string, email: string, password: string, role: Role) {
@@ -55,13 +55,18 @@ export async function signUpWithEmail(name: string, email: string, password: str
 
     await updateProfile(user, { displayName: name });
 
-    const userProfileData = {
+    const userProfileData: any = {
         name,
         email: user.email!,
-        role,
+        role: 'user', // Always default to user role on sign up
         createdAt: Timestamp.now(),
-        onboardingCompleted: false, // Add onboardingCompleted field
+        onboardingCompleted: false,
     };
+
+    // If they select 'teacher', mark it as a pending role
+    if (role === 'teacher') {
+        userProfileData.pendingRole = 'teacher';
+    }
     
     const userDocRef = doc(db, 'users', user.uid);
 
@@ -164,6 +169,7 @@ export async function getAllUsers(): Promise<UserProfile[]> {
         email: data.email,
         role: data.role,
         createdAt: (data.createdAt as Timestamp).toDate(),
+        pendingRole: data.pendingRole || null,
       } as UserProfile;
     });
     return userList;
@@ -183,7 +189,12 @@ export async function getAllUsers(): Promise<UserProfile[]> {
 export function updateUserRole(uid: string, role: Role) {
   ensureFirebaseInitialized();
   const userDocRef = doc(db, 'users', uid);
-  const roleUpdate = { role };
+  const roleUpdate: { role: Role, pendingRole?: 'teacher' | null } = { role };
+
+  // If setting role to teacher, clear the pending request
+  if (role === 'teacher') {
+    roleUpdate.pendingRole = null;
+  }
   
   return updateDoc(userDocRef, roleUpdate)
     .catch(async (serverError) => {

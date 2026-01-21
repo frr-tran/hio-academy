@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Search, User, PlusCircle, MoreHorizontal, Edit, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, Search, User, PlusCircle, MoreHorizontal, Edit, Calendar as CalendarIcon, Check } from 'lucide-react';
 import { format, formatDistanceToNow, startOfDay, endOfDay } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { CreateUserForm } from '@/components/admin/create-user-form';
 import { getInitials } from '@/lib/utils';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { EditUserRoleForm } from '@/components/admin/edit-user-role-form';
 import { useAuth } from '@/hooks/use-auth';
 import { useTranslation } from '@/hooks/use-translation';
@@ -73,6 +73,24 @@ export default function UserManagementPage() {
     fetchUsers();
   }, [fetchUsers]);
   
+  const handleApproveTeacherRole = async (uid: string, name: string) => {
+    try {
+      await updateUserRole(uid, 'teacher');
+      toast({
+        title: 'Đã duyệt vai trò Giáo viên',
+        description: `${name} đã được cấp quyền của giáo viên.`,
+      });
+      fetchUsers(); // Refresh data
+    } catch (error) {
+      console.error('Không thể duyệt vai trò giáo viên:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Duyệt thất bại',
+        description: 'Không thể cập nhật vai trò của người dùng.',
+      });
+    }
+  };
+
   const filteredUsers = useMemo(() => {
     return allUsers.filter(user => {
         const lowercasedQuery = searchTerm.toLowerCase();
@@ -261,6 +279,11 @@ export default function UserManagementPage() {
                         <div>
                           <div className="font-medium">{user.name}</div>
                           <div className="text-sm text-muted-foreground">{user.email}</div>
+                           {user.pendingRole === 'teacher' && (
+                                <Badge variant="secondary" className="mt-1">
+                                    Chờ duyệt vai trò Giáo viên
+                                </Badge>
+                            )}
                         </div>
                       </div>
                     </TableCell>
@@ -284,6 +307,18 @@ export default function UserManagementPage() {
                                     <Edit className="mr-2 h-4 w-4" />
                                     {t('edit_role')}
                                 </DropdownMenuItem>
+                                {user.pendingRole === 'teacher' && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                            className="text-green-600 focus:text-green-600"
+                                            onSelect={() => handleApproveTeacherRole(user.uid, user.name)}
+                                        >
+                                            <Check className="mr-2 h-4 w-4" />
+                                            Duyệt vai trò Giáo viên
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TableCell>

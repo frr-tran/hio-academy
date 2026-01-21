@@ -86,6 +86,9 @@ export function EditUserRoleForm({ user, onRoleUpdated }: EditUserRoleFormProps)
             </FormItem>
           )}
         />
+        {user.pendingRole === 'teacher' && (
+            <p className='text-sm text-amber-600 bg-amber-50 p-2 rounded-md'>Lưu ý: Người dùng này đang yêu cầu vai trò Giáo viên. Thay đổi vai trò ở đây sẽ giải quyết yêu cầu đó.</p>
+        )}
         <Button type="submit" className="w-full" disabled={isLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Lưu thay đổi
