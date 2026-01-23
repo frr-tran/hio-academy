@@ -58,7 +58,7 @@ export default function LessonDetailPage() {
   }, []);
 
   const lessonId = useMemo(() => {
-    if (!course || !lessonSlug) return null;
+    if (!course || !course.modules || !lessonSlug) return null;
     const foundLesson = course.modules.find(m => slugify(getViTitle(m)) === lessonSlug);
     return foundLesson ? `${course.id}_${slugify(getViTitle(foundLesson))}` : null;
   }, [course, lessonSlug, getViTitle]);
@@ -81,7 +81,7 @@ export default function LessonDetailPage() {
   }, [lessonProgress, language]);
 
   useEffect(() => {
-    if (course && lessonSlug) {
+    if (course && course.modules && lessonSlug) {
       const foundLesson = course.modules.find(m => slugify(getViTitle(m)) === lessonSlug);
       setLesson(foundLesson);
       
@@ -134,20 +134,20 @@ export default function LessonDetailPage() {
   }, [language, lessonProgress, isLoading, isTranslating, user, courseId, lessonId, toast, updateProgressState]);
 
   const currentLessonIndex = useMemo(() => {
-    if (!course || !lesson) return -1;
+    if (!course || !course.modules || !lesson) return -1;
     const currentLessonViTitle = getViTitle(lesson);
     return course.modules.findIndex(m => getViTitle(m) === currentLessonViTitle);
   }, [course, lesson, getViTitle]);
   
   const nextLessonSlug = useMemo(() => {
-    if (!course || currentLessonIndex === -1 || currentLessonIndex >= course.modules.length - 1) return null;
+    if (!course || !course.modules || currentLessonIndex === -1 || currentLessonIndex >= course.modules.length - 1) return null;
     const nextModule = course.modules[currentLessonIndex + 1];
     return slugify(getViTitle(nextModule));
   }, [course, currentLessonIndex, getViTitle]);
 
 
   const showCompletionNotification = useCallback(async (completedModules: number) => {
-    if (!course) return;
+    if (!course || !course.modules) return;
     
     const totalModules = course.modules.length;
     const isCourseCompleted = totalModules > 0 && completedModules >= totalModules;
@@ -393,19 +393,19 @@ export default function LessonDetailPage() {
     );
   }
   
-  const lessonIndex = course?.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) ?? -1;
+  const lessonIndex = course?.modules?.findIndex(m => getViTitle(m) === getViTitle(lesson)) ?? -1;
 
   const getPreviousLessonSlug = () => {
-    if (!course || lessonIndex < 1) return null;
+    if (!course || !course.modules || lessonIndex < 1) return null;
     const prevModule = course.modules[lessonIndex - 1];
     return slugify(getViTitle(prevModule));
   }
 
   const previousLessonSlug = getPreviousLessonSlug();
   
-  const completedModules = course ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
+  const completedModules = course && course.modules ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
   
-  const totalModules = course ? course.modules.length : 0;
+  const totalModules = course && course.modules ? course.modules.length : 0;
   const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
   
   const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
