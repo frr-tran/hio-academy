@@ -5,8 +5,6 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  devIndicators: {
-  },
   allowedDevOrigins: [
     'https://*.cloudworkstations.dev',
   ],
