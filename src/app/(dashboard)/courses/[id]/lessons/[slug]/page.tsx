@@ -382,6 +382,14 @@ export default function LessonDetailPage() {
     )
   }
 
+  if (!course || !course.modules) {
+    return (
+        <div className="text-center">
+            <p>{t('lesson_not_found')}</p>
+        </div>
+    );
+  }
+
   if (!lesson) {
     return (
       <div className="text-center">
@@ -393,23 +401,23 @@ export default function LessonDetailPage() {
     );
   }
   
-  const lessonIndex = course?.modules?.findIndex(m => getViTitle(m) === getViTitle(lesson)) ?? -1;
+  const lessonIndex = course.modules.findIndex(m => getViTitle(m) === getViTitle(lesson)) ?? -1;
 
   const getPreviousLessonSlug = () => {
-    if (!course || !course.modules || lessonIndex < 1) return null;
+    if (lessonIndex < 1) return null;
     const prevModule = course.modules[lessonIndex - 1];
     return slugify(getViTitle(prevModule));
   }
 
   const previousLessonSlug = getPreviousLessonSlug();
   
-  const completedModules = course && course.modules ? Array.from(allProgress.values()).filter(p => p.completed).length : 0;
+  const completedModules = Array.from(allProgress.values()).filter(p => p.completed).length;
   
-  const totalModules = course && course.modules ? course.modules.length : 0;
+  const totalModules = course.modules.length;
   const courseProgressPercentage = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
   
   const lessonTitle = typeof lesson.title === 'object' ? lesson.title[language] : lesson.title;
-  const courseTitle = course ? (typeof course.title === 'object' ? course.title[language] : course.title) : '';
+  const courseTitle = typeof course.title === 'object' ? course.title[language] : course.title;
   const hasQuiz = course?.quiz && course.quiz.length > 0;
   const isLastLesson = !nextLessonSlug;
   const isCourseCompleted = totalModules > 0 ? completedModules >= totalModules : true;
