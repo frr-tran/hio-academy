@@ -472,8 +472,8 @@ export default function EvaluateAppointmentPage() {
                     <>
                     <EvaluationSummary template={template} values={watchedValues} getDisplayValue={getDisplayValue} />
                      {evaluationTemplates.length > 1 && (
-                        <FormItem className="mb-6">
-                            <FormLabel>Chọn mẫu đánh giá</FormLabel>
+                        <div className="mb-6 space-y-2">
+                            <Label>Chọn mẫu đánh giá</Label>
                             <Select value={selectedTemplateId || ''} onValueChange={setSelectedTemplateId} disabled={isSubmitting || !!existingSubmission}>
                                 <SelectTrigger>
                                      <SelectValue placeholder="Chọn một mẫu để sử dụng..." />
@@ -487,8 +487,8 @@ export default function EvaluateAppointmentPage() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            {!!existingSubmission && <FormDescription>Không thể thay đổi mẫu cho một đánh giá đã được nộp.</FormDescription>}
-                        </FormItem>
+                            {!!existingSubmission && <p className="text-[0.8rem] text-muted-foreground">Không thể thay đổi mẫu cho một đánh giá đã được nộp.</p>}
+                        </div>
                      )}
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
