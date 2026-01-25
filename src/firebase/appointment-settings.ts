@@ -41,7 +41,8 @@ export interface AppointmentSetting {
     createdAt: Timestamp;
     updatedAt: Timestamp;
     requiresEvaluation?: boolean;
-    evaluationTemplateId?: string;
+    evaluationTemplateIds?: string[];
+    defaultEvaluationTemplateId?: string;
 }
 
 export type CreateAppointmentSettingData = Omit<AppointmentSetting, 'id' | 'createdAt' | 'updatedAt'>;

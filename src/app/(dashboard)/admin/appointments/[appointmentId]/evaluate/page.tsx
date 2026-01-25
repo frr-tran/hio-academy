@@ -18,11 +18,12 @@ import { Label } from '@/components/ui/label';
 
 import { getAppointmentById, Appointment } from '@/firebase/appointments';
 import { getSubmissionTemplateById, SubmissionTemplate, Submission, getSubmissions, createSubmission, SubmissionTemplateField } from '@/firebase/submissions';
-import { getAppointmentSettingById } from '@/firebase/appointment-settings';
+import { getAppointmentSettingById, AppointmentSetting } from '@/firebase/appointment-settings';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 const EvaluationSummary = ({ template, values, getDisplayValue }: { template: SubmissionTemplate, values: Record<string, any>, getDisplayValue: (f: any) => string }) => {
@@ -280,14 +281,15 @@ export default function EvaluateAppointmentPage() {
     const appointmentId = params.appointmentId as string;
 
     const [appointment, setAppointment] = useState<Appointment | null>(null);
+    const [appointmentSetting, setAppointmentSetting] = useState<AppointmentSetting | null>(null);
+    const [evaluationTemplates, setEvaluationTemplates] = useState<SubmissionTemplate[]>([]);
+    const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
     const [template, setTemplate] = useState<SubmissionTemplate | null>(null);
     const [existingSubmission, setExistingSubmission] = useState<Submission | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
-    const [settingId, setSettingId] = useState<string | null>(null);
-    const [templateId, setTemplateId] = useState<string | null>(null);
-
+    
     const form = useForm();
     const watchedValues = form.watch();
 
@@ -314,22 +316,27 @@ export default function EvaluateAppointmentPage() {
                  router.push('/admin/appointments');
                  return;
             }
-            const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId);
-            setSettingId(setting?.id || null);
 
-            if (!setting || !setting.requiresEvaluation || !setting.evaluationTemplateId) {
+            const setting = await getAppointmentSettingById(currentAppointment.appointmentSettingId);
+            setAppointmentSetting(setting || null);
+
+            if (!setting || !setting.requiresEvaluation || !setting.evaluationTemplateIds || setting.evaluationTemplateIds.length === 0) {
                  toast({ variant: 'destructive', title: t('error'), description: "This appointment does not require evaluation." });
                  router.push('/admin/appointments');
                  return;
             }
-            setTemplateId(setting.evaluationTemplateId);
-
-            const fetchedTemplate = await getSubmissionTemplateById(setting.evaluationTemplateId);
-            setTemplate(fetchedTemplate || null);
+            
+            const templatePromises = setting.evaluationTemplateIds.map(id => getSubmissionTemplateById(id));
+            const templates = (await Promise.all(templatePromises)).filter(Boolean) as SubmissionTemplate[];
+            setEvaluationTemplates(templates);
 
             const allSubmissions = await getSubmissions('all'); 
             const existingSub = allSubmissions.find(sub => sub.appointmentId === appointmentId);
             setExistingSubmission(existingSub || null);
+            
+            const initialTemplateId = existingSub?.templateId || setting.defaultEvaluationTemplateId || templates[0]?.id;
+            setSelectedTemplateId(initialTemplateId || null);
+
             if (existingSub) {
                 form.reset(existingSub.answers);
                 setIsEditing(false); // Start in view mode
@@ -350,6 +357,17 @@ export default function EvaluateAppointmentPage() {
         if (!appointmentId || !reviewer) return;
         fetchData();
     }, [appointmentId, reviewer, fetchData]);
+
+    // Effect to update the active template when selection changes
+    useEffect(() => {
+        if (selectedTemplateId) {
+            const activeTemplate = evaluationTemplates.find(t => t.id === selectedTemplateId);
+            setTemplate(activeTemplate || null);
+            // Optionally reset form if needed, though might not be desirable if just switching
+            // form.reset({}); 
+        }
+    }, [selectedTemplateId, evaluationTemplates]);
+
 
     const onSubmit = async (data: any) => {
         if (!reviewer || !template || !appointment) return;
@@ -390,10 +408,6 @@ export default function EvaluateAppointmentPage() {
                     {appointment && !template && (
                         <div className="text-sm text-muted-foreground bg-muted p-3 rounded-md text-left">
                             <p className="font-semibold text-foreground">Không tìm thấy mẫu đánh giá được liên kết.</p>
-                            <p>ID Lịch hẹn: <code className="font-mono">{appointmentId}</code></p>
-                            {settingId && <p>ID Cài đặt Lịch hẹn: <code className="font-mono">{settingId}</code></p>}
-                            {templateId && <p>ID Mẫu cần tìm: <code className="font-mono">{templateId}</code></p>}
-                            <p className="mt-2">Mẫu này có thể đã bị xóa hoặc chưa bao giờ tồn tại. Vui lòng kiểm tra lại cấu hình của "Cài đặt Lịch hẹn".</p>
                         </div>
                     )}
                      <Button onClick={() => router.push('/admin/appointments')}>
@@ -457,6 +471,25 @@ export default function EvaluateAppointmentPage() {
                 ) : (
                     <>
                     <EvaluationSummary template={template} values={watchedValues} getDisplayValue={getDisplayValue} />
+                     {evaluationTemplates.length > 1 && (
+                        <FormItem className="mb-6">
+                            <FormLabel>Chọn mẫu đánh giá</FormLabel>
+                            <Select value={selectedTemplateId || ''} onValueChange={setSelectedTemplateId} disabled={isSubmitting || !!existingSubmission}>
+                                <SelectTrigger>
+                                     <SelectValue placeholder="Chọn một mẫu để sử dụng..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {evaluationTemplates.map(tpl => (
+                                        <SelectItem key={tpl.id} value={tpl.id}>
+                                            {getDisplayValue(tpl.title)}
+                                            {tpl.id === appointmentSetting?.defaultEvaluationTemplateId && " (Mặc định)"}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {!!existingSubmission && <FormDescription>Không thể thay đổi mẫu cho một đánh giá đã được nộp.</FormDescription>}
+                        </FormItem>
+                     )}
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                             
@@ -503,5 +536,3 @@ export default function EvaluateAppointmentPage() {
         </Card>
     )
 }
-
-    

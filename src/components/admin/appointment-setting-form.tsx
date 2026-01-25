@@ -18,8 +18,8 @@ import { Separator } from '../ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { translateText } from '@/ai/flows/translate-text-flow';
 import { Switch } from '../ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { SubmissionTemplate, getAllSubmissionTemplates } from '@/firebase/submissions';
+import { Checkbox } from '../ui/checkbox';
 
 const bilingualSchema = z.object({
   vi: z.string().optional(),
@@ -39,7 +39,8 @@ const appointmentSettingFormSchema = z.object({
   startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: "Định dạng thời gian không hợp lệ (HH:mm)" }).optional().or(z.literal('')),
   endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: "Định dạng thời gian không hợp lệ (HH:mm)" }).optional().or(z.literal('')),
   requiresEvaluation: z.boolean().optional(),
-  evaluationTemplateId: z.string().optional(),
+  evaluationTemplateIds: z.array(z.string()).optional(),
+  defaultEvaluationTemplateId: z.string().optional(),
 }).refine(data => {
     if (data.type === 'offline') {
         return !!data.address && data.address.length > 5;
@@ -58,12 +59,20 @@ const appointmentSettingFormSchema = z.object({
     path: ['availableTimes'],
 }).refine(data => {
     if (data.requiresEvaluation) {
-        return !!data.evaluationTemplateId;
+        return data.evaluationTemplateIds && data.evaluationTemplateIds.length > 0;
     }
     return true;
 }, {
-    message: "Vui lòng chọn một mẫu đánh giá.",
-    path: ['evaluationTemplateId'],
+    message: "Vui lòng chọn ít nhất một mẫu đánh giá.",
+    path: ['evaluationTemplateIds'],
+}).refine(data => {
+    if (data.requiresEvaluation && data.evaluationTemplateIds && data.evaluationTemplateIds.length > 0) {
+        return !!data.defaultEvaluationTemplateId;
+    }
+    return true;
+}, {
+    message: "Vui lòng chọn một mẫu đánh giá mặc định.",
+    path: ['defaultEvaluationTemplateId'],
 });
 
 
@@ -108,7 +117,6 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
     const [isLoading, setIsLoading] = useState(false);
     const [submissionTemplates, setSubmissionTemplates] = useState<SubmissionTemplate[]>([]);
     
-    // New state for the switch
     const [showTimeFields, setShowTimeFields] = useState(!!setting?.startTime || !!setting?.endTime);
 
     useEffect(() => {
@@ -136,7 +144,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             startTime: setting.startTime || '',
             endTime: setting.endTime || '',
             requiresEvaluation: setting.requiresEvaluation || false,
-            evaluationTemplateId: setting.evaluationTemplateId || '',
+            evaluationTemplateIds: setting.evaluationTemplateIds || [],
+            defaultEvaluationTemplateId: setting.defaultEvaluationTemplateId || '',
         } : {
             name: { vi: '', en: '' },
             type: 'online',
@@ -147,7 +156,8 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             startTime: '',
             endTime: '',
             requiresEvaluation: false,
-            evaluationTemplateId: '',
+            evaluationTemplateIds: [],
+            defaultEvaluationTemplateId: '',
         },
     });
     
@@ -158,6 +168,7 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
 
     const appointmentType = form.watch('type');
     const requiresEvaluation = form.watch('requiresEvaluation');
+    const selectedTemplateIds = form.watch('evaluationTemplateIds') || [];
 
     async function onSubmit(values: AppointmentSettingFormValues) {
         if (!user) {
@@ -171,10 +182,10 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
             const finalValues = {
                 ...values,
                 name: translatedName,
-                evaluationTemplateId: values.requiresEvaluation ? values.evaluationTemplateId : '',
+                evaluationTemplateIds: values.requiresEvaluation ? values.evaluationTemplateIds : [],
+                defaultEvaluationTemplateId: values.requiresEvaluation ? values.defaultEvaluationTemplateId : '',
                 availableTimes: values.type === 'offline' ? [] : values.availableTimes,
                 address: values.type === 'online' ? '' : values.address,
-                // Only save time if the fields are shown
                 startTime: values.type === 'online' || !showTimeFields ? '' : values.startTime,
                 endTime: values.type === 'online' || !showTimeFields ? '' : values.endTime,
             };
@@ -446,28 +457,71 @@ export function AppointmentSettingForm({ setting }: AppointmentSettingFormProps)
                         )}
                     />
                     {requiresEvaluation && (
-                        <FormField
-                            control={form.control}
-                            name="evaluationTemplateId"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Mẫu Đánh giá</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Chọn một mẫu bài nộp để đánh giá..." />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
+                        <div className="space-y-6 rounded-lg border p-4">
+                            <h4 className="font-medium">Cài đặt Đánh giá</h4>
+                            <FormField
+                                control={form.control}
+                                name="evaluationTemplateIds"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Các mẫu đánh giá có thể sử dụng</FormLabel>
+                                        <FormDescription>Chọn một hoặc nhiều mẫu sẽ có sẵn để đánh giá cho loại lịch hẹn này.</FormDescription>
+                                        <div className="space-y-2 rounded-md border p-2">
                                             {submissionTemplates.map(template => (
-                                                <SelectItem key={template.id} value={template.id}>{getDisplayTitle(template.title)}</SelectItem>
+                                                <FormItem key={template.id} className="flex flex-row items-center space-x-3">
+                                                    <FormControl>
+                                                        <Checkbox
+                                                            checked={field.value?.includes(template.id)}
+                                                            onCheckedChange={(checked) => {
+                                                                const newValue = checked
+                                                                    ? [...(field.value || []), template.id]
+                                                                    : field.value?.filter(id => id !== template.id);
+                                                                field.onChange(newValue);
+                                                                // If the default is unselected, clear it
+                                                                if (!newValue?.includes(form.getValues('defaultEvaluationTemplateId'))) {
+                                                                    form.setValue('defaultEvaluationTemplateId', '');
+                                                                }
+                                                            }}
+                                                        />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">{getDisplayTitle(template.title)}</FormLabel>
+                                                </FormItem>
                                             ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
+                                        </div>
+                                        <FormMessage>{form.formState.errors.evaluationTemplateIds?.message}</FormMessage>
+                                    </FormItem>
+                                )}
+                            />
+                            
+                            {selectedTemplateIds.length > 0 && (
+                                <FormField
+                                    control={form.control}
+                                    name="defaultEvaluationTemplateId"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Mẫu đánh giá mặc định</FormLabel>
+                                            <FormDescription>Chọn mẫu sẽ được sử dụng làm mặc định khi giáo viên bắt đầu đánh giá.</FormDescription>
+                                            <FormControl>
+                                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="space-y-1">
+                                                    {submissionTemplates
+                                                        .filter(template => selectedTemplateIds.includes(template.id))
+                                                        .map(template => (
+                                                            <FormItem key={template.id} className="flex items-center space-x-3">
+                                                                <FormControl>
+                                                                    <RadioGroupItem value={template.id} />
+                                                                </FormControl>
+                                                                <FormLabel className="font-normal">{getDisplayTitle(template.title)}</FormLabel>
+                                                            </FormItem>
+                                                        ))
+                                                    }
+                                                </RadioGroup>
+                                            </FormControl>
+                                            <FormMessage>{form.formState.errors.defaultEvaluationTemplateId?.message}</FormMessage>
+                                        </FormItem>
+                                    )}
+                                />
                             )}
-                        />
+                        </div>
                     )}
                  </div>
 
