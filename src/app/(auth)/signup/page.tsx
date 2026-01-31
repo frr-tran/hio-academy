@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import { GoogleIcon } from '@/components/icons/google-icon';
-import { signInWithGoogle, getUserOnboardingStatus } from '@/firebase/auth';
+import { signInWithGoogle } from '@/firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
@@ -27,17 +27,9 @@ export default function SignupPage() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      const user = await signInWithGoogle();
-      toast({
-        title: t('success'),
-        description: t('login_success_description'),
-      });
-      const onboardingCompleted = await getUserOnboardingStatus(user.uid);
-      if (onboardingCompleted) {
-        router.push('/dashboard');
-      } else {
-        router.push('/onboarding');
-      }
+      await signInWithGoogle();
+      // The page will redirect, so the logic after this won't be executed here.
+      // It will be handled by the AuthProvider after the redirect.
     } catch (error) {
       console.error("Lỗi đăng nhập Google:", error);
       toast({
@@ -45,7 +37,6 @@ export default function SignupPage() {
         title: t('login_failed'),
         description: 'Không thể đăng nhập bằng Google. Vui lòng thử lại.',
       });
-    } finally {
       setGoogleLoading(false);
     }
   }

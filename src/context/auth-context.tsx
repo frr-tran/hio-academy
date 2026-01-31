@@ -9,6 +9,7 @@ import { initializeFirebase } from '@/firebase';
 import { CourseWithProgress, getEnrolledCoursesWithProgress } from '@/firebase/courses';
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import { FirebaseApp } from 'firebase/app';
+import { getRedirectResult } from 'firebase/auth';
 
 
 // Function to setup Firebase Cloud Messaging
@@ -131,6 +132,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const { auth, firestore } = initializeFirebase();
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result) {
+          const user = result.user;
+          const userDocRef = doc(firestore, 'users', user.uid);
+          const docSnap = await getDoc(userDocRef);
+          if (!docSnap.exists()) {
+            const userProfileData = {
+              name: user.displayName!,
+              email: user.email!,
+              role: 'user' as Role,
+              createdAt: Timestamp.now(),
+              onboardingCompleted: false,
+            };
+            await setDoc(userDocRef, userProfileData);
+          }
+        }
+      })
+      .catch((error) => {
+        console.error("Error processing Google sign-in redirect:", error);
+      });
+  }, []);
 
   const fetchUserProfile = useCallback(async (user: User | null) => {
     if (user) {
