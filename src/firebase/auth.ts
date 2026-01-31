@@ -8,6 +8,7 @@ import {
   Auth,
   GoogleAuthProvider,
   signInWithRedirect,
+  getRedirectResult,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, Timestamp, updateDoc, Firestore, serverTimestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
