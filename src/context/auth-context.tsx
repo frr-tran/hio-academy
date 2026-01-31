@@ -132,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [isRedirectProcessing, setIsRedirectProcessing] = useState(true);
 
   useEffect(() => {
     const { auth, firestore } = initializeFirebase();
@@ -155,6 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((error) => {
         console.error("Error processing Google sign-in redirect:", error);
+      })
+      .finally(() => {
+        setIsRedirectProcessing(false);
       });
   }, []);
 
@@ -278,16 +282,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    if (!isUserLoading) {
+    if (!isUserLoading && !isRedirectProcessing) {
         fetchAllData();
     }
-  }, [firebaseUser, isUserLoading, fetchUserProfile, fetchEnrolledCourses]);
+  }, [firebaseUser, isUserLoading, isRedirectProcessing, fetchUserProfile, fetchEnrolledCourses]);
 
   const value = {
     user: firebaseUser,
     profile,
     role,
-    loading: isUserLoading || loading,
+    loading: isUserLoading || loading || isRedirectProcessing,
     enrolledCourses,
     enrolledCourseIds,
     fetchEnrolledCourses,
